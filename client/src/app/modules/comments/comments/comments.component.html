@@ -2,11 +2,11 @@
   <div [class.p-6]="!compact">
     @if (commentsContextService.object) {
       <div class="block mb-4">
-        @if (loggedIn) {
+        @if (loggedIn()) {
           <lc-comment-editor
             (created)="onCommentCreated($event)"
           ></lc-comment-editor>
-        } @else if (softGating) {
+        } @else if (softGating()) {
           <button hlmBtn type="button" (click)="promptForAccount()">
             <ng-icon name="lucideMessageSquare" />
             {{ t("editor.postComment") }}
@@ -16,7 +16,7 @@
     }
 
     <div class="flex gap-6 flex-col">
-      @for (comment of comments; track comment.id) {
+      @for (comment of comments(); track comment.id) {
         <lc-comment [comment]="comment"></lc-comment>
       }
     </div>
@@ -54,7 +54,7 @@
         </button>
       </div>
     }
-    @if (loading === loadingStates.DEFAULT && comments.length === 0) {
+    @if (loading === loadingStates.DEFAULT && comments().length === 0) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("thisCommentFeedIsEmpty") }}</p>

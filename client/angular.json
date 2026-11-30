@@ -40,7 +40,7 @@
               "base": "dist/client"
             },
             "index": "src/index.html",
-            "polyfills": ["src/polyfills.ts"],
+            "polyfills": [],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "allowedCommonJsDependencies": [
@@ -109,7 +109,7 @@
               "aot": false,
               "optimization": false,
               "extractLicenses": false,
-              "polyfills": ["zone.js"],
+              "polyfills": [],
               "assets": ["src/favicon.ico", "src/assets"],
               "styles": ["src/tailwind.generated.css", "src/styles.scss"]
             }

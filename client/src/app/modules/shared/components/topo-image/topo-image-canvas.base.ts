@@ -11,6 +11,7 @@ import {
   OnInit,
   Output,
   ViewChild,
+  signal,
 } from '@angular/core';
 import { debounceTime, forkJoin, Observable, of, Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -76,9 +77,9 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
     return this.viewportFit;
   }
 
-  public loading = true;
-  public skeletonWidth: number;
-  public skeletonHeight: number;
+  public readonly loading = signal(true);
+  public readonly skeletonWidth = signal<number | undefined>(undefined);
+  public readonly skeletonHeight = signal<number | undefined>(undefined);
   public width: number;
   public height: number;
 
@@ -224,7 +225,7 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
     this.width = this.backgroundImage.width;
     this.height = this.backgroundImage.height;
     this.lineSizeMultiplicator = this.width / 350;
-    this.loading = false;
+    this.loading.set(false);
   }
 
   protected get mobileSizeFactor(): number {
@@ -395,8 +396,8 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
         box.width,
         box.height,
       );
-      this.skeletonWidth = (image.width || box.width) * scale;
-      this.skeletonHeight = (image.height || box.height) * scale;
+      this.skeletonWidth.set((image.width || box.width) * scale);
+      this.skeletonHeight.set((image.height || box.height) * scale);
       this.backgroundImage.src = fullSizeTopoImageSrc(image);
       return;
     }
@@ -404,8 +405,8 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
       this.el.nativeElement.offsetWidth,
       this.topoImage,
     );
-    this.skeletonWidth = dimensions.skeletonWidth;
-    this.skeletonHeight = dimensions.skeletonHeight;
+    this.skeletonWidth.set(dimensions.skeletonWidth);
+    this.skeletonHeight.set(dimensions.skeletonHeight);
     this.backgroundImage.src = dimensions.imageSrc;
   }
 }

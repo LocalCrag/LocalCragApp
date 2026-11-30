@@ -3,7 +3,7 @@ import {
   Input,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
@@ -36,7 +36,6 @@ function openVisitorAccountPrompt(dialogService: HlmDialogService): void {
   templateUrl: './tick-button.component.html',
   styleUrl: './tick-button.component.scss',
   providers: [provideIcons({ lucideCheck })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class TickButtonComponent {
@@ -44,7 +43,7 @@ export class TickButtonComponent {
   @Input() ticked: boolean;
   @Input() showLabel: boolean;
 
-  public visible = false;
+  public readonly visible = signal(false);
 
   private loggedIn = false;
   private dialogService = inject(HlmDialogService);
@@ -59,7 +58,7 @@ export class TickButtonComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(([loggedIn, softGating]) => {
         this.loggedIn = loggedIn;
-        this.visible = loggedIn || softGating;
+        this.visible.set(loggedIn || softGating);
       });
   }
 

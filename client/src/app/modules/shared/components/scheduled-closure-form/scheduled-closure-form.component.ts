@@ -1,8 +1,7 @@
 import {
-  ChangeDetectorRef,
   Component,
   forwardRef,
-  inject,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -46,14 +45,11 @@ import { formatScheduleSummary } from '../../utils/scheduled-closure-form';
   encapsulation: ViewEncapsulation.None,
 })
 export class ScheduledClosureFormComponent implements ControlValueAccessor {
-  schedules: ClosureSchedule[] = [];
-  isDisabled = false;
-
-  private cdr = inject(ChangeDetectorRef);
+  readonly schedules = signal<ClosureSchedule[]>([]);
+  readonly isDisabled = signal(false);
 
   writeValue(value: ClosureSchedule[] | null): void {
-    this.schedules = value ?? [];
-    this.cdr.markForCheck();
+    this.schedules.set(value ?? []);
   }
 
   registerOnChange(fn: (value: ClosureSchedule[]) => void): void {
@@ -63,23 +59,22 @@ export class ScheduledClosureFormComponent implements ControlValueAccessor {
   registerOnTouched(_fn: () => void): void {}
 
   setDisabledState(isDisabled: boolean): void {
-    this.isDisabled = isDisabled;
-    this.cdr.markForCheck();
+    this.isDisabled.set(isDisabled);
   }
 
   propagateChange = (_: ClosureSchedule[]) => {};
 
   onChange(): void {
-    this.propagateChange(this.schedules);
+    this.propagateChange(this.schedules());
   }
 
   addSchedule(schedule: ClosureSchedule): void {
-    this.schedules.push(schedule);
+    this.schedules.update((list) => [...list, schedule]);
     this.onChange();
   }
 
   removeSchedule(schedule: ClosureSchedule): void {
-    this.schedules.splice(this.schedules.indexOf(schedule), 1);
+    this.schedules.update((list) => list.filter((item) => item !== schedule));
     this.onChange();
   }
 

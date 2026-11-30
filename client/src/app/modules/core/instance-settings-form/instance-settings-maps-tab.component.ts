@@ -1,10 +1,4 @@
-import {
-  Component,
-  Input,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
   FormArray,
@@ -101,7 +95,6 @@ type TileJsonOverlayMeta = {
       lucideTrash2,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './instance-settings-maps-tab.component.scss',
 })
 export class InstanceSettingsMapsTabComponent implements OnInit {
@@ -131,7 +124,9 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
     { label: '512', value: 512 },
   ];
   /** TileJSON attribute cache keyed by overlay form index. */
-  public tileJsonMetaByOverlay: Record<number, TileJsonOverlayMeta> = {};
+  public readonly tileJsonMetaByOverlay = signal<
+    Record<number, TileJsonOverlayMeta>
+  >({});
 
   private fb = inject(FormBuilder);
   private http = inject(HttpClient);
@@ -367,7 +362,7 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
       this.vectorLayersControls(overlayIndex).at(layerIndex).get('sourceLayer')
         ?.value ?? '',
     ).trim();
-    const meta = this.tileJsonMetaByOverlay[overlayIndex];
+    const meta = this.tileJsonMetaByOverlay()[overlayIndex];
     const attrs = meta?.attributesBySourceLayer?.[sourceLayer] ?? [];
     return attrs.map((attr) => ({
       label:
@@ -381,7 +376,7 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
   loadTileJsonAttributes(overlayIndex: number): void {
     const group = this.mapOverlaysControls().at(overlayIndex);
     if (group.get('sourceKind')?.value !== 'tilejson') {
-      this.tileJsonMetaByOverlay[overlayIndex] = {
+      this.setTileJsonMeta(overlayIndex, {
         loading: false,
         error: this.translocoService.translate(
           marker(
@@ -389,12 +384,12 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
           ),
         ),
         attributesBySourceLayer: {},
-      };
+      });
       return;
     }
     const url = String(group.get('url')?.value ?? '').trim();
     if (!url) {
-      this.tileJsonMetaByOverlay[overlayIndex] = {
+      this.setTileJsonMeta(overlayIndex, {
         loading: false,
         error: this.translocoService.translate(
           marker(
@@ -402,24 +397,24 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
           ),
         ),
         attributesBySourceLayer: {},
-      };
+      });
       return;
     }
-    this.tileJsonMetaByOverlay[overlayIndex] = {
+    this.setTileJsonMeta(overlayIndex, {
       loading: true,
       error: null,
       attributesBySourceLayer: {},
-    };
+    });
     this.http.get<Record<string, unknown>>(url).subscribe({
       next: (tileJson) => {
-        this.tileJsonMetaByOverlay[overlayIndex] = {
+        this.setTileJsonMeta(overlayIndex, {
           loading: false,
           error: null,
           attributesBySourceLayer: this.parseTileJsonAttributes(tileJson),
-        };
+        });
       },
       error: () => {
-        this.tileJsonMetaByOverlay[overlayIndex] = {
+        this.setTileJsonMeta(overlayIndex, {
           loading: false,
           error: this.translocoService.translate(
             marker(
@@ -427,7 +422,7 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
             ),
           ),
           attributesBySourceLayer: {},
-        };
+        });
       },
     });
   }
@@ -444,7 +439,7 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
     if (!sourceLayer || !property) {
       return;
     }
-    const meta = this.tileJsonMetaByOverlay[overlayIndex];
+    const meta = this.tileJsonMetaByOverlay()[overlayIndex];
     const attr = (meta?.attributesBySourceLayer?.[sourceLayer] ?? []).find(
       (item) => item.name === property,
     );
@@ -463,6 +458,16 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
       );
     });
     group.updateValueAndValidity();
+  }
+
+  private setTileJsonMeta(
+    overlayIndex: number,
+    meta: TileJsonOverlayMeta,
+  ): void {
+    this.tileJsonMetaByOverlay.update((current) => ({
+      ...current,
+      [overlayIndex]: meta,
+    }));
   }
 
   private pruneBaseLayerOverlaySelections(): void {

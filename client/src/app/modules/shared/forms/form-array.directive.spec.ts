@@ -1,4 +1,4 @@
-import { Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   AbstractControl,
@@ -33,7 +33,6 @@ function minCount(min: number) {
     FormArrayDirective,
     IfErrorDirective,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form" lcForm>
       <div lcControlGroup>
@@ -65,7 +64,6 @@ class ArrayHostComponent {
     FormControlDirective,
     IfErrorDirective,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form" lcForm>
       <div lcControlGroup>
@@ -134,7 +132,6 @@ describe('lcFormArray', () => {
     FormArrayDirective,
     IfErrorDirective,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form" lcForm>
       <div formArrayName="grades">

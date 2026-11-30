@@ -3,10 +3,10 @@ import {
   Input,
   OnChanges,
   OnInit,
+  signal,
   SimpleChanges,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -115,7 +115,6 @@ interface LinePathDraft {
     HlmBadge,
     NgIcon,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'linePath' },
     provideIcons({
@@ -135,21 +134,21 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   @Input() embedded = false;
 
   public linePathForm: FormGroup;
-  public loadingState = LoadingState.DEFAULT;
+  public readonly loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
-  public lines: Line[];
-  public noSelectableLines = false;
+  public readonly lines = signal<Line[]>([]);
+  public readonly noSelectableLines = signal(false);
   public selectedTopoImage: TopoImage;
-  public editorTopoImage: TopoImage;
+  public readonly editorTopoImage = signal<TopoImage | undefined>(undefined);
   public draftPaths: Record<string, LinePathDraft> = {};
-  public orderedDrafts: LinePathDraft[] = [];
-  public linePathNumbers = new Map<string, number>();
+  public readonly orderedDrafts = signal<LinePathDraft[]>([]);
+  public readonly linePathNumbers = signal(new Map<string, number>());
   public isMobile$: Observable<boolean>;
-  public selectedLineId: string;
-  public allTabuAreas: TabuArea[] = [];
+  public readonly selectedLineId = signal<string | undefined>(undefined);
+  public readonly allTabuAreas = signal<TabuArea[]>([]);
   public editorDrawMode: DrawMode = 'line';
-  public editorTabuInProgress: number[] = [];
-  public canOnlyDrawOwnDrafts = false;
+  public readonly editorTabuInProgress = signal<number[]>([]);
+  public readonly canOnlyDrawOwnDrafts = signal(false);
   public tabuAreaIdsOnSkippedPaths = new Set<string>();
 
   private cragSlug: string;
@@ -207,7 +206,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   refreshData() {
     this.buildForm();
-    this.loadingState = LoadingState.INITIAL_LOADING;
+    this.loadingState.set(LoadingState.INITIAL_LOADING);
     this.draftPaths = {};
     this.originalPaths = {};
     this.originalTabuAreaIds = {};
@@ -215,11 +214,11 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.skippedTabuAreas = [];
     this.tabuAreaIdsOnSkippedPaths = new Set();
     this.originalOrder = {};
-    this.orderedDrafts = [];
-    this.noSelectableLines = false;
-    this.allTabuAreas = [];
+    this.orderedDrafts.set([]);
+    this.noSelectableLines.set(false);
+    this.allTabuAreas.set([]);
     this.editorDrawMode = 'line';
-    this.editorTabuInProgress = [];
+    this.editorTabuInProgress.set([]);
     forkJoin([
       this.linesService.getLinesForLineEditor(this.areaSlug),
       this.topoImagesService.getTopoImage(this.topoImageId),
@@ -231,7 +230,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         topoImage.publicationStatus === 'draft' &&
         topoImage.createdById === user?.id;
       if (topoImage.publicationStatus === 'draft' && !ownsDraft) {
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
         if (isModerator) {
           void this.router.navigate(['/suggestions'], {
             queryParams: { topoImage: topoImage.id },
@@ -247,8 +246,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         }
         return;
       }
-      this.canOnlyDrawOwnDrafts = !isModerator;
-      const editableLines = this.canOnlyDrawOwnDrafts
+      this.canOnlyDrawOwnDrafts.set(!isModerator);
+      const editableLines = this.canOnlyDrawOwnDrafts()
         ? lines.filter(
             (line) =>
               line.publicationStatus === 'draft' &&
@@ -259,10 +258,10 @@ export class LinePathFormComponent implements OnInit, OnChanges {
               line.publicationStatus !== 'draft' ||
               line.createdById === user?.id,
           );
-      this.lines = editableLines;
-      this.noSelectableLines = editableLines.length === 0;
-      if (this.noSelectableLines) {
-        this.loadingState = LoadingState.DEFAULT;
+      this.lines.set(editableLines);
+      this.noSelectableLines.set(editableLines.length === 0);
+      if (this.noSelectableLines()) {
+        this.loadingState.set(LoadingState.DEFAULT);
         return;
       }
       const editableLineIds = new Set(editableLines.map((line) => line.id));
@@ -289,7 +288,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         );
         this.originalOrder[linePath.id] = linePath.orderIndex;
       });
-      this.allTabuAreas = cloneTabuAreas(topoImage.tabuAreas);
+      this.allTabuAreas.set(cloneTabuAreas(topoImage.tabuAreas));
       this.originalTabuAreas = cloneTabuAreas(topoImage.tabuAreas);
       this.skippedTabuAreas = this.originalTabuAreas.filter((area) =>
         this.tabuAreaIdsOnSkippedPaths.has(area.id),
@@ -300,9 +299,9 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         editableLines.find((line) => line.id === requestedLineId) ??
         editableLines.find((line) => !this.draftPaths[line.id]) ??
         editableLines[0];
-      this.selectedLineId = initialLine?.id;
+      this.selectedLineId.set(initialLine?.id);
       this.linePathEditor?.setDrawMode('line');
-      this.updateEditorTopoImage(this.selectedLineId);
+      this.updateEditorTopoImage(this.selectedLineId());
       this.linePathForm.patchValue({
         line: initialLine,
         path: initialLine ? (this.draftPaths[initialLine.id]?.path ?? []) : [],
@@ -310,8 +309,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
           ? cloneTabuAreaIds(this.draftPaths[initialLine.id]?.tabuAreaIds)
           : [],
       });
-      this.editorTabuInProgress = [];
-      this.loadingState = LoadingState.DEFAULT;
+      this.editorTabuInProgress.set([]);
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -328,12 +327,12 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   }
 
   onLineChange(newLine: Line) {
-    if (!newLine || newLine.id === this.selectedLineId) {
+    if (!newLine || newLine.id === this.selectedLineId()) {
       return;
     }
     if (!this.persistCurrentLineDraft()) {
-      const previousLine = this.lines.find(
-        (line) => line.id === this.selectedLineId,
+      const previousLine = this.lines().find(
+        (line) => line.id === this.selectedLineId(),
       );
       this.linePathForm.patchValue(
         { line: previousLine },
@@ -342,17 +341,17 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       return;
     }
     this.refreshOrderedDrafts();
-    this.selectedLineId = newLine.id;
+    this.selectedLineId.set(newLine.id);
     this.updateEditorTopoImage(newLine.id);
     const draft = this.draftPaths[newLine.id];
     const path = draft ? [...draft.path] : [];
     const tabuAreaIds = draft ? cloneTabuAreaIds(draft.tabuAreaIds) : [];
     this.linePathForm.patchValue({ path, tabuAreaIds }, { emitEvent: false });
-    this.editorTabuInProgress = [...(draft?.tabuInProgress ?? [])];
+    this.editorTabuInProgress.set([...(draft?.tabuInProgress ?? [])]);
   }
 
   selectDraft(draft: LinePathDraft) {
-    if (draft.line.id === this.selectedLineId) {
+    if (draft.line.id === this.selectedLineId()) {
       return;
     }
     this.linePathForm.patchValue({ line: draft.line }, { emitEvent: false });
@@ -365,35 +364,35 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   moveDraft(index: number, direction: -1 | 1) {
     const next = index + direction;
-    if (
-      this.canOnlyDrawOwnDrafts ||
-      next < 0 ||
-      next >= this.orderedDrafts.length
-    ) {
+    const drafts = [...this.orderedDrafts()];
+    if (this.canOnlyDrawOwnDrafts() || next < 0 || next >= drafts.length) {
       return;
     }
-    const [item] = this.orderedDrafts.splice(index, 1);
-    this.orderedDrafts.splice(next, 0, item);
+    const [item] = drafts.splice(index, 1);
+    drafts.splice(next, 0, item);
+    this.orderedDrafts.set(drafts);
     this.onDraftsReordered();
   }
 
   dropDraft(index: number) {
-    if (this.dragDraftIndex == null || this.canOnlyDrawOwnDrafts) {
+    if (this.dragDraftIndex == null || this.canOnlyDrawOwnDrafts()) {
       return;
     }
-    const [item] = this.orderedDrafts.splice(this.dragDraftIndex, 1);
-    this.orderedDrafts.splice(index, 0, item);
+    const drafts = [...this.orderedDrafts()];
+    const [item] = drafts.splice(this.dragDraftIndex, 1);
+    drafts.splice(index, 0, item);
+    this.orderedDrafts.set(drafts);
     this.dragDraftIndex = null;
     this.onDraftsReordered();
   }
 
   onDraftsReordered() {
-    this.orderedDrafts.forEach((draft, index) => {
+    this.orderedDrafts().forEach((draft, index) => {
       draft.orderIndex = index;
       this.draftPaths[draft.line.id] = draft;
     });
     this.rebuildLinePathNumbers();
-    this.updateEditorTopoImage(this.selectedLineId);
+    this.updateEditorTopoImage(this.selectedLineId());
   }
 
   onPathChange(path: number[]) {
@@ -403,18 +402,18 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   onAllTabuAreasChange(areas: TabuArea[]) {
     const merged = this.withSkippedTabuAreas(areas);
-    if (tabuAreasEqual(this.allTabuAreas, merged)) {
+    if (tabuAreasEqual(this.allTabuAreas(), merged)) {
       return;
     }
-    this.allTabuAreas = merged;
-    this.updateEditorTopoImage(this.selectedLineId);
+    this.allTabuAreas.set(merged);
+    this.updateEditorTopoImage(this.selectedLineId());
   }
 
   canDeleteTabuArea(areaId: string): boolean {
     if (this.tabuAreaIdsOnSkippedPaths.has(areaId)) {
       return false;
     }
-    if (!this.canOnlyDrawOwnDrafts) {
+    if (!this.canOnlyDrawOwnDrafts()) {
       return true;
     }
     return !this.originalTabuAreas.some((area) => area.id === areaId);
@@ -442,7 +441,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       .get('tabuAreaIds')
       .setValue(cloneTabuAreaIds(tabuAreaIds), { emitEvent: false });
     this.persistCurrentLineDraft(true, tabuAreaIds);
-    this.updateEditorTopoImage(this.selectedLineId);
+    this.updateEditorTopoImage(this.selectedLineId());
   }
 
   onEditorDrawModeChange(mode: DrawMode) {
@@ -477,33 +476,37 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       draft.tabuAreaIds = draft.tabuAreaIds.filter((id) => id !== event.areaId);
     }
     this.draftPaths[line.id] = draft;
-    if (line.id === this.selectedLineId) {
+    if (line.id === this.selectedLineId()) {
       this.syncSelectedLineTabuAreaIds(draft.tabuAreaIds);
     }
-    this.updateEditorTopoImage(this.selectedLineId);
+    this.updateEditorTopoImage(this.selectedLineId());
   }
 
   onTabuAreaDeleted(areaId: string) {
     Object.values(this.draftPaths).forEach((draft) => {
       draft.tabuAreaIds = draft.tabuAreaIds.filter((id) => id !== areaId);
     });
-    if (this.selectedLineId && this.draftPaths[this.selectedLineId]) {
+    const selectedLineId = this.selectedLineId();
+    if (selectedLineId && this.draftPaths[selectedLineId]) {
       this.syncSelectedLineTabuAreaIds(
-        this.draftPaths[this.selectedLineId].tabuAreaIds,
+        this.draftPaths[selectedLineId].tabuAreaIds,
       );
     } else {
       this.linePathForm.get('tabuAreaIds').setValue([], { emitEvent: false });
-      this.editorTabuInProgress =
-        this.linePathEditor?.getTabuInProgress() ?? [];
+      this.editorTabuInProgress.set(
+        this.linePathEditor?.getTabuInProgress() ?? [],
+      );
     }
-    this.allTabuAreas = this.allTabuAreas.filter((area) => area.id !== areaId);
-    this.updateEditorTopoImage(this.selectedLineId);
+    this.allTabuAreas.update((areas) =>
+      areas.filter((area) => area.id !== areaId),
+    );
+    this.updateEditorTopoImage(selectedLineId);
   }
 
   isTabuAssignedToSelectedLine(areaId: string): boolean {
     const ids =
       this.linePathForm?.get('tabuAreaIds')?.value ??
-      this.draftPaths[this.selectedLineId]?.tabuAreaIds ??
+      this.draftPaths[this.selectedLineId()]?.tabuAreaIds ??
       [];
     return cloneTabuAreaIds(ids).includes(areaId);
   }
@@ -518,7 +521,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       return;
     }
     const path =
-      line.id === this.selectedLineId
+      line.id === this.selectedLineId()
         ? [...(this.linePathForm.get('path').value ?? [])]
         : [];
     this.draftPaths[line.id] = {
@@ -527,8 +530,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       tabuAreaIds: [],
       tabuInProgress: [],
       orderIndex:
-        this.orderedDrafts.length > 0
-          ? Math.max(...this.orderedDrafts.map((d) => d.orderIndex)) + 1
+        this.orderedDrafts().length > 0
+          ? Math.max(...this.orderedDrafts().map((d) => d.orderIndex)) + 1
           : 0,
     };
     if (path.length >= 4) {
@@ -547,7 +550,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     silent = false,
     tabuAreaIdsOverride?: string[],
   ): boolean {
-    if (!this.selectedLineId) {
+    const selectedLineId = this.selectedLineId();
+    if (!selectedLineId) {
       return true;
     }
     if (!silent) {
@@ -564,7 +568,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         this.linePathEditor.finishTabuPolygon();
       }
     }
-    const line = this.lines.find((l) => l.id === this.selectedLineId);
+    const line = this.lines().find((l) => l.id === selectedLineId);
     const path: number[] = this.linePathForm.get('path').value ?? [];
     if (path.length === 2) {
       if (!silent) {
@@ -572,7 +576,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       }
       return false;
     }
-    const existing = this.draftPaths[this.selectedLineId];
+    const existing = this.draftPaths[selectedLineId];
     const tabuAreaIds = cloneTabuAreaIds(
       tabuAreaIdsOverride ??
         this.linePathForm.get('tabuAreaIds').value ??
@@ -581,7 +585,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     const tabuInProgress = this.linePathEditor?.getTabuInProgress() ?? [];
     if (path.length === 0) {
       if (existing && !existing.linePathId) {
-        delete this.draftPaths[this.selectedLineId];
+        delete this.draftPaths[selectedLineId];
       } else if (existing) {
         existing.path = [];
         existing.tabuAreaIds = [];
@@ -590,7 +594,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       this.linePathForm.get('tabuAreaIds')?.setValue([], { emitEvent: false });
       return true;
     }
-    this.draftPaths[this.selectedLineId] = {
+    this.draftPaths[selectedLineId] = {
       line,
       path: [...path],
       tabuAreaIds,
@@ -598,23 +602,27 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       linePathId: existing?.linePathId,
       orderIndex:
         existing?.orderIndex ??
-        (this.orderedDrafts.length > 0
-          ? Math.max(...this.orderedDrafts.map((d) => d.orderIndex)) + 1
+        (this.orderedDrafts().length > 0
+          ? Math.max(...this.orderedDrafts().map((d) => d.orderIndex)) + 1
           : 0),
     };
     return true;
   }
 
   private refreshOrderedDrafts() {
-    this.orderedDrafts = Object.values(this.draftPaths)
-      .filter((draft) => draft.path.length >= 4)
-      .sort((a, b) => a.orderIndex - b.orderIndex);
+    this.orderedDrafts.set(
+      Object.values(this.draftPaths)
+        .filter((draft) => draft.path.length >= 4)
+        .sort((a, b) => a.orderIndex - b.orderIndex),
+    );
     this.rebuildLinePathNumbers();
   }
 
   private rebuildLinePathNumbers() {
-    this.linePathNumbers = new Map(
-      this.orderedDrafts.map((draft, index) => [draft.line.id, index + 1]),
+    this.linePathNumbers.set(
+      new Map(
+        this.orderedDrafts().map((draft, index) => [draft.line.id, index + 1]),
+      ),
     );
   }
 
@@ -622,7 +630,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     if (!this.selectedTopoImage) {
       return;
     }
-    const backgroundPaths = this.orderedDrafts
+    const backgroundPaths = this.orderedDrafts()
       .filter((draft) => draft.line.id !== selectedLineId)
       .map((draft) => {
         const linePath = new LinePath();
@@ -632,13 +640,15 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         linePath.orderIndex = draft.orderIndex;
         return linePath;
       });
-    this.editorTopoImage = Object.assign(
-      Object.create(Object.getPrototypeOf(this.selectedTopoImage)),
-      this.selectedTopoImage,
-      {
-        linePaths: sortLinePathsByOrderIndex(backgroundPaths),
-        tabuAreas: cloneTabuAreas(this.allTabuAreas),
-      },
+    this.editorTopoImage.set(
+      Object.assign(
+        Object.create(Object.getPrototypeOf(this.selectedTopoImage)),
+        this.selectedTopoImage,
+        {
+          linePaths: sortLinePathsByOrderIndex(backgroundPaths),
+          tabuAreas: cloneTabuAreas(this.allTabuAreas()),
+        },
+      ),
     );
   }
 
@@ -646,7 +656,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     if (!line) {
       return null;
     }
-    return this.linePathNumbers.get(line.id) ?? null;
+    return this.linePathNumbers().get(line.id) ?? null;
   }
 
   leaveEditor() {
@@ -661,7 +671,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     if (!this.persistCurrentLineDraft()) {
       return;
     }
-    this.allTabuAreas = this.withSkippedTabuAreas(this.allTabuAreas);
+    this.allTabuAreas.set(this.withSkippedTabuAreas(this.allTabuAreas()));
     this.refreshOrderedDrafts();
 
     const singleAnchorDraft = Object.values(this.draftPaths).some(
@@ -677,7 +687,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       return;
     }
 
-    const linePaths = this.orderedDrafts.map((draft) => {
+    const linePaths = this.orderedDrafts().map((draft) => {
       const linePath = new LinePath();
       linePath.path = draft.path;
       linePath.tabuAreaIds = cloneTabuAreaIds(draft.tabuAreaIds);
@@ -688,9 +698,9 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       return linePath;
     });
 
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     this.linePathsService
-      .syncLinePaths(linePaths, this.topoImageId, this.allTabuAreas)
+      .syncLinePaths(linePaths, this.topoImageId, this.allTabuAreas())
       .subscribe((savedLinePaths) => {
         savedLinePaths.forEach((saved, index) => {
           const draft = this.draftPaths[saved.line.id];
@@ -710,7 +720,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
           }
         });
         this.store.dispatch(toastNotification('LINE_PATHS_SAVED'));
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
         this.leaveEditor();
       });
   }
@@ -724,7 +734,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     }
 
     const currentLineIds = new Set(
-      this.orderedDrafts.map((draft) => draft.line.id),
+      this.orderedDrafts().map((draft) => draft.line.id),
     );
     const originalLineIds = new Set(Object.keys(this.originalPaths));
     if (
@@ -735,11 +745,11 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       return true;
     }
 
-    if (!tabuAreasEqual(this.originalTabuAreas, this.allTabuAreas)) {
+    if (!tabuAreasEqual(this.originalTabuAreas, this.allTabuAreas())) {
       return true;
     }
 
-    return this.orderedDrafts.some((draft) => {
+    return this.orderedDrafts().some((draft) => {
       const original = this.originalPaths[draft.line.id];
       if (!original) {
         return true;

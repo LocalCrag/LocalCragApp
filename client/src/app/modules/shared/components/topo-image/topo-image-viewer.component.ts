@@ -4,7 +4,6 @@ import {
   OnChanges,
   SimpleChanges,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { LinePath } from '../../../../models/line-path';
 import { Label } from './point-feature-label-placement';
@@ -28,7 +27,6 @@ import { TopoImageCanvasBase } from './topo-image-canvas.base';
   templateUrl: './topo-image.component.html',
   styleUrls: ['./topo-image.component.scss'],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [HlmSkeleton, NgIcon],
   providers: [provideIcons({ lucideEye })],
 })

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
@@ -22,11 +16,10 @@ import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
   selector: 'lc-menu-page-detail',
   imports: [HlmSkeleton, SanitizeHtmlPipe],
   templateUrl: './menu-page-detail.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './menu-page-detail.component.scss',
 })
 export class MenuPageDetailComponent implements OnInit {
-  public menuPage: MenuPage;
+  public menuPage = signal<MenuPage | undefined>(undefined);
   public loadingState = LoadingState.LOADING;
 
   private destroyRef = inject(DestroyRef);
@@ -44,7 +37,7 @@ export class MenuPageDetailComponent implements OnInit {
         const menuPageSlug = this.route.snapshot.paramMap.get('menu-page-slug');
         this.menuPagesService.getMenuPage(menuPageSlug).subscribe({
           next: (menuPage) => {
-            this.menuPage = menuPage;
+            this.menuPage.set(menuPage);
             this.pageTitleService.setTitle(menuPage.title);
             this.store
               .pipe(select(selectInstanceName), take(1))

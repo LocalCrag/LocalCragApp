@@ -1,10 +1,10 @@
 <ng-container *transloco="let t; read: 'searchDialog'">
   <div hlmInputGroup>
     <div hlmInputGroupAddon>
-      @if (!loading) {
+      @if (!loading()) {
         <ng-icon name="lucideSearch" />
       }
-      @if (loading) {
+      @if (loading()) {
         <ng-icon name="lucideLoader2" />
       }
     </div>
@@ -29,13 +29,14 @@
   </div>
 
   @if (
-    (showLiveSearchResults() && searchables?.length > 0) || showRecentSearches()
+    (showLiveSearchResults() && searchables()?.length > 0) ||
+    showRecentSearches()
   ) {
     <div class="spacer"></div>
   }
   @if (showRecentSearches()) {
     <div class="search-recent-heading">{{ t("recentSearches") }}</div>
-    @for (searchable of recentSearchables; track searchable.id) {
+    @for (searchable of recentSearchables(); track searchable.id) {
       <lc-searchable
         [searchable]="searchable"
         [recordRecentSearchHistory]="true"
@@ -44,7 +45,7 @@
     }
   }
   @if (showLiveSearchResults()) {
-    @for (searchable of searchables; track searchable.id) {
+    @for (searchable of searchables(); track searchable.id) {
       <lc-searchable
         [searchable]="searchable"
         [recordRecentSearchHistory]="true"

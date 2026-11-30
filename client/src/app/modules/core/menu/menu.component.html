@@ -1,5 +1,5 @@
 <ng-container *transloco="let t; read: 'menu'">
-  <lc-header-menu [model]="items" data-cy="main-menu">
+  <lc-header-menu [model]="items()" data-cy="main-menu">
     <ng-template #start>
       @if (showNavbarElement(navbarCollapseLevels.logo)) {
         <a class="main-link shrink-0" routerLink="/">
@@ -23,7 +23,7 @@
     <ng-template #end>
       <ng-template #userMenu>
         <div hlmDropdownMenu>
-          @for (item of userMenuItems; track item.label; let last = $last) {
+          @for (item of userMenuItems(); track item.label; let last = $last) {
             @if (item.items?.length) {
               <div hlmDropdownMenuGroup>
                 @if (item.label) {

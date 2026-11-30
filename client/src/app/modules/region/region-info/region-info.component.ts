@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { GradeDistributionBarChartComponent } from '../../shared/components/grade-distribution-bar-chart/grade-distribution-bar-chart.component';
 import { Observable } from 'rxjs';
 import { Region } from '../../../models/region';
@@ -27,20 +22,19 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
     HlmSkeleton,
   ],
   templateUrl: './region-info.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './region-info.component.scss',
 })
 export class RegionInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public region: Region;
+  public readonly region = signal<Region | null>(null);
   public fetchRegionGrades: Observable<GradeDistribution>;
 
   private regionsService = inject(RegionService);
 
   ngOnInit() {
-    this.region = null;
+    this.region.set(null);
     this.regionsService.getRegion().subscribe((region) => {
-      this.region = region;
+      this.region.set(region);
     });
     this.fetchRegionGrades = this.regionsService.getRegionGrades();
   }

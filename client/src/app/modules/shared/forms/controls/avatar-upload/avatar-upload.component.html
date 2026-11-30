@@ -8,10 +8,10 @@
 
 <div class="avatar-wrapper">
   <div class="avatar" [style.background-image]="getAvatarStyle()"></div>
-  @if (showProgressBar) {
+  @if (showProgressBar()) {
     <hlm-spinner class="avatar-spinner size-8" />
   }
-  @if (!showProgressBar) {
+  @if (!showProgressBar()) {
     <button
       hlmBtn
       type="button"

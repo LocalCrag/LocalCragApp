@@ -4,7 +4,7 @@ import {
   Input,
   OnChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -30,7 +30,6 @@ Chart.register(ChartDataLabels);
   ],
   providers: [provideIcons({ lucideInfo })],
   templateUrl: './ascents-per-year-chart.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './ascents-per-year-chart.component.scss',
 })
 export class AscentsPerYearChartComponent implements OnChanges {
@@ -43,8 +42,8 @@ export class AscentsPerYearChartComponent implements OnChanges {
   /** Skip the draw animation. Dense charts on the statistics page hitch otherwise. */
   @Input() animate = true;
 
-  public yearChartData: any;
-  public yearChartOptions: any;
+  public readonly yearChartData = signal<any>(null);
+  public readonly yearChartOptions = signal<any>(null);
 
   private transloco = inject(TranslocoService);
   private themeService = inject(ThemeService);
@@ -66,7 +65,7 @@ export class AscentsPerYearChartComponent implements OnChanges {
     const values = years.map((y) => valuesByYear[y]);
     const { textColor, gridColor } = getChartThemeColors();
 
-    this.yearChartData = {
+    this.yearChartData.set({
       labels: years,
       datasets: [
         {
@@ -78,9 +77,9 @@ export class AscentsPerYearChartComponent implements OnChanges {
           borderWidth: 0,
         },
       ],
-    };
+    });
 
-    this.yearChartOptions = {
+    this.yearChartOptions.set({
       animation: this.animate ? undefined : false,
       layout: {
         padding: {
@@ -130,6 +129,6 @@ export class AscentsPerYearChartComponent implements OnChanges {
           grid: { display: false },
         },
       },
-    };
+    });
   }
 }

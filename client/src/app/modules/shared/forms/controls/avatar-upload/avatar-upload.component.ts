@@ -5,7 +5,7 @@ import {
   OnInit,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -37,19 +37,18 @@ import { Store } from '@ngrx/store';
     },
     provideIcons({ lucidePencil }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
   public uploadUrl: string;
   public isDisabled = false;
   public formControl: NgControl;
-  public file: File;
+  public readonly file = signal<File | null>(null);
   public imageLoading = true;
   public imageLoadingError = false;
   public progress: number = null;
   public progressMode = 'determinate';
-  public showProgressBar = false;
+  public readonly showProgressBar = signal(false);
   public maxImageSize: number;
 
   private api = inject(ApiService);
@@ -83,7 +82,7 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
    * @param obj Value to write.
    */
   writeValue(obj: any): void {
-    this.file = obj;
+    this.file.set(obj ?? null);
   }
 
   /**
@@ -100,14 +99,14 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
    * Emits internal value when it changes.
    */
   onChange() {
-    this.propagateChange(this.file);
+    this.propagateChange(this.file());
   }
 
   /**
    * Validates whether there is an image uploaded.
    */
   validate() {
-    return this.file !== null;
+    return this.file() !== null;
   }
 
   /**
@@ -125,10 +124,10 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
    * @param event Event from PrimeNG containing the original upload response.
    */
   setMedia(event: any) {
-    this.file = File.deserialize(event.originalEvent.body[0]);
+    this.file.set(File.deserialize(event.originalEvent.body[0]));
     this.imageLoading = true;
     this.imageLoadingError = false;
-    this.showProgressBar = false;
+    this.showProgressBar.set(false);
     this.onChange();
   }
 
@@ -136,7 +135,7 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
    * Starts the progress bar.
    */
   startProgress() {
-    this.showProgressBar = true;
+    this.showProgressBar.set(true);
     this.progress = 0;
     this.progressMode = 'determinate';
   }
@@ -155,8 +154,9 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
 
   getAvatarStyle() {
     let path = 'assets/user.png';
-    if (this.file) {
-      path = this.file.thumbnailM;
+    const file = this.file();
+    if (file) {
+      path = file.thumbnailM;
     }
     return `url(${path})`;
   }
@@ -191,7 +191,7 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
       onProgress: (progress) => this.setProgress({ progress }),
       onBody: (body) => this.setMedia({ originalEvent: { body } }),
       onError: () => {
-        this.showProgressBar = false;
+        this.showProgressBar.set(false);
       },
     });
   }

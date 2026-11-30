@@ -1,12 +1,12 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   Input,
-  NgZone,
   OnChanges,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -65,7 +65,6 @@ type ScaleChoice = { key: string; label: string };
     ChartJsDirective,
   ],
   templateUrl: './session-points-chart.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './session-points-chart.component.scss',
 })
 export class SessionPointsChartComponent implements OnChanges, OnInit {
@@ -75,16 +74,16 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
   metric: SessionMetric = 'points';
   range: SessionRange = '1y';
   scaleKey = '';
-  metricOptions: Choice<SessionMetric>[] = [];
-  rangeOptions: Choice<SessionRange>[] = [];
-  scaleOptions: ScaleChoice[] = [];
+  readonly metricOptions = signal<Choice<SessionMetric>[]>([]);
+  readonly rangeOptions = signal<Choice<SessionRange>[]>([]);
+  readonly scaleOptions = signal<ScaleChoice[]>([]);
   scaleLabel = (key: string | null): string =>
-    this.scaleOptions.find((option) => option.key === key)?.label ?? '';
-  chartData: ChartData | null = null;
-  chartOptions: unknown = null;
-  chartMinWidth: number | null = null;
-  bars: SessionBar[] = [];
-  selectedDate: string | null = null;
+    this.scaleOptions().find((option) => option.key === key)?.label ?? '';
+  readonly chartData = signal<ChartData | null>(null);
+  readonly chartOptions = signal<unknown>(null);
+  readonly chartMinWidth = signal<number | null>(null);
+  readonly bars = signal<SessionBar[]>([]);
+  readonly selectedDate = signal<string | null>(null);
 
   private scales: SessionScale[] = [];
   private gradeNames: Record<number, string> = {};
@@ -92,19 +91,27 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
   private scalesService = inject(ScalesService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
   private themeService = inject(ThemeService);
-  private zone = inject(NgZone);
+  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
   constructor() {
     toObservable(this.themeService.isDarkMode)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.paint());
+      .subscribe(() => {
+        if (this.paint()) {
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   ngOnInit() {
     this.transloco.langChanges$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.paint());
+      .subscribe(() => {
+        if (this.paint()) {
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   ngOnChanges() {
@@ -114,19 +121,19 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
   }
 
   onControlsChange() {
-    this.selectedDate = null;
+    this.selectedDate.set(null);
     this.paint();
   }
 
   onScaleChange() {
-    this.selectedDate = null;
+    this.selectedDate.set(null);
     this.loadGradeNames();
     this.refreshRangeOptions();
     this.paint();
   }
 
   selectedBar(): SessionBar | null {
-    return this.bars.find((bar) => bar.date === this.selectedDate) ?? null;
+    return this.bars().find((bar) => bar.date === this.selectedDate()) ?? null;
   }
 
   selectedRows(): GradeCount[] {
@@ -169,7 +176,8 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
     }
   }
 
-  private refreshRangeOptions() {
+  /** @returns whether the ngModel range changed and still needs a refresh. */
+  private refreshRangeOptions(): boolean {
     const scale = this.currentScale();
     const dates = (this.sessions ?? [])
       .filter(
@@ -180,8 +188,10 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
       )
       .map((group) => group.date);
     const available = filledSessionRanges(dates, new Date());
+    let rangeChanged = false;
     if (available.length > 0 && !available.includes(this.range)) {
       this.range = 'all';
+      rangeChanged = true;
     }
     const labels: Record<SessionRange, string> = {
       '3m': this.transloco.translate(marker('user.charts.sessionRange3Months')),
@@ -189,10 +199,13 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
       '5y': this.transloco.translate(marker('user.charts.sessionRange5Years')),
       all: this.transloco.translate(marker('user.charts.sessionRangeAll')),
     };
-    this.rangeOptions = available.map((value) => ({
-      value,
-      label: labels[value],
-    }));
+    this.rangeOptions.set(
+      available.map((value) => ({
+        value,
+        label: labels[value],
+      })),
+    );
+    return rangeChanged;
   }
 
   private metricLabel(): string {
@@ -203,9 +216,10 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
     );
   }
 
-  private paint() {
-    this.refreshRangeOptions();
-    this.metricOptions = [
+  /** @returns whether an ngModel field changed. */
+  private paint(): boolean {
+    const rangeChanged = this.refreshRangeOptions();
+    this.metricOptions.set([
       {
         value: 'points',
         label: this.transloco.translate(
@@ -218,75 +232,76 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
           marker('user.charts.sessionMetricCount'),
         ),
       },
-    ];
-    this.scaleOptions = this.scales.map((scale) => ({
-      key: sessionScaleKey(scale.lineType, scale.gradeScale),
-      label: scaleChoiceLabel(
-        this.transloco.translate(scale.lineType),
-        scale.gradeScale,
-      ),
-    }));
+    ]);
+    this.scaleOptions.set(
+      this.scales.map((scale) => ({
+        key: sessionScaleKey(scale.lineType, scale.gradeScale),
+        label: scaleChoiceLabel(
+          this.transloco.translate(scale.lineType),
+          scale.gradeScale,
+        ),
+      })),
+    );
     const scale = this.currentScale();
-    this.bars = scale
+    const bars = scale
       ? sessionBars(this.sessions ?? [], scale, this.range, new Date())
       : [];
-    if (!this.bars.some((bar) => bar.date === this.selectedDate)) {
-      this.selectedDate = null;
+    this.bars.set(bars);
+    if (!bars.some((bar) => bar.date === this.selectedDate())) {
+      this.selectedDate.set(null);
     }
-    this.chartMinWidth = this.bars.length > 16 ? this.bars.length * 36 : null;
-    if (this.bars.length === 0) {
-      this.chartData = null;
-      this.chartOptions = null;
-      return;
+    this.chartMinWidth.set(bars.length > 16 ? bars.length * 36 : null);
+    if (bars.length === 0) {
+      this.chartData.set(null);
+      this.chartOptions.set(null);
+      return rangeChanged;
     }
     const includeYear =
-      this.bars.length === 1 ||
-      this.bars[0].date.slice(0, 4) !==
-        this.bars[this.bars.length - 1].date.slice(0, 4);
+      bars.length === 1 ||
+      bars[0].date.slice(0, 4) !== bars[bars.length - 1].date.slice(0, 4);
     const { textColor, gridColor } = getChartThemeColors();
-    const showPointLabels = this.bars.length <= 16;
-    this.chartData = {
-      labels: this.bars.map((bar) => formatSessionDate(bar.date, includeYear)),
+    const showPointLabels = bars.length <= 16;
+    this.chartData.set({
+      labels: bars.map((bar) => formatSessionDate(bar.date, includeYear)),
       datasets: [
         {
           label: this.metricLabel(),
-          data: this.bars.map((bar) => sessionBarValue(bar, this.metric)),
+          data: bars.map((bar) => sessionBarValue(bar, this.metric)),
           borderColor: this.barChartColor,
           backgroundColor: this.barChartColor,
           borderWidth: 2,
           tension: 0.2,
           fill: false,
-          pointRadius: this.bars.length > 40 ? 2 : 4,
+          pointRadius: bars.length > 40 ? 2 : 4,
           pointHoverRadius: 6,
           pointHitRadius: 12,
         },
       ],
-    };
-    this.chartOptions = {
+    });
+    this.chartOptions.set({
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       layout: { padding: { top: 20, right: 8, bottom: 0, left: 0 } },
       onClick: (_event: unknown, elements: { index: number }[]) => {
         const index = elements[0]?.index;
-        this.zone.run(() => {
-          const bar = typeof index === 'number' ? this.bars[index] : undefined;
-          this.selectedDate =
-            bar && bar.date !== this.selectedDate ? bar.date : null;
-        });
+        const bar = typeof index === 'number' ? bars[index] : undefined;
+        this.selectedDate.set(
+          bar && bar.date !== this.selectedDate() ? bar.date : null,
+        );
       },
       plugins: {
         legend: { display: false },
         tooltip: {
           callbacks: {
             title: (items: { dataIndex: number }[]) => {
-              const bar = this.bars[items[0]?.dataIndex];
+              const bar = bars[items[0]?.dataIndex];
               return bar ? formatSessionDate(bar.date, true) : '';
             },
             label: (item: { parsed: { y: number } }) =>
               `${this.metricLabel()}: ${item.parsed.y}`,
             afterBody: (items: { dataIndex: number }[]) => {
-              const bar = this.bars[items[0]?.dataIndex];
+              const bar = bars[items[0]?.dataIndex];
               return bar
                 ? gradeCounts(bar.grades).map((row) =>
                     this.gradeCountLabel(row),
@@ -318,7 +333,8 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
           grid: { display: false },
         },
       },
-    };
+    });
+    return rangeChanged;
   }
 
   private currentScale(): SessionScale | null {

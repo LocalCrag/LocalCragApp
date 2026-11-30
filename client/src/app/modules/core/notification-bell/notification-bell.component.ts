@@ -2,10 +2,10 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  signal,
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -49,7 +49,6 @@ import { ModerationMessageDialogService } from '../moderation-message-dialog/mod
     HlmSpinner,
     RouterLink,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     LineGradePipe,
     NotificationPresentationService,
@@ -67,10 +66,10 @@ import { ModerationMessageDialogService } from '../moderation-message-dialog/mod
   ],
 })
 export class NotificationBellComponent implements OnInit {
-  notifications: NotificationItem[] = [];
+  readonly notifications = signal<NotificationItem[]>([]);
   currentPage = 0;
   hasNextPage = true;
-  loading = false;
+  readonly loading = signal(false);
   private skipNextRefresh = false;
 
   private readonly perPage = 20;
@@ -106,16 +105,16 @@ export class NotificationBellComponent implements OnInit {
 
   public loadFirstPage(): void {
     this.currentPage = 0;
-    this.notifications = [];
+    this.notifications.set([]);
     this.hasNextPage = true;
     this.loadNextPage();
   }
 
   public loadNextPage(): void {
-    if (this.loading || !this.hasNextPage) {
+    if (this.loading() || !this.hasNextPage) {
       return;
     }
-    this.loading = true;
+    this.loading.set(true);
     const nextPage = this.currentPage + 1;
     this.notificationsService
       .getNotifications(nextPage, this.perPage, false)
@@ -123,11 +122,11 @@ export class NotificationBellComponent implements OnInit {
         next: (response) => {
           this.currentPage = nextPage;
           this.hasNextPage = response.hasNext;
-          this.notifications = [...this.notifications, ...response.items];
-          this.loading = false;
+          this.notifications.update((items) => [...items, ...response.items]);
+          this.loading.set(false);
         },
         error: () => {
-          this.loading = false;
+          this.loading.set(false);
           this.hasNextPage = false;
         },
       });
@@ -172,7 +171,7 @@ export class NotificationBellComponent implements OnInit {
       return;
     }
     this.notificationsService.dismissAll().subscribe(() => {
-      this.notifications = [];
+      this.notifications.set([]);
       this.currentPage = 0;
       this.hasNextPage = false;
       this.notificationsPopover?.close();
@@ -201,6 +200,8 @@ export class NotificationBellComponent implements OnInit {
   }
 
   private markItemDismissed(id: string): void {
-    this.notifications = this.notifications.filter((item) => item.id !== id);
+    this.notifications.update((items) =>
+      items.filter((item) => item.id !== id),
+    );
   }
 }

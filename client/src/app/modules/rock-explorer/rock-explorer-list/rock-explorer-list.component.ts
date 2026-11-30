@@ -1,6 +1,4 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   HostListener,
@@ -8,6 +6,7 @@ import {
   OnChanges,
   SimpleChanges,
   inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -79,30 +78,29 @@ export type RockExplorerListDisplayRow = RockExplorerListRow & {
   ],
   templateUrl: './rock-explorer-list.component.html',
   styleUrl: './rock-explorer-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RockExplorerListComponent implements OnChanges {
   @Input({ required: true }) features!: FeatureCollection<Geometry>;
 
   readonly ui = inject(RockExplorerUiService);
   private transloco = inject(TranslocoService);
-  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
 
   titleQuery = '';
   titleQueryInput = '';
+  /** Banana-box targets for the filter selects. */
   potentialFilter: string | null = null;
   rockQualityFilter: string | null = null;
   rockTypeFilter: string | null = null;
-  hasActiveFilters = false;
+  hasActiveFilters = signal(false);
 
   sortField: SortField = 'title';
   sortOrder: 1 | -1 = 1;
-  first = 0;
+  first = signal(0);
   rows = 25;
 
   /** Pre-filtered, sorted, display-ready rows — rebuilt only when inputs change. */
-  viewRows: RockExplorerListDisplayRow[] = [];
+  viewRows = signal<RockExplorerListDisplayRow[]>([]);
 
   readonly sortIcons: Record<SortField, string> = {
     title: 'pi pi-sort-alt',
@@ -120,9 +118,8 @@ export class RockExplorerListComponent implements OnChanges {
       .pipe(debounceTime(200), takeUntilDestroyed(this.destroyRef))
       .subscribe((query) => {
         this.titleQuery = query;
-        this.first = 0;
+        this.first.set(0);
         this.rebuildView();
-        this.cdr.markForCheck();
       });
   }
 
@@ -146,9 +143,8 @@ export class RockExplorerListComponent implements OnChanges {
   }
 
   onFilterChange(): void {
-    this.first = 0;
+    this.first.set(0);
     this.rebuildView();
-    this.cdr.markForCheck();
   }
 
   onSort(field: SortField): void {
@@ -160,7 +156,6 @@ export class RockExplorerListComponent implements OnChanges {
     }
     this.updateSortIcons();
     this.rebuildView();
-    this.cdr.markForCheck();
   }
 
   sortIconName(icon: string): string {
@@ -174,7 +169,7 @@ export class RockExplorerListComponent implements OnChanges {
   }
 
   onPage(event: { first?: number; rows?: number }): void {
-    this.first = event.first ?? 0;
+    this.first.set(event.first ?? 0);
     this.rows = event.rows ?? this.rows;
   }
 
@@ -184,9 +179,8 @@ export class RockExplorerListComponent implements OnChanges {
     this.potentialFilter = null;
     this.rockQualityFilter = null;
     this.rockTypeFilter = null;
-    this.first = 0;
+    this.first.set(0);
     this.rebuildView();
-    this.cdr.markForCheck();
   }
 
   openFeature(row: RockExplorerListDisplayRow): void {
@@ -194,11 +188,12 @@ export class RockExplorerListComponent implements OnChanges {
   }
 
   private rebuildView(): void {
-    this.hasActiveFilters =
+    this.hasActiveFilters.set(
       !!this.titleQuery.trim() ||
-      this.potentialFilter != null ||
-      this.rockQualityFilter != null ||
-      this.rockTypeFilter != null;
+        this.potentialFilter != null ||
+        this.rockQualityFilter != null ||
+        this.rockTypeFilter != null,
+    );
 
     const query = this.titleQuery.trim().toLocaleLowerCase();
     const filtered = this.allRows.filter((row) => {
@@ -232,23 +227,25 @@ export class RockExplorerListComponent implements OnChanges {
     );
     const dash = '—';
 
-    this.viewRows = filtered.map((row) => ({
-      ...row,
-      displayTitle: row.title?.trim() || untitled,
-      displayPotential: row.potential
-        ? this.transloco.translate(`rockExplorer.potential.${row.potential}`)
-        : dash,
-      displayRockQuality: row.rockQuality
-        ? this.transloco.translate(
-            `rockExplorer.rockQuality.${row.rockQuality}`,
-          )
-        : dash,
-      displayRockType: row.rockType
-        ? this.transloco.translate(`rockExplorer.rockType.${row.rockType}`)
-        : dash,
-      displayArea: formatRockExplorerAreaSqM(row.areaSqM) ?? dash,
-      potentialColor: this.ui.potentialColor(row.potential),
-    }));
+    this.viewRows.set(
+      filtered.map((row) => ({
+        ...row,
+        displayTitle: row.title?.trim() || untitled,
+        displayPotential: row.potential
+          ? this.transloco.translate(`rockExplorer.potential.${row.potential}`)
+          : dash,
+        displayRockQuality: row.rockQuality
+          ? this.transloco.translate(
+              `rockExplorer.rockQuality.${row.rockQuality}`,
+            )
+          : dash,
+        displayRockType: row.rockType
+          ? this.transloco.translate(`rockExplorer.rockType.${row.rockType}`)
+          : dash,
+        displayArea: formatRockExplorerAreaSqM(row.areaSqM) ?? dash,
+        potentialColor: this.ui.potentialColor(row.potential),
+      })),
+    );
   }
 
   private updateSortIcons(): void {

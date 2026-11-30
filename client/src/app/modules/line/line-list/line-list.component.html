@@ -35,7 +35,7 @@
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of orderOptions; track $index) {
+          @for (option of orderOptions(); track $index) {
             <hlm-select-item [value]="option">{{
               option.label
             }}</hlm-select-item>
@@ -50,7 +50,7 @@
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of orderDirectionOptions; track $index) {
+          @for (option of orderDirectionOptions(); track $index) {
             <hlm-select-item [value]="option">{{
               option.label
             }}</hlm-select-item>
@@ -64,7 +64,7 @@
     >
       <div class="line-list-grade-filters-fields grow min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          @if (availableScales.length > 2) {
+          @if (availableScales().length > 2) {
             <div class="flex flex-wrap items-center gap-2">
               {{ t("lineType") }}
               <hlm-select
@@ -77,7 +77,7 @@
                 ><hlm-select-trigger class="w-full"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (option of availableScales; track $index) {
+                  @for (option of availableScales(); track $index) {
                     <hlm-select-item [value]="option">{{
                       option.label
                     }}</hlm-select-item>
@@ -105,14 +105,14 @@
 
         @if (
           sliderScaleItem?.value &&
-          maxGradeValue !== null &&
-          !gradeScaleBoundsLoading
+          maxGradeValue() !== null &&
+          !gradeScaleBoundsLoading()
         ) {
           <lc-grade-range-slider
             class="mt-1"
             [(range)]="gradeFilterRange"
             [min]="minGradeValue"
-            [max]="maxGradeValue"
+            [max]="maxGradeValue()!"
             [lineType]="sliderScaleItem.value.lineType"
             [gradeScale]="sliderScaleItem.value.gradeScale"
             [disabled]="loading === loadingStates.LOADING && currentPage === 1"
@@ -144,7 +144,7 @@
     </div>
   </div>
 
-  @if (loading === loadingStates.DEFAULT && lines?.length === 0) {
+  @if (loading === loadingStates.DEFAULT && lines()?.length === 0) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noLinesFoundEmptyMessage") }}</p>
@@ -162,10 +162,10 @@
     (loading === loadingStates.LOADING && currentPage > 1)
   ) {
     <div class="grid grid-cols-12">
-      @for (line of lines; track line; let first = $first) {
+      @for (line of lines() ?? []; track line; let first = $first) {
         <a
           class="col-span-12 clickable-data-item line-link"
-          [ngClass]="{ ticked: ticks.has(line.id) }"
+          [ngClass]="{ ticked: ticks().has(line.id) }"
           routerLink="/topo/{{ line.cragSlug }}/{{ line.sectorSlug }}/{{
             line.areaSlug
           }}/{{ line.slug }}"
@@ -261,7 +261,7 @@
                             class="[&_svg]:fill-current"
                             [class.opacity-30]="
                               star >
-                              (displayUserRating
+                              (displayUserRating()
                                 ? line.userRating
                                 : line.authorRating)
                             "
@@ -337,18 +337,18 @@
                   }
                   @if (
                     line.publicationStatus === "published" &&
-                    !ticks.has(line.id)
+                    !ticks().has(line.id)
                   ) {
                     <lc-todo-button
                       [line]="line"
-                      [isTodo]="isTodo.has(line.id)"
+                      [isTodo]="isTodo().has(line.id)"
                       *isLoggedIn="true"
                     ></lc-todo-button>
                   }
                   @if (line.publicationStatus !== "draft") {
                     <lc-tick-button
                       [line]="line"
-                      [ticked]="ticks.has(line.id)"
+                      [ticked]="ticks().has(line.id)"
                     ></lc-tick-button>
                   }
                 </div>

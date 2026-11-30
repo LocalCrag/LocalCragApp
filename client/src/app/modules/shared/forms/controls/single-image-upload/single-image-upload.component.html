@@ -1,11 +1,11 @@
 <ng-container *transloco="let t; read: 'singleImageUploader'">
-  @if (!file) {
+  @if (!file()) {
     <button
       hlmBtn
       type="button"
       class="lc-file-trigger"
-      [hidden]="showProgressBar"
-      [disabled]="isDisabled"
+      [hidden]="showProgressBar()"
+      [disabled]="isDisabled()"
       (click)="fileInput.click()"
     >
       <ng-icon name="lucideUpload" />
@@ -20,10 +20,10 @@
     />
   }
 
-  @if (showProgressBar) {
+  @if (showProgressBar()) {
     <div
       hlmProgress
-      [value]="progressMode === 'indeterminate' ? null : progress"
+      [value]="progressMode() === 'indeterminate' ? null : progress()"
     >
       <div hlmProgressIndicator></div>
     </div>
@@ -34,12 +34,15 @@
     [class.image-upload-preview--full]="fullWidth"
   >
     <div class="image-wrapper">
-      @if (file) {
-        @if (focusAdjustable && focusAdjustActive && focusFrame) {
+      @if (file(); as file) {
+        @if (
+          focusAdjustable && focusAdjustActive && focusFrame();
+          as focusFrame
+        ) {
           <div
             #focusStage
             class="image-focus-preview"
-            [class.image-focus-preview--dragging]="focusDragging"
+            [class.image-focus-preview--dragging]="focusDragging()"
             (pointerdown)="startFocusDrag($event)"
           >
             <img
@@ -78,14 +81,14 @@
             ></div>
             <div
               class="image-focus-preview__marker"
-              [style.top.%]="focusY * 100"
+              [style.top.%]="focusY() * 100"
             ></div>
           </div>
         } @else {
           <button
             type="button"
             class="image-preview"
-            [disabled]="isDisabled"
+            [disabled]="isDisabled()"
             (click)="previewUrl = file.path"
           >
             <img
@@ -93,7 +96,7 @@
               [alt]="file.originalFilename"
               [width]="fullWidth ? undefined : 250"
             />
-            @if (!isDisabled) {
+            @if (!isDisabled()) {
               <span class="image-preview-mask">
                 <ng-icon name="lucideEye" />
               </span>
@@ -101,7 +104,7 @@
           </button>
         }
       }
-      @if (file && !isDisabled) {
+      @if (file() && !isDisabled()) {
         <button
           hlmBtn
           type="button"
@@ -116,79 +119,93 @@
       }
     </div>
 
-    @if (file && !isDisabled && file.width && file.height && canEdit(file)) {
-      <button
-        hlmBtn
-        type="button"
-        variant="outline"
-        size="sm"
-        [disabled]="focusAdjustActive || transforming"
-        [hlmTooltip]="t('editImageTooltip')"
-        position="right"
-        (click)="openImageEdit()"
-      >
-        <ng-icon name="lucidePencil" />
-        {{ t("editImageButtonLabel") }}
-      </button>
+    @if (file(); as editableFile) {
+      @if (
+        !isDisabled() &&
+        editableFile.width &&
+        editableFile.height &&
+        canEdit(editableFile)
+      ) {
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          [disabled]="focusAdjustActive || transforming()"
+          [hlmTooltip]="t('editImageTooltip')"
+          position="right"
+          (click)="openImageEdit()"
+        >
+          <ng-icon name="lucidePencil" />
+          {{ t("editImageButtonLabel") }}
+        </button>
+      }
     }
 
-    @if (file && focusAdjustable && file.width && file.height) {
-      <div class="focus-adjust-actions">
-        @if (focusAdjustActive) {
-          <button hlmBtn type="button" size="sm" (click)="confirmFocusAdjust()">
-            <ng-icon name="lucideCheck" />
-            {{ t("adjustCropDoneButtonLabel") }}
-          </button>
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            [hlmTooltip]="t('adjustCropResetButtonLabel')"
-            position="top"
-            (click)="resetFocusAdjust()"
-          >
-            <ng-icon name="lucideRefreshCw" />
-          </button>
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            [hlmTooltip]="t('adjustCropCancelButtonLabel')"
-            position="top"
-            (click)="cancelFocusAdjust()"
-          >
-            <ng-icon name="lucideX" />
-          </button>
-        } @else {
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            size="sm"
-            (click)="toggleFocusAdjust()"
-          >
-            <ng-icon name="lucideColumns3" />
-            {{ t("adjustCropButtonLabel") }}
-          </button>
-        }
-        <ng-icon
-          name="lucideInfo"
-          class="focus-adjust-actions__info"
-          [hlmTooltip]="t('adjustCropTooltip')"
-          position="right"
-        />
-      </div>
+    @if (file(); as focusFile) {
+      @if (focusAdjustable && focusFile.width && focusFile.height) {
+        <div class="focus-adjust-actions">
+          @if (focusAdjustActive) {
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              (click)="confirmFocusAdjust()"
+            >
+              <ng-icon name="lucideCheck" />
+              {{ t("adjustCropDoneButtonLabel") }}
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              [hlmTooltip]="t('adjustCropResetButtonLabel')"
+              position="top"
+              (click)="resetFocusAdjust()"
+            >
+              <ng-icon name="lucideRefreshCw" />
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              [hlmTooltip]="t('adjustCropCancelButtonLabel')"
+              position="top"
+              (click)="cancelFocusAdjust()"
+            >
+              <ng-icon name="lucideX" />
+            </button>
+          } @else {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              (click)="toggleFocusAdjust()"
+            >
+              <ng-icon name="lucideColumns3" />
+              {{ t("adjustCropButtonLabel") }}
+            </button>
+          }
+          <ng-icon
+            name="lucideInfo"
+            class="focus-adjust-actions__info"
+            [hlmTooltip]="t('adjustCropTooltip')"
+            position="right"
+          />
+        </div>
+      }
     }
   </div>
 
   <lc-image-edit-dialog
-    [visible]="imageEditOpen"
-    [saving]="transforming"
-    [imageUrl]="file?.path ?? ''"
-    [imageWidth]="file?.width ?? 0"
-    [imageHeight]="file?.height ?? 0"
+    [visible]="imageEditOpen()"
+    [saving]="transforming()"
+    [imageUrl]="file()?.path ?? ''"
+    [imageWidth]="file()?.width ?? 0"
+    [imageHeight]="file()?.height ?? 0"
     (visibleChange)="onImageEditVisible($event)"
     (applyEdit)="applyImageEdit($event)"
   />

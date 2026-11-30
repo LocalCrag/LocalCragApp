@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
@@ -17,7 +12,6 @@ import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.compon
   selector: 'lc-region-ascents',
   imports: [AscentListComponent],
   templateUrl: './region-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './region-ascents.component.scss',
 })
 export class RegionAscentsComponent implements OnInit {

@@ -3,7 +3,7 @@
     class="content flex flex-col gap-4 p-4 sm:p-6"
     data-cy="rating-controversies"
   >
-    @if (failed && rows.length === 0) {
+    @if (failed() && rows().length === 0) {
       <div hlmAlert variant="destructive">
         <ng-icon name="lucideCircleX" />
         <p hlmAlertDescription>{{ t("loadFailed") }}</p>
@@ -13,17 +13,17 @@
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("unavailable") }}</p>
       </div>
-    } @else if (!loaded) {
+    } @else if (!loaded()) {
       <ng-container *ngTemplateOutlet="listSkeleton" />
-    } @else if (loaded) {
+    } @else if (loaded()) {
       <p class="m-0 text-surface-600 dark:text-surface-300">{{ t("intro") }}</p>
       <div class="controversy-filters">
-        @if (compareGrades && compareRatings) {
+        @if (compareGrades() && compareRatings()) {
           <div
             hlmToggleGroup
             type="single"
             variant="outline"
-            [value]="kind"
+            [value]="kind()"
             (valueChange)="selectKind($event)"
             [nullable]="false"
             data-cy="rating-controversy-kind"
@@ -56,13 +56,13 @@
       @if (loadingFirstPage) {
         <ng-container *ngTemplateOutlet="listSkeleton" />
       }
-      @if (rows.length === 0 && !loadingFirstPage) {
+      @if (rows().length === 0 && !loadingFirstPage) {
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("empty") }}</p>
         </div>
       }
-      @for (row of rows; track row.id) {
+      @for (row of rows(); track row.id) {
         <article
           class="controversy"
           [attr.data-cy]="'rating-controversy-' + row.slug"
@@ -85,7 +85,7 @@
           <div class="controversy__compare">
             <div class="controversy__side">
               <span class="controversy__label">{{ t("author") }}</span>
-              @if (kind === "grade") {
+              @if (kind() === "grade") {
                 <span class="controversy__grade">{{
                   row.authorGradeName
                 }}</span>
@@ -110,7 +110,7 @@
             <ng-icon class="controversy__arrow" name="lucideArrowRight" />
             <div class="controversy__side controversy__side--end">
               <span class="controversy__label">{{ t("community") }}</span>
-              @if (kind === "grade") {
+              @if (kind() === "grade") {
                 <span class="controversy__grade">{{ row.userGradeName }}</span>
               } @else if (row.userRating === null) {
                 <span class="controversy__grade">{{ t("noRating") }}</span>
@@ -131,7 +131,7 @@
               }
             </div>
           </div>
-          @if (dismissFailedId === row.id) {
+          @if (dismissFailedId() === row.id) {
             <div hlmAlert variant="destructive">
               <ng-icon name="lucideCircleX" />
               <p hlmAlertDescription>{{ t("dismissFailed") }}</p>
@@ -140,10 +140,10 @@
           <div class="controversy__actions">
             <button
               lcLoadingButton
-              [loading]="dismissingId === row.id"
+              [loading]="dismissingId() === row.id"
               (click)="dismiss(row)"
               [attr.data-cy]="'rating-controversy-dismiss-' + row.slug"
-              [disabled]="dismissingId === row.id"
+              [disabled]="dismissingId() === row.id"
               size="sm"
               type="button"
               variant="outline"
@@ -161,7 +161,7 @@
           </div>
         </article>
       }
-      @if (canReset) {
+      @if (canReset()) {
         <section class="controversy-reset" data-cy="rating-controversy-reset">
           <h2>{{ t("resetTitle") }}</h2>
           <p>{{ t("resetWarning") }}</p>
@@ -183,7 +183,7 @@
           >
             {{ t("resetButton") }}
           </button>
-          @if (resetFailed) {
+          @if (resetFailed()) {
             <div hlmAlert variant="destructive">
               <ng-icon name="lucideCircleX" />
               <p hlmAlertDescription>{{ t("resetFailed") }}</p>

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Sector } from '../../../models/sector';
 import { SectorsService } from '../../../services/crud/sectors.service';
@@ -25,7 +19,6 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-sector-info',
   templateUrl: './sector-info.component.html',
   styleUrls: ['./sector-info.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     UpcomingClosureAlertComponent,
@@ -38,9 +31,9 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 })
 export class SectorInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public sector: Sector;
+  public readonly sector = signal<Sector | null>(null);
   public fetchSectorGrades: Observable<GradeDistribution>;
-  public sectorCoordinates: Coordinates;
+  public readonly sectorCoordinates = signal<Coordinates | null>(null);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -51,11 +44,13 @@ export class SectorInfoComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
+        this.sector.set(null);
+        this.sectorCoordinates.set(null);
         this.sectorsService.getSector(sectorSlug).subscribe((sector) => {
-          this.sector = sector;
-          this.sector.mapMarkers.map((marker) => {
+          this.sector.set(sector);
+          sector.mapMarkers.map((marker) => {
             if (marker.type === MapMarkerType.SECTOR) {
-              this.sectorCoordinates = marker.coordinates;
+              this.sectorCoordinates.set(marker.coordinates);
             }
           });
         });

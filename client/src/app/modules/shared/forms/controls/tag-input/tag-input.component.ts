@@ -10,7 +10,7 @@ import {
   ViewEncapsulation,
   forwardRef,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -33,7 +33,6 @@ export type TagInputObjectKind = 'line' | 'area' | 'sector' | 'crag' | 'user';
   imports: [...HlmComboboxImports, SearchableComponent],
   templateUrl: './tag-input.component.html',
   styleUrl: './tag-input.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
   providers: [
     {
@@ -50,9 +49,9 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
 
   @ViewChild('combo') private combo?: BrnComboboxMultiple<Searchable>;
 
-  public value: Searchable[] = [];
-  public suggestions: Searchable[] = [];
-  public disabled = false;
+  public readonly value = signal<Searchable[]>([]);
+  public readonly suggestions = signal<Searchable[]>([]);
+  public readonly disabled = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
@@ -70,11 +69,11 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
           return;
         }
         const query = combo.search().trim();
-        if (query || this.suggestions.length > 0) {
+        if (query || this.suggestions().length > 0) {
           return;
         }
         queueMicrotask(() => {
-          if (!this.combo?.search().trim() && this.suggestions.length === 0) {
+          if (!this.combo?.search().trim() && this.suggestions().length === 0) {
             this.combo?.close();
           }
         });
@@ -98,13 +97,13 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((suggestions) => {
-        this.suggestions = suggestions;
+        this.suggestions.set(suggestions);
         this.syncPanel();
       });
   }
 
   writeValue(value: Searchable[] | null): void {
-    this.value = value ?? [];
+    this.value.set(value ?? []);
   }
 
   registerOnChange(fn: (value: Searchable[]) => void): void {
@@ -116,12 +115,12 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabled = isDisabled;
+    this.disabled.set(isDisabled);
   }
 
   onValueChange(value: Searchable[]): void {
-    this.value = value ?? [];
-    this.onChange(this.value);
+    this.value.set(value ?? []);
+    this.onChange(this.value());
     this.onTouched();
   }
 
@@ -134,7 +133,7 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
   loadSuggestions(query: string): void {
     const trimmed = query?.trim() ?? '';
     if (!trimmed) {
-      this.suggestions = [];
+      this.suggestions.set([]);
       this.syncPanel();
     }
     this.queries.next(query ?? '');
@@ -151,7 +150,7 @@ export class TagInputComponent implements ControlValueAccessor, AfterViewInit {
       if (!combo) {
         return;
       }
-      if (this.suggestions.length > 0) {
+      if (this.suggestions().length > 0) {
         combo.open();
         requestAnimationFrame(() => combo['_brnPopover']?.updatePosition());
         return;

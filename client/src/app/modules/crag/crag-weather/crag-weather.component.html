@@ -1,3 +1,7 @@
-@if (cragSlug) {
-  <lc-condicaster level="crag" [slug]="cragSlug" [weatherLink]="weatherLink" />
+@if (cragSlug(); as cragSlug) {
+  <lc-condicaster
+    level="crag"
+    [slug]="cragSlug"
+    [weatherLink]="weatherLink()"
+  />
 }

@@ -12,7 +12,7 @@
     class="social-bar"
     [class.suppressed]="hideReactionBar"
     [class.has-reactions]="totalReactions > 0"
-    [class.picker-open]="isPickerOpen"
+    [class.picker-open]="isPickerOpen()"
   >
     @if (showComments) {
       <button
@@ -43,7 +43,7 @@
       #reactionBar
       class="reaction-bar"
       [class.logged-in]="isLoggedIn"
-      [class.picker-open]="isPickerOpen"
+      [class.picker-open]="isPickerOpen()"
       [class.has-reactions]="totalReactions > 0"
       [class.disabled]="isDisabled"
       tabindex="0"
@@ -83,7 +83,7 @@
       @for (emoji of availableReactions; track emoji) {
         <button
           class="reaction-option"
-          [class.active]="myReaction === emoji"
+          [class.active]="myReaction() === emoji"
           (click)="selectReaction(emoji)"
         >
           {{ emoji }}

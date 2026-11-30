@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'line.lineForm'">
   <div class="content p-6">
-    @if (!editMode) {
+    @if (!editMode()) {
       <p class="mt-0">
         {{ t("createLineDescription") }}
       </p>
@@ -27,7 +27,7 @@
           }}</small>
           <lc-duplicate-name-warning
             [nameControl]="lineForm.get('name')"
-            [excludeId]="$safeNavigationMigration(line?.id)"
+            [excludeId]="$safeNavigationMigration(line()?.id)"
             entityType="line"
             [findByName]="findLinesByName"
           />
@@ -43,7 +43,7 @@
             [placeholder]="t('lineDescriptionPlaceholder')"
             height="200px"
             toolbar="basic"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
             data-cy="line-form-description"
           />
         </div>
@@ -59,7 +59,7 @@
             />
           </div>
         </ng-container>
-        @if (!editMode || line?.ascentCount === 0) {
+        @if (!editMode() || line()?.ascentCount === 0) {
           <div class="flex flex-col gap-2" lcControlGroup>
             <label class="form-label" for="type">
               {{ t("lineTypeLabel") }}
@@ -72,7 +72,7 @@
               ><hlm-select-trigger class="w-full"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of typeOptions; track option.value) {
+                @for (option of typeOptions() ?? []; track option.value) {
                   <hlm-select-item [value]="option.value">{{
                     option.label
                   }}</hlm-select-item>
@@ -82,7 +82,8 @@
           </div>
         }
         @if (
-          scaleOptions.length > 1 && (!editMode || line?.ascentCount === 0)
+          (scaleOptions()?.length ?? 0) > 1 &&
+          (!editMode() || line()?.ascentCount === 0)
         ) {
           <div class="flex flex-col gap-2" lcControlGroup>
             <label class="form-label" for="scale">
@@ -96,7 +97,7 @@
               ><hlm-select-trigger class="w-full"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of scaleOptions; track option.value) {
+                @for (option of scaleOptions() ?? []; track option.value) {
                   <hlm-select-item [value]="option.value">{{
                     option.label
                   }}</hlm-select-item>
@@ -119,7 +120,7 @@
               ><hlm-select-value
                 [placeholder]="t('gradePlaceholder')" /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (option of grades; track option.value) {
+              @for (option of grades() ?? []; track option.value) {
                 <hlm-select-item
                   [value]="option.value"
                   data-cy="grade-dropdown-item"
@@ -317,13 +318,13 @@
                 <div
                   class="video-title-row"
                   [class.video-title-row--plain]="
-                    !videoUploadsEnabled &&
+                    !videoUploadsEnabled() &&
                     (lineVideoGroup | asFormGroup).get('source').value !==
                       'upload'
                   "
                 >
                   @if (
-                    videoUploadsEnabled ||
+                    videoUploadsEnabled() ||
                     (lineVideoGroup | asFormGroup).get("source").value ===
                       "upload"
                   ) {
@@ -338,7 +339,7 @@
                         [itemToString]="selectLabel"
                         formControlName="source"
                         [disabled]="
-                          !videoUploadsEnabled &&
+                          !videoUploadsEnabled() &&
                           (lineVideoGroup | asFormGroup).get('source').value !==
                             'upload'
                         "
@@ -366,7 +367,7 @@
                   }
                   <div lcControlGroup class="video-title flex flex-col gap-2">
                     @if (
-                      videoUploadsEnabled ||
+                      videoUploadsEnabled() ||
                       (lineVideoGroup | asFormGroup).get("source").value ===
                         "upload"
                     ) {
@@ -408,9 +409,9 @@
                     <div class="flex flex-wrap items-center gap-3">
                       <label
                         class="inline-flex h-9 cursor-pointer items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
-                        [class.opacity-50]="uploadingVideoIndex !== null"
+                        [class.opacity-50]="uploadingVideoIndex() !== null"
                         [class.pointer-events-none]="
-                          uploadingVideoIndex !== null
+                          uploadingVideoIndex() !== null
                         "
                       >
                         {{ t("uploadVideoButtonLabel") }}
@@ -419,7 +420,8 @@
                           type="file"
                           accept="video/mp4,video/webm,video/quicktime,video/ogg"
                           [disabled]="
-                            !videoUploadsEnabled || uploadingVideoIndex !== null
+                            !videoUploadsEnabled() ||
+                            uploadingVideoIndex() !== null
                           "
                           (change)="uploadLineVideo(i, $event)"
                         />
@@ -436,15 +438,15 @@
                         >
                       }
                     </div>
-                    @if (uploadingVideoIndex === i) {
+                    @if (uploadingVideoIndex() === i) {
                       <div class="video-upload-progress">
                         <div
                           hlmProgress
                           class="w-full"
                           [value]="
-                            videoUploadIndeterminate
+                            videoUploadIndeterminate()
                               ? null
-                              : videoUploadProgress
+                              : videoUploadProgress()
                           "
                         >
                           <div hlmProgressIndicator></div>
@@ -460,7 +462,7 @@
                         "validation.required" | transloco
                       }}</small>
                     }
-                    @if (!videoUploadsEnabled) {
+                    @if (!videoUploadsEnabled()) {
                       <small>{{ t("videoUploadsDisabled") }}</small>
                     }
                   </div>
@@ -572,7 +574,7 @@
               "validation.maxLength" | transloco: { max: 120 }
             }}</small>
           </div>
-          @if (faFormat === faFormats.YEAR) {
+          @if (faFormat() === faFormats.YEAR) {
             <div class="flex flex-col gap-2" lcControlGroup>
               <label class="form-label" for="fa-year">{{
                 t("lineFAYearLabel")
@@ -592,7 +594,7 @@
               }}</small>
             </div>
           }
-          @if (faFormat === faFormats.DATE) {
+          @if (faFormat() === faFormats.DATE) {
             <div class="flex flex-col gap-2" lcControlGroup>
               <label class="form-label" for="fa-year">{{
                 t("lineFADateLabel")
@@ -621,7 +623,7 @@
               [disabled]="faInputsDisabled"
             >
               {{
-                faFormat === faFormats.YEAR
+                faFormat() === faFormats.YEAR
                   ? t("showFaDateInsteadOfYear")
                   : t("showFaYearInsteadOfDate")
               }}
@@ -1043,19 +1045,19 @@
             </div>
           </div>
         </div>
-        @if (viewerIsModerator) {
+        @if (viewerIsModerator()) {
           <lc-scheduled-closure-form
             formControlName="closureSchedules"
             lcFormControl
           />
         }
-        @if (parentClosureState?.closed) {
+        @if (parentClosureState()?.closed) {
           <div hlmAlert>
             <ng-icon name="lucideInfo" />
             <p hlmAlertDescription>{{ t("closedBecauseParentIsClosed") }}</p>
           </div>
         }
-        @if (viewerIsModerator) {
+        @if (viewerIsModerator()) {
           <div class="flex flex-col gap-2" lcControlGroup>
             <label class="form-label">{{ t("lineOptionsLabel") }}</label>
             <div class="flex flex-col gap-2">
@@ -1073,7 +1075,7 @@
             </div>
           </div>
         }
-        @if (parentArea?.secret && !lineForm.get("secret").value) {
+        @if (parentArea()?.secret && !lineForm.get("secret").value) {
           <div hlmAlert variant="warning">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
@@ -1083,13 +1085,13 @@
         }
       </form>
       <div class="form-actions">
-        @if (!editMode) {
+        @if (!editMode()) {
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveLine()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -1097,13 +1099,13 @@
             {{ t("createLineButtonLabel") }}
           </button>
         }
-        @if (editMode) {
+        @if (editMode()) {
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveLine()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -1114,7 +1116,7 @@
         <button hlmBtn type="button" variant="secondary" (click)="cancel()">
           <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
-        @if (editMode && viewerIsModerator) {
+        @if (editMode() && viewerIsModerator()) {
           <button
             hlmBtn
             type="button"
@@ -1125,13 +1127,13 @@
             {{ t("moveLineButtonLabel") }}
           </button>
         }
-        @if (editMode) {
+        @if (editMode()) {
           <button
             lcLoadingButton
             icon="lucideTrash2"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="confirmDeleteLine($event)"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             data-cy="delete"
             type="button"
             variant="destructive"

@@ -1,13 +1,13 @@
 <ng-template #pageTitle>
-  @if (user) {
+  @if (user(); as user) {
     <lc-user-avatar
       [user]="user"
       size="xlarge"
       styleClass="mr-4"
       [preview]="true"
     />
+    {{ user.firstname }} {{ user.lastname }}
   }
-  {{ user?.firstname }} {{ user?.lastname }}
 </ng-template>
 
 <div class="content">

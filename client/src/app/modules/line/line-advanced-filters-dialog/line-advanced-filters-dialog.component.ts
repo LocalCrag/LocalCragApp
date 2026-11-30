@@ -1,8 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   inject,
   OnInit,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -43,7 +44,6 @@ export interface LineAdvancedFiltersDialogData {
   selector: 'lc-line-advanced-filters-dialog',
   templateUrl: './line-advanced-filters-dialog.component.html',
   styleUrl: './line-advanced-filters-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
     TranslocoDirective,
@@ -63,7 +63,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
   dialogScaleKey: LineListScaleSelectItem;
   /** Min/max grade values for the range slider (only meaningful when `maxGrade` is set). */
   gradeRange: number[] = [-2, -2];
-  maxGrade: number | null = null;
+  readonly maxGrade = signal<number | null>(null);
   readonly minGradeValue = -2;
   readonly faYearMinDate = new Date(1800, 0, 1);
   readonly faYearMaxDate = new Date(2100, 11, 31);
@@ -113,6 +113,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
   ];
 
   protected scalesService = inject(ScalesService);
+  private cdr = inject(ChangeDetectorRef);
 
   /** Grade scale drawn on the slider, including while the line type is "ALL". */
   get sliderScaleItem(): LineListScaleSelectItem | undefined {
@@ -161,7 +162,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
     } else {
       this.gradeRange = [-2, -2];
     }
-    this.maxGrade = data?.maxGradeValue ?? null;
+    this.maxGrade.set(data?.maxGradeValue ?? null);
   }
 
   ngOnInit(): void {
@@ -229,7 +230,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
         value,
       })),
     ];
-    if (this.maxGrade == null && this.sliderScaleItem?.value) {
+    if (this.maxGrade() == null && this.sliderScaleItem?.value) {
       this.applyScaleKeyToGradeBounds(this.dialogScaleKey);
     }
   }
@@ -281,7 +282,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
     const defaultScale = defaultLineListScaleKey(this.availableScales);
     if (!defaultScale) {
       this.dialogScaleKey = { label: '', value: undefined };
-      this.maxGrade = null;
+      this.maxGrade.set(null);
       this.gradeRange = [-2, -2];
       return;
     }
@@ -312,24 +313,25 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
   }
 
   apply(): void {
+    const maxGrade = this.maxGrade();
     const narrowed =
-      this.maxGrade != null &&
+      maxGrade != null &&
       (this.gradeRange[0] !== this.minGradeValue ||
-        this.gradeRange[1] !== this.maxGrade);
+        this.gradeRange[1] !== maxGrade);
     const scaleKey = this.dialogScaleKey?.value
       ? this.dialogScaleKey
       : narrowed
         ? this.sliderScaleItem
         : this.dialogScaleKey;
     const gradeFilterRange: (number | null)[] =
-      scaleKey?.value && this.maxGrade != null
+      scaleKey?.value && maxGrade != null
         ? [this.gradeRange[0], this.gradeRange[1]]
         : [-2, null];
     const payload: LineListFiltersDialogResult = {
       advanced: sanitizeLineListAdvancedFilters(this.draft),
       scaleKey,
       gradeFilterRange,
-      maxGradeValue: scaleKey?.value ? this.maxGrade : null,
+      maxGradeValue: scaleKey?.value ? maxGrade : null,
     };
     this.ref.close(payload);
   }
@@ -340,11 +342,13 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
       this.scalesService
         .getScale(sliderScale.value.lineType, sliderScale.value.gradeScale)
         .subscribe((scale) => {
-          this.maxGrade = Math.max(...scale.grades.map((g) => g.value));
-          this.gradeRange = [-2, this.maxGrade];
+          const maxGrade = Math.max(...scale.grades.map((g) => g.value));
+          this.maxGrade.set(maxGrade);
+          this.gradeRange = [-2, maxGrade];
+          this.cdr.markForCheck();
         });
     } else {
-      this.maxGrade = null;
+      this.maxGrade.set(null);
       this.gradeRange = [-2, -2];
     }
   }

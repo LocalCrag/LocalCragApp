@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Crag } from '../../../models/crag';
 import { CragsService } from '../../../services/crud/crags.service';
 import { LoadingState } from '../../../enums/loading-state';
@@ -50,7 +44,6 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   templateUrl: './crag-list.component.html',
   styleUrls: ['./crag-list.component.scss'],
   providers: [provideIcons({ lucideArrowUpDown, lucideInfo, lucidePlus })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     FormsModule,
@@ -74,8 +67,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   ],
 })
 export class CragListComponent implements OnInit {
-  public crags: Crag[];
-  public loading = LoadingState.LOADING;
+  public readonly crags = signal<Crag[] | null>(null);
+  public readonly loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public orderOptions: TopoListSortSelectOption[];
   public orderKey: TopoListSortSelectOption;
@@ -105,8 +98,8 @@ export class CragListComponent implements OnInit {
    */
   refreshData() {
     forkJoin([this.cragsService.getCrags()]).subscribe(([crags]) => {
-      this.crags = crags;
-      this.loading = LoadingState.DEFAULT;
+      this.crags.set(crags);
+      this.loading.set(LoadingState.DEFAULT);
       this.initSortControls();
     });
   }
@@ -123,7 +116,7 @@ export class CragListComponent implements OnInit {
       title: this.translocoService.translate(marker('reorderCragsDialogTitle')),
       contentClass: 'sm:max-w-lg',
       context: {
-        items: [...this.crags].sort(
+        items: [...(this.crags() ?? [])].sort(
           (left, right) => (left.orderIndex ?? 0) - (right.orderIndex ?? 0),
         ),
         itemsName: this.translocoService.translate(
@@ -157,17 +150,20 @@ export class CragListComponent implements OnInit {
     );
     this.sortField = sortField;
     this.sortOrder = sortOrder;
-    if (!this.crags) {
+    const crags = this.crags();
+    if (!crags) {
       return;
     }
-    this.crags = [...this.crags].sort((left, right) => {
-      const leftValue = left[sortField as keyof typeof left];
-      const rightValue = right[sortField as keyof typeof right];
-      const result =
-        typeof leftValue === 'string' || typeof rightValue === 'string'
-          ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
-          : (Number(leftValue) || 0) - (Number(rightValue) || 0);
-      return result * sortOrder;
-    });
+    this.crags.set(
+      [...crags].sort((left, right) => {
+        const leftValue = left[sortField as keyof typeof left];
+        const rightValue = right[sortField as keyof typeof right];
+        const result =
+          typeof leftValue === 'string' || typeof rightValue === 'string'
+            ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
+            : (Number(leftValue) || 0) - (Number(rightValue) || 0);
+        return result * sortOrder;
+      }),
+    );
   }
 }

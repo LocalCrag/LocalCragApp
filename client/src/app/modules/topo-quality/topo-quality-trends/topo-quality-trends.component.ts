@@ -1,10 +1,11 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   OnInit,
   effect,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -68,7 +69,6 @@ const SERIES_COLORS = [
     ChartJsDirective,
   ],
   templateUrl: './topo-quality-trends.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './topo-quality-trends.component.scss',
 })
 export class TopoQualityTrendsComponent implements OnInit {
@@ -77,24 +77,28 @@ export class TopoQualityTrendsComponent implements OnInit {
   private transloco = inject(TranslocoService);
   private theme = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
-  loading = true;
-  failed = false;
-  gameEnabled = false;
+  loading = signal(true);
+  failed = signal(false);
+  gameEnabled = signal(false);
+  /** Banana-box target for the cumulative switch. */
   cumulative = false;
+  /** Banana-box target for the range select. */
   range: TrendRange = 'all';
-  rangeOptions: { value: TrendRange; label: string }[] = [];
+  rangeOptions = signal<{ value: TrendRange; label: string }[]>([]);
+  /** Banana-box target for the scope select. */
   scopeKey = 'region';
-  scopes: { key: string; name: string }[] = [];
+  scopes = signal<{ key: string; name: string }[]>([]);
   scopeLabel = (key: string): string =>
-    this.scopes.find((scope) => scope.key === key)?.name || key;
-  qualityData: ChartData | null = null;
-  qualityOptions: unknown = null;
-  pointsData: ChartData | null = null;
-  pointsOptions: unknown = null;
-  pointsEmpty = true;
-  pointsFilteredOut = false;
-  qualityEmpty = false;
+    this.scopes().find((scope) => scope.key === key)?.name || key;
+  qualityData = signal<ChartData | null>(null);
+  qualityOptions = signal<unknown>(null);
+  pointsData = signal<ChartData | null>(null);
+  pointsOptions = signal<unknown>(null);
+  pointsEmpty = signal(true);
+  pointsFilteredOut = signal(false);
+  qualityEmpty = signal(false);
 
   private quality: TopoQualityHistory | null = null;
   private points: TopoPointsHistory | null = null;
@@ -115,7 +119,7 @@ export class TopoQualityTrendsComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((settings) => {
-        this.gameEnabled = settings.moderatorGameEnabled;
+        this.gameEnabled.set(settings.moderatorGameEnabled);
         this.load();
       });
     this.transloco.langChanges$
@@ -126,7 +130,7 @@ export class TopoQualityTrendsComponent implements OnInit {
   private load() {
     forkJoin({
       quality: this.topoQualityService.history(),
-      points: this.gameEnabled
+      points: this.gameEnabled()
         ? this.topoQualityService.pointsHistory()
         : of({ weeks: [], series: [] }),
     })
@@ -135,16 +139,17 @@ export class TopoQualityTrendsComponent implements OnInit {
         next: ({ quality, points }) => {
           this.quality = quality;
           this.points = points;
-          this.scopes = quality.scopes ?? [];
-          if (!this.scopes.some((scope) => scope.key === this.scopeKey)) {
-            this.scopeKey = this.scopes[0]?.key ?? 'region';
+          this.scopes.set(quality.scopes ?? []);
+          if (!this.scopes().some((scope) => scope.key === this.scopeKey)) {
+            this.scopeKey = this.scopes()[0]?.key ?? 'region';
+            this.cdr.markForCheck();
           }
-          this.loading = false;
+          this.loading.set(false);
           this.paint();
         },
         error: () => {
-          this.loading = false;
-          this.failed = true;
+          this.loading.set(false);
+          this.failed.set(true);
         },
       });
   }
@@ -161,25 +166,27 @@ export class TopoQualityTrendsComponent implements OnInit {
     const values = indexes.map(
       (index) => (this.quality?.series?.[this.scopeKey] ?? [])[index] ?? null,
     );
-    this.qualityEmpty = indexes.length === 0;
-    this.qualityData = this.qualityEmpty
-      ? null
-      : {
-          labels: indexes.map((index) => this.weekLabel(weeks[index])),
-          datasets: [
-            {
-              label: this.transloco.translate(
-                marker('topoQuality.ui.qualityHistory'),
-              ),
-              data: values,
-              borderColor: accent,
-              backgroundColor: accent,
-              tension: 0.2,
-              spanGaps: false,
-            },
-          ],
-        };
-    this.qualityOptions = this.lineOptions(theme, 100);
+    this.qualityEmpty.set(indexes.length === 0);
+    this.qualityData.set(
+      this.qualityEmpty()
+        ? null
+        : {
+            labels: indexes.map((index) => this.weekLabel(weeks[index])),
+            datasets: [
+              {
+                label: this.transloco.translate(
+                  marker('topoQuality.ui.qualityHistory'),
+                ),
+                data: values,
+                borderColor: accent,
+                backgroundColor: accent,
+                tension: 0.2,
+                spanGaps: false,
+              },
+            ],
+          },
+    );
+    this.qualityOptions.set(this.lineOptions(theme, 100));
     this.paintPoints(theme);
   }
 
@@ -206,17 +213,17 @@ export class TopoQualityTrendsComponent implements OnInit {
         },
       ];
     });
-    this.pointsFilteredOut = weeks.length > 0 && datasets.length === 0;
-    this.pointsEmpty = datasets.length === 0;
-    if (this.pointsEmpty) {
-      this.pointsData = null;
+    this.pointsFilteredOut.set(weeks.length > 0 && datasets.length === 0);
+    this.pointsEmpty.set(datasets.length === 0);
+    if (this.pointsEmpty()) {
+      this.pointsData.set(null);
       return;
     }
-    this.pointsData = {
+    this.pointsData.set({
       labels: indexes.map((index) => this.weekLabel(weeks[index])),
       datasets,
-    };
-    this.pointsOptions = this.lineOptions(theme, undefined);
+    });
+    this.pointsOptions.set(this.lineOptions(theme, undefined));
   }
 
   private keptIndexes(weeks: string[]): number[] {
@@ -257,7 +264,7 @@ export class TopoQualityTrendsComponent implements OnInit {
     const filled = presets.filter((option) =>
       this.rangeIsFilled(option.value, oldest),
     );
-    this.rangeOptions =
+    this.rangeOptions.set(
       filled.length === 0
         ? []
         : [
@@ -268,9 +275,11 @@ export class TopoQualityTrendsComponent implements OnInit {
                 marker('topoQuality.ui.rangeAll'),
               ),
             },
-          ];
-    if (!this.rangeOptions.some((option) => option.value === this.range)) {
+          ],
+    );
+    if (!this.rangeOptions().some((option) => option.value === this.range)) {
       this.range = 'all';
+      this.cdr.markForCheck();
     }
   }
 

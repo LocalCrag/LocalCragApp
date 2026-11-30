@@ -189,7 +189,7 @@
                       type="button"
                       variant="destructive"
                       size="icon"
-                      [disabled]="loadingState === LoadingState.LOADING"
+                      [disabled]="loadingState() === LoadingState.LOADING"
                       (click)="deleteGrade(i)"
                     >
                       <ng-icon name="lucideTrash2" />
@@ -216,7 +216,7 @@
             type="button"
             class="responsive-button"
             (click)="addGrade()"
-            [disabled]="loadingState === LoadingState.LOADING"
+            [disabled]="loadingState() === LoadingState.LOADING"
           >
             <ng-icon name="lucideCirclePlus" /> {{ t("addGrade") }}
           </button>
@@ -225,7 +225,7 @@
             type="button"
             class="responsive-button"
             (click)="reorderGradesByValue()"
-            [disabled]="loadingState === LoadingState.LOADING"
+            [disabled]="loadingState() === LoadingState.LOADING"
           >
             <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
           </button>
@@ -254,7 +254,7 @@
       <div class="mb-2">
         <em>{{ t("gradeBracketsDescriptionStackedChart") }}</em>
       </div>
-      @if (loadingState !== LoadingState.INITIAL_LOADING) {
+      @if (loadingState() !== LoadingState.INITIAL_LOADING) {
         <lc-scale-bracket-preview
           mode="stacked"
           [grades]="gradeControls()"
@@ -318,7 +318,7 @@
                   type="button"
                   variant="destructive"
                   size="icon"
-                  [disabled]="loadingState === LoadingState.LOADING"
+                  [disabled]="loadingState() === LoadingState.LOADING"
                   (click)="deleteStackedChartBracket(i)"
                 >
                   <ng-icon name="lucideTrash2" />
@@ -360,7 +360,7 @@
           type="button"
           class="responsive-button"
           (click)="addStackedChartBracket()"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
         </button>
@@ -369,7 +369,7 @@
           type="button"
           class="responsive-button"
           (click)="reorderStackedChartBracketsByValue()"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
         </button>
@@ -381,7 +381,7 @@
       <div class="mb-2">
         <em>{{ t("gradeBracketsDescriptionBarChart") }}</em>
       </div>
-      @if (loadingState !== LoadingState.INITIAL_LOADING) {
+      @if (loadingState() !== LoadingState.INITIAL_LOADING) {
         <lc-scale-bracket-preview
           mode="bar"
           [grades]="gradeControls()"
@@ -443,7 +443,7 @@
                   type="button"
                   variant="destructive"
                   size="icon"
-                  [disabled]="loadingState === LoadingState.LOADING"
+                  [disabled]="loadingState() === LoadingState.LOADING"
                   (click)="deleteBarChartBracket(i)"
                 >
                   <ng-icon name="lucideTrash2" />
@@ -485,7 +485,7 @@
           type="button"
           class="responsive-button"
           (click)="addBarChartBracket()"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
         </button>
@@ -494,7 +494,7 @@
           type="button"
           class="responsive-button"
           (click)="reorderBarChartBracketsByValue()"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
         </button>
@@ -505,9 +505,9 @@
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === LoadingState.LOADING"
+          [loading]="loadingState() === LoadingState.LOADING"
           (click)="saveScale()"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
           class="responsive-button"
           type="button"
         >
@@ -519,7 +519,7 @@
           variant="destructive"
           class="responsive-button"
           (click)="confirmDeleteScale($event)"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideTrash2" /> {{ t("deleteScale") }}
         </button>
@@ -529,7 +529,7 @@
           variant="secondary"
           class="responsive-button"
           (click)="router.navigate(['/scales'])"
-          [disabled]="loadingState === LoadingState.LOADING"
+          [disabled]="loadingState() === LoadingState.LOADING"
         >
           <ng-icon name="lucideBan" /> {{ t("cancel") }}
         </button>

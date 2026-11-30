@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'todos.todoList'">
   <div class="content">
-    @if (listPrivate) {
+    @if (listPrivate()) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("privateListMessage") }}</p>
@@ -23,7 +23,7 @@
               ><hlm-select-trigger class="w-full"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of orderOptions; track $index) {
+                @for (option of orderOptions(); track $index) {
                   <hlm-select-item [value]="option"
                     ><div class="flex items-center gap-2">
                       <div>{{ option.label }}</div>
@@ -41,7 +41,7 @@
               ><hlm-select-trigger class="w-full"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of orderDirectionOptions; track $index) {
+                @for (option of orderDirectionOptions(); track $index) {
                   <hlm-select-item [value]="option"
                     ><div class="flex items-center gap-2">
                       <div>{{ option.label }}</div>
@@ -67,7 +67,7 @@
               ><hlm-select-trigger class="w-full"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of priorityFilterOptions; track $index) {
+                @for (option of priorityFilterOptions(); track $index) {
                   <hlm-select-item [value]="option"
                     ><div class="flex items-center gap-2">
                       <div>{{ option.label }}</div>
@@ -76,7 +76,7 @@
                 }
               </hlm-select-content></hlm-select
             >
-            @if (cragFilterOptions) {
+            @if (cragFilterOptions()) {
               <hlm-select
                 [(ngModel)]="cragFilterKey"
                 [disabled]="
@@ -86,7 +86,7 @@
                 ><hlm-select-trigger class="w-full"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (option of cragFilterOptions; track $index) {
+                  @for (option of cragFilterOptions(); track $index) {
                     <hlm-select-item [value]="option"
                       ><div class="flex items-center gap-2">
                         <div>{{ option.label }}</div>
@@ -96,7 +96,7 @@
                 </hlm-select-content></hlm-select
               >
             }
-            @if (sectorFilterOptions) {
+            @if (sectorFilterOptions()) {
               <hlm-select
                 [(ngModel)]="sectorFilterKey"
                 [disabled]="
@@ -106,7 +106,7 @@
                 ><hlm-select-trigger class="w-full"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (option of sectorFilterOptions; track $index) {
+                  @for (option of sectorFilterOptions(); track $index) {
                     <hlm-select-item [value]="option"
                       ><div class="flex items-center gap-2">
                         <div>{{ option.label }}</div>
@@ -116,7 +116,7 @@
                 </hlm-select-content></hlm-select
               >
             }
-            @if (areaFilterOptions) {
+            @if (areaFilterOptions()) {
               <hlm-select
                 [(ngModel)]="areaFilterKey"
                 [disabled]="
@@ -126,7 +126,7 @@
                 ><hlm-select-trigger class="w-full"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (option of areaFilterOptions; track $index) {
+                  @for (option of areaFilterOptions(); track $index) {
                     <hlm-select-item [value]="option"
                       ><div class="flex items-center gap-2">
                         <div>{{ option.label }}</div>
@@ -139,7 +139,7 @@
           </div>
         </div>
 
-        @if (availableScales.length > 2) {
+        @if (availableScales().length > 2) {
           <div
             class="gap-2 flex items-start sm:items-center flex-col sm:flex-row"
           >
@@ -154,7 +154,7 @@
                 ><hlm-select-trigger class="w-full md:mb-0"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (option of availableScales; track $index) {
+                  @for (option of availableScales(); track $index) {
                     <hlm-select-item [value]="option"
                       ><div class="flex items-center gap-2">
                         <div>{{ option.label }}</div>
@@ -167,12 +167,12 @@
           </div>
         }
 
-        @if (scaleKey?.value && maxGradeValue !== null) {
+        @if (scaleKey?.value && maxGradeValue() !== null) {
           <lc-grade-range-slider
             class="mt-1"
             [(range)]="gradeFilterRange"
             [min]="minGradeValue"
-            [max]="maxGradeValue"
+            [max]="maxGradeValue()"
             [lineType]="scaleKey.value.lineType"
             [gradeScale]="scaleKey.value.gradeScale"
             [disabled]="loading === loadingStates.LOADING && currentPage === 1"
@@ -180,7 +180,7 @@
           />
         }
       </div>
-      @if (loading === loadingStates.DEFAULT && todos?.length === 0) {
+      @if (loading === loadingStates.DEFAULT && todos()?.length === 0) {
         <div hlmAlert class="m-4">
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("noTodosFoundMessage") }}</p>
@@ -197,7 +197,7 @@
         (loading === loadingStates.LOADING && currentPage > 1)
       ) {
         <div class="grid grid-cols-12">
-          @for (todo of todos; track todo; let first = $first) {
+          @for (todo of todos(); track todo; let first = $first) {
             <div class="col-span-12" data-cy="todo-list-item">
               <div
                 class="flex flex-col xl:flex-row xl:items-start p-6 gap-6 todo-table-container"

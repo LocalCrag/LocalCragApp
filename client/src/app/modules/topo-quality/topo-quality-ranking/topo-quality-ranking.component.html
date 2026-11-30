@@ -1,23 +1,23 @@
 <ng-container *transloco="let t; read: 'topoQuality.ui'">
-  @if (failed) {
+  @if (failed()) {
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleX" />
       <p hlmAlertDescription>{{ t("loadFailed") }}</p>
     </div>
   }
 
-  @if (loading) {
+  @if (loading()) {
     <lc-list-skeleton></lc-list-skeleton>
-  } @else if (rows.length === 0) {
+  } @else if (rows().length === 0) {
     <div hlmAlert>
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("rankingEmpty") }}</p>
     </div>
   }
 
-  @if (!loading && rows.length > 0) {
+  @if (!loading() && rows().length > 0) {
     <ol class="quality-ranking">
-      @for (row of rows; track row.user.id) {
+      @for (row of rows(); track row.user.id) {
         <li>
           <span class="quality-rank">{{ row.rank }}</span>
           <lc-user-avatar [user]="row.user" size="large" />
@@ -30,7 +30,7 @@
     </ol>
   }
 
-  @if (canRestart && !loading && rows.length > 0) {
+  @if (canRestart() && !loading() && rows().length > 0) {
     <div hlmSeparator></div>
     <section class="quality-restart" data-cy="topo-quality-restart">
       <h3>{{ t("restartTitle") }}</h3>
@@ -53,7 +53,7 @@
       >
         {{ t("restartButton") }}
       </button>
-      @if (restartFailed) {
+      @if (restartFailed()) {
         <div hlmAlert variant="destructive">
           <ng-icon name="lucideCircleX" />
           <p hlmAlertDescription>{{ t("restartFailed") }}</p>

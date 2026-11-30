@@ -1,233 +1,238 @@
 <ng-container *transloco="let t; read: 'line.line'">
   <div class="line-info">
-    @if (line?.upcomingClosureWarnings?.length) {
-      <lc-upcoming-closure-alert
-        [warnings]="line.upcomingClosureWarnings"
-      ></lc-upcoming-closure-alert>
-    }
+    @if (line(); as line) {
+      @if (line.upcomingClosureWarnings?.length) {
+        <lc-upcoming-closure-alert
+          [warnings]="line.upcomingClosureWarnings"
+        ></lc-upcoming-closure-alert>
+      }
 
-    @if (line && ticks) {
-      <div class="line-detail">
-        <div class="line-detail__media">
-          @for (
-            topoImage of line.topoImages;
-            track topoImage;
-            let index = $index
-          ) {
-            <div class="line-detail__topo">
-              <lc-topo-image
-                class="shadow flex rounded-border"
-                [topoImage]="topoImage"
-                [color]="line.color"
-                [expandable]="true"
-                [expandLabel]="t('viewTopoFullSize')"
-                (expand)="openTopoPreview(index)"
-              ></lc-topo-image>
-              <lc-topo-image-details
-                [topoImage]="topoImage"
-              ></lc-topo-image-details>
-            </div>
-          }
-          @if (line.topoImages.length === 0) {
-            <img
-              class="line-detail__placeholder rounded-border"
-              [src]="'assets/placeholder.png'"
-              [alt]="line.name"
-            />
-          }
-          @if (line.topoImages.length > 1) {
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="sm"
-              (click)="reorderLinePaths()"
-              *isModerator="true"
-            >
-              <ng-icon name="lucideArrowUpDown" />
-              {{ t("reorderLinePathsForLineButtonLabel") }}
-            </button>
-          }
-        </div>
-
-        <section class="line-detail__panel">
-          <lc-line-bool-prop-list [line]="line"></lc-line-bool-prop-list>
-
-          @if (line.description) {
-            <div
-              [innerHTML]="line.description | sanitizeHtml"
-              class="wysiwyg-content line-description"
-            ></div>
-          }
-
-          <div class="line-facts">
-            <div class="line-fact">
-              <dt>{{ t("ascentCount") }}</dt>
-              <dd>{{ line.ascentCount }}</dd>
-            </div>
-
-            <lc-line-consensus
-              [line]="line"
-              [displayUserGrades]="displayUserGrades"
-              [displayUserRating]="displayUserRating"
-            ></lc-line-consensus>
-
-            @if (
-              line.faUsers?.length || line.faName || line.faYear || line.faDate
+      @if (ticks(); as ticks) {
+        <div class="line-detail">
+          <div class="line-detail__media">
+            @for (
+              topoImage of line.topoImages;
+              track topoImage;
+              let index = $index
             ) {
+              <div class="line-detail__topo">
+                <lc-topo-image
+                  class="shadow flex rounded-border"
+                  [topoImage]="topoImage"
+                  [color]="line.color"
+                  [expandable]="true"
+                  [expandLabel]="t('viewTopoFullSize')"
+                  (expand)="openTopoPreview(index)"
+                ></lc-topo-image>
+                <lc-topo-image-details
+                  [topoImage]="topoImage"
+                ></lc-topo-image-details>
+              </div>
+            }
+            @if (line.topoImages.length === 0) {
+              <img
+                class="line-detail__placeholder rounded-border"
+                [src]="'assets/placeholder.png'"
+                [alt]="line.name"
+              />
+            }
+            @if (line.topoImages.length > 1) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                (click)="reorderLinePaths()"
+                *isModerator="true"
+              >
+                <ng-icon name="lucideArrowUpDown" />
+                {{ t("reorderLinePathsForLineButtonLabel") }}
+              </button>
+            }
+          </div>
+
+          <section class="line-detail__panel">
+            <lc-line-bool-prop-list [line]="line"></lc-line-bool-prop-list>
+
+            @if (line.description) {
+              <div
+                [innerHTML]="line.description | sanitizeHtml"
+                class="wysiwyg-content line-description"
+              ></div>
+            }
+
+            <div class="line-facts">
               <div class="line-fact">
-                <dt>{{ t("FA") }}</dt>
-                <dd class="fa">
-                  @if (line.faUsers?.length) {
-                    <span class="link-list">
-                      @for (fa of line.faUsers; track fa.user.id) {
-                        <span>
-                          @if (fa.date) {
-                            {{ fa.date | date }}{{ " " }}
-                          } @else if (fa.year) {
-                            {{ fa.year }}{{ " " }}
-                          }
-                          <a [routerLink]="fa.user.routerLink">{{
-                            fa.user.fullname
-                          }}</a>
-                        </span>
+                <dt>{{ t("ascentCount") }}</dt>
+                <dd>{{ line.ascentCount }}</dd>
+              </div>
+
+              <lc-line-consensus
+                [line]="line"
+                [displayUserGrades]="displayUserGrades()"
+                [displayUserRating]="displayUserRating()"
+              ></lc-line-consensus>
+
+              @if (
+                line.faUsers?.length ||
+                line.faName ||
+                line.faYear ||
+                line.faDate
+              ) {
+                <div class="line-fact">
+                  <dt>{{ t("FA") }}</dt>
+                  <dd class="fa">
+                    @if (line.faUsers?.length) {
+                      <span class="link-list">
+                        @for (fa of line.faUsers; track fa.user.id) {
+                          <span>
+                            @if (fa.date) {
+                              {{ fa.date | date }}{{ " " }}
+                            } @else if (fa.year) {
+                              {{ fa.year }}{{ " " }}
+                            }
+                            <a [routerLink]="fa.user.routerLink">{{
+                              fa.user.fullname
+                            }}</a>
+                          </span>
+                        }
+                      </span>
+                    } @else {
+                      @if (line.faYear) {
+                        <span>{{ line.faYear }}</span>
                       }
-                    </span>
-                  } @else {
-                    @if (line.faYear) {
-                      <span>{{ line.faYear }}</span>
+                      @if (line.faDate) {
+                        <span>{{ line.faDate | date }}</span>
+                      }
+                      @if (line.faName) {
+                        <span>{{ line.faName }}</span>
+                      }
                     }
-                    @if (line.faDate) {
-                      <span>{{ line.faDate | date }}</span>
-                    }
-                    @if (line.faName) {
-                      <span>{{ line.faName }}</span>
-                    }
-                  }
-                </dd>
-              </div>
-            }
-
-            @if (line.routesetter || line.setDate) {
-              <div class="line-fact">
-                <dt>{{ t("routesetter") }}</dt>
-                <dd class="routesetter">
-                  @if (line.routesetter) {
-                    <span>{{ line.routesetter }}</span>
-                  }
-                  @if (line.setDate) {
-                    <span>{{ line.setDate | date }}</span>
-                  }
-                </dd>
-              </div>
-            }
-
-            @if (line.bolter || line.boltDate) {
-              <div class="line-fact">
-                <dt>{{ t("bolter") }}</dt>
-                <dd class="bolter">
-                  @if (line.bolter) {
-                    <span>{{ line.bolter }}</span>
-                  }
-                  @if (line.boltDate) {
-                    <span>{{ line.boltDate | date }}</span>
-                  }
-                </dd>
-              </div>
-            }
-          </div>
-
-          <div class="line-actions">
-            @if (
-              line.publicationStatus === "published" ||
-              line.publicationStatus === "archived"
-            ) {
-              <ng-container *isGymMode="true">
-                <lc-archive-button
-                  [line]="line"
-                  [showLabel]="true"
-                  *isModerator="true"
-                ></lc-archive-button>
-              </ng-container>
-            }
-
-            @if (
-              line.publicationStatus === "published" && !ticks.has(line.id)
-            ) {
-              <lc-todo-button
-                [line]="line"
-                [isTodo]="todos.has(line.id)"
-                [showLabel]="true"
-                *isLoggedIn="true"
-              ></lc-todo-button>
-            }
-
-            @if (
-              line.publicationStatus === "published" ||
-              line.publicationStatus === "archived"
-            ) {
-              <lc-tick-button
-                [line]="line"
-                [ticked]="ticks.has(line.id)"
-                [showLabel]="true"
-              ></lc-tick-button>
-            }
-          </div>
-        </section>
-      </div>
-    }
-
-    @if (line?.topoImages?.length) {
-      <hlm-dialog
-        [state]="topoPreviewVisible ? 'open' : 'closed'"
-        (closed)="topoPreviewVisible = false"
-      >
-        <hlm-dialog-content *hlmDialogPortal>
-          @if (line.topoImages[topoPreviewIndex]; as item) {
-            <div
-              class="topo-preview"
-              (touchstart)="onTopoPreviewTouchStart($event)"
-              (touchend)="onTopoPreviewTouchEnd($event)"
-              (touchcancel)="onTopoPreviewTouchCancel()"
-            >
-              @if (canStepTopoPreview(-1)) {
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="topo-preview__nav topo-preview__nav--prev"
-                  (click)="stepTopoPreview(-1, $event)"
-                  [attr.aria-label]="t('previousTopoImage')"
-                >
-                  <ng-icon name="lucideChevronLeft" />
-                </button>
+                  </dd>
+                </div>
               }
-              <lc-topo-image
-                [topoImage]="item"
-                [color]="line.color"
-                [viewportFit]="true"
-              ></lc-topo-image>
-              @if (canStepTopoPreview(1)) {
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="topo-preview__nav topo-preview__nav--next"
-                  (click)="stepTopoPreview(1, $event)"
-                  [attr.aria-label]="t('nextTopoImage')"
-                >
-                  <ng-icon name="lucideChevronRight" />
-                </button>
+
+              @if (line.routesetter || line.setDate) {
+                <div class="line-fact">
+                  <dt>{{ t("routesetter") }}</dt>
+                  <dd class="routesetter">
+                    @if (line.routesetter) {
+                      <span>{{ line.routesetter }}</span>
+                    }
+                    @if (line.setDate) {
+                      <span>{{ line.setDate | date }}</span>
+                    }
+                  </dd>
+                </div>
+              }
+
+              @if (line.bolter || line.boltDate) {
+                <div class="line-fact">
+                  <dt>{{ t("bolter") }}</dt>
+                  <dd class="bolter">
+                    @if (line.bolter) {
+                      <span>{{ line.bolter }}</span>
+                    }
+                    @if (line.boltDate) {
+                      <span>{{ line.boltDate | date }}</span>
+                    }
+                  </dd>
+                </div>
               }
             </div>
-          }
-        </hlm-dialog-content>
-      </hlm-dialog>
+
+            <div class="line-actions">
+              @if (
+                line.publicationStatus === "published" ||
+                line.publicationStatus === "archived"
+              ) {
+                <ng-container *isGymMode="true">
+                  <lc-archive-button
+                    [line]="line"
+                    [showLabel]="true"
+                    *isModerator="true"
+                  ></lc-archive-button>
+                </ng-container>
+              }
+
+              @if (
+                line.publicationStatus === "published" && !ticks.has(line.id)
+              ) {
+                <lc-todo-button
+                  [line]="line"
+                  [isTodo]="todos()?.has(line.id) ?? false"
+                  [showLabel]="true"
+                  *isLoggedIn="true"
+                ></lc-todo-button>
+              }
+
+              @if (
+                line.publicationStatus === "published" ||
+                line.publicationStatus === "archived"
+              ) {
+                <lc-tick-button
+                  [line]="line"
+                  [ticked]="ticks.has(line.id)"
+                  [showLabel]="true"
+                ></lc-tick-button>
+              }
+            </div>
+          </section>
+        </div>
+      }
+
+      @if (line.topoImages?.length) {
+        <hlm-dialog
+          [state]="topoPreviewVisible ? 'open' : 'closed'"
+          (closed)="topoPreviewVisible = false"
+        >
+          <hlm-dialog-content *hlmDialogPortal>
+            @if (line.topoImages[topoPreviewIndex]; as item) {
+              <div
+                class="topo-preview"
+                (touchstart)="onTopoPreviewTouchStart($event)"
+                (touchend)="onTopoPreviewTouchEnd($event)"
+                (touchcancel)="onTopoPreviewTouchCancel()"
+              >
+                @if (canStepTopoPreview(-1)) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="topo-preview__nav topo-preview__nav--prev"
+                    (click)="stepTopoPreview(-1, $event)"
+                    [attr.aria-label]="t('previousTopoImage')"
+                  >
+                    <ng-icon name="lucideChevronLeft" />
+                  </button>
+                }
+                <lc-topo-image
+                  [topoImage]="item"
+                  [color]="line.color"
+                  [viewportFit]="true"
+                ></lc-topo-image>
+                @if (canStepTopoPreview(1)) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="topo-preview__nav topo-preview__nav--next"
+                    (click)="stepTopoPreview(1, $event)"
+                    [attr.aria-label]="t('nextTopoImage')"
+                  >
+                    <ng-icon name="lucideChevronRight" />
+                  </button>
+                }
+              </div>
+            }
+          </hlm-dialog-content>
+        </hlm-dialog>
+      }
     }
 
-    @if (!line && !ticks) {
+    @if (!line() && !ticks()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

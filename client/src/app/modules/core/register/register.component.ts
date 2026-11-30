@@ -2,9 +2,9 @@ import {
   Component,
   HostBinding,
   OnInit,
+  signal,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 
 import { HlmAlert } from '@spartan-ng/helm/alert';
@@ -65,7 +65,6 @@ import {
     IfErrorDirective,
   ],
   templateUrl: './register.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './register.component.scss',
 })
 export class RegisterComponent implements OnInit {
@@ -75,10 +74,10 @@ export class RegisterComponent implements OnInit {
 
   public registrationForm: FormGroup;
   public loadingStates = LoadingState;
-  public loadingState: LoadingState = LoadingState.DEFAULT;
+  public readonly loadingState = signal<LoadingState>(LoadingState.DEFAULT);
   public registerPressed = false;
   public passkeySupported = isPasskeySupported();
-  public passkeyLoading = false;
+  public readonly passkeyLoading = signal(false);
 
   private router = inject(Router);
   private usersService = inject(UsersService);
@@ -101,7 +100,7 @@ export class RegisterComponent implements OnInit {
   public register() {
     this.registerPressed = true;
     if (this.registrationForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const user = new User();
       user.firstname = this.registrationForm.get('firstname').value;
       user.lastname = this.registrationForm.get('lastname').value;
@@ -111,7 +110,7 @@ export class RegisterComponent implements OnInit {
       this.usersService.registerUser(user).subscribe(() => {
         this.store.dispatch(toastNotification('USER_REGISTERED'));
         this.router.navigate(['/register-check-mailbox']);
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       });
     } else {
       this.formDirective.markAsTouched();
@@ -127,7 +126,7 @@ export class RegisterComponent implements OnInit {
       this.formDirective.markAsTouched();
       return;
     }
-    this.passkeyLoading = true;
+    this.passkeyLoading.set(true);
     try {
       const options = await firstValueFrom(
         this.passkeys.signupOptions({
@@ -153,7 +152,7 @@ export class RegisterComponent implements OnInit {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {
-      this.passkeyLoading = false;
+      this.passkeyLoading.set(false);
     }
   }
 

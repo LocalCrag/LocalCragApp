@@ -1,10 +1,10 @@
 <div #konvaContainer></div>
 
-@if (loading) {
+@if (loading()) {
   <div
     hlmSkeleton
-    [style.width.px]="skeletonWidth"
-    [style.height.px]="skeletonHeight"
+    [style.width.px]="skeletonWidth()"
+    [style.height.px]="skeletonHeight()"
   ></div>
 }
 

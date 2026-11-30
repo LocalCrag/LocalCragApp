@@ -3,10 +3,9 @@ import {
   Component,
   ElementRef,
   Input,
-  NgZone,
   OnDestroy,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { Line } from '../../../models/line';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
@@ -22,22 +21,19 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
   templateUrl: './line-bool-prop-list.component.html',
   styleUrls: ['./line-bool-prop-list.component.scss'],
   imports: [TranslocoDirective, TranslocoPipe, HlmTooltip],
-  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class LineBoolPropListComponent implements AfterViewInit, OnDestroy {
   @Input() line: Line;
 
   private elementRef = inject(ElementRef<HTMLElement>);
-  private zone = inject(NgZone);
   private mutationObserver: MutationObserver;
-  protected fullLabel = '';
+  protected readonly fullLabel = signal('');
 
   ngAfterViewInit() {
     const host = this.elementRef.nativeElement;
     // Defer the tooltip text so writing it during the current check does not
     // throw ExpressionChangedAfterItHasBeenCheckedError.
-    const update = () =>
-      queueMicrotask(() => this.zone.run(() => this.refreshLabel()));
+    const update = () => queueMicrotask(() => this.refreshLabel());
     this.mutationObserver = new MutationObserver(update);
     this.mutationObserver.observe(host, {
       childList: true,
@@ -58,9 +54,9 @@ export class LineBoolPropListComponent implements AfterViewInit, OnDestroy {
       .map((span) => (span.textContent ?? '').replace(/\s+/g, ' ').trim())
       .filter((text) => text.length > 0)
       .join(', ');
-    if (label === this.fullLabel) {
+    if (label === this.fullLabel()) {
       return;
     }
-    this.fullLabel = label;
+    this.fullLabel.set(label);
   }
 }

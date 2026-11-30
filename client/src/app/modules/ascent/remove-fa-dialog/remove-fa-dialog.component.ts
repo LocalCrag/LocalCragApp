@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -23,12 +23,11 @@ export const FA_REMOVAL_MESSAGE_MAX_LENGTH = 2000;
     HlmTextarea,
   ],
   templateUrl: './remove-fa-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './remove-fa-dialog.component.scss',
 })
 export class RemoveFaDialogComponent {
   public message = '';
-  public saving = false;
+  public readonly saving = signal(false);
   public readonly maxLength = FA_REMOVAL_MESSAGE_MAX_LENGTH;
 
   private context = injectBrnDialogContext<{ ascent: Ascent }>();
@@ -43,11 +42,11 @@ export class RemoveFaDialogComponent {
   }
 
   public confirm(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     const message = this.message.trim();
-    this.saving = true;
+    this.saving.set(true);
     this.ascentsService
       .clearAscentFa(this.ascent.id, message || null)
       .subscribe({
@@ -61,7 +60,7 @@ export class RemoveFaDialogComponent {
           this.ref.close();
         },
         error: () => {
-          this.saving = false;
+          this.saving.set(false);
         },
       });
   }

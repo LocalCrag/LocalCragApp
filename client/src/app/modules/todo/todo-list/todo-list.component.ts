@@ -1,11 +1,11 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
   Input,
   OnInit,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
@@ -87,43 +87,67 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   templateUrl: './todo-list.component.html',
   styleUrl: './todo-list.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TodoListComponent implements OnInit, PaginatedListView {
   @Input() userSlug: string | null = null;
   @Input() readOnly = false;
 
   public loadingStates = LoadingState;
-  public listPrivate = false;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
-  public todos: Todo[];
+  public readonly listPrivate = signal(false);
+  public readonly todos = signal<Todo[] | undefined>(undefined);
   public ref: BrnDialogRef | undefined;
-  public hasNextPage = true;
-  public currentPage = 0;
 
-  public availableScales: SelectItem<
-    { lineType: LineType; gradeScale: string } | undefined
-  >[] = [];
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
+
+  public readonly availableScales = signal<
+    SelectItem<{ lineType: LineType; gradeScale: string } | undefined>[]
+  >([]);
   public scaleKey: SelectItem<
     { lineType: LineType; gradeScale: string } | undefined
   >;
 
   public minGradeValue = -2;
-  public maxGradeValue = null;
-  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue];
-  public orderOptions: SelectItem[];
+  public readonly maxGradeValue = signal<number | null>(null);
+  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue()];
+  public readonly orderOptions = signal<SelectItem[]>([]);
   public orderKey: SelectItem;
-  public orderDirectionOptions: SelectItem[];
+  public readonly orderDirectionOptions = signal<SelectItem[]>([]);
   public orderDirectionKey: SelectItem;
-  public priorityFilterOptions: SelectItem[];
+  public readonly priorityFilterOptions = signal<SelectItem[]>([]);
   public priorityFilterKey: SelectItem;
-  public cragFilterOptions: SelectItem[];
+  public readonly cragFilterOptions = signal<SelectItem[] | null>(null);
   public cragFilterKey: SelectItem;
-  public sectorFilterOptions: SelectItem[];
+  public readonly sectorFilterOptions = signal<SelectItem[] | null>(null);
   public sectorFilterKey: SelectItem;
-  public areaFilterOptions: SelectItem[];
+  public readonly areaFilterOptions = signal<SelectItem[] | null>(null);
   public areaFilterKey: SelectItem;
   public crags: Crag[] = [];
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   private loadedGradeFilterRange: number[] = null;
   private regionGradesLoaded = false;
@@ -155,6 +179,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       this.buildAvailableScales(gradeDistribution);
       this.regionGradesLoaded = true;
       this.tryBootstrapList();
+      this.cdr.markForCheck();
       // Rebuild labels on language change
       this.languageService.renderedLanguage$
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -174,6 +199,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     this.menuItemsService.getCragMenuStructure().subscribe((crags) => {
       this.crags = crags;
       this.buildCragFilterOptions();
+      this.cdr.markForCheck();
       // Recompute crag/sector/area filter labels when language changes
       this.languageService.renderedLanguage$
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -207,7 +233,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
   }
 
   buildCragFilterOptions() {
-    this.cragFilterOptions = [
+    this.cragFilterOptions.set([
       {
         label: this.translocoService.translate(marker('allCrags')),
         value: null,
@@ -215,20 +241,23 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       ...this.crags.map((crag) => {
         return { label: crag.name, value: crag.id };
       }),
-    ];
-    this.cragFilterKey = this.cragFilterOptions[0];
+    ]);
+    this.cragFilterKey = this.cragFilterOptions()[0];
   }
 
   private buildAvailableScales(gradeDistribution: any) {
-    this.availableScales = [];
-    this.availableScales.push({
-      label: this.translocoService.translate('ALL'),
-      value: undefined,
-    });
+    const availableScales: SelectItem<
+      { lineType: LineType; gradeScale: string } | undefined
+    >[] = [
+      {
+        label: this.translocoService.translate('ALL'),
+        value: undefined,
+      },
+    ];
     for (const lineType in gradeDistribution) {
       for (const gradeScale in gradeDistribution[lineType]) {
         if (gradeDistribution[lineType][gradeScale]) {
-          this.availableScales.push({
+          availableScales.push({
             label: scaleChoiceLabel(
               this.translocoService.translate(lineType),
               gradeScale,
@@ -238,36 +267,39 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         }
       }
     }
-    if (this.availableScales.length <= 2) {
-      this.scaleKey = this.availableScales[1]; // Default: Select first scale, so range slider is available
+    this.availableScales.set(availableScales);
+    if (availableScales.length <= 2) {
+      this.scaleKey = availableScales[1]; // Default: Select first scale, so range slider is available
     } else {
-      this.scaleKey = this.availableScales[0]; // Default: Select "ALL" if multiple scales are available
+      this.scaleKey = availableScales[0]; // Default: Select "ALL" if multiple scales are available
     }
   }
 
   private buildAvailableScalesFromCurrent() {
-    this.availableScales = this.availableScales.map((s) => {
-      if (!s.value)
+    this.availableScales.set(
+      this.availableScales().map((s) => {
+        if (!s.value)
+          return {
+            label: this.translocoService.translate('ALL'),
+            value: undefined,
+          };
+        const v = s.value as { lineType: LineType; gradeScale: string };
         return {
-          label: this.translocoService.translate('ALL'),
-          value: undefined,
+          label: scaleChoiceLabel(
+            this.translocoService.translate(v.lineType),
+            v.gradeScale,
+          ),
+          value: v,
         };
-      const v = s.value as { lineType: LineType; gradeScale: string };
-      return {
-        label: scaleChoiceLabel(
-          this.translocoService.translate(v.lineType),
-          v.gradeScale,
-        ),
-        value: v,
-      };
-    });
+      }),
+    );
     this.scaleKey =
-      this.availableScales.find((s) => s.value === this.scaleKey?.value) ||
-      this.availableScales[0];
+      this.availableScales().find((s) => s.value === this.scaleKey?.value) ||
+      this.availableScales()[0];
   }
 
   private buildOrderOptions() {
-    this.orderOptions = [
+    this.orderOptions.set([
       {
         label: this.translocoService.translate(marker('orderByGrade')),
         value: 'grade_value',
@@ -276,9 +308,9 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         label: this.translocoService.translate(marker('orderByTimeCreated')),
         value: 'time_created',
       },
-    ];
-    this.orderKey = this.orderOptions[0];
-    this.orderDirectionOptions = [
+    ]);
+    this.orderKey = this.orderOptions()[0];
+    this.orderDirectionOptions.set([
       {
         label: this.translocoService.translate(marker('orderDescending')),
         value: 'desc',
@@ -287,12 +319,12 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         label: this.translocoService.translate(marker('orderAscending')),
         value: 'asc',
       },
-    ];
-    this.orderDirectionKey = this.orderDirectionOptions[0];
+    ]);
+    this.orderDirectionKey = this.orderDirectionOptions()[0];
   }
 
   private buildPriorityFilterOptions() {
-    this.priorityFilterOptions = [
+    this.priorityFilterOptions.set([
       {
         label: this.translocoService.translate(marker('allPriorities')),
         value: null,
@@ -309,13 +341,13 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         label: this.translocoService.translate(marker('lowPriority')),
         value: 'LOW',
       },
-    ];
-    this.priorityFilterKey = this.priorityFilterOptions[0];
+    ]);
+    this.priorityFilterKey = this.priorityFilterOptions()[0];
   }
 
   buildSectorFilterOptions() {
     if (this.cragFilterKey.value) {
-      this.sectorFilterOptions = [
+      this.sectorFilterOptions.set([
         {
           label: this.translocoService.translate(marker('allSectors')),
           value: null,
@@ -325,17 +357,17 @@ export class TodoListComponent implements OnInit, PaginatedListView {
           .sectors.map((sector) => {
             return { label: sector.name, value: sector.id };
           }),
-      ];
-      this.sectorFilterKey = this.sectorFilterOptions[0];
+      ]);
+      this.sectorFilterKey = this.sectorFilterOptions()[0];
     } else {
-      this.sectorFilterOptions = null;
+      this.sectorFilterOptions.set(null);
       this.sectorFilterKey = null;
     }
   }
 
   buildAreaFilterOptions() {
     if (this.sectorFilterKey.value) {
-      this.areaFilterOptions = [
+      this.areaFilterOptions.set([
         {
           label: this.translocoService.translate(marker('allAreas')),
           value: null,
@@ -346,10 +378,10 @@ export class TodoListComponent implements OnInit, PaginatedListView {
           .areas.map((area) => {
             return { label: area.name, value: area.id };
           }),
-      ];
-      this.areaFilterKey = this.areaFilterOptions[0];
+      ]);
+      this.areaFilterKey = this.areaFilterOptions()[0];
     } else {
-      this.areaFilterOptions = null;
+      this.areaFilterOptions.set(null);
       this.areaFilterKey = null;
     }
   }
@@ -357,8 +389,9 @@ export class TodoListComponent implements OnInit, PaginatedListView {
   deleteTodo(todo: Todo) {
     this.todosService.deleteTodo(todo).subscribe(() => {
       this.store.dispatch(toastNotification('TODO_DELETED'));
-      this.todos = this.todos.filter((t) => t.id !== todo.id);
-      this.cdr.detectChanges();
+      this.todos.update((todos) =>
+        (todos ?? []).filter((t) => t.id !== todo.id),
+      );
     });
   }
 
@@ -374,7 +407,6 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     this.applyScaleBounds(() => {
       this.loadedGradeFilterRange = [...this.gradeFilterRange];
       this.loadFirstPage();
-      this.cdr.markForCheck();
     });
   }
 
@@ -387,18 +419,20 @@ export class TodoListComponent implements OnInit, PaginatedListView {
 
   private applyScaleBounds(onReady: () => void): void {
     if (!this.scaleKey?.value) {
-      this.maxGradeValue = null;
+      this.maxGradeValue.set(null);
       this.gradeFilterRange = [-2, null];
+      this.cdr.markForCheck();
       onReady();
       return;
     }
     this.scalesService
       .getScale(this.scaleKey.value.lineType, this.scaleKey.value.gradeScale)
       .subscribe((scale) => {
-        this.maxGradeValue = Math.max(
-          ...scale.grades.map((grade) => grade.value),
+        this.maxGradeValue.set(
+          Math.max(...scale.grades.map((grade) => grade.value)),
         );
-        this.gradeFilterRange = [-2, this.maxGradeValue];
+        this.gradeFilterRange = [-2, this.maxGradeValue()];
+        this.cdr.markForCheck();
         onReady();
       });
   }
@@ -414,7 +448,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
   }
 
   loadFirstPage() {
-    this.listPrivate = false;
+    this.listPrivate.set(false);
     loadFirstPaginatedPage(
       this,
       () => this.loadNextPage(),
@@ -426,7 +460,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
 
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.todos = [];
+      this.todos.set([]);
     });
     if (page === null) {
       return;
@@ -462,18 +496,16 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     }
     this.todosService.getTodos(params).subscribe({
       next: (todos) => {
-        this.todos.push(...todos.items);
+        this.todos.update((items) => [...(items ?? []), ...todos.items]);
         completePaginatedPageLoad(this, todos.hasNext);
-        this.cdr.detectChanges();
       },
       error: (err) => {
         failPaginatedPageLoad(this);
         this.hasNextPage = false;
-        this.listPrivate = err?.status === 401;
-        if (this.listPrivate) {
-          this.todos = [];
+        this.listPrivate.set(err?.status === 401);
+        if (this.listPrivate()) {
+          this.todos.set([]);
         }
-        this.cdr.detectChanges();
       },
     });
   }

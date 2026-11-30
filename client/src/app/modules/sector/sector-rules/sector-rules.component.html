@@ -1,5 +1,5 @@
 <div class="p-6">
-  @if (sector) {
+  @if (sector(); as sector) {
     <lc-rules-view-meta
       entityType="Sector"
       [entityId]="sector.id"
@@ -11,7 +11,7 @@
     ></section>
   }
 
-  @if (!sector) {
+  @if (!sector()) {
     <div hlmSkeleton class="h-4 w-full mb-2"></div>
     <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
     <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

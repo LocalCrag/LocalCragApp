@@ -1,6 +1,8 @@
 <ng-container *transloco="let t; read: 'maps.mapMarkerForm'">
-  @if (marker) {
-    <hlm-dialog [state]="isOpen ? 'open' : 'closed'" (closed)="isOpen = false"
+  @if (marker(); as marker) {
+    <hlm-dialog
+      [state]="isOpen() ? 'open' : 'closed'"
+      (closed)="isOpen.set(false)"
       ><hlm-dialog-content
         *hlmDialogPortal
         class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
@@ -24,7 +26,7 @@
                       t('typePlaceholder')
                     }}" /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (type of types; track $index) {
+                  @for (type of types(); track $index) {
                     <hlm-select-item [value]="type"
                       ><div
                         class="flex items-center gap-2"
@@ -53,7 +55,7 @@
               #coordinates
             ></lc-coordinates>
           </div>
-          @if (!nameAndDescriptionHidden) {
+          @if (!nameAndDescriptionHidden()) {
             <div class="flex flex-col gap-2" lcControlGroup>
               <label class="form-label" for="name">{{
                 t("markerNameLabel")
@@ -72,7 +74,7 @@
               }}</small>
             </div>
           }
-          @if (!nameAndDescriptionHidden) {
+          @if (!nameAndDescriptionHidden()) {
             <div class="flex flex-col gap-2" lcControlGroup>
               <label class="form-label" for="description">{{
                 t("markerDescriptionLabel")
@@ -98,7 +100,7 @@
             type="button"
             variant="default"
             (click)="save()"
-            [disabled]="coordinates.positionLoading"
+            [disabled]="coordinates.positionLoading()"
             data-cy="save-marker"
           >
             {{ t("save") }}

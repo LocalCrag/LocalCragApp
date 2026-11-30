@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Directive,
   Input,
   OnDestroy,
@@ -30,6 +31,7 @@ export class IfErrorDirective implements OnInit, OnDestroy {
   private templateRef = inject<TemplateRef<any>>(TemplateRef);
   private controlGroupService = inject(ControlGroupService);
   private viewContainer = inject(ViewContainerRef);
+  private cdr = inject(ChangeDetectorRef);
 
   /**
    * First, the view is destroyed as the initial state of the form is untouched. Then the control is fetched by using
@@ -84,6 +86,7 @@ export class IfErrorDirective implements OnInit, OnDestroy {
       this.destroyView();
     }
     this.controlGroupService.onErrorStateChange();
+    this.cdr.markForCheck();
   }
 
   /**

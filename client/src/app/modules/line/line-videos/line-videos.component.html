@@ -1,5 +1,5 @@
 <ng-container *transloco="let t; read: 'line.line'">
-  @if (line && items.length) {
+  @if (line() && items.length) {
     <section class="line-videos">
       @if (selected) {
         <article
@@ -117,7 +117,7 @@
         }
       </div>
     </section>
-  } @else if (line) {
+  } @else if (line()) {
     <div class="empty">
       <ng-icon name="lucideVideo" />
       <p>{{ t("noVideos") }}</p>

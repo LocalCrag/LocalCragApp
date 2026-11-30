@@ -1,10 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -77,18 +78,14 @@ interface ControversyRow extends RatingControversy {
     NgIcon,
   ],
   templateUrl: './rating-controversies-page.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rating-controversies-page.component.scss',
 })
 export class RatingControversiesPageComponent
   implements OnInit, PaginatedListView
 {
   readonly loadingStates = LoadingState;
-  loading: LoadingState = LoadingState.DEFAULT;
-  hasNextPage = true;
-  currentPage = 0;
-  rows: ControversyRow[] = [];
-  kind: ControversyKind | null = null;
+  rows = signal<ControversyRow[]>([]);
+  kind = signal<ControversyKind | null>(null);
   kindOptions: { label: string; value: ControversyKind }[] = [];
   readonly skeletonRows = [1, 2, 3, 4, 5, 6];
   readonly minAscentOptions = [1, 2, 3, 5, 10, 20, 50].map((value) => ({
@@ -96,23 +93,51 @@ export class RatingControversiesPageComponent
     value,
   }));
   minAscents = 5;
-  compareGrades = false;
-  compareRatings = false;
-  loaded = false;
-  failed = false;
-  canReset = false;
+  compareGrades = signal(false);
+  compareRatings = signal(false);
+  loaded = signal(false);
+  failed = signal(false);
+  canReset = signal(false);
+  /** Banana-box target for the reset confirmation field. */
   resetConfirmation = '';
-  resetFailed = false;
-  dismissingId: string | null = null;
-  dismissFailedId: string | null = null;
+  resetFailed = signal(false);
+  dismissingId = signal<string | null>(null);
+  dismissFailedId = signal<string | null>(null);
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(LoadingState.DEFAULT);
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
 
   private controversiesService = inject(RatingControversiesService);
+  private cdr = inject(ChangeDetectorRef);
   private store = inject(Store);
   private scalesService = inject(ScalesService);
   private translateGrades = inject(TranslateSpecialGradesService);
   private pageTitleService = inject(PageTitleService);
   private transloco = inject(TranslocoService);
   private destroyRef = inject(DestroyRef);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   ngOnInit(): void {
     this.pageTitleService.setTitle(
@@ -122,7 +147,7 @@ export class RatingControversiesPageComponent
       .select(selectAuthState)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((auth) => {
-        this.canReset = !!(auth.user?.admin || auth.user?.superadmin);
+        this.canReset.set(!!(auth.user?.admin || auth.user?.superadmin));
       });
     this.kindOptions = [
       {
@@ -141,12 +166,12 @@ export class RatingControversiesPageComponent
     if (
       kind == null ||
       Array.isArray(kind) ||
-      kind === this.kind ||
+      kind === this.kind() ||
       this.loading === LoadingState.LOADING
     ) {
       return;
     }
-    this.kind = kind;
+    this.kind.set(kind);
     this.loadFirstPage();
   }
 
@@ -167,43 +192,48 @@ export class RatingControversiesPageComponent
 
   get unavailable(): boolean {
     return (
-      this.loaded && !this.failed && !this.compareGrades && !this.compareRatings
+      this.loaded() &&
+      !this.failed() &&
+      !this.compareGrades() &&
+      !this.compareRatings()
     );
   }
 
   dismiss(row: ControversyRow): void {
-    if (!this.kind || this.dismissingId) {
+    const kind = this.kind();
+    if (!kind || this.dismissingId()) {
       return;
     }
-    this.dismissingId = row.id;
-    this.dismissFailedId = null;
+    this.dismissingId.set(row.id);
+    this.dismissFailedId.set(null);
     this.controversiesService
-      .dismiss(row.id, this.kind)
+      .dismiss(row.id, kind)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.rows = this.rows.filter((item) => item.id !== row.id);
-          this.dismissingId = null;
+          this.rows.set(this.rows().filter((item) => item.id !== row.id));
+          this.dismissingId.set(null);
         },
         error: () => {
-          this.dismissingId = null;
-          this.dismissFailedId = row.id;
+          this.dismissingId.set(null);
+          this.dismissFailedId.set(row.id);
         },
       });
   }
 
   resetDismissals(): void {
-    this.resetFailed = false;
+    this.resetFailed.set(false);
     this.controversiesService
       .reset(this.resetConfirmation)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.resetConfirmation = '';
+          this.cdr.markForCheck();
           this.loadFirstPage();
         },
         error: () => {
-          this.resetFailed = true;
+          this.resetFailed.set(true);
         },
       });
   }
@@ -214,14 +244,14 @@ export class RatingControversiesPageComponent
 
   loadNextPage(): void {
     const page = beginPaginatedPageLoad(this, () => {
-      this.rows = [];
+      this.rows.set([]);
     });
     if (page === null) {
       return;
     }
-    this.failed = false;
+    this.failed.set(false);
     this.controversiesService
-      .list(page, 20, this.kind, this.minAscents)
+      .list(page, 20, this.kind(), this.minAscents)
       .pipe(
         switchMap((payload) =>
           this.withGradeNames(payload.items).pipe(
@@ -232,17 +262,20 @@ export class RatingControversiesPageComponent
       )
       .subscribe({
         next: (payload) => {
-          this.compareGrades = payload.compareGrades;
-          this.compareRatings = payload.compareRatings;
-          this.kind = payload.kind;
-          this.rows = [...this.rows, ...(payload.items as ControversyRow[])];
-          this.loaded = true;
+          this.compareGrades.set(payload.compareGrades);
+          this.compareRatings.set(payload.compareRatings);
+          this.kind.set(payload.kind);
+          this.rows.set([
+            ...this.rows(),
+            ...(payload.items as ControversyRow[]),
+          ]);
+          this.loaded.set(true);
           completePaginatedPageLoad(this, payload.hasNext);
         },
         error: () => {
           failPaginatedPageLoad(this);
-          this.failed = true;
-          this.loaded = true;
+          this.failed.set(true);
+          this.loaded.set(true);
         },
       });
   }

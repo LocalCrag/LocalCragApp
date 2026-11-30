@@ -1,4 +1,4 @@
-import { enableProdMode, provideZoneChangeDetection } from '@angular/core';
+import { enableProdMode } from '@angular/core';
 
 import { environment } from './environments/environment';
 
@@ -12,9 +12,8 @@ if (environment.production) {
   enableProdMode();
 }
 
-bootstrapApplication(CoreComponent, {
-  ...appConfig,
-  providers: [provideZoneChangeDetection(), ...appConfig.providers],
-}).catch((err) => console.error(err));
+bootstrapApplication(CoreComponent, appConfig).catch((err) =>
+  console.error(err),
+);
 
 Chart.register(ChartDataLabels);

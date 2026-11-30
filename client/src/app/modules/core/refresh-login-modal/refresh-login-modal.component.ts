@@ -6,7 +6,7 @@ import {
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { Observable, of } from 'rxjs';
@@ -48,7 +48,6 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   templateUrl: './refresh-login-modal.component.html',
   styleUrls: ['./refresh-login-modal.component.scss'],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     TranslocoPipe,
@@ -70,7 +69,7 @@ export class RefreshLoginModalComponent implements OnInit {
 
   @Output() saved: EventEmitter<null> = new EventEmitter<null>();
 
-  public isOpen = false;
+  public isOpen = signal(false);
   public isLoading$: Observable<LoadingState>;
   public logoutIsLoading$: Observable<LoadingState>;
   public refreshLoginForm: FormGroup;
@@ -98,7 +97,7 @@ export class RefreshLoginModalComponent implements OnInit {
       if (isOpen) {
         this.buildForm();
       }
-      this.isOpen = isOpen;
+      this.isOpen.set(isOpen);
     });
     this.isLoading$ = this.store.pipe(select(selectRefreshLoginLoadingState));
     this.logoutIsLoading$ = this.store.pipe(

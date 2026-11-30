@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -45,14 +39,13 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     ProjectClimbedFormTitleComponent,
   ],
   templateUrl: './project-climbed-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './project-climbed-form.component.scss',
 })
 export class ProjectClimbedFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public projectClimbedForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public line: Line;
 
@@ -83,7 +76,7 @@ export class ProjectClimbedFormComponent implements OnInit {
 
   public sendMessage() {
     if (this.projectClimbedForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const message = this.projectClimbedForm.get('message').value;
       this.ascentsService
         .sendProjectClimbedMessage(message, this.line.id)
@@ -91,7 +84,7 @@ export class ProjectClimbedFormComponent implements OnInit {
           this.store.dispatch(
             toastNotification('PROJECT_CLIMBED_MESSAGE_SENT'),
           );
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.ref.close();
         });
     } else {

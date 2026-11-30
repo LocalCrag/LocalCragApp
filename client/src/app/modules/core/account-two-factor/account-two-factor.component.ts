@@ -3,7 +3,8 @@ import {
   DestroyRef,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,7 +32,6 @@ type Method = 'totp' | 'email';
   selector: 'lc-account-two-factor',
   templateUrl: './account-two-factor.component.html',
   styleUrl: './account-two-factor.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideMail, lucideSmartphone })],
   imports: [
     TranslocoDirective,
@@ -45,19 +45,21 @@ type Method = 'totp' | 'email';
   ],
 })
 export class AccountTwoFactorComponent implements OnInit {
-  public hasPassword = true;
-  public totpEnabled = false;
-  public emailEnabled = false;
-  public totpSecret: string | null = null;
-  public totpQr: SafeUrl | null = null;
-  public totpCode = '';
-  public emailCode = '';
-  public emailSetup = false;
-  public disabling: Method | null = null;
+  public hasPassword = signal(true);
+  public totpEnabled = signal(false);
+  public emailEnabled = signal(false);
+  public totpSecret = signal<string | null>(null);
+  public totpQr = signal<SafeUrl | null>(null);
+  public totpCode = signal('');
+  public emailCode = signal('');
+  public emailSetup = signal(false);
+  public disabling = signal<Method | null>(null);
+  /** Banana-box target for the disable-password field. */
   public disablePassword = '';
-  public busy = false;
+  public busy = signal(false);
 
   private twoFactor = inject(TwoFactorService);
+  private cdr = inject(ChangeDetectorRef);
   private store = inject<Store<AppState>>(Store);
   private destroyRef = inject(DestroyRef);
   private sanitizer = inject(DomSanitizer);
@@ -70,108 +72,110 @@ export class AccountTwoFactorComponent implements OnInit {
   }
 
   public get passwordWithoutTwoFactor(): boolean {
-    return this.hasPassword && !this.totpEnabled && !this.emailEnabled;
+    return this.hasPassword() && !this.totpEnabled() && !this.emailEnabled();
   }
 
   public async startTotp(): Promise<void> {
-    this.busy = true;
+    this.busy.set(true);
     try {
       const setup = await firstValueFrom(this.twoFactor.startTotp());
-      this.totpSecret = setup.secret;
-      this.totpQr = this.sanitizer.bypassSecurityTrustUrl(setup.qrCode);
-      this.totpCode = '';
+      this.totpSecret.set(setup.secret);
+      this.totpQr.set(this.sanitizer.bypassSecurityTrustUrl(setup.qrCode));
+      this.totpCode.set('');
     } finally {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
   public async confirmTotp(): Promise<void> {
-    if (this.totpCode.trim().length !== 6) {
+    if (this.totpCode().trim().length !== 6) {
       return;
     }
-    this.busy = true;
+    this.busy.set(true);
     try {
       const user = await firstValueFrom(
-        this.twoFactor.confirmTotp(this.totpCode.trim()),
+        this.twoFactor.confirmTotp(this.totpCode().trim()),
       );
       this.finish(user, 'TWO_FACTOR_ENABLED');
-      this.totpSecret = null;
-      this.totpQr = null;
+      this.totpSecret.set(null);
+      this.totpQr.set(null);
     } catch {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
   public async startEmail(): Promise<void> {
-    this.busy = true;
+    this.busy.set(true);
     try {
       await firstValueFrom(this.twoFactor.startEmail());
-      this.emailSetup = true;
-      this.emailCode = '';
+      this.emailSetup.set(true);
+      this.emailCode.set('');
       this.store.dispatch(toastNotification('TWO_FACTOR_EMAIL_SENT'));
     } finally {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
   public async confirmEmail(): Promise<void> {
-    if (this.emailCode.trim().length !== 6) {
+    if (this.emailCode().trim().length !== 6) {
       return;
     }
-    this.busy = true;
+    this.busy.set(true);
     try {
       const user = await firstValueFrom(
-        this.twoFactor.confirmEmail(this.emailCode.trim()),
+        this.twoFactor.confirmEmail(this.emailCode().trim()),
       );
       this.finish(user, 'TWO_FACTOR_ENABLED');
-      this.emailSetup = false;
+      this.emailSetup.set(false);
     } catch {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
   public async disable(method: Method): Promise<void> {
-    if (this.hasPassword && !this.disablePassword) {
-      this.disabling = method;
+    if (this.hasPassword() && !this.disablePassword) {
+      this.disabling.set(method);
       return;
     }
-    this.busy = true;
+    this.busy.set(true);
     try {
-      const password = this.hasPassword ? this.disablePassword : null;
+      const password = this.hasPassword() ? this.disablePassword : null;
       const user = await firstValueFrom(
         method === 'totp'
           ? this.twoFactor.disableTotp(password)
           : this.twoFactor.disableEmail(password),
       );
       this.finish(user, 'TWO_FACTOR_DISABLED');
-      this.disabling = null;
+      this.disabling.set(null);
       this.disablePassword = '';
+      this.cdr.markForCheck();
     } catch {
-      this.busy = false;
+      this.busy.set(false);
     }
   }
 
   public cancelSetup(): void {
-    this.totpSecret = null;
-    this.totpQr = null;
-    this.totpCode = '';
-    this.emailSetup = false;
-    this.emailCode = '';
-    this.disabling = null;
+    this.totpSecret.set(null);
+    this.totpQr.set(null);
+    this.totpCode.set('');
+    this.emailSetup.set(false);
+    this.emailCode.set('');
+    this.disabling.set(null);
     this.disablePassword = '';
+    this.cdr.markForCheck();
   }
 
   private applyUser(user: User | null): void {
-    this.hasPassword = user?.hasPassword !== false;
-    this.totpEnabled = user?.totpEnabled === true;
-    this.emailEnabled = user?.emailTwoFactorEnabled === true;
+    this.hasPassword.set(user?.hasPassword !== false);
+    this.totpEnabled.set(user?.totpEnabled === true);
+    this.emailEnabled.set(user?.emailTwoFactorEnabled === true);
   }
 
   private finish(
     user: User,
     notification: 'TWO_FACTOR_ENABLED' | 'TWO_FACTOR_DISABLED',
   ): void {
-    this.busy = false;
+    this.busy.set(false);
     this.applyUser(user);
     this.store.dispatch(updateAccountSettings({ user }));
     this.store.dispatch(toastNotification(notification));

@@ -6,7 +6,6 @@ import {
   Output,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Searchable } from '../../../models/searchable';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -41,7 +40,6 @@ import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
   ],
   templateUrl: './searchable.component.html',
   styleUrl: './searchable.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideMap })],
   encapsulation: ViewEncapsulation.None,
 })

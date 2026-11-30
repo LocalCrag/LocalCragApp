@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  forwardRef,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, forwardRef, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideEye, lucideEyeOff } from '@ng-icons/lucide';
@@ -18,7 +12,6 @@ import {
   selector: 'lc-password-input',
   templateUrl: './password-input.component.html',
   styleUrl: './password-input.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HlmInputGroupImports, NgIcon, TranslocoPipe],
   providers: [
     {

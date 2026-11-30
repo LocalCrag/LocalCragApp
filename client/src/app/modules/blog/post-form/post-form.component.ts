@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -63,7 +57,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './post-form.component.html',
   styleUrl: './post-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideBan, lucideSave, lucideTrash2 })],
 })
 export class PostFormComponent implements OnInit {
@@ -71,7 +64,7 @@ export class PostFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public postForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public readonly loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public post: Post;
   public editMode = false;
@@ -113,7 +106,7 @@ export class PostFormComponent implements OnInit {
         .subscribe((post) => {
           this.post = post;
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setPageTitle();
@@ -122,7 +115,7 @@ export class PostFormComponent implements OnInit {
           `${this.translocoService.translate(marker('postFormBrowserTitle'))} - ${instanceName}`,
         );
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -169,7 +162,7 @@ export class PostFormComponent implements OnInit {
    */
   public savePost() {
     if (this.postForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const post = new Post();
       post.title = this.postForm.get('title').value;
       post.text = this.postForm.get('text').value;
@@ -178,13 +171,13 @@ export class PostFormComponent implements OnInit {
         this.postsService.updatePost(post).subscribe(() => {
           this.store.dispatch(toastNotification('POST_UPDATED'));
           this.router.navigate(['/news']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       } else {
         this.postsService.createPost(post).subscribe(() => {
           this.store.dispatch(toastNotification('POST_CREATED'));
           this.router.navigate(['/news']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       }
     } else {
@@ -219,7 +212,7 @@ export class PostFormComponent implements OnInit {
     this.postsService.deletePost(this.post).subscribe(() => {
       this.store.dispatch(toastNotification('POST_DELETED'));
       this.router.navigate(['/news']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 }

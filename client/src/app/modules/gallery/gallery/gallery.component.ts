@@ -1,11 +1,10 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   HostListener,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 import { GalleryService } from '../../../services/crud/gallery.service';
 import { GalleryImage } from '../../../models/gallery-image';
@@ -94,19 +93,22 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
       lucideInfo,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GalleryComponent implements OnInit, PaginatedListView {
   private confirmDialog = inject(ConfirmDialogService);
-  public images: GalleryImage[] = [];
-  public columns: GalleryMasonryCell[][] = [];
+  public readonly images = signal<GalleryImage[]>([]);
+  public readonly columns = signal<GalleryMasonryCell[][]>([]);
   public ref: BrnDialogRef<GalleryImage> | undefined;
-  public hasNextPage = true;
-  public currentPage = 0;
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
-  public previewVisible = false;
-  public previewIndex = 0;
+  public readonly previewVisible = signal(false);
+  public readonly previewIndex = signal(0);
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
 
   /** Index of the first image from the page requested by the open preview. */
   private previewAdvanceTo: number | null = null;
@@ -122,7 +124,27 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   private store = inject(Store);
   private route = inject(ActivatedRoute);
   private translocoService = inject(TranslocoService);
-  private cdr = inject(ChangeDetectorRef);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   ngOnInit(): void {
     this.route.data
@@ -166,7 +188,6 @@ export class GalleryComponent implements OnInit, PaginatedListView {
     }
     this.columnCount = next;
     this.syncColumns();
-    this.cdr.markForCheck();
   }
 
   loadFirstPage() {
@@ -175,7 +196,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
 
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.images = [];
+      this.images.set([]);
       this.closePreview();
     });
     if (page === null) {
@@ -194,17 +215,15 @@ export class GalleryComponent implements OnInit, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (images) => {
-          this.images.push(...images.items);
+          this.images.update((items) => [...items, ...images.items]);
           completePaginatedPageLoad(this, images.hasNext);
           this.finishPreviewAdvance();
           this.syncColumns();
-          this.cdr.detectChanges();
         },
         error: () => {
           failPaginatedPageLoad(this);
           this.previewAdvanceTo = null;
           this.syncColumns();
-          this.cdr.detectChanges();
         },
       });
   }
@@ -223,13 +242,12 @@ export class GalleryComponent implements OnInit, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((galleryImage) => {
         if (galleryImage) {
-          if (this.images.map((i) => i.id).indexOf(galleryImage.id) === -1) {
-            this.images.unshift(galleryImage);
-            if (this.previewVisible) {
-              this.previewIndex += 1;
+          if (this.images().every((i) => i.id !== galleryImage.id)) {
+            this.images.update((items) => [galleryImage, ...items]);
+            if (this.previewVisible()) {
+              this.previewIndex.update((index) => index + 1);
             }
             this.syncColumns();
-            this.cdr.detectChanges();
           }
         }
       });
@@ -256,7 +274,6 @@ export class GalleryComponent implements OnInit, PaginatedListView {
       this.dropLoadedImage(image.id);
       this.syncColumns();
       this.store.dispatch(toastNotification('GALLERY_IMAGE_DELETED'));
-      this.cdr.detectChanges();
     });
   }
 
@@ -281,12 +298,12 @@ export class GalleryComponent implements OnInit, PaginatedListView {
             this.objectSlug,
           )
         ) {
-          this.images = this.images.map((i) =>
-            i.id === galleryImage.id ? galleryImage : i,
+          this.images.update((items) =>
+            items.map((i) => (i.id === galleryImage.id ? galleryImage : i)),
           );
           this.store.dispatch(toastNotification('GALLERY_IMAGE_UPDATED'));
         } else {
-          const wasShown = this.images.some((i) => i.id === galleryImage.id);
+          const wasShown = this.images().some((i) => i.id === galleryImage.id);
           this.dropLoadedImage(galleryImage.id);
           if (wasShown) {
             this.store.dispatch(
@@ -295,7 +312,6 @@ export class GalleryComponent implements OnInit, PaginatedListView {
           }
         }
         this.syncColumns();
-        this.cdr.detectChanges();
       });
   }
 
@@ -304,19 +320,19 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   }
 
   openPreview(image: GalleryImage): void {
-    const index = this.images.findIndex((item) => item.id === image.id);
+    const index = this.images().findIndex((item) => item.id === image.id);
     if (index < 0) {
       return;
     }
-    this.previewIndex = index;
-    this.previewVisible = true;
+    this.previewIndex.set(index);
+    this.previewVisible.set(true);
   }
 
   canStepPreview(direction: GalleryPreviewDirection): boolean {
     return (
       stepGalleryPreview({
-        index: this.previewIndex,
-        count: this.images.length,
+        index: this.previewIndex(),
+        count: this.images().length,
         hasNextPage: this.hasNextPage,
         direction,
       }) !== null
@@ -327,8 +343,8 @@ export class GalleryComponent implements OnInit, PaginatedListView {
     event?.preventDefault();
     event?.stopPropagation();
     const step = stepGalleryPreview({
-      index: this.previewIndex,
-      count: this.images.length,
+      index: this.previewIndex(),
+      count: this.images().length,
       hasNextPage: this.hasNextPage,
       direction,
     });
@@ -339,8 +355,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
       this.queuePreviewAdvance(step.index);
       return;
     }
-    this.previewIndex = step.index;
-    this.cdr.markForCheck();
+    this.previewIndex.set(step.index);
   }
 
   onPreviewTouchStart(event: TouchEvent): void {
@@ -377,13 +392,12 @@ export class GalleryComponent implements OnInit, PaginatedListView {
 
   @HostListener('document:keydown', ['$event'])
   onPreviewKeydown(event: KeyboardEvent): void {
-    if (!this.previewVisible) {
+    if (!this.previewVisible()) {
       return;
     }
     if (event.key === 'Escape') {
       event.preventDefault();
       this.closePreview();
-      this.cdr.markForCheck();
       return;
     }
     if (event.key === 'ArrowRight') {
@@ -402,7 +416,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
    * Appending a page only extends columns; a new column count repacks.
    */
   private syncColumns(): void {
-    const entries: MasonryEntry<GalleryMasonryCell>[] = this.images.map(
+    const entries: MasonryEntry<GalleryMasonryCell>[] = this.images().map(
       (image) => ({
         item: { kind: 'image', image },
         weight: galleryImageWeight(image.image?.width, image.image?.height),
@@ -426,27 +440,27 @@ export class GalleryComponent implements OnInit, PaginatedListView {
         weight: layout.weight,
       });
     }
-    this.columns = packMasonryColumns(entries, this.columnCount);
+    this.columns.set(packMasonryColumns(entries, this.columnCount));
   }
 
   private dropLoadedImage(imageId: string): void {
-    const removedIndex = this.images.findIndex((i) => i.id === imageId);
-    this.images = this.images.filter((i) => i.id !== imageId);
+    const removedIndex = this.images().findIndex((i) => i.id === imageId);
+    this.images.update((items) => items.filter((i) => i.id !== imageId));
     const nextIndex = galleryPreviewIndexAfterRemoval(
-      this.previewIndex,
+      this.previewIndex(),
       removedIndex,
-      this.images.length,
+      this.images().length,
     );
     if (nextIndex === null) {
       this.closePreview();
     } else {
-      this.previewIndex = nextIndex;
+      this.previewIndex.set(nextIndex);
     }
   }
 
-  private closePreview(): void {
-    this.previewVisible = false;
-    this.previewIndex = 0;
+  closePreview(): void {
+    this.previewVisible.set(false);
+    this.previewIndex.set(0);
     this.previewAdvanceTo = null;
     this.previewTouch = null;
   }
@@ -474,8 +488,8 @@ export class GalleryComponent implements OnInit, PaginatedListView {
     }
     const target = this.previewAdvanceTo;
     this.previewAdvanceTo = null;
-    if (this.previewVisible && target < this.images.length) {
-      this.previewIndex = target;
+    if (this.previewVisible() && target < this.images().length) {
+      this.previewIndex.set(target);
     }
   }
 }

@@ -1,10 +1,9 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   HostListener,
   inject,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -39,18 +38,16 @@ import { take } from 'rxjs/operators';
   providers: [provideIcons({ lucideLoader2, lucideSearch, lucideX })],
   templateUrl: './search-dialog.component.html',
   styleUrl: './search-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class SearchDialogComponent {
   public query = '';
-  public searchables: Searchable[] = [];
-  public recentSearchables: Searchable[] = [];
-  public loading = false;
+  public readonly searchables = signal<Searchable[]>([]);
+  public readonly recentSearchables = signal<Searchable[]>([]);
+  public readonly loading = signal(false);
   private queryUpdate = new Subject<any>();
 
   private destroyRef = inject(DestroyRef);
-  private cdr = inject(ChangeDetectorRef);
   private searchService = inject(SearchService);
   private router = inject(Router);
   private ref = inject(BrnDialogRef);
@@ -67,23 +64,18 @@ export class SearchDialogComponent {
           .getRecent()
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe((recentSearchables) => {
-            this.recentSearchables = recentSearchables;
-            // The dialog shell is OnPush, so this async result is skipped until
-            // the closing click. Refresh here so history is visible while open.
-            this.cdr.markForCheck();
+            this.recentSearchables.set(recentSearchables);
           });
       });
     this.queryUpdate.pipe(debounceTime(400)).subscribe(() => {
       if (this.query) {
         this.searchService.search(this.query).subscribe((searchables) => {
-          this.searchables = searchables;
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.searchables.set(searchables);
+          this.loading.set(false);
         });
       } else {
-        this.searchables = [];
-        this.loading = false;
-        this.cdr.markForCheck();
+        this.searchables.set([]);
+        this.loading.set(false);
       }
     });
     this.router.events
@@ -105,7 +97,7 @@ export class SearchDialogComponent {
   }
 
   search() {
-    this.loading = true;
+    this.loading.set(true);
     this.queryUpdate.next(null);
   }
 
@@ -114,7 +106,7 @@ export class SearchDialogComponent {
   }
 
   showRecentSearches(): boolean {
-    return !this.query?.trim() && this.recentSearchables.length > 0;
+    return !this.query?.trim() && this.recentSearchables().length > 0;
   }
 
   showLiveSearchResults(): boolean {

@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'crag.crag'">
   <div class="p-6">
-    @if (crag) {
+    @if (crag(); as crag) {
       @if (crag.upcomingClosureWarnings?.length) {
         <lc-upcoming-closure-alert
           [warnings]="crag.upcomingClosureWarnings"
@@ -21,14 +21,14 @@
           class="wysiwyg-content"
         ></section>
       }
-      @if (cragCoordinates) {
+      @if (cragCoordinates(); as cragCoordinates) {
         <lc-coordinates-button
           [coordinates]="cragCoordinates"
         ></lc-coordinates-button>
       }
       <lc-map [target]="crag"></lc-map>
       <h4>{{ t("season") }}:</h4>
-      @if (season) {
+      @if (season(); as season) {
         <lc-season-chart
           [season]="season"
           [ascentCount]="crag.ascentCount"

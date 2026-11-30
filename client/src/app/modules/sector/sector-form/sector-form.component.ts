@@ -3,8 +3,8 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -97,7 +97,6 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
       lucideTriangleAlert,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     TranslocoDirective,
@@ -132,11 +131,11 @@ export class SectorFormComponent implements OnInit {
   @ViewChild('moveDialog') moveDialog: MoveObjectDialogComponent;
 
   public sectorForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
-  public sector: Sector;
+  public readonly sector = signal<Sector | null>(null);
   public editMode = false;
-  public parentCrag: Crag;
+  public readonly parentCrag = signal<Crag | null>(null);
   public parentClosureState: ClosureState | null = null;
 
   private cragSlug: string;
@@ -169,7 +168,7 @@ export class SectorFormComponent implements OnInit {
       this.cragsService.getCrag(this.cragSlug),
       this.closureStateService.getCragClosureState(this.cragSlug),
     ]).subscribe(([crag, parentClosureState]) => {
-      this.parentCrag = crag;
+      this.parentCrag.set(crag);
       this.parentClosureState = parentClosureState;
       this.buildForm();
       if (sectorSlug) {
@@ -188,9 +187,9 @@ export class SectorFormComponent implements OnInit {
             }),
           )
           .subscribe((sector) => {
-            this.sector = sector;
+            this.sector.set(sector);
             this.setFormValue();
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       } else {
         this.setPageTitle();
@@ -199,8 +198,8 @@ export class SectorFormComponent implements OnInit {
             `${this.translocoService.translate(marker('sectorFormBrowserTitle'))} - ${instanceName}`,
           );
         });
-        this.sectorForm.get('secret').setValue(this.parentCrag.secret);
-        this.loadingState = LoadingState.DEFAULT;
+        this.sectorForm.get('secret').setValue(crag.secret);
+        this.loadingState.set(LoadingState.DEFAULT);
       }
     });
   }
@@ -239,19 +238,23 @@ export class SectorFormComponent implements OnInit {
    * Sets the form value based on an input sector and enables the form afterwards.
    */
   private setFormValue() {
+    const sector = this.sector();
+    if (!sector) {
+      return;
+    }
     this.sectorForm.enable();
     this.sectorForm.patchValue({
-      name: this.sector.name,
-      description: this.sector.description,
-      shortDescription: this.sector.shortDescription,
-      portraitImage: this.sector.portraitImage,
-      rules: this.sector.rules,
-      rulesTitle: this.sector.rulesTitle,
-      secret: this.sector.secret,
-      mapMarkers: this.sector.mapMarkers,
-      condicasterCragId: this.sector.condicasterCragId,
-      condicasterCragName: this.sector.condicasterCragName,
-      closureSchedules: this.sector.closureSchedules ?? [],
+      name: sector.name,
+      description: sector.description,
+      shortDescription: sector.shortDescription,
+      portraitImage: sector.portraitImage,
+      rules: sector.rules,
+      rulesTitle: sector.rulesTitle,
+      secret: sector.secret,
+      mapMarkers: sector.mapMarkers,
+      condicasterCragId: sector.condicasterCragId,
+      condicasterCragName: sector.condicasterCragName,
+      closureSchedules: sector.closureSchedules ?? [],
     });
   }
 
@@ -259,8 +262,9 @@ export class SectorFormComponent implements OnInit {
    * Cancels the form.
    */
   cancel() {
-    if (this.sector) {
-      this.router.navigate(['/topo', this.cragSlug, this.sector.slug]);
+    const sector = this.sector();
+    if (sector) {
+      this.router.navigate(['/topo', this.cragSlug, sector.slug]);
     } else {
       this.router.navigate(['/topo', this.cragSlug, 'sectors']);
     }
@@ -271,7 +275,7 @@ export class SectorFormComponent implements OnInit {
    */
   public saveCrag() {
     if (this.sectorForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const sector = new Sector();
       sector.name = this.sectorForm.get('name').value;
       sector.description = this.sectorForm.get('description').value;
@@ -291,15 +295,16 @@ export class SectorFormComponent implements OnInit {
       sector.condicasterCragName = sector.condicasterCragId
         ? this.sectorForm.get('condicasterCragName').value || null
         : null;
-      if (this.sector) {
-        sector.slug = this.sector.slug;
+      const existing = this.sector();
+      if (existing) {
+        sector.slug = existing.slug;
         this.uploadService
           .saveFileFocusIfChanged(sector.portraitImage)
           .pipe(switchMap(() => this.sectorsService.updateSector(sector)))
           .subscribe((sector) => {
             this.store.dispatch(toastNotification('SECTOR_UPDATED'));
             this.router.navigate(['/topo', this.cragSlug, sector.slug]);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       } else {
         this.uploadService
@@ -312,7 +317,7 @@ export class SectorFormComponent implements OnInit {
           .subscribe(() => {
             this.store.dispatch(toastNotification('SECTOR_CREATED'));
             this.router.navigate(['/topo', this.cragSlug, 'sectors']);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       }
     } else {
@@ -344,10 +349,14 @@ export class SectorFormComponent implements OnInit {
    * Deletes the sector and navigates to the sector list.
    */
   public deleteSector() {
-    this.sectorsService.deleteSector(this.sector).subscribe(() => {
+    const sector = this.sector();
+    if (!sector) {
+      return;
+    }
+    this.sectorsService.deleteSector(sector).subscribe(() => {
       this.store.dispatch(toastNotification('SECTOR_DELETED'));
       this.router.navigate(['/topo', this.cragSlug, 'sectors']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -369,7 +378,12 @@ export class SectorFormComponent implements OnInit {
   protected readonly environment = environment;
 
   openMoveDialog() {
-    this.moveDialog.open(this.sector, this.parentCrag.id);
+    const sector = this.sector();
+    const parentCrag = this.parentCrag();
+    if (!sector || !parentCrag) {
+      return;
+    }
+    this.moveDialog.open(sector, parentCrag.id);
   }
 
   onObjectMoved(obj: Sector | Area | Line | TopoImage) {

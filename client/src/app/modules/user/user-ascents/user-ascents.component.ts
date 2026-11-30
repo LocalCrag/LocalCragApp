@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { UsersService } from '../../../services/crud/users.service';
@@ -24,11 +18,10 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-user-ascents',
   imports: [AscentListComponent, HlmSkeleton],
   templateUrl: './user-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './user-ascents.component.scss',
 })
 export class UserAscentsComponent implements OnInit {
-  public user: User;
+  public readonly user = signal<User | undefined>(undefined);
 
   private usersService = inject(UsersService);
   private translocoService = inject(TranslocoService);
@@ -56,7 +49,7 @@ export class UserAscentsComponent implements OnInit {
             }),
           )
           .subscribe((user) => {
-            this.user = user;
+            this.user.set(user);
             this.store
               .select(selectInstanceName)
               .pipe(take(1))

@@ -7,7 +7,7 @@ import {
   Input,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   ControlValueAccessor,
@@ -40,7 +40,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   ],
   templateUrl: './advanced-color-picker.component.html',
   styleUrl: './advanced-color-picker.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -59,7 +58,7 @@ export class AdvancedColorPickerComponent
   public formControl: NgControl;
   public isDisabled = false;
   public colorForm: FormGroup;
-  public isInitalized = false;
+  public readonly isInitalized = signal(false);
   public deferredCalls: (() => any)[] = [];
   public palette = [
     '#ffd811',
@@ -107,7 +106,7 @@ export class AdvancedColorPickerComponent
         this.colorForm.valueChanges
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe(this.onChange.bind(this));
-        this.isInitalized = true; // We need some extra initialization as colorForm gets populated asynchronously
+        this.isInitalized.set(true); // We need some extra initialization as colorForm gets populated asynchronously
         for (const fn of this.deferredCalls) fn();
       });
   }
@@ -120,7 +119,7 @@ export class AdvancedColorPickerComponent
   }
 
   writeValue(color: string | null) {
-    if (!this.isInitalized) {
+    if (!this.isInitalized()) {
       this.deferredCalls.push(() => this.writeValue(color));
       return;
     }
@@ -144,7 +143,7 @@ export class AdvancedColorPickerComponent
   registerOnTouched(_fn: any) {}
 
   onChange() {
-    if (!this.isInitalized) {
+    if (!this.isInitalized()) {
       this.deferredCalls.push(() => this.onChange());
       return;
     }
@@ -159,7 +158,7 @@ export class AdvancedColorPickerComponent
   }
 
   setDisabledState(isDisabled: boolean): void {
-    if (!this.isInitalized) {
+    if (!this.isInitalized()) {
       this.deferredCalls.push(() => this.setDisabledState(isDisabled));
       return;
     }

@@ -3,7 +3,7 @@
     <label class="form-label">{{ t("closureSchedulesLabel") }}</label>
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-2 mb-2">
-        @for (schedule of schedules; track schedule) {
+        @for (schedule of schedules(); track schedule) {
           <div class="schedule-row">
             <ng-icon name="lucideCalendar" />
             <span class="schedule-label">
@@ -20,7 +20,7 @@
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                [disabled]="isDisabled"
+                [disabled]="isDisabled()"
                 (click)="configDialog.open(schedule)"
               >
                 <ng-icon name="lucidePencil" />
@@ -31,7 +31,7 @@
                 variant="ghost"
                 size="icon-sm"
                 class="text-destructive"
-                [disabled]="isDisabled"
+                [disabled]="isDisabled()"
                 (click)="removeSchedule(schedule)"
               >
                 <ng-icon name="lucideTrash" />
@@ -45,7 +45,7 @@
         hlmBtn
         type="button"
         class="w-fit"
-        [disabled]="isDisabled"
+        [disabled]="isDisabled()"
         (click)="configDialog.open()"
       >
         <ng-icon name="lucidePlus" />

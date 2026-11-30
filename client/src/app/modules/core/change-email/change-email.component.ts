@@ -1,10 +1,4 @@
-import {
-  Component,
-  HostBinding,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, HostBinding, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -21,14 +15,13 @@ import { newAuthCredentials } from '../../../ngrx/actions/auth.actions';
   selector: 'lc-change-email',
   imports: [HlmAlert, HlmButton, HlmSpinner, RouterLink, TranslocoDirective],
   templateUrl: './change-email.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './change-email.component.scss',
 })
 export class ChangeEmailComponent implements OnInit {
   @HostBinding('class.auth-view') authView: boolean = true;
 
-  public loading = true;
-  public error = false;
+  public readonly loading = signal(true);
+  public readonly error = signal(false);
 
   private usersService = inject(UsersService);
   private route = inject(ActivatedRoute);
@@ -52,11 +45,11 @@ export class ChangeEmailComponent implements OnInit {
             initialCredentials: false,
           }),
         );
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
-        this.error = true;
+        this.loading.set(false);
+        this.error.set(true);
       },
     });
   }

@@ -4,7 +4,7 @@ import {
   Input,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -48,7 +48,6 @@ import { MenuPagesService } from '../../../services/crud/menu-pages.service';
   ],
   templateUrl: './instance-settings-general-tab.component.html',
   providers: [provideIcons({ lucideCircleHelp, lucideSave })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './instance-settings-general-tab.component.scss',
 })
 export class InstanceSettingsGeneralTabComponent implements OnInit {
@@ -60,8 +59,10 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
   public faDefaultFormats = FaDefaultFormat;
   public landingPages = LandingPage;
   public landingPageOptions: { label: string; value: LandingPage }[] = [];
-  public menuPageOptions: { label: string; value: string }[] = [];
-  public menuPagesLoaded = false;
+  public readonly menuPageOptions = signal<{ label: string; value: string }[]>(
+    [],
+  );
+  public readonly menuPagesLoaded = signal(false);
   public startingPositionsOptions: {
     label: string;
     value: StartingPosition;
@@ -115,11 +116,13 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
       .getMenuPages()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((pages) => {
-        this.menuPageOptions = pages.map((page) => ({
-          label: page.title,
-          value: page.slug,
-        }));
-        this.menuPagesLoaded = true;
+        this.menuPageOptions.set(
+          pages.map((page) => ({
+            label: page.title,
+            value: page.slug,
+          })),
+        );
+        this.menuPagesLoaded.set(true);
       });
     this.rankingPastWeeksOptions = [
       {

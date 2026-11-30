@@ -1,4 +1,10 @@
-import { ChangeDetectorRef, DestroyRef, NgZone } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  DestroyRef,
+  NgZone,
+  Signal,
+  WritableSignal,
+} from '@angular/core';
 import {
   Map as MaplibreMap,
   MapLayerMouseEvent,
@@ -40,10 +46,10 @@ type MapInteractionGalleryHandle = {
 
 /** Minimal shape of the panel misc tab (parking/paths) needed by map interaction. */
 type MapInteractionMiscHandle = {
-  parkingSites: RockExplorerParkingSite[];
-  paths: RockExplorerPath[];
-  pathDraftVertices: Position[];
-  selectedPathVertexIndex: number | null;
+  parkingSites: Signal<RockExplorerParkingSite[]>;
+  paths: Signal<RockExplorerPath[]>;
+  pathDraftVertices: Signal<Position[]>;
+  selectedPathVertexIndex: WritableSignal<number | null>;
   cancelMapPick(): void;
   cancelPathDraw(): void;
   applyMapPick(lat: number, lng: number): void;
@@ -180,7 +186,6 @@ export class RockExplorerMapInteraction {
       this.host.ui.showFilters.set(false);
       this.host.closePanel();
     }
-    this.host.cdr.detectChanges();
   }
 
   public undoPolygonVertex(): void {
@@ -207,7 +212,6 @@ export class RockExplorerMapInteraction {
     if (resumeFeatureId) {
       this.host.openEditPanel(resumeFeatureId);
     }
-    this.host.cdr.detectChanges();
   }
 
   public cancelPointDraw(): void {
@@ -218,8 +222,6 @@ export class RockExplorerMapInteraction {
     this.clearDraftLayer();
     if (resumeFeatureId) {
       this.host.openEditPanel(resumeFeatureId);
-    } else {
-      this.host.cdr.detectChanges();
     }
   }
 
@@ -245,7 +247,6 @@ export class RockExplorerMapInteraction {
     this.syncPolygonVertexCount();
     this.renderPolygonDraft();
     this.focusActiveFeature();
-    this.host.cdr.detectChanges();
   }
 
   /** Start redrawing the current feature as a point. */
@@ -261,7 +262,6 @@ export class RockExplorerMapInteraction {
     if (this.host.map) {
       this.host.map.getCanvas().style.cursor = 'crosshair';
     }
-    this.host.cdr.detectChanges();
   }
 
   /** Start redrawing the current feature as a polygon. */
@@ -277,7 +277,6 @@ export class RockExplorerMapInteraction {
     if (this.host.map) {
       this.host.map.getCanvas().style.cursor = 'crosshair';
     }
-    this.host.cdr.detectChanges();
   }
 
   /** Redraw the current feature from the overlay points (image GPS + parking + path vertices). */
@@ -349,13 +348,13 @@ export class RockExplorerMapInteraction {
     }
     const misc = this.host.getPanelMisc();
     const parkings =
-      misc?.parkingSites ?? this.host.ui.editingFeature()?.parkingSites ?? [];
+      misc?.parkingSites() ?? this.host.ui.editingFeature()?.parkingSites ?? [];
     for (const site of parkings) {
       if (site.lat != null && site.lng != null) {
         points.push([site.lng, site.lat]);
       }
     }
-    const paths = misc?.paths ?? this.host.ui.editingFeature()?.paths ?? [];
+    const paths = misc?.paths() ?? this.host.ui.editingFeature()?.paths ?? [];
     for (const path of paths) {
       for (const coord of path.geometry?.coordinates ?? []) {
         if (coord.length >= 2) {
@@ -439,12 +438,10 @@ export class RockExplorerMapInteraction {
     }
     if (this.host.ui.drawMode() === 'point') {
       if (this.geometryRedrawMode === 'point' && this.geometryEditFeature) {
-        this.host.ngZone.run(() =>
-          this.saveFeatureGeometry({
-            type: 'Point',
-            coordinates: [event.lngLat.lng, event.lngLat.lat],
-          }),
-        );
+        void this.saveFeatureGeometry({
+          type: 'Point',
+          coordinates: [event.lngLat.lng, event.lngLat.lat],
+        });
         return;
       }
       this.host.ui.drawMode.set('select');
@@ -507,7 +504,6 @@ export class RockExplorerMapInteraction {
     this.renderDraftGeometry(geometry);
     this.applySelectionFilters();
     this.host.syncFeatureUrl(null);
-    this.host.cdr.detectChanges();
     queueMicrotask(() => this.host.showCreateForm());
   }
 
@@ -593,7 +589,7 @@ export class RockExplorerMapInteraction {
     const feature = event.features?.[0];
     const index = Number(feature?.properties?.['vertexIndex']);
     const vertexCount = this.host.ui.drawingPath()
-      ? (this.host.getPanelMisc()?.pathDraftVertices.length ?? 0)
+      ? (this.host.getPanelMisc()?.pathDraftVertices().length ?? 0)
       : this.polygonVertices.length;
     if (!Number.isInteger(index) || index < 0 || index >= vertexCount) {
       return;
@@ -660,7 +656,7 @@ export class RockExplorerMapInteraction {
     }
     this.vertexDragMoved = true;
     if (this.host.ui.drawingPath()) {
-      const verts = this.host.getPanelMisc()?.pathDraftVertices;
+      const verts = this.host.getPanelMisc()?.pathDraftVertices();
       if (
         verts &&
         this.draggingVertexIndex >= 0 &&
@@ -696,7 +692,7 @@ export class RockExplorerMapInteraction {
         continue;
       }
       const id = String(feature.properties?.['id'] ?? '');
-      const site = misc.parkingSites.find((s) => s.id === id);
+      const site = misc.parkingSites().find((s) => s.id === id);
       if (site?.lng != null && site?.lat != null) {
         feature.geometry.coordinates[0] = site.lng;
         feature.geometry.coordinates[1] = site.lat;
@@ -714,10 +710,7 @@ export class RockExplorerMapInteraction {
       if (this.host.map && !this.isMapOverlayInteractionActive) {
         this.host.map.getCanvas().style.cursor = '';
       }
-      this.host.ngZone.run(() => {
-        this.host.getPanelMisc()?.onParkingFieldChange();
-        this.host.cdr.detectChanges();
-      });
+      this.host.getPanelMisc()?.onParkingFieldChange();
       return;
     }
     this.endVertexDrag();
@@ -745,12 +738,11 @@ export class RockExplorerMapInteraction {
       return;
     }
     const nextSelected = wasClick ? index : null;
-    const selectionChanged = misc.selectedPathVertexIndex !== nextSelected;
-    misc.selectedPathVertexIndex = nextSelected;
+    const selectionChanged = misc.selectedPathVertexIndex() !== nextSelected;
+    misc.selectedPathVertexIndex.set(nextSelected);
     this.host.ui.selectedPathVertexIndex.set(nextSelected);
     if (selectionChanged) {
       this.syncPathDraftLayer();
-      this.host.ngZone.run(() => this.host.cdr.detectChanges());
     }
   }
 
@@ -814,9 +806,10 @@ export class RockExplorerMapInteraction {
     this.syncPathDraftStateFromMisc();
     this.refreshMiscOverlays();
     if (active) {
-      this.fitMapToPositions(this.host.getPanelMisc()?.pathDraftVertices ?? []);
+      this.fitMapToPositions(
+        this.host.getPanelMisc()?.pathDraftVertices() ?? [],
+      );
     }
-    this.host.cdr.detectChanges();
   }
 
   public onPathDraftChange(): void {
@@ -825,7 +818,6 @@ export class RockExplorerMapInteraction {
 
   public onMiscPreviewChange(): void {
     this.refreshMiscOverlays();
-    this.host.cdr.detectChanges();
   }
 
   public onMiscSaved(feature: RockExplorerFeature): void {
@@ -881,7 +873,6 @@ export class RockExplorerMapInteraction {
         ? 'crosshair'
         : '';
     }
-    this.host.cdr.detectChanges();
   }
 
   private setParkingCoordinatePickActive(active: boolean): void {
@@ -900,7 +891,6 @@ export class RockExplorerMapInteraction {
         ? 'crosshair'
         : '';
     }
-    this.host.cdr.detectChanges();
   }
 
   private updateMapPickPanelVisibility(): void {
@@ -1025,9 +1015,11 @@ export class RockExplorerMapInteraction {
 
   private syncPathDraftStateFromMisc(): void {
     const misc = this.host.getPanelMisc();
-    this.host.ui.pathDraftVertexCount.set(misc?.pathDraftVertices.length ?? 0);
+    this.host.ui.pathDraftVertexCount.set(
+      misc?.pathDraftVertices().length ?? 0,
+    );
     this.host.ui.selectedPathVertexIndex.set(
-      misc?.selectedPathVertexIndex ?? null,
+      misc?.selectedPathVertexIndex() ?? null,
     );
   }
 

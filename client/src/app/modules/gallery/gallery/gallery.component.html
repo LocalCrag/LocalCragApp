@@ -11,7 +11,7 @@
     }
 
     <div class="gallery-masonry">
-      @for (column of columns; track $index) {
+      @for (column of columns(); track $index) {
         <div class="gallery-masonry__column">
           @for (cell of column; track trackCell(cell)) {
             @if (cell.kind === "image") {
@@ -51,15 +51,15 @@
         </button>
       </div>
     }
-    @if (loading === loadingStates.DEFAULT && images.length === 0) {
+    @if (loading === loadingStates.DEFAULT && images().length === 0) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("thisGalleryIsEmpty") }}</p>
       </div>
     }
 
-    @if (previewVisible && images[previewIndex]; as item) {
-      <hlm-dialog state="open" (closed)="previewVisible = false">
+    @if (previewVisible() && images()[previewIndex()]; as item) {
+      <hlm-dialog state="open" (closed)="closePreview()">
         <hlm-dialog-content
           *hlmDialogPortal
           class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl"

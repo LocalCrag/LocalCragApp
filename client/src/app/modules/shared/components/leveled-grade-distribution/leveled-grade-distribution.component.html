@@ -1,10 +1,10 @@
 <ng-container *transloco="let t">
-  @if (gradeDistributionEmpty) {
+  @if (gradeDistributionEmpty()) {
     <div hlmSkeleton class="h-8 w-full"></div>
   }
 
-  @if (!gradeDistributionEmpty) {
-    @for (data of stackChartData; track data) {
+  @if (!gradeDistributionEmpty()) {
+    @for (data of stackChartData() ?? []; track data) {
       <div class="mb-6">
         <div class="flex h-2 w-full overflow-hidden rounded-full">
           @for (meterValue of data.meterValues; track meterValue) {
@@ -20,7 +20,7 @@
           @if (data.total - data.projects > 0) {
             <div class="p-metergroup-label font-bold">
               {{ data.total - data.projects }}
-              {{ stackChartData.length > 1 ? data.gradeScale : "" }}
+              {{ (stackChartData()?.length ?? 0) > 1 ? data.gradeScale : "" }}
               {{ t("lines") }}:
             </div>
           }

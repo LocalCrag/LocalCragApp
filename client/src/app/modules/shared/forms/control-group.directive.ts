@@ -1,4 +1,4 @@
-import { Directive, HostBinding, inject } from '@angular/core';
+import { Directive, inject, signal } from '@angular/core';
 import { ControlGroupService } from './control-group.service';
 
 /**
@@ -11,20 +11,24 @@ import { ControlGroupService } from './control-group.service';
 @Directive({
   selector: '[lcControlGroup]',
   providers: [ControlGroupService],
+  host: {
+    '[class.error]': 'hasError()',
+    '[class.disabled]': 'isDisabled()',
+    class: 'lc-control-group',
+  },
 })
 export class ControlGroupDirective {
-  @HostBinding('class.error') hasError = false;
-  @HostBinding('class.disabled') isDisabled = false;
-  @HostBinding('class.lc-control-group') lcControlGroup = true;
+  protected readonly hasError = signal(false);
+  protected readonly isDisabled = signal(false);
 
   private controlGroupService = inject(ControlGroupService);
 
   constructor() {
     this.controlGroupService.hasErrorAndIsTouched().subscribe((hasError) => {
-      this.hasError = hasError;
+      this.hasError.set(hasError);
     });
     this.controlGroupService.isDisabled().subscribe((isDisabled) => {
-      this.isDisabled = isDisabled;
+      this.isDisabled.set(isDisabled);
     });
   }
 }

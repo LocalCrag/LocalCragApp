@@ -1,4 +1,4 @@
 <lc-ascent-list
-  [areaId]="$safeNavigationMigration(area?.id)"
-  [parentLoading]="!area"
+  [areaId]="$safeNavigationMigration(area()?.id)"
+  [parentLoading]="!area()"
 ></lc-ascent-list>

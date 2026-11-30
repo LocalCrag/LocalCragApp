@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { TranslocoService } from '@jsverse/transloco';
@@ -22,11 +16,10 @@ import { Area } from '../../../models/area';
   selector: 'lc-area-ascents',
   imports: [AscentListComponent],
   templateUrl: './area-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './area-ascents.component.scss',
 })
 export class AreaAscentsComponent implements OnInit {
-  public area: Area;
+  public readonly area = signal<Area | null>(null);
 
   private areasService = inject(AreasService);
   private translocoService = inject(TranslocoService);
@@ -54,7 +47,7 @@ export class AreaAscentsComponent implements OnInit {
             }),
           )
           .subscribe((area) => {
-            this.area = area;
+            this.area.set(area);
             this.store
               .select(selectInstanceName)
               .pipe(take(1))

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { Sector } from '../../../models/sector';
@@ -17,11 +11,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   selector: 'lc-sector-ranking',
   imports: [RankingListComponent],
   templateUrl: './sector-ranking.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './sector-ranking.component.scss',
 })
 export class SectorRankingComponent implements OnInit {
-  public sector: Sector;
+  public readonly sector = signal<Sector | null>(null);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -31,10 +24,10 @@ export class SectorRankingComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.sector = null;
+        this.sector.set(null);
         const sectorSlug = params.get('sector-slug');
         this.sectorsService.getSector(sectorSlug).subscribe((sector) => {
-          this.sector = sector;
+          this.sector.set(sector);
         });
       });
   }

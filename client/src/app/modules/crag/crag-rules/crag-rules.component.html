@@ -1,5 +1,5 @@
 <div class="p-6">
-  @if (crag) {
+  @if (crag(); as crag) {
     @if (crag.rules) {
       <lc-rules-view-meta
         entityType="Crag"
@@ -13,7 +13,7 @@
     }
   }
 
-  @if (!crag) {
+  @if (!crag()) {
     <div hlmSkeleton class="h-4 w-full mb-2"></div>
     <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
     <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

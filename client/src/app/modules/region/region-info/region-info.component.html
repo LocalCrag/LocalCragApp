@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'region.region'">
   <div class="p-6">
-    @if (region) {
+    @if (region(); as region) {
       @if (!gradeDiagramsSuppressed) {
         <h4>{{ t("gradeDistribution") }}:</h4>
       }
@@ -18,7 +18,7 @@
       <lc-map></lc-map>
     }
 
-    @if (!region) {
+    @if (!region()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

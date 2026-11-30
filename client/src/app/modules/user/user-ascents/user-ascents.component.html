@@ -1,8 +1,6 @@
-@if (user) {
+@if (user(); as user) {
   <lc-ascent-list [user]="user"></lc-ascent-list>
-}
-
-@if (!user) {
+} @else {
   @for (i of Array.from({ length: 10 }); track $index) {
     <div class="flex mb-2">
       <div

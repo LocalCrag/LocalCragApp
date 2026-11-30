@@ -1,10 +1,10 @@
 import {
+  ChangeDetectorRef,
   Component,
   Input,
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -40,7 +40,6 @@ import { Observable } from 'rxjs';
   providers: [provideIcons({ lucideHammer, lucideUndo2 })],
   templateUrl: './archive-button.component.html',
   styleUrl: './archive-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class ArchiveButtonComponent {
@@ -60,6 +59,7 @@ export class ArchiveButtonComponent {
   private confirmMode: 'entity' | 'topo' | null = null;
   private confirmEntityType: 'area' | 'sector' | 'crag' | null = null;
 
+  private cdr = inject(ChangeDetectorRef);
   private archiveService = inject(ArchiveService);
   private translocoService = inject(TranslocoService);
   private store = inject(Store);
@@ -113,6 +113,7 @@ export class ArchiveButtonComponent {
       },
       error: () => {
         this.applyStatus(previous);
+        this.cdr.markForCheck();
         this.store.dispatch(
           toastNotification(
             nextArchived ? 'ARCHIVED_ERROR' : 'UNARCHIVED_ERROR',

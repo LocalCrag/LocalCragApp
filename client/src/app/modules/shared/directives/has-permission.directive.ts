@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   DestroyRef,
   Directive,
   inject,
@@ -32,6 +33,7 @@ export class HasPermissionDirective {
   private viewContainerRef = inject(ViewContainerRef);
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input()
   set isOwnUser(testUser: User) {
@@ -157,6 +159,7 @@ export class HasPermissionDirective {
     } else {
       this.removeComponent();
     }
+    this.cdr.markForCheck();
   }
 
   removeComponent(): void {

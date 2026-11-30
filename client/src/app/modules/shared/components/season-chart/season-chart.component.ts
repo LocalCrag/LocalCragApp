@@ -4,7 +4,7 @@ import {
   Input,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { isSeasonEmpty, Season } from '../../../../models/season';
@@ -38,15 +38,14 @@ import { ChartJsDirective } from '../../directives/chart-js.directive';
   ],
   providers: [provideIcons({ lucideInfo })],
   templateUrl: './season-chart.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './season-chart.component.scss',
 })
 export class SeasonChartComponent implements OnInit {
   @Input() season: Season;
   @Input() ascentCount = 0;
 
-  data: any;
-  options: any;
+  readonly data = signal<any>(undefined);
+  readonly options = signal<any>(undefined);
   seasonEmpty = true;
 
   private translocoService = inject(TranslocoService);
@@ -94,7 +93,7 @@ export class SeasonChartComponent implements OnInit {
       this.isDarkMode,
     );
     const { textColor } = getChartThemeColors();
-    this.data = {
+    this.data.set({
       labels: [
         this.translocoService.translate(marker('January')),
         this.translocoService.translate(marker('February')),
@@ -133,8 +132,8 @@ export class SeasonChartComponent implements OnInit {
           backgroundColor: toRgba(color, 0.4),
         },
       ],
-    };
-    this.options = {
+    });
+    this.options.set({
       responsive: true,
       maintainAspectRatio: false,
       scales: {
@@ -171,6 +170,6 @@ export class SeasonChartComponent implements OnInit {
           display: false,
         },
       },
-    };
+    });
   }
 }

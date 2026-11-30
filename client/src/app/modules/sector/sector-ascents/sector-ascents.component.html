@@ -1,4 +1,4 @@
 <lc-ascent-list
-  [sectorId]="$safeNavigationMigration(sector?.id)"
-  [parentLoading]="!sector"
+  [sectorId]="$safeNavigationMigration(sector()?.id)"
+  [parentLoading]="!sector()"
 ></lc-ascent-list>

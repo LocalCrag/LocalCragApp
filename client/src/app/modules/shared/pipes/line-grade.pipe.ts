@@ -1,4 +1,10 @@
-import { OnDestroy, Pipe, PipeTransform, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  OnDestroy,
+  Pipe,
+  PipeTransform,
+  inject,
+} from '@angular/core';
 import { Line } from '../../../models/line';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { TranslateSpecialGradesService } from '../../../services/core/translate-special-grades.service';
@@ -16,6 +22,7 @@ export class LineGradePipe implements PipeTransform, OnDestroy {
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
   private scalesService = inject(ScalesService);
   private store = inject(Store);
+  private cdr = inject(ChangeDetectorRef);
 
   private subscription: Subscription | null = null;
   private cachedResult: string | null = null;
@@ -64,6 +71,7 @@ export class LineGradePipe implements PipeTransform, OnDestroy {
 
         this.subscription = observable.subscribe((gradeName) => {
           this.cachedResult = gradeName;
+          this.cdr.markForCheck();
         });
       }
     }

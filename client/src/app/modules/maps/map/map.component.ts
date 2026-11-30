@@ -1,6 +1,5 @@
 import {
   AfterViewInit,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -8,7 +7,7 @@ import {
   OnDestroy,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -45,16 +44,16 @@ import {
   selector: 'lc-map',
   imports: [MapItemInfoDialogComponent, TranslocoDirective],
   templateUrl: './map.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './map.component.scss',
 })
 export class MapComponent implements AfterViewInit, OnDestroy {
   @Input() target: Crag | Sector | Area | undefined;
 
   public map: MaplibreMap | undefined;
-  public markersSource:
-    FeatureCollection<Point, MapMarkerProperties> | undefined;
-  public hasMapStyle = false;
+  public markersSource = signal<
+    FeatureCollection<Point, MapMarkerProperties> | undefined
+  >(undefined);
+  public hasMapStyle = signal(false);
 
   @ViewChild('map')
   private mapContainer?: ElementRef<HTMLElement>;
@@ -62,13 +61,12 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private infoDialog: MapItemInfoDialogComponent | undefined;
 
   private mapsService = inject(MapsService);
-  private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
 
   addMissingMarkerNames() {
-    this.markersSource.features.map((feature) => {
+    this.markersSource().features.map((feature) => {
       if (!feature.properties.name) {
         if (feature.properties.type === MapMarkerType.ACCESS_POINT) {
           feature.properties.name = this.translocoService.translate(
@@ -107,41 +105,45 @@ export class MapComponent implements AfterViewInit, OnDestroy {
           instanceSettingsState.mapBaseLayers,
         );
         const mapStyleUrl = styleUrlForTopoBaseLayer(baseLayers);
-        this.hasMapStyle = !!mapStyleUrl;
-        this.markersSource = markersSource;
-        if (this.markersSource?.features?.length === 0 || !mapStyleUrl) {
+        this.hasMapStyle.set(!!mapStyleUrl);
+        this.markersSource.set(markersSource);
+        if (this.markersSource()?.features?.length === 0 || !mapStyleUrl) {
           return;
         }
-        this.cdr.detectChanges();
-        this.addMissingMarkerNames();
-        const mapElement = this.mapContainer?.nativeElement;
-        if (!mapElement) {
-          return;
-        }
-        this.map = new MaplibreMap({
-          container: mapElement,
-          style: mapStyleUrl,
-          zoom: 10,
-        });
-        this.map.addControl(new NavigationControl({}), 'top-right');
-        this.map.on('load', () => {
-          const images = [
-            { name: 'rock', path: 'assets/icons/rock.svg' },
-            { name: 'access', path: 'assets/icons/access.svg' },
-            { name: 'lc-parking', path: 'assets/icons/parking.svg' },
-            { name: 'info', path: 'assets/icons/info.svg' },
-            { name: 'boulder', path: 'assets/icons/boulder.svg' },
-          ];
-          loadMapImages(this.map, images).then(() => {
-            this.addSource();
-            this.addLayers();
-            this.addCurrentLocation();
-            this.setupClickActions();
-            this.setupCursors();
-          });
-        });
-        this.fitBounds();
+        // Let the signal refresh unhide the container before MapLibre measures it.
+        queueMicrotask(() => this.createMap(mapStyleUrl));
       });
+  }
+
+  private createMap(mapStyleUrl: string) {
+    this.addMissingMarkerNames();
+    const mapElement = this.mapContainer?.nativeElement;
+    if (!mapElement) {
+      return;
+    }
+    this.map = new MaplibreMap({
+      container: mapElement,
+      style: mapStyleUrl,
+      zoom: 10,
+    });
+    this.map.addControl(new NavigationControl({}), 'top-right');
+    this.map.on('load', () => {
+      const images = [
+        { name: 'rock', path: 'assets/icons/rock.svg' },
+        { name: 'access', path: 'assets/icons/access.svg' },
+        { name: 'lc-parking', path: 'assets/icons/parking.svg' },
+        { name: 'info', path: 'assets/icons/info.svg' },
+        { name: 'boulder', path: 'assets/icons/boulder.svg' },
+      ];
+      loadMapImages(this.map, images).then(() => {
+        this.addSource();
+        this.addLayers();
+        this.addCurrentLocation();
+        this.setupClickActions();
+        this.setupCursors();
+      });
+    });
+    this.fitBounds();
   }
 
   ngOnDestroy() {
@@ -149,10 +151,10 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   }
 
   fitBounds() {
-    const lngs = this.markersSource.features.map(
+    const lngs = this.markersSource().features.map(
       (feature) => feature.geometry.coordinates[0],
     );
-    const lats = this.markersSource.features.map(
+    const lats = this.markersSource().features.map(
       (feature) => feature.geometry.coordinates[1],
     );
     const minLat = Math.min(...lats);
@@ -172,7 +174,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   addSource() {
     this.map.addSource('mapMarkers', {
       type: 'geojson',
-      data: this.markersSource,
+      data: this.markersSource(),
       cluster: true,
       clusterRadius: 50,
       clusterMinPoints: 2,

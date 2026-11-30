@@ -5,12 +5,12 @@
     >
       <hlm-select
         [(ngModel)]="sortKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortChange({ value: $event })"
         ><hlm-select-trigger class="w-full md:mb-0"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of sortOptions; track $index) {
+          @for (option of sortOptions(); track $index) {
             <hlm-select-item [value]="option">{{
               option.label
             }}</hlm-select-item>
@@ -21,25 +21,25 @@
         <a
           hlmBtn
           class="responsive-button"
-          [disabled]="loading === loadingStates.LOADING"
+          [disabled]="loading() === loadingStates.LOADING"
           routerLink="/pages/create-menu-page"
           ><ng-icon name="lucidePlus" /> {{ t("newMenuPageButtonLabel") }}</a
         >
       </div>
     </div>
-    @if (!menuPages?.length && loading === loadingStates.DEFAULT) {
+    @if (!menuPages()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noMenuPagesFoundEmptyMessage") }}</p>
       </div>
     }
-    @if (loading === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING) {
       <lc-menu-list-skeleton></lc-menu-list-skeleton>
     }
-    @if (loading !== loadingStates.LOADING) {
+    @if (loading() !== loadingStates.LOADING) {
       <div class="grid grid-cols-12">
         @for (
-          menuPage of sortClientList(menuPages);
+          menuPage of sortClientList(menuPages());
           track menuPage;
           let first = $first
         ) {

@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { WysiwygEditorComponent } from '../../shared/components/wysiwyg-editor/wysiwyg-editor.component';
 import {
@@ -61,7 +55,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './menu-pages-form.component.html',
   styleUrl: './menu-pages-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideBan, lucideSave, lucideTrash2 })],
 })
 export class MenuPagesFormComponent implements OnInit {
@@ -69,7 +62,7 @@ export class MenuPagesFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public menuPageForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public menuPage: MenuPage;
   public editMode = false;
@@ -112,7 +105,7 @@ export class MenuPagesFormComponent implements OnInit {
         .subscribe((menuPage) => {
           this.menuPage = menuPage;
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setPageTitle();
@@ -121,7 +114,7 @@ export class MenuPagesFormComponent implements OnInit {
           `${this.translocoService.translate(marker('menuPageFormBrowserTitle'))} - ${instanceName}`,
         );
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -168,7 +161,7 @@ export class MenuPagesFormComponent implements OnInit {
    */
   public saveMenuPage() {
     if (this.menuPageForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const menuPage = new MenuPage();
       menuPage.title = this.menuPageForm.get('title').value;
       menuPage.text = this.menuPageForm.get('text').value;
@@ -177,14 +170,14 @@ export class MenuPagesFormComponent implements OnInit {
         this.menuPagesService.updateMenuPage(menuPage).subscribe(() => {
           this.store.dispatch(toastNotification('MENU_PAGE_UPDATED'));
           this.router.navigate(['/pages']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(reloadMenus());
         });
       } else {
         this.menuPagesService.createMenuPage(menuPage).subscribe(() => {
           this.store.dispatch(toastNotification('MENU_PAGE_CREATED'));
           this.router.navigate(['/pages']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(reloadMenus());
         });
       }
@@ -223,7 +216,7 @@ export class MenuPagesFormComponent implements OnInit {
       this.store.dispatch(toastNotification('MENU_PAGE_DELETED'));
       this.store.dispatch(reloadMenus());
       this.router.navigate(['/pages']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 }

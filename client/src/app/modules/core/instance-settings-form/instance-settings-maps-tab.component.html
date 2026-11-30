@@ -561,7 +561,8 @@
                                   size="sm"
                                   (click)="loadTileJsonAttributes(i)"
                                   [disabled]="
-                                    loading || tileJsonMetaByOverlay[i]?.loading
+                                    loading ||
+                                    tileJsonMetaByOverlay()[i]?.loading
                                   "
                                 >
                                   <ng-icon name="lucideDownload" />
@@ -587,10 +588,8 @@
                                 </button>
                               </div>
                             </div>
-                            @if (tileJsonMetaByOverlay[i]?.error) {
-                              <small class="lc-error">{{
-                                tileJsonMetaByOverlay[i].error
-                              }}</small>
+                            @if (tileJsonMetaByOverlay()[i]?.error; as error) {
+                              <small class="lc-error">{{ error }}</small>
                             }
                             <div class="flex flex-col gap-2">
                               <label class="form-label">{{

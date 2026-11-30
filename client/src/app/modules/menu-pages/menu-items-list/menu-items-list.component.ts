@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import { forkJoin, Observable, of, switchMap } from 'rxjs';
 import { select, Store } from '@ngrx/store';
@@ -66,7 +60,6 @@ import {
   ],
   templateUrl: './menu-items-list.component.html',
   styleUrl: './menu-items-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({
       lucideArrowUpDown,
@@ -78,15 +71,15 @@ import {
   ],
 })
 export class MenuItemsListComponent implements OnInit {
-  public menuItemsTop: MenuItem[];
-  public menuItemsBottom: MenuItem[];
-  public loading = LoadingState.LOADING;
+  public menuItemsTop = signal<MenuItem[] | undefined>(undefined);
+  public menuItemsBottom = signal<MenuItem[] | undefined>(undefined);
+  public loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public isMobile$: Observable<boolean>;
   public menuItemTypes = MenuItemType;
   public ref: BrnDialogRef | undefined;
   public positions = MenuItemPosition;
-  public isMobile = false;
+  public isMobile = signal(false);
   /** Item held by the handle. Null when no drag is in progress. */
   public draggedItem: MenuItem | null = null;
   /** Row under the pointer, and which band of that row is the landing. */
@@ -117,7 +110,7 @@ export class MenuItemsListComponent implements OnInit {
     this.isMobile$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((isMobile) => {
-        this.isMobile = isMobile;
+        this.isMobile.set(isMobile);
       });
     this.store.select(selectInstanceName).subscribe((instanceName) => {
       this.title.setTitle(
@@ -132,15 +125,19 @@ export class MenuItemsListComponent implements OnInit {
   refreshData() {
     forkJoin([this.menuItemsService.getMenuItems()]).subscribe(
       ([menuItems]) => {
-        this.menuItemsTop = this.withDepth(
-          menuItems.filter(
-            (menuItem) => menuItem.position === MenuItemPosition.TOP,
+        this.menuItemsTop.set(
+          this.withDepth(
+            menuItems.filter(
+              (menuItem) => menuItem.position === MenuItemPosition.TOP,
+            ),
           ),
         );
-        this.menuItemsBottom = menuItems.filter(
-          (menuItem) => menuItem.position === MenuItemPosition.BOTTOM,
+        this.menuItemsBottom.set(
+          menuItems.filter(
+            (menuItem) => menuItem.position === MenuItemPosition.BOTTOM,
+          ),
         );
-        this.loading = LoadingState.DEFAULT;
+        this.loading.set(LoadingState.DEFAULT);
       },
     );
   }
@@ -161,7 +158,7 @@ export class MenuItemsListComponent implements OnInit {
    * between them, so one slot is not drawn in two places.
    */
   onPointerDown(item: MenuItem, event: PointerEvent) {
-    if (this.isMobile || this.savingDrop || event.button !== 0) {
+    if (this.isMobile() || this.savingDrop || event.button !== 0) {
       return;
     }
     this.draggedItem = item;
@@ -296,9 +293,9 @@ export class MenuItemsListComponent implements OnInit {
       item.orderIndex = index;
     });
     if (dragged.position === MenuItemPosition.TOP) {
-      this.menuItemsTop = this.withDepth(ordered);
+      this.menuItemsTop.set(this.withDepth(ordered));
     } else {
-      this.menuItemsBottom = ordered;
+      this.menuItemsBottom.set(ordered);
     }
 
     const order: ItemOrder = {};
@@ -432,9 +429,11 @@ export class MenuItemsListComponent implements OnInit {
   }
 
   private listFor(item: MenuItem): MenuItem[] {
-    return item.position === MenuItemPosition.TOP
-      ? this.menuItemsTop
-      : this.menuItemsBottom;
+    return (
+      (item.position === MenuItemPosition.TOP
+        ? this.menuItemsTop()
+        : this.menuItemsBottom()) ?? []
+    );
   }
 
   private findItem(id: string | undefined): MenuItem | null {
@@ -442,8 +441,8 @@ export class MenuItemsListComponent implements OnInit {
       return null;
     }
     return (
-      this.menuItemsTop?.find((item) => item.id === id) ??
-      this.menuItemsBottom?.find((item) => item.id === id) ??
+      this.menuItemsTop()?.find((item) => item.id === id) ??
+      this.menuItemsBottom()?.find((item) => item.id === id) ??
       null
     );
   }
@@ -459,7 +458,7 @@ export class MenuItemsListComponent implements OnInit {
     let data: any;
     if (position === MenuItemPosition.TOP) {
       data = {
-        items: this.menuItemsTop,
+        items: this.menuItemsTop(),
         itemsName: this.translocoService.translate(
           marker('reorderMenuItemsTopDialogItemsName'),
         ),
@@ -471,7 +470,7 @@ export class MenuItemsListComponent implements OnInit {
     }
     if (position === MenuItemPosition.BOTTOM) {
       data = {
-        items: this.menuItemsBottom,
+        items: this.menuItemsBottom(),
         itemsName: this.translocoService.translate(
           marker('reorderMenuItemsBottomDialogItemsName'),
         ),

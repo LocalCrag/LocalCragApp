@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -8,7 +7,7 @@ import {
   Output,
   SimpleChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -80,7 +79,6 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
     NgIcon,
   ],
   templateUrl: './rock-explorer-misc.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rock-explorer-misc.component.scss',
 })
 export class RockExplorerMiscComponent implements OnChanges {
@@ -99,15 +97,15 @@ export class RockExplorerMiscComponent implements OnChanges {
   @Output() focusPathGeometry = new EventEmitter<Position[]>();
   @Output() countChange = new EventEmitter<number>();
 
-  public editMode = false;
-  public saving = false;
-  public parkingSites: RockExplorerParkingSite[] = [];
-  public paths: RockExplorerPath[] = [];
-  public pickingParkingId: string | null = null;
-  public drawingPathId: string | null = null;
-  public pathDraftVertices: Position[] = [];
+  public editMode = signal(false);
+  public saving = signal(false);
+  public parkingSites = signal<RockExplorerParkingSite[]>([]);
+  public paths = signal<RockExplorerPath[]>([]);
+  public pickingParkingId = signal<string | null>(null);
+  public drawingPathId = signal<string | null>(null);
+  public pathDraftVertices = signal<Position[]>([]);
   /** Vertex selected for deletion while editing a path. */
-  public selectedPathVertexIndex: number | null = null;
+  public selectedPathVertexIndex = signal<number | null>(null);
   public parkingMenuItems: MenuItem[] = [];
   public coordinatesDialogVisible = false;
   public coordinatesDialogValue: Coordinates | null = null;
@@ -118,21 +116,19 @@ export class RockExplorerMiscComponent implements OnChanges {
   private destroyRef = inject(DestroyRef);
   private rockExplorerService = inject(RockExplorerService);
   private transloco = inject(TranslocoService);
-  private cdr = inject(ChangeDetectorRef);
-
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['object'] || !this.object) {
       return;
     }
     this.syncFromObject();
-    if (this.editMode) {
+    if (this.editMode()) {
       this.cancelMapInteractions();
       this.setEditMode(false);
     }
   }
 
   setEditMode(enabled: boolean): void {
-    this.editMode = enabled;
+    this.editMode.set(enabled);
     if (enabled) {
       this.snapshotEditState();
     } else {
@@ -141,23 +137,22 @@ export class RockExplorerMiscComponent implements OnChanges {
     }
     this.editModeChange.emit(enabled);
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   cancelEdit(): void {
-    this.parkingSites = cloneParkingSites(this.parkingSnapshot);
-    this.paths = clonePaths(this.pathsSnapshot);
+    this.parkingSites.set(cloneParkingSites(this.parkingSnapshot));
+    this.paths.set(clonePaths(this.pathsSnapshot));
     this.emitCountChange();
     this.setEditMode(false);
   }
 
   saveAll(): void {
-    if (this.saving || !this.object?.id) {
+    if (this.saving() || !this.object?.id) {
       return;
     }
-    if (this.drawingPathId) {
+    if (this.drawingPathId()) {
       this.finishPathDraw();
-      if (this.drawingPathId) {
+      if (this.drawingPathId()) {
         toast.warning(
           this.transloco.translate(marker('rockExplorer.pathNeedsVertices')),
         );
@@ -166,7 +161,7 @@ export class RockExplorerMiscComponent implements OnChanges {
     }
     this.cancelMapPick();
 
-    const incompleteParking = this.parkingSites.some(
+    const incompleteParking = this.parkingSites().some(
       (site) => site.lat == null || site.lng == null,
     );
     if (incompleteParking) {
@@ -177,7 +172,7 @@ export class RockExplorerMiscComponent implements OnChanges {
       );
       return;
     }
-    const incompletePaths = this.paths.some(
+    const incompletePaths = this.paths().some(
       (path) => (path.geometry?.coordinates?.length ?? 0) < 2,
     );
     if (incompletePaths) {
@@ -187,19 +182,20 @@ export class RockExplorerMiscComponent implements OnChanges {
       return;
     }
 
-    this.saving = true;
-    this.cdr.detectChanges();
+    this.saving.set(true);
 
     const payload = RockExplorerFeature.deserialize(
       RockExplorerFeature.serialize(this.object),
     );
     payload.id = this.object.id;
-    payload.parkingSites = cloneParkingSites(this.parkingSites).map((site) => ({
-      ...site,
-      lat: site.lat as number,
-      lng: site.lng as number,
-    }));
-    payload.paths = clonePaths(this.paths);
+    payload.parkingSites = cloneParkingSites(this.parkingSites()).map(
+      (site) => ({
+        ...site,
+        lat: site.lat as number,
+        lng: site.lng as number,
+      }),
+    );
+    payload.paths = clonePaths(this.paths());
 
     this.rockExplorerService
       .updateFeature(payload)
@@ -208,28 +204,26 @@ export class RockExplorerMiscComponent implements OnChanges {
         next: (updated) => {
           this.object.parkingSites = cloneParkingSites(updated.parkingSites);
           this.object.paths = clonePaths(updated.paths);
-          this.parkingSites = cloneParkingSites(updated.parkingSites);
-          this.paths = clonePaths(updated.paths);
-          this.saving = false;
+          this.parkingSites.set(cloneParkingSites(updated.parkingSites));
+          this.paths.set(clonePaths(updated.paths));
+          this.saving.set(false);
           this.setEditMode(false);
           this.saved.emit(updated);
           this.emitCountChange();
           this.previewChange.emit();
-          this.cdr.detectChanges();
         },
         error: () => {
-          this.saving = false;
+          this.saving.set(false);
           toast.error(
             this.transloco.translate(marker('rockExplorer.miscSaveError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }
 
   addParkingSite(): void {
-    this.parkingSites = [
-      ...this.parkingSites,
+    this.parkingSites.set([
+      ...this.parkingSites(),
       {
         id: newParkingSiteId(),
         lat: null,
@@ -237,10 +231,9 @@ export class RockExplorerMiscComponent implements OnChanges {
         title: null,
         description: null,
       },
-    ];
+    ]);
     this.emitCountChange();
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   parkingHasCoordinates(site: RockExplorerParkingSite): boolean {
@@ -258,13 +251,13 @@ export class RockExplorerMiscComponent implements OnChanges {
     site.lat = coordinates.lat;
     site.lng = coordinates.lng;
     if (!silent) {
+      this.parkingSites.set([...this.parkingSites()]);
       this.previewChange.emit();
-      this.cdr.detectChanges();
     }
   }
 
   moveParkingSite(id: string, lat: number, lng: number, silent = false): void {
-    const site = this.parkingSites.find((s) => s.id === id);
+    const site = this.parkingSites().find((s) => s.id === id);
     if (!site) {
       return;
     }
@@ -272,6 +265,7 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   onParkingFieldChange(): void {
+    this.parkingSites.set([...this.parkingSites()]);
     this.previewChange.emit();
   }
 
@@ -288,13 +282,14 @@ export class RockExplorerMiscComponent implements OnChanges {
       ),
       destructive: true,
       accept: () => {
-        this.parkingSites = this.parkingSites.filter((s) => s.id !== site.id);
-        if (this.pickingParkingId === site.id) {
+        this.parkingSites.set(
+          this.parkingSites().filter((s) => s.id !== site.id),
+        );
+        if (this.pickingParkingId() === site.id) {
           this.cancelMapPick();
         }
         this.emitCountChange();
         this.previewChange.emit();
-        this.cdr.detectChanges();
       },
     });
   }
@@ -308,35 +303,37 @@ export class RockExplorerMiscComponent implements OnChanges {
   parkingButtonSeverity(
     site: RockExplorerParkingSite,
   ): 'default' | 'secondary' | 'destructive' {
-    if (this.pickingParkingId === site.id) {
+    if (this.pickingParkingId() === site.id) {
       return 'destructive';
     }
     return this.parkingHasCoordinates(site) ? 'default' : 'secondary';
   }
 
   toggleMapPick(site: RockExplorerParkingSite): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
-    if (this.pickingParkingId === site.id) {
+    if (this.pickingParkingId() === site.id) {
       this.cancelMapPick();
       return;
     }
     this.cancelPathDraw();
-    this.pickingParkingId = site.id;
+    this.pickingParkingId.set(site.id);
     this.mapPickChange.emit(true);
   }
 
   cancelMapPick(): void {
-    if (!this.pickingParkingId) {
+    if (!this.pickingParkingId()) {
       return;
     }
-    this.pickingParkingId = null;
+    this.pickingParkingId.set(null);
     this.mapPickChange.emit(false);
   }
 
   applyMapPick(lat: number, lng: number): void {
-    const site = this.parkingSites.find((s) => s.id === this.pickingParkingId);
+    const site = this.parkingSites().find(
+      (s) => s.id === this.pickingParkingId(),
+    );
     if (!site) {
       this.cancelMapPick();
       return;
@@ -358,7 +355,7 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   applyCoordinatesDialog(): void {
-    const site = this.parkingSites.find(
+    const site = this.parkingSites().find(
       (s) => s.id === this.coordinatesDialogParkingId,
     );
     if (site && this.coordinatesDialogValue) {
@@ -384,10 +381,9 @@ export class RockExplorerMiscComponent implements OnChanges {
       description: null,
       geometry: { type: 'LineString', coordinates: [] },
     };
-    this.paths = [...this.paths, path];
+    this.paths.set([...this.paths(), path]);
     this.emitCountChange();
     this.startPathDraw(path);
-    this.cdr.detectChanges();
   }
 
   pathHasGeometry(path: RockExplorerPath): boolean {
@@ -395,83 +391,79 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   startPathDraw(path: RockExplorerPath): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     this.cancelMapPick();
-    this.drawingPathId = path.id;
-    this.selectedPathVertexIndex = null;
-    this.pathDraftVertices = (path.geometry?.coordinates ?? []).map((c) => [
-      c[0],
-      c[1],
-    ]);
+    this.drawingPathId.set(path.id);
+    this.selectedPathVertexIndex.set(null);
+    this.pathDraftVertices.set(
+      (path.geometry?.coordinates ?? []).map((c) => [c[0], c[1]]),
+    );
     this.pathDrawChange.emit(true);
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   cancelPathDraw(): void {
-    if (!this.drawingPathId) {
+    if (!this.drawingPathId()) {
       return;
     }
-    const draftId = this.drawingPathId;
-    this.drawingPathId = null;
-    this.pathDraftVertices = [];
-    this.selectedPathVertexIndex = null;
+    const draftId = this.drawingPathId();
+    this.drawingPathId.set(null);
+    this.pathDraftVertices.set([]);
+    this.selectedPathVertexIndex.set(null);
     this.pathDrawChange.emit(false);
-    const path = this.paths.find((p) => p.id === draftId);
+    const path = this.paths().find((p) => p.id === draftId);
     if (path && !this.pathHasGeometry(path)) {
-      this.paths = this.paths.filter((p) => p.id !== draftId);
+      this.paths.set(this.paths().filter((p) => p.id !== draftId));
       this.emitCountChange();
     }
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   finishPathDraw(): void {
-    if (!this.drawingPathId || this.pathDraftVertices.length < 2) {
+    if (!this.drawingPathId() || this.pathDraftVertices().length < 2) {
       return;
     }
-    const path = this.paths.find((p) => p.id === this.drawingPathId);
+    const path = this.paths().find((p) => p.id === this.drawingPathId());
     if (!path) {
       this.cancelPathDraw();
       return;
     }
     path.geometry = {
       type: 'LineString',
-      coordinates: this.pathDraftVertices.map(
+      coordinates: this.pathDraftVertices().map(
         (c) => [c[0], c[1]] as [number, number],
       ),
     };
-    this.drawingPathId = null;
-    this.pathDraftVertices = [];
-    this.selectedPathVertexIndex = null;
+    this.drawingPathId.set(null);
+    this.pathDraftVertices.set([]);
+    this.selectedPathVertexIndex.set(null);
     this.pathDrawChange.emit(false);
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   undoPathVertex(): void {
-    if (this.pathDraftVertices.length === 0) {
+    if (this.pathDraftVertices().length === 0) {
       return;
     }
-    this.pathDraftVertices = this.pathDraftVertices.slice(0, -1);
+    this.pathDraftVertices.set(this.pathDraftVertices().slice(0, -1));
     if (
-      this.selectedPathVertexIndex != null &&
-      this.selectedPathVertexIndex >= this.pathDraftVertices.length
+      this.selectedPathVertexIndex() != null &&
+      this.selectedPathVertexIndex() >= this.pathDraftVertices().length
     ) {
-      this.selectedPathVertexIndex = null;
+      this.selectedPathVertexIndex.set(null);
     }
     this.pathDraftChange.emit();
   }
 
   applyPathVertex(lng: number, lat: number): void {
-    if (!this.drawingPathId) {
+    if (!this.drawingPathId()) {
       return;
     }
-    this.selectedPathVertexIndex = null;
+    this.selectedPathVertexIndex.set(null);
     // Push in place so any shared draft FeatureCollection keeps working.
-    this.pathDraftVertices.push([lng, lat]);
+    this.pathDraftVertices.set([...this.pathDraftVertices(), [lng, lat]]);
     this.pathDraftChange.emit();
   }
 
@@ -482,15 +474,15 @@ export class RockExplorerMiscComponent implements OnChanges {
     silent = false,
   ): void {
     if (
-      !this.drawingPathId ||
+      !this.drawingPathId() ||
       index < 0 ||
-      index >= this.pathDraftVertices.length
+      index >= this.pathDraftVertices().length
     ) {
       return;
     }
     // Mutate in place for smooth dragging (avoid array realloc + CD each frame).
-    this.pathDraftVertices[index][0] = lng;
-    this.pathDraftVertices[index][1] = lat;
+    this.pathDraftVertices()[index][0] = lng;
+    this.pathDraftVertices()[index][1] = lat;
     if (!silent) {
       this.pathDraftChange.emit();
     }
@@ -499,40 +491,39 @@ export class RockExplorerMiscComponent implements OnChanges {
   selectPathVertex(index: number | null): void {
     if (
       index != null &&
-      (index < 0 || index >= this.pathDraftVertices.length)
+      (index < 0 || index >= this.pathDraftVertices().length)
     ) {
       return;
     }
-    if (this.selectedPathVertexIndex === index) {
+    if (this.selectedPathVertexIndex() === index) {
       return;
     }
-    this.selectedPathVertexIndex = index;
+    this.selectedPathVertexIndex.set(index);
     this.pathDraftChange.emit();
   }
 
   deletePathVertex(index?: number): void {
-    const target = index ?? this.selectedPathVertexIndex;
+    const target = index ?? this.selectedPathVertexIndex();
     if (
       target == null ||
       target < 0 ||
-      target >= this.pathDraftVertices.length
+      target >= this.pathDraftVertices().length
     ) {
       return;
     }
-    this.pathDraftVertices = this.pathDraftVertices.filter(
-      (_, i) => i !== target,
+    this.pathDraftVertices.set(
+      this.pathDraftVertices().filter((_, i) => i !== target),
     );
-    this.selectedPathVertexIndex = null;
+    this.selectedPathVertexIndex.set(null);
     this.pathDraftChange.emit();
   }
 
   clearPathGeometry(path: RockExplorerPath): void {
     path.geometry = { type: 'LineString', coordinates: [] };
-    if (this.drawingPathId === path.id) {
-      this.pathDraftVertices = [];
+    if (this.drawingPathId() === path.id) {
+      this.pathDraftVertices.set([]);
     }
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   confirmDeletePath(event: Event, path: RockExplorerPath): void {
@@ -548,15 +539,14 @@ export class RockExplorerMiscComponent implements OnChanges {
       ),
       destructive: true,
       accept: () => {
-        if (this.drawingPathId === path.id) {
-          this.drawingPathId = null;
-          this.pathDraftVertices = [];
+        if (this.drawingPathId() === path.id) {
+          this.drawingPathId.set(null);
+          this.pathDraftVertices.set([]);
           this.pathDrawChange.emit(false);
         }
-        this.paths = this.paths.filter((p) => p.id !== path.id);
+        this.paths.set(this.paths().filter((p) => p.id !== path.id));
         this.emitCountChange();
         this.previewChange.emit();
-        this.cdr.detectChanges();
       },
     });
   }
@@ -572,7 +562,7 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   getParkingMapFeatures(): Feature<Geometry>[] {
-    return this.parkingSites
+    return this.parkingSites()
       .filter((site) => this.parkingHasCoordinates(site))
       .map((site) => ({
         type: 'Feature' as const,
@@ -590,9 +580,10 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   getPathMapFeatures(): Feature<Geometry>[] {
-    return this.paths
+    return this.paths()
       .filter(
-        (path) => this.pathHasGeometry(path) && path.id !== this.drawingPathId,
+        (path) =>
+          this.pathHasGeometry(path) && path.id !== this.drawingPathId(),
       )
       .map((path) => ({
         type: 'Feature' as const,
@@ -607,24 +598,24 @@ export class RockExplorerMiscComponent implements OnChanges {
 
   getPathDraftCollection(): FeatureCollection<Geometry> {
     const features: Feature<Geometry>[] = [];
-    if (this.pathDraftVertices.length >= 2) {
+    if (this.pathDraftVertices().length >= 2) {
       features.push({
         type: 'Feature',
         geometry: {
           type: 'LineString',
-          coordinates: this.pathDraftVertices,
+          coordinates: this.pathDraftVertices(),
         },
         properties: { draft: true },
       });
     }
-    this.pathDraftVertices.forEach((coord, index) => {
+    this.pathDraftVertices().forEach((coord, index) => {
       features.push({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: coord },
         properties: {
           draft: true,
           vertexIndex: index,
-          selected: this.selectedPathVertexIndex === index,
+          selected: this.selectedPathVertexIndex() === index,
         },
       });
     });
@@ -632,20 +623,19 @@ export class RockExplorerMiscComponent implements OnChanges {
   }
 
   private syncFromObject(): void {
-    this.parkingSites = cloneParkingSites(this.object.parkingSites);
-    this.paths = clonePaths(this.object.paths);
+    this.parkingSites.set(cloneParkingSites(this.object.parkingSites));
+    this.paths.set(clonePaths(this.object.paths));
     this.emitCountChange();
     this.previewChange.emit();
-    this.cdr.detectChanges();
   }
 
   private emitCountChange(): void {
-    this.countChange.emit(this.parkingSites.length + this.paths.length);
+    this.countChange.emit(this.parkingSites().length + this.paths().length);
   }
 
   private snapshotEditState(): void {
-    this.parkingSnapshot = cloneParkingSites(this.parkingSites);
-    this.pathsSnapshot = clonePaths(this.paths);
+    this.parkingSnapshot = cloneParkingSites(this.parkingSites());
+    this.pathsSnapshot = clonePaths(this.paths());
   }
 
   private cancelMapInteractions(): void {

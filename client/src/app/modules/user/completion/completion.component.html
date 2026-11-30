@@ -1,10 +1,10 @@
 <ng-container *transloco="let t; read: 'user.charts'">
-  @if (availableScales.length > 0 && scaleKey?.value) {
+  @if (availableScales().length > 0 && scaleKey?.value) {
     <div
       class="w-full flex items-start sm:items-center flex-col sm:flex-row mt-12 mb-12"
     >
       <div class="w-full gap-2 flex items-start sm:items-center flex-col">
-        @if (availableScales.length > 2) {
+        @if (availableScales().length > 2) {
           <div class="w-full flex items-center">
             <strong class="mr-2">
               {{ t("lineType") }}
@@ -13,7 +13,7 @@
               ><hlm-select-trigger class="w-full md:mb-0"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of availableScales; track $index) {
+                @for (option of availableScales(); track $index) {
                   <hlm-select-item [value]="option"
                     ><div class="flex items-center gap-2">
                       <div>{{ option.label }}</div>
@@ -29,7 +29,7 @@
             class="w-full"
             [(range)]="gradeFilterRange"
             [min]="minGradeValue"
-            [max]="maxGradeValue"
+            [max]="maxGradeValue()"
             [lineType]="scaleKey.value.lineType"
             [gradeScale]="scaleKey.value.gradeScale"
             (slideEnd)="reloadOnSlideEnd()"
@@ -50,97 +50,99 @@
     </div>
   }
 
-  @if (loading) {
+  @if (loading()) {
     <lc-list-skeleton></lc-list-skeleton>
-  } @else if (!completion || Object.keys(completion.crags).length === 0) {
+  } @else if (!completion() || Object.keys(completion().crags).length === 0) {
     <div hlmAlert>
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noLinesInThisGradeRange") }}</p>
     </div>
   }
 
-  @if (!loading && completion && Object.keys(completion.crags).length > 0) {
-    <div>
-      <div class="progress-bar-wrapper">
-        <lc-completion-progress-bar
-          [completion]="completion"
-          [cragMap]="cragMap"
-          [sectorMap]="sectorMap"
-          [areaMap]="areaMap"
-        ></lc-completion-progress-bar>
-        <lc-expand-button
-          [expanded]="regionExpanded"
-          (expandedChange)="regionExpanded = !regionExpanded"
-        ></lc-expand-button>
-      </div>
-      @if (regionExpanded) {
-        @for (crag of crags; track crag) {
-          <div class="ml-12">
-            @if (completion.crags[crag.id]) {
-              <div class="progress-bar-wrapper">
-                <lc-completion-progress-bar
-                  [completion]="completion"
-                  [cragMap]="cragMap"
-                  [sectorMap]="sectorMap"
-                  [areaMap]="areaMap"
-                  [level]="'crag'"
-                  [id]="crag.id"
-                >
-                </lc-completion-progress-bar>
-                <lc-expand-button
-                  [expanded]="expandedCrags.has(crag.id)"
-                  (expandedChange)="addOrRemove(expandedCrags, crag.id)"
-                ></lc-expand-button>
-              </div>
-              @if (expandedCrags.has(crag.id)) {
-                @for (sector of crag.sectors; track sector) {
-                  <div class="ml-12">
-                    @if (completion.sectors[sector.id]) {
-                      <div class="progress-bar-wrapper">
-                        <lc-completion-progress-bar
-                          [completion]="completion"
-                          [cragMap]="cragMap"
-                          [sectorMap]="sectorMap"
-                          [areaMap]="areaMap"
-                          [level]="'sector'"
-                          [id]="sector.id"
-                        >
-                        </lc-completion-progress-bar>
-                        <lc-expand-button
-                          [expanded]="expandedSectors.has(sector.id)"
-                          (expandedChange)="
-                            addOrRemove(expandedSectors, sector.id)
-                          "
-                        ></lc-expand-button>
-                      </div>
-                      @if (expandedSectors.has(sector.id)) {
-                        @for (area of sector.areas; track area) {
-                          <div class="ml-12">
-                            @if (completion.areas[area.id]) {
-                              <div class="progress-bar-wrapper">
-                                <lc-completion-progress-bar
-                                  [completion]="completion"
-                                  [cragMap]="cragMap"
-                                  [sectorMap]="sectorMap"
-                                  [areaMap]="areaMap"
-                                  [level]="'area'"
-                                  [id]="area.id"
-                                >
-                                </lc-completion-progress-bar>
-                                <div class="progress-bar-spacer"></div>
-                              </div>
-                            }
-                          </div>
+  @if (!loading() && completion(); as completion) {
+    @if (Object.keys(completion.crags).length > 0) {
+      <div>
+        <div class="progress-bar-wrapper">
+          <lc-completion-progress-bar
+            [completion]="completion"
+            [cragMap]="cragMap()"
+            [sectorMap]="sectorMap()"
+            [areaMap]="areaMap()"
+          ></lc-completion-progress-bar>
+          <lc-expand-button
+            [expanded]="regionExpanded"
+            (expandedChange)="regionExpanded = !regionExpanded"
+          ></lc-expand-button>
+        </div>
+        @if (regionExpanded) {
+          @for (crag of crags(); track crag) {
+            <div class="ml-12">
+              @if (completion.crags[crag.id]) {
+                <div class="progress-bar-wrapper">
+                  <lc-completion-progress-bar
+                    [completion]="completion"
+                    [cragMap]="cragMap()"
+                    [sectorMap]="sectorMap()"
+                    [areaMap]="areaMap()"
+                    [level]="'crag'"
+                    [id]="crag.id"
+                  >
+                  </lc-completion-progress-bar>
+                  <lc-expand-button
+                    [expanded]="expandedCrags.has(crag.id)"
+                    (expandedChange)="addOrRemove(expandedCrags, crag.id)"
+                  ></lc-expand-button>
+                </div>
+                @if (expandedCrags.has(crag.id)) {
+                  @for (sector of crag.sectors; track sector) {
+                    <div class="ml-12">
+                      @if (completion.sectors[sector.id]) {
+                        <div class="progress-bar-wrapper">
+                          <lc-completion-progress-bar
+                            [completion]="completion"
+                            [cragMap]="cragMap()"
+                            [sectorMap]="sectorMap()"
+                            [areaMap]="areaMap()"
+                            [level]="'sector'"
+                            [id]="sector.id"
+                          >
+                          </lc-completion-progress-bar>
+                          <lc-expand-button
+                            [expanded]="expandedSectors.has(sector.id)"
+                            (expandedChange)="
+                              addOrRemove(expandedSectors, sector.id)
+                            "
+                          ></lc-expand-button>
+                        </div>
+                        @if (expandedSectors.has(sector.id)) {
+                          @for (area of sector.areas; track area) {
+                            <div class="ml-12">
+                              @if (completion.areas[area.id]) {
+                                <div class="progress-bar-wrapper">
+                                  <lc-completion-progress-bar
+                                    [completion]="completion"
+                                    [cragMap]="cragMap()"
+                                    [sectorMap]="sectorMap()"
+                                    [areaMap]="areaMap()"
+                                    [level]="'area'"
+                                    [id]="area.id"
+                                  >
+                                  </lc-completion-progress-bar>
+                                  <div class="progress-bar-spacer"></div>
+                                </div>
+                              }
+                            </div>
+                          }
                         }
                       }
-                    }
-                  </div>
+                    </div>
+                  }
                 }
               }
-            }
-          </div>
+            </div>
+          }
         }
-      }
-    </div>
+      </div>
+    }
   }
 </ng-container>

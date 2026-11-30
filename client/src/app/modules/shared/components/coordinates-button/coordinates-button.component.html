@@ -17,7 +17,7 @@
   </div>
   <ng-template #coordMenu>
     <div hlmDropdownMenu>
-      @for (item of items; track item.label) {
+      @for (item of items(); track item.label) {
         <button type="button" hlmDropdownMenuItem (triggered)="runItem(item)">
           @if (iconName(item.icon); as name) {
             <ng-icon [name]="name" />

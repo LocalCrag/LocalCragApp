@@ -3,7 +3,7 @@
     @if (catalogActive()) {
       <label class="flex items-center gap-2 self-end">
         <hlm-switch
-          [ngModel]="excludeSecret"
+          [ngModel]="excludeSecret()"
           (ngModelChange)="onExcludeSecret($event)"
           inputId="exclude-secret-spots"
           data-cy="topo-quality-exclude-secret"

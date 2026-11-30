@@ -1,12 +1,11 @@
 import {
   AfterViewInit,
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
   ViewChild,
   inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -46,7 +45,6 @@ import { parseCoordinatesInput } from '../../../../utility/geo/parse-coordinates
   selector: 'lc-condicaster-crag-search',
   templateUrl: './condicaster-crag-search.component.html',
   styleUrl: './condicaster-crag-search.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({
       lucideArrowLeft,
@@ -68,11 +66,11 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
   @ViewChild('queryInput') private queryInput?: ElementRef<HTMLInputElement>;
 
   protected query = '';
-  protected places: GeocodePlace[] = [];
-  protected crags: CondicasterCragHit[] = [];
-  protected searchingPlaces = false;
-  protected searchingCrags = false;
-  protected errorKey = '';
+  protected readonly places = signal<GeocodePlace[]>([]);
+  protected readonly crags = signal<CondicasterCragHit[]>([]);
+  protected readonly searchingPlaces = signal(false);
+  protected readonly searchingCrags = signal(false);
+  protected readonly errorKey = signal('');
   protected searchedLabel = '';
   protected step: 'place' | 'crags' = 'place';
   private searchGeneration = 0;
@@ -81,7 +79,6 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
     coordinates: Coordinates | null;
   }>();
   private dialogRef = inject(BrnDialogRef);
-  private changeDetector = inject(ChangeDetectorRef);
   private geocoding = inject(GeocodingService);
   private condicaster = inject(CondicasterService);
   private transloco = inject(TranslocoService);
@@ -95,8 +92,8 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
         distinctUntilChanged(),
         tap((query) => {
           if (!query.trim() || parseCoordinatesInput(query)) {
-            this.searchingPlaces = false;
-            this.places = [];
+            this.searchingPlaces.set(false);
+            this.places.set([]);
           }
         }),
         switchMap((query) => {
@@ -114,9 +111,9 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
               skipped: true,
             });
           }
-          this.searchingPlaces = true;
-          this.places = [];
-          this.errorKey = '';
+          this.searchingPlaces.set(true);
+          this.places.set([]);
+          this.errorKey.set('');
           return this.geocoding
             .search(trimmed, {
               limit: 6,
@@ -148,16 +145,17 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
         ) {
           return;
         }
-        this.searchingPlaces = false;
+        this.searchingPlaces.set(false);
         if (!result.skipped) {
-          this.places = result.places;
-          this.errorKey = result.failed
-            ? 'condicaster.search.placeFailed'
-            : result.places.length === 0
-              ? 'condicaster.search.noPlaces'
-              : '';
+          this.places.set(result.places);
+          this.errorKey.set(
+            result.failed
+              ? 'condicaster.search.placeFailed'
+              : result.places.length === 0
+                ? 'condicaster.search.noPlaces'
+                : '',
+          );
         }
-        this.changeDetector.markForCheck();
       });
   }
 
@@ -171,12 +169,12 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
 
   protected onQueryChange(value: string): void {
     this.query = value;
-    this.errorKey = '';
+    this.errorKey.set('');
     const trimmed = value.trim();
     const willSearch = trimmed.length > 0 && !parseCoordinatesInput(trimmed);
-    this.searchingPlaces = willSearch;
+    this.searchingPlaces.set(willSearch);
     if (!willSearch) {
-      this.places = [];
+      this.places.set([]);
     }
     this.queryUpdate.next(value);
   }
@@ -190,7 +188,7 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
   }
 
   protected submit(): void {
-    if (this.step !== 'place' || this.searchingPlaces) {
+    if (this.step !== 'place' || this.searchingPlaces()) {
       return;
     }
     const parsed = parseCoordinatesInput(this.query);
@@ -198,8 +196,8 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
       this.searchAtFromQuery(parsed);
       return;
     }
-    if (this.places.length > 0) {
-      this.selectPlace(this.places[0]);
+    if (this.places().length > 0) {
+      this.selectPlace(this.places()[0]);
     }
   }
 
@@ -214,9 +212,9 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
   protected back(): void {
     this.searchGeneration++;
     this.step = 'place';
-    this.crags = [];
-    this.searchingCrags = false;
-    this.errorKey = '';
+    this.crags.set([]);
+    this.searchingCrags.set(false);
+    this.errorKey.set('');
     setTimeout(() => this.queryInput?.nativeElement.focus());
   }
 
@@ -231,9 +229,9 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
   private searchAt(coordinates: Coordinates, label: string): void {
     const generation = ++this.searchGeneration;
     this.step = 'crags';
-    this.searchingCrags = true;
-    this.errorKey = '';
-    this.crags = [];
+    this.searchingCrags.set(true);
+    this.errorKey.set('');
+    this.crags.set([]);
     this.searchedLabel = label;
     this.condicaster
       .searchCrags(coordinates.lat, coordinates.lng)
@@ -243,23 +241,22 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
           if (generation !== this.searchGeneration) {
             return;
           }
-          this.searchingCrags = false;
-          this.crags = crags;
+          this.searchingCrags.set(false);
+          this.crags.set(crags);
           if (crags.length === 0) {
-            this.errorKey = 'condicaster.search.noCrags';
+            this.errorKey.set('condicaster.search.noCrags');
           }
-          this.changeDetector.markForCheck();
         },
         error: (error: HttpErrorResponse) => {
           if (generation !== this.searchGeneration) {
             return;
           }
-          this.searchingCrags = false;
-          this.errorKey =
+          this.searchingCrags.set(false);
+          this.errorKey.set(
             error.status === 429
               ? 'condicaster.search.rateLimited'
-              : 'condicaster.search.failed';
-          this.changeDetector.markForCheck();
+              : 'condicaster.search.failed',
+          );
         },
       });
   }

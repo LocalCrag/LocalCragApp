@@ -1,13 +1,15 @@
 <ng-container *transloco="let t">
-  @if ((!gradeDistribution || chartData.length === 0) && !diagramsSuppressed) {
+  @if (
+    (!gradeDistribution || chartData().length === 0) && !diagramsSuppressed()
+  ) {
     <div hlmAlert class="lc-chart-message">
       <ng-icon name="lucideInfo" />
       {{ t("noDataAvailable") }}
     </div>
   }
-  @for (chartDataElement of chartData; track chartDataElement) {
+  @for (chartDataElement of chartData(); track chartDataElement) {
     <div>
-      @if (chartData.length > 1) {
+      @if (chartData().length > 1) {
         <h6>
           {{ chartDataElement.lineType }} {{ chartDataElement.gradeScale }}
         </h6>
@@ -17,7 +19,7 @@
           <canvas
             lcChartJs="bar"
             [data]="chartDataElement.data"
-            [options]="chartDataElement.chartOptions ?? options"
+            [options]="chartDataElement.chartOptions ?? options()"
           ></canvas>
         </div>
       }

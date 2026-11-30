@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'maps.markerList'">
   <div class="mb-2 flex flex-col gap-2">
-    @for (marker of markers; track marker) {
+    @for (marker of markers(); track marker) {
       <div class="marker-row">
         <ng-icon name="lucideMapPin" />
         <span class="marker-label">
@@ -16,7 +16,7 @@
               type="button"
               variant="ghost"
               size="icon-sm"
-              [disabled]="isDisabled"
+              [disabled]="isDisabled()"
               (click)="showDescriptionDialog($event, marker)"
             >
               <ng-icon name="lucideAlignLeft" />
@@ -27,7 +27,7 @@
             type="button"
             variant="ghost"
             size="icon-sm"
-            [disabled]="isDisabled"
+            [disabled]="isDisabled()"
             (click)="configDialog.open(marker)"
             data-cy="edit-marker"
           >
@@ -39,7 +39,7 @@
             variant="ghost"
             size="icon-sm"
             class="text-destructive"
-            [disabled]="isDisabled"
+            [disabled]="isDisabled()"
             (click)="removeMarker(marker)"
             data-cy="remove-marker"
           >
@@ -56,7 +56,7 @@
     class="w-fit"
     data-cy="open-marker-config-modal"
     (click)="configDialog.open()"
-    [disabled]="isDisabled"
+    [disabled]="isDisabled()"
   >
     <ng-icon name="lucidePlus" /> {{ t("addMarker") }}
   </button>
@@ -64,7 +64,7 @@
     #configDialog
     [defaultMarkerType]="defaultMarkerType"
     (newMarker)="addMarker($event)"
-    [existingMarkers]="markers"
+    [existingMarkers]="markers()"
     [disabledMarkerTypes]="disabledMarkerTypes"
   ></lc-map-marker-config-dialog>
 

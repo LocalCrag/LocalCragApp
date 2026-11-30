@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -41,7 +41,6 @@ export function openAscentVideoModerationDialog(
   selector: 'lc-ascent-video-moderation-dialog',
   templateUrl: './ascent-video-moderation-dialog.component.html',
   styleUrl: './ascent-video-moderation-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     FormsModule,
@@ -53,7 +52,7 @@ export function openAscentVideoModerationDialog(
 })
 export class AscentVideoModerationDialogComponent {
   public draft: Video | null = null;
-  public saving = false;
+  public readonly saving = signal(false);
   public startInvalid = false;
   public removing = false;
   public message = '';
@@ -93,7 +92,7 @@ export class AscentVideoModerationDialogComponent {
   }
 
   public save(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     const video = this.removing ? null : this.cleanedVideo();
@@ -102,7 +101,7 @@ export class AscentVideoModerationDialogComponent {
       return;
     }
     this.startInvalid = false;
-    this.saving = true;
+    this.saving.set(true);
     const ascentId = this.dialogContext.ascentId;
     const message = this.removing ? this.message.trim() || null : null;
     this.ascentsService.updateAscentVideo(ascentId, video, message).subscribe({
@@ -110,7 +109,7 @@ export class AscentVideoModerationDialogComponent {
         this.ref.close(ascent.video);
       },
       error: () => {
-        this.saving = false;
+        this.saving.set(false);
         this.store.dispatch(toastNotification('UNKNOWN_ERROR'));
       },
     });

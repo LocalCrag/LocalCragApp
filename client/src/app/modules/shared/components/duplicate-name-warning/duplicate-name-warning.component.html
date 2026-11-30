@@ -1,4 +1,4 @@
-@if (matches.length) {
+@if (matches().length) {
   <ng-container *transloco="let t; read: 'duplicateNameWarning'">
     <div
       hlmAlert
@@ -10,7 +10,7 @@
       <div class="flex flex-col gap-1">
         <span>{{ t(messageKey) }}</span>
         <ul class="m-0 pl-4">
-          @for (match of matches; track match.slug) {
+          @for (match of matches(); track match.slug) {
             <li>
               <a [href]="match.routerLink" target="_blank" rel="noopener">
                 {{ matchLabel(match) }}

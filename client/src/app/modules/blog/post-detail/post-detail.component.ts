@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  DestroyRef,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, DestroyRef, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { filter, map, switchMap, take } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
@@ -42,11 +36,10 @@ import { PageTitleService } from '../../../services/core/page-title.service';
   ],
   templateUrl: './post-detail.component.html',
   providers: [provideIcons({ lucideArrowLeft, lucideFilePen })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './post-detail.component.scss',
 })
 export class PostDetailComponent implements OnInit {
-  public post: Post | null = null;
+  public readonly post = signal<Post | null>(null);
 
   private route = inject(ActivatedRoute);
   private postsService = inject(PostsService);
@@ -64,7 +57,7 @@ export class PostDetailComponent implements OnInit {
         switchMap((slug) => this.postsService.getPost(slug)),
       )
       .subscribe((post) => {
-        this.post = post;
+        this.post.set(post);
         this.pageTitleService.setTitle(post.title, { heroDefaultBg: true });
         this.store
           .pipe(select(selectInstanceName), take(1))

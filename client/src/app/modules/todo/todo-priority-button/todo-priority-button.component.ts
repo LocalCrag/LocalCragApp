@@ -1,9 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   Input,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -35,7 +35,6 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
   ],
   templateUrl: './todo-priority-button.component.html',
   styleUrl: './todo-priority-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class TodoPriorityButtonComponent {
@@ -46,6 +45,7 @@ export class TodoPriorityButtonComponent {
 
   private todosService = inject(TodosService);
   private store = inject(Store);
+  private cdr = inject(ChangeDetectorRef);
 
   setPriority(priority: TodoPriority) {
     this.todosService
@@ -53,6 +53,7 @@ export class TodoPriorityButtonComponent {
       .subscribe((todo) => {
         this.todo.priority = todo.priority;
         this.store.dispatch(toastNotification('TODO_PRIORITY_UPDATED'));
+        this.cdr.markForCheck();
       });
   }
 }

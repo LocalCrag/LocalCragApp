@@ -4,7 +4,7 @@ import {
   OnInit,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { forkJoin, Observable } from 'rxjs';
@@ -53,7 +53,6 @@ type StackChartData = {
   templateUrl: './leveled-grade-distribution.component.html',
   styleUrls: ['./leveled-grade-distribution.component.scss'],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [HlmBadge, HlmSkeleton, TranslocoDirective],
 })
 export class LeveledGradeDistributionComponent implements OnInit {
@@ -61,9 +60,9 @@ export class LeveledGradeDistributionComponent implements OnInit {
   /** When set, tags navigate here after persisting matching line-list grade filters. */
   @Input() linesListUrl: string;
 
-  public stackChartData: StackChartData[] = null;
+  public readonly stackChartData = signal<StackChartData[] | null>(null);
   public gradeDistribution: GradeDistribution;
-  public gradeDistributionEmpty = true;
+  public readonly gradeDistributionEmpty = signal(true);
   public value = [];
 
   private scalesService = inject(ScalesService);
@@ -226,11 +225,13 @@ export class LeveledGradeDistributionComponent implements OnInit {
     }
 
     if (observables.length == 0) {
-      this.gradeDistributionEmpty = false;
+      this.gradeDistributionEmpty.set(false);
     } else {
       forkJoin(observables).subscribe(() => {
-        this.stackChartData = stackChartData.sort((a, b) => a.total - b.total);
-        this.gradeDistributionEmpty = false;
+        this.stackChartData.set(
+          stackChartData.sort((a, b) => a.total - b.total),
+        );
+        this.gradeDistributionEmpty.set(false);
       });
     }
   }
