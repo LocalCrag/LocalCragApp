@@ -1149,7 +1149,7 @@
       ></lc-move-object-dialog>
     }
 
-    @if (!lineForm) {
+    @if (loadingState() === loadingStates.INITIAL_LOADING || !lineForm) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

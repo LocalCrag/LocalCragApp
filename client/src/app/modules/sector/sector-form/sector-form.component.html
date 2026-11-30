@@ -260,7 +260,7 @@
       ></lc-move-object-dialog>
     }
 
-    @if (!sectorForm) {
+    @if (loadingState() === loadingStates.INITIAL_LOADING || !sectorForm) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

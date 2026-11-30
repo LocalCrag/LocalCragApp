@@ -216,7 +216,7 @@
       ></lc-move-object-dialog>
     }
 
-    @if (!areaForm) {
+    @if (loadingState() === loadingStates.INITIAL_LOADING || !areaForm) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>
