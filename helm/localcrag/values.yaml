@@ -25,7 +25,7 @@ existingSecret:
 server:
   image:
     repository: ghcr.io/localcrag/localcrag-server
-    tag: 1.73.0
+    tag: 1.73.1
     pullPolicy: Always
   # REQUIRED: The public URL of your frontend (with trailing slash).
   # Example: "https://localcrag.example.com/"
@@ -87,7 +87,7 @@ s3:
   seaweedfs:
     image:
       repository: chrislusf/seaweedfs
-      tag: "4.45"
+      tag: "4.55"
       pullPolicy: IfNotPresent
     persistence:
       enabled: true
@@ -104,7 +104,7 @@ s3:
     enabled: false
     image:
       repository: alpine
-      tag: "3.21"
+      tag: "3.24"
     resources:
       requests:
         cpu: 100m
@@ -156,7 +156,7 @@ systemEmail: ""
 client:
   image:
     repository: ghcr.io/localcrag/localcrag-client
-    tag: 1.73.0
+    tag: 1.73.1
     pullPolicy: Always
   resources:
     requests:
@@ -190,7 +190,7 @@ backups:
   # point this tag at an image built from that Postgres version.
   image:
     repository: ghcr.io/localcrag/localcrag-backup
-    tag: 1.73.0
+    tag: 1.73.1
     pullPolicy: IfNotPresent
 
   # Combined backup schedule (single CronJob / single Pod).
