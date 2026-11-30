@@ -4,7 +4,7 @@ import {
   inject,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -78,7 +78,6 @@ import {
   ],
   templateUrl: './menu-items-form.component.html',
   styleUrl: './menu-items-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({ ...sharedLucideIcons, lucideBan, lucideSave, lucideTrash2 }),
   ],
@@ -88,14 +87,14 @@ export class MenuItemsFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public menuItemForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public menuItem: MenuItem;
-  public menuPages: MenuPage[];
+  public menuPages = signal<MenuPage[] | undefined>(undefined);
   public menuItems: MenuItem[] = [];
-  public parentOptions: MenuItem[] = [];
+  public parentOptions = signal<MenuItem[]>([]);
   public topPosition = MenuItemPosition.TOP;
-  public editMode = false;
+  public editMode = signal(false);
   public containerType = MenuItemType.CONTAINER;
   public types = [
     MenuItemType.CONTAINER,
@@ -162,7 +161,7 @@ export class MenuItemsFormComponent implements OnInit {
       this.menuPagesService.getMenuPages(),
       this.menuItemsService.getMenuItems(),
     ]).subscribe(([menuItem, menuPages, menuItems]) => {
-      this.menuPages = menuPages;
+      this.menuPages.set(menuPages);
       this.menuItems = menuItems;
       this.buildForm();
       if (menuItem) {
@@ -171,13 +170,13 @@ export class MenuItemsFormComponent implements OnInit {
             `${this.translocoService.translate(marker('editMenuItemFormBrowserTitle'))} - ${instanceName}`,
           );
         });
-        this.editMode = true;
+        this.editMode.set(true);
         this.setPageTitle();
         this.menuItemForm.disable();
         this.menuItem = menuItem;
         this.refreshParentOptions();
         this.setFormValue();
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       } else {
         this.refreshParentOptions();
         this.setPageTitle();
@@ -186,7 +185,7 @@ export class MenuItemsFormComponent implements OnInit {
             `${this.translocoService.translate(marker('menuItemFormBrowserTitle'))} - ${instanceName}`,
           );
         });
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       }
     });
   }
@@ -194,7 +193,7 @@ export class MenuItemsFormComponent implements OnInit {
   private setPageTitle(): void {
     this.pageTitleService.setTitle(
       this.translocoService.translate(
-        this.editMode
+        this.editMode()
           ? marker('menuItems.menuItemForm.editMenuItemTitle')
           : marker('menuItems.menuItemForm.createMenuItemTitle'),
       ),
@@ -259,7 +258,7 @@ export class MenuItemsFormComponent implements OnInit {
 
   get detachesChildren(): boolean {
     return (
-      this.editMode &&
+      this.editMode() &&
       this.hasChildren &&
       this.menuItemForm?.get('position')?.value !== MenuItemPosition.TOP
     );
@@ -283,16 +282,18 @@ export class MenuItemsFormComponent implements OnInit {
         excluded.add(id),
       );
     }
-    this.parentOptions = flattenMenuItemTree(buildMenuItemTree(topItems))
-      .filter(
-        (row) =>
-          !excluded.has(row.item.id) && row.item.type !== MenuItemType.TOPO,
-      )
-      .map((row) => {
-        row.item.depth = row.depth;
-        row.item.selectLabel = this.menuItemOptionLabel(row.item);
-        return row.item;
-      });
+    this.parentOptions.set(
+      flattenMenuItemTree(buildMenuItemTree(topItems))
+        .filter(
+          (row) =>
+            !excluded.has(row.item.id) && row.item.type !== MenuItemType.TOPO,
+        )
+        .map((row) => {
+          row.item.depth = row.depth;
+          row.item.selectLabel = this.menuItemOptionLabel(row.item);
+          return row.item;
+        }),
+    );
   }
 
   /**
@@ -319,9 +320,10 @@ export class MenuItemsFormComponent implements OnInit {
     if (this.menuItemForm.get('type').value === MenuItemType.MENU_PAGE) {
       this.menuItemForm.get('menuPage').setValidators([Validators.required]);
       this.menuItemForm.get('menuPage').enable();
+      const menuPages = this.menuPages() ?? [];
       this.menuItemForm
         .get('menuPage')
-        .setValue(this.menuPages.length > 0 ? this.menuPages[0] : null);
+        .setValue(menuPages.length > 0 ? menuPages[0] : null);
       this.menuItemForm
         .get('icon')
         .setValidators([Validators.required, Validators.maxLength(120)]);
@@ -402,11 +404,12 @@ export class MenuItemsFormComponent implements OnInit {
       title: this.menuItem.title,
       menuPage: getInstanceEquivalentFromList(
         this.menuItem.menuPage,
-        this.menuPages,
+        this.menuPages() ?? [],
       ),
       parent:
-        this.parentOptions.find((item) => item.id === this.menuItem.parentId) ??
-        null,
+        this.parentOptions().find(
+          (item) => item.id === this.menuItem.parentId,
+        ) ?? null,
     });
     this.syncParentControl();
   }
@@ -423,7 +426,7 @@ export class MenuItemsFormComponent implements OnInit {
    */
   public saveMenuItem() {
     if (this.menuItemForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const menuItem = new MenuItem();
       menuItem.type = this.menuItemForm.get('type').value;
       menuItem.position = this.menuItemForm.get('position').value;
@@ -437,14 +440,14 @@ export class MenuItemsFormComponent implements OnInit {
         this.menuItemsService.updateMenuItem(menuItem).subscribe(() => {
           this.store.dispatch(toastNotification('MENU_ITEM_UPDATED'));
           this.router.navigate(['/menu-items']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(reloadMenus());
         });
       } else {
         this.menuItemsService.createMenuItem(menuItem).subscribe(() => {
           this.store.dispatch(toastNotification('MENU_ITEM_CREATED'));
           this.router.navigate(['/menu-items']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(reloadMenus());
         });
       }
@@ -483,7 +486,7 @@ export class MenuItemsFormComponent implements OnInit {
       this.store.dispatch(toastNotification('MENU_ITEM_DELETED'));
       this.store.dispatch(reloadMenus());
       this.router.navigate(['/menu-items']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 }

@@ -1,18 +1,20 @@
 <ng-template #statusTags>
-  @if (line?.publicationStatus === "draft") {
-    <lc-draft-tag class="spot-status-tag--corner"></lc-draft-tag>
-  }
-  @if (line?.closed) {
-    <lc-closed-spot-tag
-      class="spot-status-tag--corner"
-      spotType="line"
-      [slug]="line.slug"
-      [reasons]="line.closedReasons"
-      [closureIsPermanent]="line.closureIsPermanent"
-    ></lc-closed-spot-tag>
-  }
-  @if (line?.secret) {
-    <lc-secret-spot-tag class="spot-status-tag--corner"></lc-secret-spot-tag>
+  @if (line(); as line) {
+    @if (line.publicationStatus === "draft") {
+      <lc-draft-tag class="spot-status-tag--corner"></lc-draft-tag>
+    }
+    @if (line.closed) {
+      <lc-closed-spot-tag
+        class="spot-status-tag--corner"
+        spotType="line"
+        [slug]="line.slug"
+        [reasons]="line.closedReasons"
+        [closureIsPermanent]="line.closureIsPermanent"
+      ></lc-closed-spot-tag>
+    }
+    @if (line.secret) {
+      <lc-secret-spot-tag class="spot-status-tag--corner"></lc-secret-spot-tag>
+    }
   }
 </ng-template>
 

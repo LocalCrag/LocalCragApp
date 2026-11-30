@@ -3,9 +3,9 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  signal,
   TemplateRef,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Crag } from '../../../models/crag';
 import { Sector } from '../../../models/sector';
@@ -60,16 +60,15 @@ interface PageMenuItem {
     OutdoorModeDirective,
     RouterOutlet,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'area' }],
 })
 export class AreaComponent implements OnInit {
   @ViewChild('statusTags', { read: TemplateRef })
   statusTagsTemplate: TemplateRef<unknown>;
 
-  public crag: Crag;
-  public sector: Sector;
-  public area: Area;
+  public readonly crag = signal<Crag | null>(null);
+  public readonly sector = signal<Sector | null>(null);
+  public readonly area = signal<Area | null>(null);
   public items: PageMenuItem[];
 
   private breadcrumbHome: PageMenuItem | undefined;
@@ -133,9 +132,9 @@ export class AreaComponent implements OnInit {
           this.regionService.getRegionCached(),
         ]).subscribe(
           ([crag, sector, area, isModerator, isGymMode, bgImage, region]) => {
-            this.crag = crag;
-            this.sector = sector;
-            this.area = area;
+            this.crag.set(crag);
+            this.sector.set(sector);
+            this.area.set(area);
             this.pageTitleService.setPortraitTitle(
               area.name,
               area.portraitImage,
@@ -201,72 +200,78 @@ export class AreaComponent implements OnInit {
   }
 
   private buildItems(isModerator: boolean, isGymMode: boolean) {
+    const crag = this.crag();
+    const sector = this.sector();
+    const area = this.area();
+    if (!crag || !sector || !area) {
+      return;
+    }
     this.items = [
       {
         label: this.translocoService.translate(marker('area.infos')),
         icon: 'pi pi-fw pi-info-circle',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}`,
         routerLinkActiveOptions: { exact: true },
         visible: true,
       },
       {
         label: this.translocoService.translate(marker('area.topoImages')),
         icon: 'pi pi-fw pi-chart-line',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/topo-images`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/topo-images`,
         visible: true,
-        badge: this.tabBadge(this.area.topoImageCount),
+        badge: this.tabBadge(area.topoImageCount),
       },
       {
         label: this.translocoService.translate(marker('area.lines')),
         icon: 'pi pi-fw pi-chart-line',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/lines`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/lines`,
         visible: true,
-        badge: this.tabBadge(this.area.lineCount),
+        badge: this.tabBadge(area.lineCount),
       },
       {
         label: this.translocoService.translate(marker('area.ascents')),
         icon: 'pi pi-fw pi-check-square',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/ascents`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/ascents`,
         visible: true,
-        badge: this.tabBadge(this.area.ascentCount),
+        badge: this.tabBadge(area.ascentCount),
       },
       {
         label: this.translocoService.translate(marker('area.gallery')),
         icon: 'pi pi-fw pi-images',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/gallery`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/gallery`,
         visible: true,
-        badge: this.tabBadge(this.area.imageCount),
+        badge: this.tabBadge(area.imageCount),
       },
       {
         label: this.translocoService.translate(marker('area.comments')),
         icon: 'pi pi-fw pi-comments',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/comments`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/comments`,
         visible: true,
-        badge: this.tabBadge(this.area.commentCount),
+        badge: this.tabBadge(area.commentCount),
       },
       {
         label: this.translocoService.translate(marker('area.weather')),
         icon: 'pi pi-fw pi-sun',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/weather`,
-        visible: this.area.hasCondicaster && !isGymMode,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/weather`,
+        visible: area.hasCondicaster && !isGymMode,
       },
       {
         label: this.translocoService.translate(marker('area.statistics')),
         icon: 'pi pi-fw pi-chart-bar',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/statistics`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/statistics`,
         visible: true,
       },
       {
         label: this.translocoService.translate(marker('area.tasks')),
         icon: 'pi pi-fw pi-list-check',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/moderator-tasks`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/moderator-tasks`,
         visible: isModerator,
-        badge: this.tabBadge(this.area.taskCount ?? 0),
+        badge: this.tabBadge(area.taskCount ?? 0),
       },
       {
         label: this.translocoService.translate(marker('area.edit')),
         icon: 'pi pi-fw pi-file-edit',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/edit`,
+        routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/edit`,
         visible: isModerator,
       },
     ];

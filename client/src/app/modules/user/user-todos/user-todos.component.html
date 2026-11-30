@@ -1,3 +1,5 @@
-@if (user && ready) {
-  <lc-todo-list [userSlug]="user.slug" [readOnly]="readOnly" />
+@if (user(); as user) {
+  @if (ready()) {
+    <lc-todo-list [userSlug]="user.slug" [readOnly]="readOnly()" />
+  }
 }

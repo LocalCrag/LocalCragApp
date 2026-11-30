@@ -23,11 +23,11 @@
           >
         </div>
       }
-      @if (sliderScaleItem?.value && maxGrade !== null) {
+      @if (sliderScaleItem?.value && maxGrade() !== null) {
         <lc-grade-range-slider
           [(range)]="gradeRange"
           [min]="minGradeValue"
-          [max]="maxGrade"
+          [max]="maxGrade()!"
           [lineType]="sliderScaleItem.value.lineType"
           [gradeScale]="sliderScaleItem.value.gradeScale"
         />

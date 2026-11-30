@@ -4,7 +4,7 @@ import {
   OnInit,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -37,7 +37,6 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   selector: 'lc-two-factor-prompt',
   templateUrl: './two-factor-prompt.component.html',
   styleUrl: './two-factor-prompt.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     TranslocoPipe,
@@ -53,9 +52,9 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 export class TwoFactorPromptComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
-  public challenge: TwoFactorChallenge | null = null;
-  public submitting = false;
-  public sending = false;
+  public challenge = signal<TwoFactorChallenge | null>(null);
+  public submitting = signal(false);
+  public sending = signal(false);
 
   private fb = inject(FormBuilder);
   private store = inject<Store<AppState>>(Store);
@@ -71,33 +70,35 @@ export class TwoFactorPromptComponent implements OnInit {
       .select(selectTwoFactorChallenge)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((challenge) => {
-        this.challenge = challenge;
+        this.challenge.set(challenge);
       });
   }
 
   public descriptionKey(): string {
-    if (this.challenge?.totpEnabled && this.challenge.emailTwoFactorEnabled) {
+    const challenge = this.challenge();
+    if (challenge?.totpEnabled && challenge.emailTwoFactorEnabled) {
       return 'eitherDescription';
     }
-    if (this.challenge?.emailTwoFactorEnabled) {
+    if (challenge?.emailTwoFactorEnabled) {
       return 'emailDescription';
     }
     return 'authenticatorDescription';
   }
 
   public submit(): void {
-    if (!this.challenge || this.form.invalid) {
+    const challenge = this.challenge();
+    if (!challenge || this.form.invalid) {
       this.formDirective.markAsTouched();
       return;
     }
-    this.submitting = true;
-    const token = this.challenge.challengeToken;
+    this.submitting.set(true);
+    const token = challenge.challengeToken;
     this.auth.verifyTwoFactor(token, this.form.value.code).subscribe({
       next: (loginResponse) => {
         this.store.dispatch(loginSuccess({ loginResponse }));
       },
       error: (error: HttpErrorResponse) => {
-        this.submitting = false;
+        this.submitting.set(false);
         if (error.error?.message === 'TWO_FACTOR_CHALLENGE_INVALID') {
           this.store.dispatch(clearTwoFactorChallenge());
         }
@@ -106,14 +107,14 @@ export class TwoFactorPromptComponent implements OnInit {
   }
 
   public sendEmail(): void {
-    if (!this.challenge) {
+    const challenge = this.challenge();
+    if (!challenge) {
       return;
     }
-    this.sending = true;
-    const challenge = this.challenge;
+    this.sending.set(true);
     this.auth.sendTwoFactorEmail(challenge.challengeToken).subscribe({
       next: () => {
-        this.sending = false;
+        this.sending.set(false);
         this.store.dispatch(toastNotification('TWO_FACTOR_EMAIL_SENT'));
         this.store.dispatch(
           updateTwoFactorChallenge({
@@ -122,7 +123,7 @@ export class TwoFactorPromptComponent implements OnInit {
         );
       },
       error: () => {
-        this.sending = false;
+        this.sending.set(false);
       },
     });
   }

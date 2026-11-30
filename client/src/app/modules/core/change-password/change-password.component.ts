@@ -3,10 +3,10 @@ import {
   HostBinding,
   OnInit,
   DestroyRef,
+  signal,
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -24,12 +24,8 @@ import { updateAccountSettings } from '../../../ngrx/actions/auth.actions';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { passwordsValidator } from '../../../utility/validators/passwords.validator';
-import {
-  PasswordScore,
-  configurePasswordStrength,
-  scorePassword,
-} from '../../../utility/password-strength';
 import { FormDirective } from '../../shared/forms/form.directive';
+import { PasswordStrengthComponent } from '../../shared/components/password-strength/password-strength.component';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -54,7 +50,6 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   templateUrl: './change-password.component.html',
   styleUrls: ['./change-password.component.scss'],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ReactiveFormsModule,
     HlmAlert,
@@ -66,6 +61,7 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
     FormControlDirective,
     IfErrorDirective,
     PasswordInputComponent,
+    PasswordStrengthComponent,
   ],
 })
 export class ChangePasswordComponent implements OnInit {
@@ -74,10 +70,11 @@ export class ChangePasswordComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public changePasswordForm: FormGroup;
-  public loading = false;
+  public readonly loading = signal(false);
   public changePasswordPressed = false;
-  public hasPassword = true;
-  public passwordScore: PasswordScore | null = null;
+  public readonly hasPassword = signal(true);
+  public readonly newPassword = signal('');
+  public readonly strengthUserInputs = signal<string[]>([]);
 
   private authCrudService = inject(AuthCrudService);
   private title = inject(Title);
@@ -86,7 +83,6 @@ export class ChangePasswordComponent implements OnInit {
   private router = inject(Router);
   private fb = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
-  private userInputs: string[] = [];
 
   /**
    * Builds the form on component initialization.
@@ -101,22 +97,17 @@ export class ChangePasswordComponent implements OnInit {
     this.changePasswordForm
       .get('newPasswords.password')
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshStrength());
-    void this.useStrengthLanguage(this.translocoService.getActiveLang());
-    this.translocoService.langChanges$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((language) => {
-        void this.useStrengthLanguage(language);
-      });
+      .subscribe((value: string) => this.newPassword.set(value ?? ''));
     this.store
       .select(selectCurrentUser)
       .pipe(take(1))
       .subscribe((user) => {
-        this.hasPassword = user?.hasPassword !== false;
-        this.userInputs = [user?.firstname, user?.lastname, user?.email].filter(
-          (value): value is string => !!value,
+        this.hasPassword.set(user?.hasPassword !== false);
+        this.strengthUserInputs.set(
+          [user?.firstname, user?.lastname, user?.email].filter(
+            (value): value is string => !!value,
+          ),
         );
-        this.refreshStrength();
         if (!this.hasPassword) {
           const oldPassword = this.changePasswordForm.get('oldPassword');
           oldPassword.clearValidators();
@@ -131,18 +122,18 @@ export class ChangePasswordComponent implements OnInit {
   public changePassword() {
     this.changePasswordPressed = true;
     if (this.changePasswordForm.valid) {
-      this.loading = true;
+      this.loading.set(true);
       this.authCrudService
         .changePassword(
-          this.hasPassword
+          this.hasPassword()
             ? this.changePasswordForm.get('oldPassword').value
             : null,
           this.changePasswordForm.get('newPasswords.password').value,
         )
         .subscribe({
           next: () => {
-            this.loading = false;
-            if (!this.hasPassword) {
+            this.loading.set(false);
+            if (!this.hasPassword()) {
               this.store
                 .select(selectCurrentUser)
                 .pipe(take(1))
@@ -159,30 +150,12 @@ export class ChangePasswordComponent implements OnInit {
             this.router.navigate(['']);
           },
           error: () => {
-            this.loading = false;
+            this.loading.set(false);
           },
         });
     } else {
       this.formDirective.markAsTouched();
     }
-  }
-
-  /**
-   * Translation key for the current zxcvbn score.
-   */
-  public strengthKey(): string {
-    return `strength${this.passwordScore?.score ?? 0}`;
-  }
-
-  private async useStrengthLanguage(language: string): Promise<void> {
-    await configurePasswordStrength(language);
-    this.refreshStrength();
-  }
-
-  private refreshStrength(): void {
-    const value =
-      this.changePasswordForm?.get('newPasswords.password')?.value ?? '';
-    this.passwordScore = scorePassword(value, this.userInputs);
   }
 
   public passwordsDontMatch(): boolean {

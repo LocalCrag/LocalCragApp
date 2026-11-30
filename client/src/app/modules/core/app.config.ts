@@ -267,7 +267,7 @@ export const appConfig: ApplicationConfig = {
     provideStoreDevtools({
       maxAge: 25,
       logOnly: environment.production,
-      connectInZone: true,
+      connectInZone: false,
     }),
     provideEffects([
       AuthEffects,

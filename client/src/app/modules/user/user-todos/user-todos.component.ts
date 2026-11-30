@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -25,13 +19,12 @@ import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.se
 @Component({
   selector: 'lc-user-todos',
   imports: [TodoListComponent],
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './user-todos.component.html',
 })
 export class UserTodosComponent implements OnInit {
-  public user: User;
-  public readOnly = true;
-  public ready = false;
+  public readonly user = signal<User | undefined>(undefined);
+  public readonly readOnly = signal(true);
+  public readonly ready = signal(false);
 
   private usersService = inject(UsersService);
   private router = inject(Router);
@@ -47,7 +40,7 @@ export class UserTodosComponent implements OnInit {
       .subscribe(() => {
         const userSlug =
           this.route.parent.parent.snapshot.paramMap.get('user-slug');
-        this.ready = false;
+        this.ready.set(false);
         this.usersService
           .getUser(userSlug)
           .pipe(
@@ -60,7 +53,7 @@ export class UserTodosComponent implements OnInit {
             }),
           )
           .subscribe((user) => {
-            this.user = user;
+            this.user.set(user);
             this.store
               .select(selectAuthResolved)
               .pipe(
@@ -71,8 +64,8 @@ export class UserTodosComponent implements OnInit {
                 take(1),
               )
               .subscribe((currentUser) => {
-                this.readOnly = currentUser?.id !== user.id;
-                this.ready = true;
+                this.readOnly.set(currentUser?.id !== user.id);
+                this.ready.set(true);
                 this.store
                   .select(selectInstanceName)
                   .pipe(take(1))

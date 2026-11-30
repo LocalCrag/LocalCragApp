@@ -8,7 +8,7 @@ import {
   Input,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   ControlValueAccessor,
@@ -50,7 +50,6 @@ import { LoadingButtonComponent } from '../../../components/loading-button/loadi
   ],
   templateUrl: './coordinates.component.html',
   styleUrl: './coordinates.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({ lucideMapPin }),
     {
@@ -71,10 +70,10 @@ export class CoordinatesComponent
   public formControl: NgControl;
   public isDisabled = false;
   public coordinatesForm: FormGroup;
-  public positionLoading = false;
-  public accuracy: number;
-  public coordinatesLoadingSuccess = false;
-  public coordinatesLoadingError = false;
+  public readonly positionLoading = signal(false);
+  public readonly accuracy = signal<number | null>(null);
+  public readonly coordinatesLoadingSuccess = signal(false);
+  public readonly coordinatesLoadingError = signal(false);
 
   private coordinates: Coordinates;
   private fetchFinishTime: number;
@@ -196,44 +195,42 @@ export class CoordinatesComponent
   getGeoLocation() {
     this.coordinatesForm.get('lat').setValue(null);
     this.coordinatesForm.get('lng').setValue(null);
-    this.coordinatesLoadingSuccess = false;
-    this.coordinatesLoadingError = false;
-    this.accuracy = null;
+    this.coordinatesLoadingSuccess.set(false);
+    this.coordinatesLoadingError.set(false);
+    this.accuracy.set(null);
     if (navigator.geolocation) {
-      this.positionLoading = true;
+      this.positionLoading.set(true);
       this.coordinatesForm.disable();
       this.fetchFinishTime = Date.now() + 30000;
       this.fetchGeoLocationLoop();
     } else {
-      this.coordinatesLoadingError = true;
+      this.coordinatesLoadingError.set(true);
     }
   }
 
   private fetchGeoLocationLoop() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (
-          !this.accuracy ||
-          Math.round(position.coords.accuracy) < this.accuracy
-        ) {
+        const accuracy = this.accuracy();
+        if (!accuracy || Math.round(position.coords.accuracy) < accuracy) {
           this.coordinatesForm.get('lat').setValue(position.coords.latitude);
           this.coordinatesForm.get('lng').setValue(position.coords.longitude);
-          this.accuracy = Math.round(position.coords.accuracy);
+          this.accuracy.set(Math.round(position.coords.accuracy));
         }
-        this.coordinatesLoadingSuccess = true;
-        if (Date.now() < this.fetchFinishTime && this.accuracy > 5) {
+        this.coordinatesLoadingSuccess.set(true);
+        if (Date.now() < this.fetchFinishTime && this.accuracy() > 5) {
           this.fetchGeoLocationLoop();
         } else {
           this.finishFetchingGeoLocation();
         }
       },
       () => {
-        if (this.coordinatesLoadingSuccess) {
+        if (this.coordinatesLoadingSuccess()) {
           // If we already have a position, errors don't matter
           this.finishFetchingGeoLocation();
         } else {
-          this.coordinatesLoadingError = true;
-          this.positionLoading = false;
+          this.coordinatesLoadingError.set(true);
+          this.positionLoading.set(false);
         }
       },
       {
@@ -245,7 +242,7 @@ export class CoordinatesComponent
   }
 
   private finishFetchingGeoLocation() {
-    this.positionLoading = false;
+    this.positionLoading.set(false);
     this.coordinatesForm.enable();
     this.onChange();
   }

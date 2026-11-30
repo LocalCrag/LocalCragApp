@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, inject } from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideNavigation } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -19,51 +19,57 @@ import { MapMarkerType } from '../../../enums/map-marker-type';
   encapsulation: ViewEncapsulation.None,
 })
 export class MapItemInfoDialogComponent {
-  public isOpen: boolean = false;
-  public feature: Feature<Geometry, MapMarkerProperties> | undefined;
+  public isOpen = signal(false);
+  public feature = signal<Feature<Geometry, MapMarkerProperties> | undefined>(
+    undefined,
+  );
 
   private router = inject(Router);
 
   public open(feature: Feature<Geometry, MapMarkerProperties>) {
-    this.isOpen = true;
-    this.feature = feature;
+    this.feature.set(feature);
+    this.isOpen.set(true);
   }
 
   public openItem() {
-    if (this.feature.properties.crag) {
-      this.router.navigate(['/topo', this.feature.properties.crag.slug]);
+    const feature = this.feature();
+    if (!feature) {
+      return;
     }
-    if (this.feature.properties.sector) {
+    if (feature.properties.crag) {
+      this.router.navigate(['/topo', feature.properties.crag.slug]);
+    }
+    if (feature.properties.sector) {
       this.router.navigate([
         '/topo',
-        this.feature.properties.sector.crag.slug,
-        this.feature.properties.sector.slug,
+        feature.properties.sector.crag.slug,
+        feature.properties.sector.slug,
       ]);
     }
-    if (this.feature.properties.area) {
+    if (feature.properties.area) {
       this.router.navigate([
         '/topo',
-        this.feature.properties.area.sector.crag.slug,
-        this.feature.properties.area.sector.slug,
-        this.feature.properties.area.slug,
+        feature.properties.area.sector.crag.slug,
+        feature.properties.area.sector.slug,
+        feature.properties.area.slug,
       ]);
     }
-    if (this.feature.properties.topoImage) {
+    if (feature.properties.topoImage) {
       this.router.navigate(
         [
           '/topo',
-          this.feature.properties.topoImage.area.sector.crag.slug,
-          this.feature.properties.topoImage.area.sector.slug,
-          this.feature.properties.topoImage.area.slug,
+          feature.properties.topoImage.area.sector.crag.slug,
+          feature.properties.topoImage.area.sector.slug,
+          feature.properties.topoImage.area.slug,
           'topo-images',
         ],
-        { fragment: this.feature.properties.topoImage.id },
+        { fragment: feature.properties.topoImage.id },
       );
     }
   }
 
   public navigateToItem() {
-    const coordinates = (this.feature.geometry as any).coordinates;
+    const coordinates = (this.feature()?.geometry as any).coordinates;
     window.open(
       `https://maps.google.com/?q=${coordinates[1]},${coordinates[0]}`,
     );
@@ -71,11 +77,11 @@ export class MapItemInfoDialogComponent {
 
   public getCanOpenFeature() {
     return (
-      this.feature?.properties &&
-      (this.feature.properties.type === MapMarkerType.CRAG ||
-        this.feature.properties.type === MapMarkerType.SECTOR ||
-        this.feature.properties.type === MapMarkerType.AREA ||
-        this.feature.properties.type === MapMarkerType.TOPO_IMAGE)
+      this.feature()?.properties &&
+      (this.feature().properties.type === MapMarkerType.CRAG ||
+        this.feature().properties.type === MapMarkerType.SECTOR ||
+        this.feature().properties.type === MapMarkerType.AREA ||
+        this.feature().properties.type === MapMarkerType.TOPO_IMAGE)
     );
   }
 }

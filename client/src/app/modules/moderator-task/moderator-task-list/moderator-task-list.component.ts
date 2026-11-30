@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, switchMap } from 'rxjs';
@@ -100,7 +93,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './moderator-task-list.component.html',
   styleUrl: './moderator-task-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     provideIcons({
       lucideEllipsisVertical,
@@ -116,27 +108,52 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private confirmDialog = inject(ConfirmDialogService);
   readonly menuIcon = lucideNameFromPrimeIcon;
 
-  public tasks: ModeratorTask[] = [];
-  public loading = LoadingState.INITIAL_LOADING;
+  public tasks = signal<ModeratorTask[]>([]);
   public loadingStates = LoadingState;
-  public hasNextPage = true;
-  public currentPage = 0;
-  public createLink: string;
-  public region: Region | null = null;
+  public createLink = signal('');
+  public region = signal<Region | null>(null);
   public taskActionItems: MenuItem[] = [];
-  public assigneeFilterOptions: SelectItem<string | null>[] = [];
-  public userFilterOptions: SelectItem<string | null>[] = [];
-  public usersLoading = true;
+  public assigneeFilterOptions = signal<SelectItem<string | null>[]>([]);
+  public userFilterOptions = signal<SelectItem<string | null>[]>([]);
+  public usersLoading = signal(true);
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
   public filterAssigneeId: string | null = null;
   public filterCreatorId: string | null = null;
   public filterFinisherId: string | null = null;
   public filterAnyLabel = '';
 
   filterOptionLabel = (value: string | null): string =>
-    this.assigneeFilterOptions.find((option) => option.value === value)
+    this.assigneeFilterOptions().find((option) => option.value === value)
       ?.label ??
-    this.userFilterOptions.find((option) => option.value === value)?.label ??
+    this.userFilterOptions().find((option) => option.value === value)?.label ??
     '';
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   private scope: ModeratorTaskScope;
   private currentUserId: string | null = null;
@@ -150,10 +167,9 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private moderatorTasksService = inject(ModeratorTasksService);
   private usersService = inject(UsersService);
   private regionService = inject(RegionService);
-  private cdr = inject(ChangeDetectorRef);
 
   public getTargetLinks = (task: ModeratorTask) =>
-    getModeratorTaskTargetLinks(task, this.region);
+    getModeratorTaskTargetLinks(task, this.region());
 
   public get filtersActive(): boolean {
     return (
@@ -170,13 +186,14 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   }
 
   public get dataViewRows(): TaskListRow[] {
-    if (this.tasks.length === 0) {
+    const tasks = this.tasks();
+    if (tasks.length === 0) {
       return [];
     }
 
     const rows: TaskListRow[] = [];
     let dividerAdded = false;
-    for (const task of this.tasks) {
+    for (const task of tasks) {
       if (
         task.completed &&
         !dividerAdded &&
@@ -203,7 +220,6 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((user) => {
         this.currentUserId = user?.id ?? null;
-        this.cdr.markForCheck();
       });
 
     this.route.data
@@ -211,7 +227,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
         takeUntilDestroyed(this.destroyRef),
         switchMap((data) => {
           this.scope = this.resolveScope(data['scopeType']);
-          this.createLink = this.buildCreateLink();
+          this.createLink.set(this.buildCreateLink());
           return forkJoin({
             users: this.usersService.getUsers({ isModerator: true }),
             region: this.regionService.getRegion(),
@@ -220,16 +236,14 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
       )
       .subscribe({
         next: ({ users, region }) => {
-          this.region = region;
+          this.region.set(region);
           this.buildUserFilterOptions(users);
-          this.usersLoading = false;
+          this.usersLoading.set(false);
           this.loadFirstPage();
-          this.cdr.markForCheck();
         },
         error: () => {
-          this.usersLoading = false;
+          this.usersLoading.set(false);
           this.loading = LoadingState.DEFAULT;
-          this.cdr.markForCheck();
         },
       });
   }
@@ -254,7 +268,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
 
   public loadNextPage(): void {
     const page = beginPaginatedPageLoad(this, () => {
-      this.tasks = [];
+      this.tasks.set([]);
     });
     if (page === null) {
       return;
@@ -277,11 +291,9 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
           this.appendUniqueTasks(page.items);
           this.sortTasks();
           completePaginatedPageLoad(this, page.hasNext);
-          this.cdr.markForCheck();
         },
         error: () => {
           failPaginatedPageLoad(this);
-          this.cdr.markForCheck();
         },
       });
   }
@@ -310,7 +322,6 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
       task.finishedBy = null;
     }
     this.sortTasks();
-    this.cdr.markForCheck();
 
     this.moderatorTasksService.toggleComplete(task.id).subscribe({
       next: (updated) => {
@@ -323,7 +334,6 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
           ),
         );
         this.togglingTaskIds.delete(task.id);
-        this.cdr.markForCheck();
       },
       error: () => {
         task.completed = snapshot.completed;
@@ -331,13 +341,12 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
         task.finishedBy = snapshot.finishedBy;
         this.sortTasks();
         this.togglingTaskIds.delete(task.id);
-        this.cdr.markForCheck();
       },
     });
   }
 
   public editLink(taskId: string): string {
-    return `${this.createLink.replace(/\/create$/, '')}/${taskId}/edit`;
+    return `${this.createLink().replace(/\/create$/, '')}/${taskId}/edit`;
   }
 
   public openTaskActions(event: Event, task: ModeratorTask): void {
@@ -385,9 +394,8 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private deleteTask(task: ModeratorTask): void {
     this.moderatorTasksService.deleteTask(task.id).subscribe({
       next: () => {
-        this.tasks = this.tasks.filter((item) => item.id !== task.id);
+        this.tasks.set(this.tasks().filter((item) => item.id !== task.id));
         this.store.dispatch(toastNotification('MODERATOR_TASK_DELETED'));
-        this.cdr.markForCheck();
       },
     });
   }
@@ -395,20 +403,22 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private applyToggledTask(task: ModeratorTask, updated: ModeratorTask): void {
     Object.assign(task, updated);
     if (!this.taskMatchesFilters(task)) {
-      this.tasks = this.tasks.filter((item) => item.id !== task.id);
+      this.tasks.set(this.tasks().filter((item) => item.id !== task.id));
       return;
     }
     this.sortTasks();
   }
 
   private appendUniqueTasks(incoming: ModeratorTask[]): void {
-    const existingIds = new Set(this.tasks.map((item) => item.id));
+    const tasks = [...this.tasks()];
+    const existingIds = new Set(tasks.map((item) => item.id));
     for (const task of incoming) {
       if (!existingIds.has(task.id)) {
-        this.tasks.push(task);
+        tasks.push(task);
         existingIds.add(task.id);
       }
     }
+    this.tasks.set(tasks);
   }
 
   private buildAssigneeListQuery(): Pick<
@@ -451,15 +461,15 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   }
 
   private sortTasks(): void {
-    const open = this.tasks.filter((task) => !task.completed);
-    const completed = this.tasks.filter((task) => task.completed);
+    const open = this.tasks().filter((task) => !task.completed);
+    const completed = this.tasks().filter((task) => task.completed);
     open.sort((a, b) =>
       this.compareTasksByDateDesc(a.timeCreated, b.timeCreated, a.id, b.id),
     );
     completed.sort((a, b) =>
       this.compareTasksByDateDesc(a.timeFinished, b.timeFinished, a.id, b.id),
     );
-    this.tasks = [...open, ...completed];
+    this.tasks.set([...open, ...completed]);
   }
 
   private compareTasksByDateDesc(
@@ -500,15 +510,15 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
       label: this.formatUserName(user),
       value: user.id,
     }));
-    this.assigneeFilterOptions = [
+    this.assigneeFilterOptions.set([
       { label: anyLabel, value: FILTER_ANY },
       { label: unassignedLabel, value: ASSIGNEE_FILTER_UNASSIGNED },
       ...userOptions,
-    ];
-    this.userFilterOptions = [
+    ]);
+    this.userFilterOptions.set([
       { label: anyLabel, value: FILTER_ANY },
       ...userOptions,
-    ];
+    ]);
   }
 
   private isSpecificFilter(value: string | null): value is string {

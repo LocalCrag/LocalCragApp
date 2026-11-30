@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -30,7 +24,6 @@ import { PageTitleService } from '../../../services/core/page-title.service';
   imports: [RouterOutlet, TranslocoDirective, HlmSwitch, FormsModule],
   templateUrl: './topo-quality-page.component.html',
   styleUrl: './topo-quality-page.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'topoQuality' }],
 })
 export class TopoQualityPageComponent implements OnInit {
@@ -43,7 +36,7 @@ export class TopoQualityPageComponent implements OnInit {
   private title = inject(Title);
   private destroyRef = inject(DestroyRef);
 
-  excludeSecret = false;
+  excludeSecret = signal(false);
   private gameEnabled = false;
   private moderator = false;
   /**
@@ -94,7 +87,7 @@ export class TopoQualityPageComponent implements OnInit {
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([settings, moderator, params]) => {
-        this.excludeSecret = params.get('excludeSecret') === 'true';
+        this.excludeSecret.set(params.get('excludeSecret') === 'true');
         this.gameEnabled = settings.moderatorGameEnabled;
         this.moderator = moderator;
         this.syncTabs();
@@ -112,7 +105,7 @@ export class TopoQualityPageComponent implements OnInit {
   }
 
   onExcludeSecret(value: boolean) {
-    this.excludeSecret = value;
+    this.excludeSecret.set(value);
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { excludeSecret: value ? 'true' : null },
@@ -128,7 +121,7 @@ export class TopoQualityPageComponent implements OnInit {
       this.pageTitleService.setTabs(null);
       return;
     }
-    const queryParams = this.excludeSecret ? { excludeSecret: 'true' } : {};
+    const queryParams = this.excludeSecret() ? { excludeSecret: 'true' } : {};
     const tabs: MenuItem[] = [
       {
         label: this.transloco.translate(marker('topoQuality.ui.qualityTab')),

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  inject,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -40,7 +35,6 @@ export function userPromotionTarget(user: User): UserPromotionTargets {
 
 @Component({
   selector: 'lc-user-rights-dialog',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LoadingButtonComponent,
     FormsModule,
@@ -58,12 +52,11 @@ export class UserRightsDialogComponent {
   private usersService = inject(UsersService);
   private translocoService = inject(TranslocoService);
   private store = inject(Store);
-  private changeDetector = inject(ChangeDetectorRef);
 
   private readonly data = this.context as UserRightsDialogData;
   selectedRole = this.data.role;
   suggestionsEnabled = this.data.suggestionsEnabled;
-  saving = false;
+  readonly saving = signal(false);
   roleOptions = [
     UserPromotionTargets.USER,
     UserPromotionTargets.MEMBER,
@@ -100,7 +93,7 @@ export class UserRightsDialogComponent {
   }
 
   save(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     const roleChanged = this.selectedRole !== this.data.role;
@@ -124,7 +117,7 @@ export class UserRightsDialogComponent {
           ),
         )
       : role$;
-    this.saving = true;
+    this.saving.set(true);
     save$.subscribe({
       next: () => {
         this.store.dispatch(
@@ -135,9 +128,8 @@ export class UserRightsDialogComponent {
         this.ref.close(true);
       },
       error: () => {
-        this.saving = false;
+        this.saving.set(false);
         this.store.dispatch(toastNotification('UNKNOWN_ERROR'));
-        this.changeDetector.markForCheck();
       },
     });
   }

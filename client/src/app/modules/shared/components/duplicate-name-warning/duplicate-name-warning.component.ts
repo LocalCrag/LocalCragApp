@@ -6,7 +6,7 @@ import {
   OnInit,
   SimpleChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -39,7 +39,6 @@ type TopoEntity = Crag | Sector | Area | Line;
   selector: 'lc-duplicate-name-warning',
   imports: [HlmAlert, NgIcon, TranslocoDirective, LineGradePipe],
   providers: [provideIcons({ lucideInfo })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './duplicate-name-warning.component.html',
 })
 export class DuplicateNameWarningComponent implements OnInit, OnChanges {
@@ -51,7 +50,7 @@ export class DuplicateNameWarningComponent implements OnInit, OnChanges {
     excludeId?: string | null,
   ) => Observable<TopoEntity[]>;
 
-  public matches: TopoEntity[] = [];
+  public readonly matches = signal<TopoEntity[]>([]);
 
   private destroyRef = inject(DestroyRef);
   private excludeId$ = new BehaviorSubject<string | null>(null);
@@ -91,7 +90,7 @@ export class DuplicateNameWarningComponent implements OnInit, OnChanges {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((matches) => {
-        this.matches = matches;
+        this.matches.set(matches);
       });
   }
 

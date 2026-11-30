@@ -3,7 +3,7 @@
     @if (step === "place") {
       <div hlmInputGroup>
         <div hlmInputGroupAddon>
-          @if (searchingPlaces) {
+          @if (searchingPlaces()) {
             <ng-icon name="lucideLoader2" class="animate-spin" />
           } @else {
             <ng-icon name="lucideSearch" />
@@ -37,12 +37,12 @@
         </div>
       }
 
-      @if (places.length > 0) {
+      @if (places().length > 0) {
         <p class="condicaster-search__heading">
           {{ t("condicaster.search.places") }}
         </p>
         <ul class="condicaster-search__results" role="listbox">
-          @for (place of places; track place.id) {
+          @for (place of places(); track place.id) {
             <li>
               <button
                 type="button"
@@ -63,14 +63,14 @@
         @if (searchedLabel) {
           <span>{{ searchedLabel }}</span>
         }
-        @if (searchingCrags) {
+        @if (searchingCrags()) {
           <ng-icon name="lucideLoader2" class="animate-spin" />
         }
       </p>
 
-      @if (crags.length > 0) {
+      @if (crags().length > 0) {
         <ul class="condicaster-search__results" role="listbox">
-          @for (crag of crags; track crag.cragId) {
+          @for (crag of crags(); track crag.cragId) {
             <li>
               <button
                 type="button"
@@ -106,8 +106,8 @@
       }
     }
 
-    @if (errorKey) {
-      <small class="lc-error">{{ t(errorKey) }}</small>
+    @if (errorKey()) {
+      <small class="lc-error">{{ t(errorKey()) }}</small>
     }
 
     @if (step === "crags") {

@@ -6,7 +6,7 @@
       {{ t("orderByLabel") }}
       <hlm-select
         [(ngModel)]="orderKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortControlsChange()"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
@@ -20,7 +20,7 @@
       >
       <hlm-select
         [(ngModel)]="orderDirectionKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortControlsChange()"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
@@ -38,7 +38,7 @@
         hlmBtn
         class="responsive-button"
         routerLink="/topo/create-crag"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         *isModerator="true"
         ><ng-icon name="lucidePlus" /> {{ t("newCragButtonLabel") }}</a
       >
@@ -47,7 +47,7 @@
         type="button"
         class="responsive-button"
         (click)="reorderCrags()"
-        [disabled]="crags?.length < 2 || loading === loadingStates.LOADING"
+        [disabled]="crags()?.length < 2 || loading() === loadingStates.LOADING"
         *isModerator="true"
       >
         <ng-icon name="lucideArrowUpDown" /> {{ t("reorderCragsButtonLabel") }}
@@ -55,19 +55,19 @@
     </div>
   </div>
 
-  @if (!crags?.length && loading === loadingStates.DEFAULT) {
+  @if (!crags()?.length && loading() === loadingStates.DEFAULT) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noCragsFoundEmptyMessage") }}</p>
     </div>
   }
 
-  @if (loading === loadingStates.LOADING) {
+  @if (loading() === loadingStates.LOADING) {
     <lc-topo-dataview-skeleton></lc-topo-dataview-skeleton>
   }
-  @if (loading !== loadingStates.LOADING) {
+  @if (loading() !== loadingStates.LOADING) {
     <div class="grid grid-cols-12">
-      @for (crag of crags; track crag; let first = $first) {
+      @for (crag of crags(); track crag; let first = $first) {
         <a
           class="col-span-12 clickable-data-item"
           routerLink="/topo/{{ crag.slug }}/sectors"

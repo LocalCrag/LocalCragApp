@@ -1,12 +1,10 @@
 import { AsyncPipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+  takeUntilDestroyed,
+  toObservable,
+  toSignal,
+} from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { GradeDistributionBarChartComponent } from '../../shared/components/grade-distribution-bar-chart/grade-distribution-bar-chart.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -14,7 +12,6 @@ import { forkJoin, Observable, of, combineLatest } from 'rxjs';
 import { map, shareReplay, take } from 'rxjs/operators';
 import { ActivatedRoute } from '@angular/router';
 import { UsersService } from '../../../services/crud/users.service';
-import { User } from '../../../models/user';
 import { CompletionComponent } from '../completion/completion.component';
 import { AscentsPerYearChartComponent } from '../ascents-per-year-chart/ascents-per-year-chart.component';
 import { SessionPointsChartComponent } from '../session-points-chart/session-points-chart.component';
@@ -50,22 +47,25 @@ import { ThemeService } from '../../../services/core/theme.service';
     CompletionComponent,
   ],
   templateUrl: './user-charts.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './user-charts.component.scss',
 })
 export class UserChartsComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public user: User;
   public fetchUserGrades: Observable<GradeDistribution>;
   public fetchUserFlashGrades: Observable<GradeDistribution>;
-  public stats: UserStatistics | null = null;
+  public readonly stats = signal<UserStatistics | null>(null);
   public hardestAscentLabel$: Observable<string> = of('');
   public hardestFlashLabel$: Observable<string> = of('');
   public hardestFaLabel$: Observable<string> = of('');
-  public barChartColor: string | null = null;
+  public readonly barChartColor = signal<string | null>(null);
 
   private route = inject(ActivatedRoute);
   private usersService = inject(UsersService);
+  public readonly user = toSignal(
+    this.usersService.getUser(
+      this.route.snapshot.parent.parent.paramMap.get('user-slug'),
+    ),
+  );
   private transloco = inject(TranslocoService);
   private scalesService = inject(ScalesService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
@@ -76,9 +76,6 @@ export class UserChartsComponent implements OnInit {
   ngOnInit() {
     const userSlug =
       this.route.snapshot.parent.parent.paramMap.get('user-slug');
-    this.usersService.getUser(userSlug).subscribe((user) => {
-      this.user = user;
-    });
     const grades$ = this.usersService
       .getUserGrades(userSlug)
       .pipe(shareReplay(1));
@@ -92,7 +89,7 @@ export class UserChartsComponent implements OnInit {
         .select(selectDarkBarChartColor)
         .pipe(take(1)),
     }).subscribe(({ stats, barChartColor, darkBarChartColor }) => {
-      this.stats = stats;
+      this.stats.set(stats);
       this.hardestAscentLabel$ = this.formatHardestLine(
         stats.ascentTotals.hardestAscentGrades,
       );
@@ -102,10 +99,12 @@ export class UserChartsComponent implements OnInit {
       this.hardestFaLabel$ = this.formatHardestLine(
         stats.ascentTotals.hardestFaGrades,
       );
-      this.barChartColor = resolveBarChartColor(
-        barChartColor,
-        darkBarChartColor,
-        this.themeService.isDarkMode(),
+      this.barChartColor.set(
+        resolveBarChartColor(
+          barChartColor,
+          darkBarChartColor,
+          this.themeService.isDarkMode(),
+        ),
       );
     });
 
@@ -116,10 +115,8 @@ export class UserChartsComponent implements OnInit {
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([barChartColor, darkBarChartColor, isDarkMode]) => {
-        this.barChartColor = resolveBarChartColor(
-          barChartColor,
-          darkBarChartColor,
-          isDarkMode,
+        this.barChartColor.set(
+          resolveBarChartColor(barChartColor, darkBarChartColor, isDarkMode),
         );
       });
   }
@@ -167,6 +164,6 @@ export class UserChartsComponent implements OnInit {
   }
 
   shouldShowModerationTiles(): boolean {
-    return !!this.user?.moderator;
+    return !!this.user()?.moderator;
   }
 }

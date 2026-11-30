@@ -4,7 +4,7 @@
       <ng-container *ngTemplateOutlet="startTemplate"></ng-container>
     </div>
   }
-  @if (isMobile || overflowDetected) {
+  @if (isMobile || overflowDetected()) {
     <button
       hlmBtn
       type="button"
@@ -17,11 +17,11 @@
     </button>
   }
   <lc-header-menu-sub
-    [isMobile]="isMobile || overflowDetected"
+    [isMobile]="isMobile || overflowDetected()"
     [model]="processedModel"
     [root]="true"
     [ngClass]="{
-      'is-mobile': isMobile || overflowDetected,
+      'is-mobile': isMobile || overflowDetected(),
       'is-expanded': mobileExpanded,
     }"
   ></lc-header-menu-sub>

@@ -3,9 +3,9 @@ import {
   inject,
   OnDestroy,
   OnInit,
+  signal,
   ViewChild,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -32,7 +32,6 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   styleUrls: ['./sidebar.component.scss'],
   encapsulation: ViewEncapsulation.None,
   providers: [provideIcons({ lucideCalendar, lucideStar, lucideTicket })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgIcon,
     BrnOverlay,
@@ -100,18 +99,18 @@ export class SidebarComponent implements OnInit, OnDestroy {
     .withPush(true)
     .withViewportMargin(8);
 
-  stats: InstanceStatistics | null = null;
-  loading = true;
-  activeAscent: Ascent | null = null;
+  readonly stats = signal<InstanceStatistics | null>(null);
+  readonly loading = signal(true);
+  readonly activeAscent = signal<Ascent | null>(null);
 
   ngOnInit(): void {
     this.statisticsService.getInstanceStatistics().subscribe({
       next: (stats) => {
-        this.stats = stats;
-        this.loading = false;
+        this.stats.set(stats);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }
@@ -148,12 +147,12 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.clearShowTimeout();
     this.hideTimeout = setTimeout(() => {
       this.ascentPopover?.close();
-      this.activeAscent = null;
+      this.activeAscent.set(null);
     }, this.hideDelayMs);
   }
 
   private openAscentPopover(target: HTMLElement, ascent: Ascent): void {
-    this.activeAscent = ascent;
+    this.activeAscent.set(ascent);
     const popover = this.ascentPopover;
     if (!popover) {
       return;

@@ -7,7 +7,7 @@ import {
   Output,
   ViewChild,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -61,7 +61,6 @@ import { LanguageService } from '../../../../services/core/language.service';
   templateUrl: './scheduled-closure-config-dialog.component.html',
   styleUrl: './scheduled-closure-config-dialog.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'closableForm' },
     provideIcons({ lucideInfo }),
@@ -73,7 +72,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
   @Output() newSchedule = new EventEmitter<ClosureSchedule>();
 
   scheduleForm: FormGroup;
-  isOpen = false;
+  readonly isOpen = signal(false);
   schedule: ClosureSchedule;
   startDate: Date | null = null;
   endDate: Date | null = null;
@@ -172,7 +171,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
     this.schedule = schedule;
     patchClosureScheduleDialogForm(this.scheduleForm, schedule);
     this.syncDatesFromForm();
-    this.isOpen = true;
+    this.isOpen.set(true);
   }
 
   private syncDatesFromForm(): void {
@@ -181,7 +180,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
   }
 
   close(): void {
-    this.isOpen = false;
+    this.isOpen.set(false);
   }
 
   get showFixedEndDateError(): boolean {
@@ -252,7 +251,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
       if (!this.schedule.id) {
         this.newSchedule.emit(this.schedule);
       }
-      this.isOpen = false;
+      this.isOpen.set(false);
     } else {
       this.scheduleForm.get('endDate')?.markAsTouched();
       this.formDirective.markAsTouched();

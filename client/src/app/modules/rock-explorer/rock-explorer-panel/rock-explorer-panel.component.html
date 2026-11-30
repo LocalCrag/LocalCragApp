@@ -140,11 +140,11 @@
         <lc-chrome-tabs
           appearance="plain"
           [tabs]="panelTabs"
-          [tab]="panelActiveTab"
+          [tab]="panelActiveTab()"
           (tabActivated)="onPanelTabChange($event)"
         />
         <div class="rock-explorer__tab-panel">
-          <div [hidden]="panelActiveTab !== 'info'">
+          <div [hidden]="panelActiveTab() !== 'info'">
             <dl class="rock-explorer__view-fields">
               @if (ui.editingFeature()!.description) {
                 <div class="rock-explorer__view-field">
@@ -251,13 +251,13 @@
               }
             </dl>
           </div>
-          <div [hidden]="panelActiveTab !== 'images'">
+          <div [hidden]="panelActiveTab() !== 'images'">
             <lc-rock-explorer-gallery
               #panelGallery
               [object]="ui.editingFeature()!"
               [showHeading]="false"
               (imagesChanged)="ui.dispatch({ type: 'imagesChanged' })"
-              (countChange)="panelImageCount = $event"
+              (countChange)="panelImageCount.set($event)"
               (editModeChange)="
                 imageEditMode = $event;
                 ui.dispatch({ type: 'imageEditModeChange', editMode: $event })
@@ -277,14 +277,14 @@
               "
             ></lc-rock-explorer-gallery>
           </div>
-          <div [hidden]="panelActiveTab !== 'comments'">
+          <div [hidden]="panelActiveTab() !== 'comments'">
             <lc-comments
               [object]="ui.editingFeature()!"
               [compact]="true"
-              (countChange)="panelCommentCount = $event"
+              (countChange)="panelCommentCount.set($event)"
             ></lc-comments>
           </div>
-          <div [hidden]="panelActiveTab !== 'misc'">
+          <div [hidden]="panelActiveTab() !== 'misc'">
             <lc-rock-explorer-misc
               #panelMisc
               [object]="ui.editingFeature()!"
@@ -300,7 +300,7 @@
               "
               (pathDraftChange)="ui.dispatch({ type: 'pathDraftChange' })"
               (previewChange)="ui.dispatch({ type: 'miscPreviewChange' })"
-              (countChange)="panelMiscCount = $event"
+              (countChange)="panelMiscCount.set($event)"
               (saved)="ui.dispatch({ type: 'miscSaved', feature: $event })"
               (focusCoordinates)="
                 ui.dispatch({
@@ -319,9 +319,9 @@
         </div>
       </div>
 
-      @if (panelActiveTab !== "comments") {
+      @if (panelActiveTab() !== "comments") {
         <div *isMember="true" class="rock-explorer__panel-footer">
-          @if (panelActiveTab === "images") {
+          @if (panelActiveTab() === "images") {
             @if (!imageEditMode) {
               <button hlmBtn type="button" (click)="gallery?.setEditMode(true)">
                 <ng-icon name="lucidePencil" />
@@ -347,7 +347,7 @@
                 {{ t("rockExplorer.cancelEdit") }}
               </button>
             }
-          } @else if (panelActiveTab === "misc") {
+          } @else if (panelActiveTab() === "misc") {
             @if (!miscEditMode) {
               <button hlmBtn type="button" (click)="misc?.setEditMode(true)">
                 <ng-icon name="lucidePencil" /> {{ t("rockExplorer.editMisc") }}
@@ -372,7 +372,7 @@
                 {{ t("rockExplorer.cancelEdit") }}
               </button>
             }
-          } @else if (panelActiveTab === "info") {
+          } @else if (panelActiveTab() === "info") {
             <button hlmBtn type="button" (click)="enterFeatureEdit()">
               <ng-icon name="lucidePencil" />
               {{ t("rockExplorer.editFeature") }}
@@ -502,7 +502,7 @@
             ><hlm-select-trigger class="w-full" id="re-grade-line-type"
               ><hlm-select-value /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (option of lineTypeOptions; track $index) {
+              @for (option of lineTypeOptions(); track $index) {
                 <hlm-select-item [value]="option.value">{{
                   option.label
                 }}</hlm-select-item>
@@ -522,7 +522,7 @@
               ><hlm-select-trigger class="w-full" id="re-grade-scale"
                 ><hlm-select-value /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (option of scaleOptions; track $index) {
+                @for (option of scaleOptions(); track $index) {
                   <hlm-select-item [value]="option.value">{{
                     option.label
                   }}</hlm-select-item>
@@ -544,7 +544,7 @@
                 ><hlm-select-trigger class="w-full" id="re-grade-min"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (grade of gradeOptions; track $index) {
+                  @for (grade of gradeOptions(); track $index) {
                     <hlm-select-item [value]="grade.value">{{
                       grade.name | translateSpecialGrades
                     }}</hlm-select-item>
@@ -563,7 +563,7 @@
                 ><hlm-select-trigger class="w-full" id="re-grade-max"
                   ><hlm-select-value /></hlm-select-trigger
                 ><hlm-select-content *hlmSelectPortal>
-                  @for (grade of gradeOptions; track $index) {
+                  @for (grade of gradeOptions(); track $index) {
                     <hlm-select-item [value]="grade.value">{{
                       grade.name | translateSpecialGrades
                     }}</hlm-select-item>
@@ -589,7 +589,7 @@
               ><hlm-select-value
             /></hlm-select-trigger>
             <hlm-select-content *hlmSelectPortal>
-              @for (option of accessIssueOptions; track option.value) {
+              @for (option of accessIssueOptions(); track option.value) {
                 <hlm-select-item [value]="option.value">{{
                   option.label
                 }}</hlm-select-item>

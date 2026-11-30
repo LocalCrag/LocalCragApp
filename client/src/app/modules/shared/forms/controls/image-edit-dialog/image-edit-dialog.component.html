@@ -35,30 +35,30 @@
           />
           <div
             class="edit-stage__shade edit-stage__shade--top"
-            [style.height.%]="crop.y * 100"
+            [style.height.%]="crop().y * 100"
           ></div>
           <div
             class="edit-stage__shade edit-stage__shade--bottom"
-            [style.top.%]="(crop.y + crop.height) * 100"
+            [style.top.%]="(crop().y + crop().height) * 100"
           ></div>
           <div
             class="edit-stage__shade edit-stage__shade--left"
-            [style.top.%]="crop.y * 100"
-            [style.height.%]="crop.height * 100"
-            [style.width.%]="crop.x * 100"
+            [style.top.%]="crop().y * 100"
+            [style.height.%]="crop().height * 100"
+            [style.width.%]="crop().x * 100"
           ></div>
           <div
             class="edit-stage__shade edit-stage__shade--right"
-            [style.top.%]="crop.y * 100"
-            [style.height.%]="crop.height * 100"
-            [style.left.%]="(crop.x + crop.width) * 100"
+            [style.top.%]="crop().y * 100"
+            [style.height.%]="crop().height * 100"
+            [style.left.%]="(crop().x + crop().width) * 100"
           ></div>
           <div
             class="edit-stage__crop"
-            [style.left.%]="crop.x * 100"
-            [style.top.%]="crop.y * 100"
-            [style.width.%]="crop.width * 100"
-            [style.height.%]="crop.height * 100"
+            [style.left.%]="crop().x * 100"
+            [style.top.%]="crop().y * 100"
+            [style.width.%]="crop().width * 100"
+            [style.height.%]="crop().height * 100"
             (pointerdown)="startMove($event)"
           >
             @for (handle of handles; track handle) {

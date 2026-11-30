@@ -1,4 +1,4 @@
 <lc-ascent-list
-  [cragId]="$safeNavigationMigration(crag?.id)"
-  [parentLoading]="!crag"
+  [cragId]="$safeNavigationMigration(crag()?.id)"
+  [parentLoading]="!crag()"
 ></lc-ascent-list>

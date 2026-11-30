@@ -1,4 +1,10 @@
-import { OnDestroy, Pipe, PipeTransform, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  OnDestroy,
+  Pipe,
+  PipeTransform,
+  inject,
+} from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Subscription } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -17,6 +23,7 @@ import { topoLinePaint$ } from '../../../utility/scale/topo-line-color';
 export class TopoLineColorPipe implements PipeTransform, OnDestroy {
   private scales = inject(ScalesService);
   private store = inject(Store);
+  private cdr = inject(ChangeDetectorRef);
 
   private subscription: Subscription | null = null;
   private cached: string | undefined;
@@ -34,6 +41,7 @@ export class TopoLineColorPipe implements PipeTransform, OnDestroy {
         .subscribe((color) => {
           this.cached = color;
           this.loaded = true;
+          this.cdr.markForCheck();
         });
     }
     return this.loaded ? this.cached : line?.color;

@@ -1,12 +1,12 @@
 <ng-container *transloco="let t; read: 'menuItems.menuItemForm'">
   <div class="content p-6">
-    @if (!editMode) {
+    @if (!editMode()) {
       <p class="mt-0">
         {{ t("createMenuItemDescription") }}
       </p>
     }
 
-    @if (menuPages) {
+    @if (menuPages()) {
       <form [formGroup]="menuItemForm" lcForm>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="type">{{ t("typeLabel") }}</label>
@@ -72,7 +72,7 @@
                 ><hlm-select-value
                   [placeholder]="t('parentPlaceholder')" /></hlm-select-trigger
               ><hlm-select-content *hlmSelectPortal>
-                @for (menuItem of parentOptions; track $index) {
+                @for (menuItem of parentOptions(); track $index) {
                   <hlm-select-item [value]="menuItem"
                     ><div>
                       {{ menuItemOptionLabel(menuItem) }}
@@ -110,7 +110,7 @@
             ><hlm-select-trigger class="w-full"
               ><hlm-select-value /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (menuPage of menuPages; track $index) {
+              @for (menuPage of menuPages(); track $index) {
                 <hlm-select-item [value]="menuPage"
                   ><div class="flex items-center gap-2">
                     <div>{{ menuPage.title }}</div>
@@ -196,13 +196,13 @@
     }
 
     <div class="form-actions">
-      @if (!editMode) {
+      @if (!editMode()) {
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveMenuItem()"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           data-cy="submit"
           type="button"
@@ -210,13 +210,13 @@
           {{ t("createMenuItemButtonLabel") }}
         </button>
       }
-      @if (editMode) {
+      @if (editMode()) {
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveMenuItem()"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
         >
@@ -232,13 +232,13 @@
       >
         <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
       </button>
-      @if (editMode) {
+      @if (editMode()) {
         <button
           lcLoadingButton
           icon="lucideTrash2"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="confirmDeleteMenuItem($event)"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
           variant="destructive"

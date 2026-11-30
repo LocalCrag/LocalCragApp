@@ -36,9 +36,9 @@
     </button>
     <button
       lcLoadingButton
-      [loading]="saving"
+      [loading]="saving()"
       (click)="save()"
-      [disabled]="saving"
+      [disabled]="saving()"
       type="button"
     >
       {{ t("save") }}

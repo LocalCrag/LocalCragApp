@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CragsService } from '../../../services/crud/crags.service';
 import { Crag } from '../../../models/crag';
@@ -31,7 +25,6 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-crag-info',
   templateUrl: './crag-info.component.html',
   styleUrls: ['./crag-info.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     UpcomingClosureAlertComponent,
@@ -46,10 +39,10 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 })
 export class CragInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public crag: Crag;
+  public readonly crag = signal<Crag | null>(null);
   public fetchCragGrades: Observable<GradeDistribution>;
-  public cragCoordinates: Coordinates;
-  public season: Season;
+  public readonly cragCoordinates = signal<Coordinates | null>(null);
+  public readonly season = signal<Season | null>(null);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -59,19 +52,21 @@ export class CragInfoComponent implements OnInit {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.crag = null;
+        this.crag.set(null);
+        this.cragCoordinates.set(null);
+        this.season.set(null);
         const cragSlug = params.get('crag-slug');
         this.cragsService.getCrag(cragSlug).subscribe((crag) => {
-          this.crag = crag;
-          this.crag.mapMarkers.map((marker) => {
+          this.crag.set(crag);
+          crag.mapMarkers.map((marker) => {
             if (marker.type === MapMarkerType.CRAG) {
-              this.cragCoordinates = marker.coordinates;
+              this.cragCoordinates.set(marker.coordinates);
             }
           });
         });
         this.fetchCragGrades = this.cragsService.getCragGrades(cragSlug);
         this.cragsService.getSeason(cragSlug).subscribe((season) => {
-          this.season = season;
+          this.season.set(season);
         });
       });
   }

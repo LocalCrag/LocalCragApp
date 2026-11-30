@@ -10,7 +10,7 @@
         type="button"
         class="responsive-button"
         [disabled]="
-          usersLoading ||
+          usersLoading() ||
           (loading === loadingStates.LOADING && currentPage === 1)
         "
         (click)="toggleMyTasksFilter()"
@@ -23,7 +23,7 @@
           [(ngModel)]="filterAssigneeId"
           [itemToString]="filterOptionLabel"
           [disabled]="
-            usersLoading ||
+            usersLoading() ||
             (loading === loadingStates.LOADING && currentPage === 1)
           "
           (ngModelChange)="onFilterChange()"
@@ -31,7 +31,7 @@
             ><hlm-select-value
               [placeholder]="filterAnyLabel" /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of assigneeFilterOptions; track $index) {
+            @for (option of assigneeFilterOptions(); track $index) {
               <hlm-select-item [value]="option.value">{{
                 option.label
               }}</hlm-select-item>
@@ -45,7 +45,7 @@
           [(ngModel)]="filterCreatorId"
           [itemToString]="filterOptionLabel"
           [disabled]="
-            usersLoading ||
+            usersLoading() ||
             (loading === loadingStates.LOADING && currentPage === 1)
           "
           (ngModelChange)="onFilterChange()"
@@ -53,7 +53,7 @@
             ><hlm-select-value
               [placeholder]="filterAnyLabel" /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of userFilterOptions; track $index) {
+            @for (option of userFilterOptions(); track $index) {
               <hlm-select-item [value]="option.value">{{
                 option.label
               }}</hlm-select-item>
@@ -67,7 +67,7 @@
           [(ngModel)]="filterFinisherId"
           [itemToString]="filterOptionLabel"
           [disabled]="
-            usersLoading ||
+            usersLoading() ||
             (loading === loadingStates.LOADING && currentPage === 1)
           "
           (ngModelChange)="onFilterChange()"
@@ -75,7 +75,7 @@
             ><hlm-select-value
               [placeholder]="filterAnyLabel" /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of userFilterOptions; track $index) {
+            @for (option of userFilterOptions(); track $index) {
               <hlm-select-item [value]="option.value">{{
                 option.label
               }}</hlm-select-item>
@@ -85,14 +85,16 @@
       </div>
     </div>
     <div class="task-list-header-actions shrink-0">
-      <a hlmBtn class="responsive-button" [routerLink]="createLink"
+      <a hlmBtn class="responsive-button" [routerLink]="createLink()"
         ><ng-icon name="lucidePlus" /> {{ t("createTaskButton") }}</a
       >
     </div>
   </div>
   @if (!dataViewRows?.length) {
     @if (
-      loading === loadingStates.DEFAULT && tasks.length === 0 && !filtersActive
+      loading === loadingStates.DEFAULT &&
+      tasks().length === 0 &&
+      !filtersActive
     ) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
@@ -100,7 +102,7 @@
       </div>
     }
     @if (
-      loading === loadingStates.DEFAULT && tasks.length === 0 && filtersActive
+      loading === loadingStates.DEFAULT && tasks().length === 0 && filtersActive
     ) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />

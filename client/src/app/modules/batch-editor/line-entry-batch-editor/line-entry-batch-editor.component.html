@@ -22,9 +22,9 @@
               <button
                 lcLoadingButton
                 icon="lucideBan"
-                [loading]="loadingState === loadingStates.LOADING"
+                [loading]="loadingState() === loadingStates.LOADING"
                 (click)="cancel()"
-                [disabled]="loadingState === loadingStates.LOADING"
+                [disabled]="loadingState() === loadingStates.LOADING"
                 class="responsive-button"
                 type="button"
                 variant="secondary"
@@ -47,7 +47,7 @@
             [label]="t('lines')"
           >
             <div formGroupName="lines">
-              @if (typeOptions?.length > 1) {
+              @if (typeOptions()?.length > 1) {
                 <div class="flex flex-col gap-2 max-w-80" lcControlGroup>
                   <label class="form-label" for="type">{{
                     t("lineTypeLabel")
@@ -60,7 +60,7 @@
                     ><hlm-select-trigger class="w-full"
                       ><hlm-select-value /></hlm-select-trigger
                     ><hlm-select-content *hlmSelectPortal>
-                      @for (option of typeOptions; track option.value) {
+                      @for (option of typeOptions(); track option.value) {
                         <hlm-select-item [value]="option.value">{{
                           option.label
                         }}</hlm-select-item>
@@ -69,7 +69,7 @@
                   >
                 </div>
               }
-              @if (scaleOptions?.length > 1) {
+              @if (scaleOptions()?.length > 1) {
                 <div class="flex flex-col gap-2 max-w-80" lcControlGroup>
                   <label class="form-label" for="scale">{{
                     t("lineScaleLabel")
@@ -82,7 +82,7 @@
                     ><hlm-select-trigger class="w-full"
                       ><hlm-select-value /></hlm-select-trigger
                     ><hlm-select-content *hlmSelectPortal>
-                      @for (option of scaleOptions; track option.value) {
+                      @for (option of scaleOptions(); track option.value) {
                         <hlm-select-item [value]="option.value">{{
                           option.label
                         }}</hlm-select-item>
@@ -91,7 +91,7 @@
                   >
                 </div>
               }
-              @if (faFormat === faFormats.DATE && (gymMode$ | async)) {
+              @if (faFormat() === faFormats.DATE && (gymMode$ | async)) {
                 <div class="flex flex-col gap-2 max-w-80" lcControlGroup>
                   <label class="form-label" for="fa-year">{{
                     t("lineFADateLabel")
@@ -120,7 +120,7 @@
                     <lc-line-entry-batch-line-form
                       [index]="i"
                       [formControlName]="i"
-                      [grades]="grades"
+                      [grades]="grades()"
                       [control]="lines.at(i)"
                       [type]="topoImageBatchUploadForm.get('lines.type').value"
                       (delete)="removeLine(i)"
@@ -152,7 +152,7 @@
                   type="button"
                   variant="secondary"
                   class="responsive-button"
-                  [disabled]="loadingState === loadingStates.LOADING"
+                  [disabled]="loadingState() === loadingStates.LOADING"
                   spartanStepperPrevious
                 >
                   <ng-icon name="lucideArrowLeft" />
@@ -161,9 +161,9 @@
                 <button
                   lcLoadingButton
                   icon="lucideBan"
-                  [loading]="loadingState === loadingStates.LOADING"
+                  [loading]="loadingState() === loadingStates.LOADING"
                   (click)="cancel()"
-                  [disabled]="loadingState === loadingStates.LOADING"
+                  [disabled]="loadingState() === loadingStates.LOADING"
                   class="responsive-button"
                   type="button"
                   variant="secondary"
@@ -175,9 +175,9 @@
                 lcLoadingButton
                 icon="lucideArrowRight"
                 iconEnd
-                [loading]="loadingState === loadingStates.LOADING"
+                [loading]="loadingState() === loadingStates.LOADING"
                 (click)="saveLinesAndTopoImages()"
-                [disabled]="loadingState === loadingStates.LOADING"
+                [disabled]="loadingState() === loadingStates.LOADING"
                 class="responsive-button"
                 type="button"
               >
@@ -204,7 +204,7 @@
                   }}</ng-template>
                 </hlm-select-trigger>
                 <hlm-select-content *hlmSelectPortal>
-                  @for (option of topoImages; track option.id) {
+                  @for (option of topoImages(); track option.id) {
                     <hlm-select-item [value]="option">
                       <img [src]="option.image.thumbnailS" alt="" />
                     </hlm-select-item>

@@ -4,7 +4,7 @@ import {
   inject,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   FormArray,
@@ -94,7 +94,6 @@ import {
     }),
   ],
   templateUrl: './line-entry-batch-editor.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './line-entry-batch-editor.component.scss',
 })
 export class LineEntryBatchEditorComponent implements OnInit {
@@ -102,14 +101,14 @@ export class LineEntryBatchEditorComponent implements OnInit {
   @ViewChild(SpartanStepper) stepper: SpartanStepper;
 
   public topoImageBatchUploadForm: FormGroup;
-  public loadingState = LoadingState.DEFAULT;
+  public loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
-  public topoImages: TopoImage[] = [];
+  public topoImages = signal<TopoImage[]>([]);
 
-  public typeOptions = null;
-  public scaleOptions = null;
-  public grades = null;
-  public faFormat = FaDefaultFormat.YEAR;
+  public typeOptions = signal<{ label: string; value: string }[] | null>(null);
+  public scaleOptions = signal<{ label: string; value: string }[] | null>(null);
+  public grades = signal<Grade[] | null>(null);
+  public faFormat = signal(FaDefaultFormat.YEAR);
   public faFormats = FaDefaultFormat;
 
   public today = new Date(new Date().getFullYear(), 11, 31);
@@ -161,10 +160,8 @@ export class LineEntryBatchEditorComponent implements OnInit {
     this.store
       .select(selectInstanceSettingsState)
       .subscribe((instanceSettings) => {
-        this.faFormat = instanceSettings.faDefaultFormat;
+        this.faFormat.set(instanceSettings.faDefaultFormat);
       });
-
-    this.loadingState = LoadingState.DEFAULT;
 
     this.scalesService.getScales().subscribe((scales) => {
       this.groupedScales = {
@@ -197,23 +194,26 @@ export class LineEntryBatchEditorComponent implements OnInit {
           this.buildTypeOptions();
         });
 
-      this.scaleOptions = this.groupedScales[LineType.BOULDER].map((scale) => ({
-        label: scale.name,
-        value: scale.name,
-      }));
+      this.scaleOptions.set(
+        this.groupedScales[LineType.BOULDER].map((scale) => ({
+          label: scale.name,
+          value: scale.name,
+        })),
+      );
 
       this.buildForm();
       this.topoImageBatchUploadForm
         .get('lines.type')
         .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((item) => {
-          this.scaleOptions = this.groupedScales[item].map((scale) => ({
+          const scaleOptions = this.groupedScales[item].map((scale) => ({
             label: scale.name,
             value: scale.name,
           }));
+          this.scaleOptions.set(scaleOptions);
           this.topoImageBatchUploadForm
             .get('lines.scale')
-            .setValue(this.defaultScales[item] ?? this.scaleOptions[0].value);
+            .setValue(this.defaultScales[item] ?? scaleOptions[0].value);
         });
       this.topoImageBatchUploadForm
         .get('lines.scale')
@@ -225,7 +225,7 @@ export class LineEntryBatchEditorComponent implements OnInit {
               item,
             )
             .subscribe((scale) => {
-              this.grades = this.filterGradesForSelect(scale.grades);
+              this.grades.set(this.filterGradesForSelect(scale.grades));
             });
         });
 
@@ -293,7 +293,7 @@ export class LineEntryBatchEditorComponent implements OnInit {
 
   public saveLinesAndTopoImages() {
     if (this.topoImageBatchUploadForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       this.batchEditorService
         .batchCreateLines(
           {
@@ -318,12 +318,12 @@ export class LineEntryBatchEditorComponent implements OnInit {
           this.areaSlug,
         )
         .subscribe((result) => {
-          this.loadingState = LoadingState.DEFAULT;
-          this.topoImages = result.topoImages;
-          if (this.topoImages.length > 0) {
+          this.loadingState.set(LoadingState.DEFAULT);
+          this.topoImages.set(result.topoImages);
+          if (this.topoImages().length > 0) {
             this.topoImageBatchUploadForm
               .get('selectedTopoImage')
-              .setValue(this.topoImages[0]);
+              .setValue(this.topoImages()[0]);
           }
           this.stepper?.next();
         });
@@ -337,18 +337,20 @@ export class LineEntryBatchEditorComponent implements OnInit {
 
   selectLabel = (value: unknown): string => {
     const match = [
-      ...(this.typeOptions ?? []),
-      ...(this.scaleOptions ?? []),
+      ...(this.typeOptions() ?? []),
+      ...(this.scaleOptions() ?? []),
     ].find((option) => option.value === value);
     return match?.label ?? (value == null ? '' : String(value));
   };
 
   private buildTypeOptions() {
-    this.typeOptions = Object.entries(this.groupedScales)
-      .filter(([_, v]) => v.length > 0)
-      .map(([k]) => ({
-        label: this.translocoService.translate(k),
-        value: k,
-      }));
+    this.typeOptions.set(
+      Object.entries(this.groupedScales)
+        .filter(([_, v]) => v.length > 0)
+        .map(([k]) => ({
+          label: this.translocoService.translate(k),
+          value: k,
+        })),
+    );
   }
 }

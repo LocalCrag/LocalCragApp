@@ -31,7 +31,7 @@
           [placeholder]="t('regionDescriptionPlaceholder')"
           height="200px"
           toolbar="rich"
-          [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+          [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
         />
       </div>
 
@@ -58,7 +58,7 @@
           [placeholder]="t('regionRulesPlaceholder')"
           height="200px"
           toolbar="rich"
-          [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+          [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
         />
       </div>
 
@@ -94,9 +94,9 @@
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveRegion()"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
         >

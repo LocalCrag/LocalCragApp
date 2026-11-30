@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { WysiwygEditorComponent } from '../../shared/components/wysiwyg-editor/wysiwyg-editor.component';
 import {
@@ -75,14 +69,13 @@ import {
     }),
   ],
   templateUrl: './region-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './region-form.component.scss',
 })
 export class RegionFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public regionForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public region: Region;
   public editMode = false;
@@ -125,7 +118,7 @@ export class RegionFormComponent implements OnInit {
       this.region = region;
       this.instanceSettings = instanceSettings;
       this.setFormValue();
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -176,7 +169,7 @@ export class RegionFormComponent implements OnInit {
    */
   public saveRegion() {
     if (this.regionForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const region = new Region();
       region.name = this.regionForm.get('name').value;
       region.description = this.regionForm.get('description').value;
@@ -189,7 +182,7 @@ export class RegionFormComponent implements OnInit {
         .subscribe(() => {
           this.store.dispatch(toastNotification('REGION_UPDATED'));
           this.router.navigate(['/topo']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.formDirective.markAsTouched();

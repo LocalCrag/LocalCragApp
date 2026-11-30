@@ -47,8 +47,8 @@
     <!-- Keep the dialog outside the alert list so marking read (which removes
          the alert) does not destroy the dialog mid-open. -->
     <hlm-dialog
-      [state]="dialogOpen ? 'open' : 'closed'"
-      (closed)="dialogOpen = false"
+      [state]="dialogOpen() ? 'open' : 'closed'"
+      (closed)="dialogOpen.set(false)"
     >
       <hlm-dialog-content
         *hlmDialogPortal

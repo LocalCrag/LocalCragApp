@@ -99,7 +99,7 @@
         }}</label>
         <hlm-select
           formControlName="landingPageSlug"
-          [itemToString]="selectItemLabel(menuPageOptions)"
+          [itemToString]="selectItemLabel(menuPageOptions())"
           class="block w-full"
           lcFormControl
         >
@@ -107,7 +107,7 @@
             <hlm-select-value />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
-            @for (option of menuPageOptions; track option.value) {
+            @for (option of menuPageOptions(); track option.value) {
               <hlm-select-item [value]="option.value">{{
                 option.label
               }}</hlm-select-item>
@@ -117,7 +117,7 @@
         <small class="lc-error" *lcIfError="'required'">{{
           "validation.required" | transloco
         }}</small>
-        @if (menuPagesLoaded && menuPageOptions.length === 0) {
+        @if (menuPagesLoaded() && menuPageOptions().length === 0) {
           <small>{{ t("landingPageSlugEmpty") }}</small>
         }
       </div>

@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Sector } from '../../../models/sector';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SectorsService } from '../../../services/crud/sectors.service';
@@ -18,11 +13,10 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-sector-rules',
   imports: [SanitizeHtmlPipe, RulesViewMetaComponent, HlmSkeleton],
   templateUrl: './sector-rules.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './sector-rules.component.scss',
 })
 export class SectorRulesComponent implements OnInit {
-  public sector: Sector;
+  public readonly sector = signal<Sector | null>(null);
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -32,8 +26,8 @@ export class SectorRulesComponent implements OnInit {
     const sectorSlug =
       this.route.parent.parent.snapshot.paramMap.get('sector-slug');
     this.sectorsService.getSector(sectorSlug).subscribe((sector) => {
-      this.sector = sector;
-      if (!this.sector.rules) {
+      this.sector.set(sector);
+      if (!sector.rules) {
         this.router.navigate(['../'], { relativeTo: this.route });
       }
     });

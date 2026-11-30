@@ -3,10 +3,10 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  signal,
   TemplateRef,
   ViewChild,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Crag } from '../../../models/crag';
 import { Sector } from '../../../models/sector';
@@ -67,7 +67,6 @@ interface PageMenuItem {
     DraftTagComponent,
     RouterOutlet,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'line' }],
 })
 export class LineComponent implements OnInit {
@@ -77,7 +76,7 @@ export class LineComponent implements OnInit {
   public crag: Crag;
   public sector: Sector;
   public area: Area;
-  public line: Line;
+  public readonly line = signal<Line | null>(null);
   public items: PageMenuItem[];
 
   private breadcrumbHome: PageMenuItem = {
@@ -162,7 +161,7 @@ export class LineComponent implements OnInit {
             this.crag = crag;
             this.sector = sector;
             this.area = area;
-            this.line = line;
+            this.line.set(line);
             this.currentUserId = currentUser?.id ?? null;
             this.canEditLine =
               isModerator ||
@@ -240,7 +239,7 @@ export class LineComponent implements OnInit {
               .subscribe((rendered) => {
                 if (!rendered) return;
                 // only rebuild if data is loaded
-                if (this.line) {
+                if (this.line()) {
                   this.buildTabs(isModerator);
                 }
               });
@@ -250,54 +249,58 @@ export class LineComponent implements OnInit {
   }
 
   private buildTabs(isModerator: boolean) {
+    const line = this.line();
+    if (!line) {
+      return;
+    }
     this.items = [
       {
         label: this.translocoService.translate(marker('line.infos')),
         icon: 'pi pi-fw pi-info-circle',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}`,
         routerLinkActiveOptions: { exact: true },
         visible: true,
       },
       {
         label: this.translocoService.translate(marker('line.ascents')),
         icon: 'pi pi-fw pi-check-square',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/ascents`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/ascents`,
         visible: true,
-        badge: this.tabBadge(this.line.ascentCount),
+        badge: this.tabBadge(line.ascentCount),
       },
       {
         label: this.translocoService.translate(marker('line.videos')),
         icon: 'pi pi-fw pi-video',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/videos`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/videos`,
         visible: true,
         badge: this.tabBadge(this.videoCount()),
       },
       {
         label: this.translocoService.translate(marker('line.gallery')),
         icon: 'pi pi-fw pi-images',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/gallery`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/gallery`,
         visible: true,
-        badge: this.tabBadge(this.line.imageCount),
+        badge: this.tabBadge(line.imageCount),
       },
       {
         label: this.translocoService.translate(marker('line.comments')),
         icon: 'pi pi-fw pi-comments',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/comments`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/comments`,
         visible: true,
-        badge: this.tabBadge(this.line.commentCount),
+        badge: this.tabBadge(line.commentCount),
       },
       {
         label: this.translocoService.translate(marker('line.statistics')),
         icon: 'pi pi-fw pi-chart-bar',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/statistics`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/statistics`,
         visible: true,
       },
       {
         label: this.translocoService.translate(marker('line.tasks')),
         icon: 'pi pi-fw pi-list-check',
-        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/moderator-tasks`,
+        routerLink: `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/moderator-tasks`,
         visible: isModerator,
-        badge: this.tabBadge(this.line.taskCount ?? 0),
+        badge: this.tabBadge(line.taskCount ?? 0),
       },
       {
         label: this.translocoService.translate(
@@ -308,7 +311,7 @@ export class LineComponent implements OnInit {
         icon: 'pi pi-fw pi-file-edit',
         routerLink: this.reviewsForeignDraft()
           ? '/suggestions'
-          : `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${this.line.slug}/edit`,
+          : `/topo/${this.crag.slug}/${this.sector.slug}/${this.area.slug}/${line.slug}/edit`,
         visible: this.canEditLine,
       },
     ];
@@ -320,8 +323,9 @@ export class LineComponent implements OnInit {
   }
 
   private videoCount(): number {
-    const lineVideos = this.line.videos?.length ?? 0;
-    const ascentVideos = (this.line.ascentVideos ?? []).filter(
+    const line = this.line();
+    const lineVideos = line?.videos?.length ?? 0;
+    const ascentVideos = (line?.ascentVideos ?? []).filter(
       (group) => group.video,
     ).length;
     return lineVideos + ascentVideos;
@@ -329,9 +333,10 @@ export class LineComponent implements OnInit {
 
   /** Moderators review someone else's draft in the suggestions queue instead of the editor. */
   private reviewsForeignDraft(): boolean {
+    const line = this.line();
     return (
-      this.line.publicationStatus === 'draft' &&
-      this.line.createdById !== this.currentUserId
+      line?.publicationStatus === 'draft' &&
+      line.createdById !== this.currentUserId
     );
   }
 }

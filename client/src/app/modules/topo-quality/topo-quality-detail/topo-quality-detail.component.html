@@ -8,14 +8,14 @@
     {{ t("back") }}
   </a>
 
-  @if (failed) {
+  @if (failed()) {
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleX" />
       <p hlmAlertDescription>{{ t("loadFailed") }}</p>
     </div>
   }
 
-  @if (detail) {
+  @if (detail(); as detail) {
     <h2 class="quality-detail-title">{{ detail.name }}</h2>
     <lc-topo-quality-bar
       [earned]="detail.earned"

@@ -543,7 +543,7 @@
                   [placeholder]="t('rockExplorer.fields.createdBy')"
                   (input)="searchCreatedBy($any($event.target).value)"
                 />
-                @for (user of createdBySuggestions; track user.id) {
+                @for (user of createdBySuggestions(); track user.id) {
                   <button
                     type="button"
                     class="px-2 py-1 text-left text-sm"
@@ -801,7 +801,7 @@
           [placeholder]="t('rockExplorer.fields.createdBy')"
           (input)="searchCreatedBy($any($event.target).value)"
         />
-        @for (user of createdBySuggestions; track user.id) {
+        @for (user of createdBySuggestions(); track user.id) {
           <button
             type="button"
             class="px-2 py-1 text-left text-sm"

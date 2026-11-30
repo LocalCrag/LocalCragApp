@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-  OnChanges,
-  SimpleChanges,
-} from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye } from '@ng-icons/lucide';
+import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { User } from '../../../../models/user';
@@ -30,11 +22,9 @@ import {
  */
 @Component({
   selector: 'lc-user-avatar',
-  imports: [NgIcon, ...HlmAvatarImports, ...HlmDialogImports],
-  providers: [provideIcons({ lucideEye })],
+  imports: [...HlmAvatarImports, ...HlmDialogImports],
   templateUrl: './user-avatar.component.html',
   styleUrl: './user-avatar.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserAvatarComponent implements OnChanges {
   @Input() user: User | null | undefined;

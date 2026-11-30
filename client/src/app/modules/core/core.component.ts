@@ -8,7 +8,7 @@ import {
   ViewChild,
   afterNextRender,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { AppState } from '../../ngrx/reducers';
@@ -52,7 +52,6 @@ import { ThemeService } from '../../services/core/theme.service';
   selector: 'lc-root',
   templateUrl: './core.component.html',
   styleUrls: ['./core.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     PageTitleComponent,
     RulesAlertComponent,
@@ -81,7 +80,7 @@ export class CoreComponent implements OnInit, AfterViewInit, OnDestroy {
   headerHeight = 0;
 
   /** Full-bleed map pages (e.g. Rock Explorer): header only, no chrome. */
-  fullscreenMap = false;
+  readonly fullscreenMap = signal(false);
 
   private readonly hostEl = inject(ElementRef<HTMLElement>);
   private title = inject(Title);
@@ -196,10 +195,10 @@ export class CoreComponent implements OnInit, AfterViewInit, OnDestroy {
     while (route.firstChild) {
       route = route.firstChild;
     }
-    this.fullscreenMap = !!route.snapshot.data?.['fullscreenMap'];
+    this.fullscreenMap.set(!!route.snapshot.data?.['fullscreenMap']);
     this.hostEl.nativeElement.classList.toggle(
       'lc-fullscreen-map',
-      this.fullscreenMap,
+      this.fullscreenMap(),
     );
   }
 

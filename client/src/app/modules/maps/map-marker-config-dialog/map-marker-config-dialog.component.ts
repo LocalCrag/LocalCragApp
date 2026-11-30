@@ -9,7 +9,7 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -60,7 +60,6 @@ import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
   ],
   templateUrl: './map-marker-config-dialog.component.html',
   styleUrl: './map-marker-config-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'maps' }],
 })
 export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
@@ -73,11 +72,11 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   @Input() existingMarkers: MapMarker[] = [];
   @Input() defaultMarkerType: MapMarkerType = null;
 
-  public types: MapMarkerType[] = [];
+  public types = signal<MapMarkerType[]>([]);
   public mapMarkerForm: FormGroup;
-  public isOpen = false;
-  public marker: MapMarker;
-  public nameAndDescriptionHidden = false;
+  public isOpen = signal(false);
+  public marker = signal<MapMarker | undefined>(undefined);
+  public nameAndDescriptionHidden = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private fb = inject(FormBuilder);
@@ -98,11 +97,10 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }
 
   private setTypes() {
-    this.types = MAP_MARKER_TYPES.filter(
-      (type) => !this.disabledMarkerTypes.includes(type),
-    );
-    this.types = this.types.filter(
-      (type) => !this.disabledToPreventTypeDuplicates(type),
+    this.types.set(
+      MAP_MARKER_TYPES.filter(
+        (type) => !this.disabledMarkerTypes.includes(type),
+      ).filter((type) => !this.disabledToPreventTypeDuplicates(type)),
     );
   }
 
@@ -123,10 +121,10 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
       .get('type')
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.nameAndDescriptionHidden = baseTypes.includes(
-          this.mapMarkerForm.get('type').value,
+        this.nameAndDescriptionHidden.set(
+          baseTypes.includes(this.mapMarkerForm.get('type').value),
         );
-        if (this.nameAndDescriptionHidden) {
+        if (this.nameAndDescriptionHidden()) {
           this.mapMarkerForm.get('name').reset();
           this.mapMarkerForm.get('description').reset();
         }
@@ -134,12 +132,16 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }
 
   private setFormValue() {
+    const marker = this.marker();
+    if (!marker) {
+      return;
+    }
     this.mapMarkerForm.enable();
     this.mapMarkerForm.patchValue({
-      name: this.marker.name,
-      description: this.marker.description,
-      coordinates: this.marker.coordinates,
-      type: this.marker.type,
+      name: marker.name,
+      description: marker.description,
+      coordinates: marker.coordinates,
+      type: marker.type,
     });
   }
 
@@ -148,27 +150,27 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
       marker = new MapMarker();
       marker.type = this.defaultMarkerType;
     }
-    this.marker = marker;
+    this.marker.set(marker);
     this.setFormValue();
-    this.isOpen = true;
+    this.isOpen.set(true);
     this.setTypes();
   }
 
   public close() {
-    this.isOpen = false;
+    this.isOpen.set(false);
     // The controlled `state` binding does not dismiss the overlay on its own.
     this.dialogHost?.close();
   }
 
   public save() {
     if (this.mapMarkerForm.valid) {
-      this.marker.name = this.mapMarkerForm.get('name').value || null;
-      this.marker.description =
-        this.mapMarkerForm.get('description').value || null;
-      this.marker.coordinates = this.mapMarkerForm.get('coordinates').value;
-      this.marker.type = this.mapMarkerForm.get('type').value;
-      if (!this.marker.id) {
-        this.newMarker.emit(this.marker);
+      const marker = this.marker();
+      marker.name = this.mapMarkerForm.get('name').value || null;
+      marker.description = this.mapMarkerForm.get('description').value || null;
+      marker.coordinates = this.mapMarkerForm.get('coordinates').value;
+      marker.type = this.mapMarkerForm.get('type').value;
+      if (!marker.id) {
+        this.newMarker.emit(marker);
       }
       this.close();
     } else {
@@ -187,7 +189,7 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
     ];
     if (
       !restrictedTypes.includes(type) ||
-      restrictedTypes.includes(this.marker?.type)
+      restrictedTypes.includes(this.marker()?.type)
     ) {
       return false;
     }

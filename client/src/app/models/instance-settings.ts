@@ -7,6 +7,20 @@ import { parseServerUtcDate } from '../utility/parse-server-utc-date';
 import { MapBaseLayer } from './map-base-layer';
 import { MapOverlay } from './map-overlay';
 
+/**
+ * Form value for "all weeks". The select renders no label for `null`, and `0`
+ * is not a real ranking window (those start at 1).
+ */
+export const RANKING_PAST_WEEKS_ALL = 0;
+
+export function rankingPastWeeksToForm(value: number | null): number {
+  return value ?? RANKING_PAST_WEEKS_ALL;
+}
+
+export function rankingPastWeeksFromForm(value: number | null): number | null {
+  return value === RANKING_PAST_WEEKS_ALL || value == null ? null : value;
+}
+
 export type InstanceSettingsPatch = Record<string, unknown>;
 
 export class InstanceSettings {
@@ -188,7 +202,10 @@ export class InstanceSettings {
     language: LanguageCode;
     timezone: string;
   }): InstanceSettingsPatch {
-    return { ...payload };
+    return {
+      ...payload,
+      rankingPastWeeks: rankingPastWeeksFromForm(payload.rankingPastWeeks),
+    };
   }
 
   public static serializeAppearancePatch(payload: {

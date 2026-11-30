@@ -12,7 +12,7 @@
           ><hlm-select-trigger class="w-full md:mb-0"
             ><hlm-select-value /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of orderOptions; track $index) {
+            @for (option of orderOptions(); track $index) {
               <hlm-select-item [value]="option"
                 ><div class="flex items-center gap-2">
                   <div>{{ option.label }}</div>
@@ -28,7 +28,7 @@
           ><hlm-select-trigger class="w-full md:mb-0"
             ><hlm-select-value /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of orderDirectionOptions; track $index) {
+            @for (option of orderDirectionOptions(); track $index) {
               <hlm-select-item [value]="option"
                 ><div class="flex items-center gap-2">
                   <div>{{ option.label }}</div>
@@ -41,7 +41,7 @@
     </div>
 
     <div class="gap-2 flex items-start sm:items-center flex-col sm:flex-row">
-      @if (availableScales.length > 2) {
+      @if (availableScales().length > 2) {
         <div class="flex flex-wrap items-center gap-2">
           {{ t("lineType") }}
           <hlm-select
@@ -51,7 +51,7 @@
             ><hlm-select-trigger class="w-full md:mb-0"
               ><hlm-select-value /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (option of availableScales; track $index) {
+              @for (option of availableScales(); track $index) {
                 <hlm-select-item [value]="option"
                   ><div class="flex items-center gap-2">
                     <div>{{ option.label }}</div>
@@ -73,7 +73,7 @@
           type="button"
           data-cy="filterFlash"
           [state]="filterFlash ? 'on' : 'off'"
-          (stateChange)="filterFlash = $event === 'on'"
+          (stateChange)="filterFlash = $event === 'on'; loadFirstPage()"
         >
           {{ t("flash") }}
         </button>
@@ -83,7 +83,7 @@
           type="button"
           data-cy="filterWithKneepad"
           [state]="filterWithKneepad ? 'on' : 'off'"
-          (stateChange)="filterWithKneepad = $event === 'on'"
+          (stateChange)="filterWithKneepad = $event === 'on'; loadFirstPage()"
         >
           {{ t("withKneepad") }}
         </button>
@@ -93,7 +93,7 @@
           type="button"
           data-cy="filterFa"
           [state]="filterFa ? 'on' : 'off'"
-          (stateChange)="filterFa = $event === 'on'"
+          (stateChange)="filterFa = $event === 'on'; loadFirstPage()"
         >
           {{ t("fa") }}
         </button>
@@ -103,13 +103,13 @@
     @if (
       !disableGradeOrderAndFiltering &&
       scaleKey?.value &&
-      maxGradeValue !== null
+      maxGradeValue() !== null
     ) {
       <lc-grade-range-slider
         class="mt-1"
         [(range)]="gradeFilterRange"
         [min]="minGradeValue"
-        [max]="maxGradeValue"
+        [max]="maxGradeValue()"
         [lineType]="scaleKey.value.lineType"
         [gradeScale]="scaleKey.value.gradeScale"
         [disabled]="loading === loadingStates.LOADING && currentPage === 1"
@@ -117,7 +117,7 @@
       />
     }
   </div>
-  @if (loading === loadingStates.DEFAULT && ascents?.length === 0) {
+  @if (loading === loadingStates.DEFAULT && ascents()?.length === 0) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noAscentsFoundMessage") }}</p>
@@ -126,17 +126,17 @@
   @if (
     loading === loadingStates.INITIAL_LOADING ||
     (loading === loadingStates.LOADING && currentPage === 1) ||
-    ascents === undefined
+    ascents() === undefined
   ) {
     <lc-ascent-list-skeleton></lc-ascent-list-skeleton>
   }
   @if (
-    ascents !== undefined &&
+    ascents() !== undefined &&
     (loading === loadingStates.DEFAULT ||
       (loading === loadingStates.LOADING && currentPage > 1))
   ) {
     <div class="grid grid-cols-12">
-      @for (ascent of ascents; track ascent; let first = $first) {
+      @for (ascent of ascents(); track ascent; let first = $first) {
         <div class="col-span-12" data-cy="ascent-list-item">
           <lc-social-interaction-wrapper
             [reactions]="ascent.reactions"

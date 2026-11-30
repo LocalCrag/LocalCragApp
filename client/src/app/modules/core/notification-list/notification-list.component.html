@@ -13,16 +13,16 @@
         </button>
       </div>
 
-      @if (loading && notifications.length === 0) {
+      @if (loading() && notifications().length === 0) {
         <lc-list-skeleton></lc-list-skeleton>
-      } @else if (!loading && notifications.length === 0) {
+      } @else if (!loading() && notifications().length === 0) {
         <div hlmAlert class="w-full">
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("notificationsEmpty") }}</p>
         </div>
       } @else {
         <div class="notifications-page-list">
-          @for (notification of notifications; track notification.id) {
+          @for (notification of notifications(); track notification.id) {
             <div
               class="notifications-page-item"
               [class.is-read]="notification.isDismissed"
@@ -84,13 +84,13 @@
         </div>
       }
 
-      @if (hasNextPage) {
+      @if (hasNextPage()) {
         <div class="notifications-page-load-more">
           <button
             hlmBtn
             type="button"
             (click)="loadNextPage()"
-            [disabled]="loading"
+            [disabled]="loading()"
           >
             {{ t("history.loadMore") }}
           </button>

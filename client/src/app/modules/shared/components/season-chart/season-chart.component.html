@@ -1,7 +1,7 @@
 <ng-container *transloco="let t">
   @if (showChart) {
     <div class="lc-chart">
-      <canvas lcChartJs="line" [data]="data" [options]="options"></canvas>
+      <canvas lcChartJs="line" [data]="data()" [options]="options()"></canvas>
     </div>
   } @else {
     <div hlmAlert>

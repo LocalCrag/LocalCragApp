@@ -25,9 +25,9 @@
   <div class="form-actions">
     <button
       lcLoadingButton
-      [loading]="loadingState === loadingStates.LOADING"
+      [loading]="loadingState() === loadingStates.LOADING"
       (click)="sendMessage()"
-      [disabled]="loadingState === loadingStates.LOADING"
+      [disabled]="loadingState() === loadingStates.LOADING"
       class="w-full"
       data-cy="submit"
       type="button"

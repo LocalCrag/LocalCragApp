@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'sidebar'">
   <nav class="sidebar-inner">
-    @if (!loading && stats) {
+    @if (!loading() && stats(); as stats) {
       @if (stats.hardestAscentsLastMonth.length > 0) {
         <div class="sidebar-section">
           <span class="sidebar-heading">{{
@@ -74,13 +74,13 @@
 
     <div class="sidebar-section">
       <span class="sidebar-heading">{{ t("overview") }}</span>
-      @if (loading) {
+      @if (loading()) {
         <div class="stat-grid">
           @for (i of [1, 2, 3, 4]; track i) {
             <div hlmSkeleton class="stat-skeleton" style="height: 3.5rem"></div>
           }
         </div>
-      } @else if (stats) {
+      } @else if (stats(); as stats) {
         <div class="stat-grid">
           <div class="stat-card">
             <span class="stat-value">{{ stats.totals.totalAscents }}</span>
@@ -110,7 +110,7 @@
     [autoFocus]="false"
   >
     <ng-template brnOverlayContent>
-      @if (activeAscent; as ascent) {
+      @if (activeAscent(); as ascent) {
         <div
           class="sidebar-ascent-popover sidebar-ascent-popover-content"
           hlmPopoverContent

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -7,8 +6,8 @@ import {
   Input,
   OnChanges,
   Output,
+  signal,
   SimpleChanges,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommentEditorComponent } from '../comment-editor/comment-editor.component';
@@ -59,7 +58,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './comments.component.html',
   styleUrl: './comments.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     CommentsContextService,
     provideIcons({ lucideInfo, lucideMessageSquare }),
@@ -72,21 +70,45 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
   @Input() compact = false;
   @Output() countChange = new EventEmitter<number>();
 
-  public comments: Comment[] = [];
-  public hasNextPage = true;
-  public currentPage = 0;
+  public readonly comments = signal<Comment[]>([]);
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
   public commentsContextService = inject(CommentsContextService);
-  public loggedIn = false;
-  public softGating = false;
+  public readonly loggedIn = signal(false);
+  public readonly softGating = signal(false);
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
 
   private destroyRef = inject(DestroyRef);
   private dialogService = inject(HlmDialogService);
   private translocoService = inject(TranslocoService);
   private store = inject(Store);
   private commentsService = inject(CommentsService);
-  private cdr = inject(ChangeDetectorRef);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   constructor() {
     combineLatest([
@@ -95,8 +117,8 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
     ])
       .pipe(takeUntilDestroyed())
       .subscribe(([loggedIn, softGating]) => {
-        this.loggedIn = loggedIn;
-        this.softGating = softGating;
+        this.loggedIn.set(loggedIn);
+        this.softGating.set(softGating);
       });
   }
 
@@ -121,7 +143,7 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
     }
 
     const page = beginPaginatedPageLoad(this, () => {
-      this.comments = [];
+      this.comments.set([]);
     });
     if (page === null) {
       return;
@@ -137,15 +159,16 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (pageResult) => {
-          this.comments.push(...pageResult.items);
+          this.comments.update((comments) => [
+            ...comments,
+            ...pageResult.items,
+          ]);
           this.commentsContextService.addComments(pageResult.items);
           completePaginatedPageLoad(this, pageResult.hasNext);
           this.emitCount();
-          this.cdr.detectChanges();
         },
         error: () => {
           failPaginatedPageLoad(this);
-          this.cdr.detectChanges();
         },
       });
   }
@@ -155,13 +178,13 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
   }
 
   onCommentCreated(comment: Comment): void {
-    this.comments.unshift(comment);
+    this.comments.update((comments) => [comment, ...comments]);
     this.commentsContextService.addComments([comment]);
     this.emitCount();
   }
 
   private emitCount(): void {
-    const total = this.comments.reduce((sum, comment) => {
+    const total = this.comments().reduce((sum, comment) => {
       const replies = comment.replyCount ?? 0;
       if (comment.isDeleted) {
         return sum + replies;

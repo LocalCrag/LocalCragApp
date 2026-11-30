@@ -3,19 +3,19 @@
     <div class="card login-card">
       <h3>{{ t("changeEmailTitle") }}</h3>
 
-      @if (loading) {
+      @if (loading()) {
         <hlm-spinner aria-label="loading"></hlm-spinner>
       }
 
-      @if (!loading && !error) {
+      @if (!loading() && !error()) {
         <div hlmAlert>{{ t("emailChangedSuccessfully") }}</div>
       }
 
-      @if (!loading && error) {
+      @if (!loading() && error()) {
         <div hlmAlert variant="destructive">{{ t("emailChangeError") }}</div>
       }
 
-      @if (!loading && !error) {
+      @if (!loading() && !error()) {
         <a hlmBtn routerLink="/topo">{{ t("takeMeToTheRock") }}</a>
       }
     </div>

@@ -1,12 +1,11 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   OnInit,
   ViewChild,
   ViewEncapsulation,
   inject,
+  signal,
 } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -81,25 +80,48 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   templateUrl: './history-list.component.html',
   styleUrl: './history-list.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HistoryListComponent implements OnInit, PaginatedListView {
   @ViewChild('loadMoreSentinel')
   private loadMoreSentinel?: ElementRef<HTMLElement>;
 
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
-  public hasNextPage = true;
-  public currentPage = 0;
-  public historyItems: HistoryItem[] = [];
+  public historyItems = signal<HistoryItem[]>([]);
   public historyItemType = HistoryItemType;
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
 
   private historyService = inject(HistoryService);
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
   private transloco = inject(TranslocoService);
   private scalesService = inject(ScalesService);
-  private cdr = inject(ChangeDetectorRef);
   private pageTitleService = inject(PageTitleService);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   loadFirstPage() {
     loadFirstPaginatedPage(this, () => this.loadNextPage());
@@ -107,7 +129,7 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
 
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.historyItems = [];
+      this.historyItems.set([]);
     });
     if (page === null) {
       return;
@@ -117,9 +139,8 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
       per_page: 10,
     };
     this.historyService.getHistory(params).subscribe((historyItems) => {
-      this.historyItems = [...this.historyItems, ...historyItems.items];
+      this.historyItems.set([...this.historyItems(), ...historyItems.items]);
       completePaginatedPageLoad(this, historyItems.hasNext);
-      this.cdr.detectChanges();
       // The first page fits on a tall screen, so the button is already
       // visible and the scroll listener never runs. Keep fetching while it is.
       requestAnimationFrame(() => this.autoloadIfButtonVisible());

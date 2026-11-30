@@ -3,7 +3,7 @@
     @if (!editMode) {
       <p class="mt-0">
         {{ t("addTopoImageDescription") }}
-        @if (!viewerIsModerator) {
+        @if (!viewerIsModerator()) {
           {{ " " + t("addTopoImageDraftNotice") }}
         }
       </p>
@@ -24,7 +24,7 @@
             <lc-single-image-upload
               lcFormControl
               formControlName="image"
-              [focusAdjustable]="viewerIsModerator"
+              [focusAdjustable]="viewerIsModerator()"
               [fullWidth]="true"
               data-cy="topo-image-input"
             ></lc-single-image-upload>
@@ -64,7 +64,7 @@
                 [placeholder]="t('topoImageDescriptionPlaceholder')"
                 height="200px"
                 toolbar="basic"
-                [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+                [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
                 data-cy="topo-image-form-description"
               />
             </div>
@@ -93,17 +93,17 @@
             data-cy="topo-image-input"
             (change)="onTopoFilesSelected($event)"
           />
-          @if (!showProgressBar && loadingState !== loadingStates.LOADING) {
+          @if (!showProgressBar() && loadingState() !== loadingStates.LOADING) {
             <button hlmBtn type="button" (click)="topoFileInput.click()">
               <ng-icon name="lucideUpload" />
               {{ "singleImageUploader.browseFilesButtonLabel" | transloco }}
             </button>
           }
-          @if (showProgressBar) {
+          @if (showProgressBar()) {
             <div
               hlmProgress
               class="w-full"
-              [value]="progressMode === 'indeterminate' ? null : progress"
+              [value]="progressMode() === 'indeterminate' ? null : progress()"
             >
               <div hlmProgressIndicator></div>
             </div>
@@ -142,7 +142,7 @@
                   <lc-single-image-upload
                     lcFormControl
                     formControlName="image"
-                    [focusAdjustable]="viewerIsModerator"
+                    [focusAdjustable]="viewerIsModerator()"
                     [fullWidth]="true"
                   ></lc-single-image-upload>
                 </div>
@@ -179,7 +179,7 @@
                       height="200px"
                       toolbar="basic"
                       [readonly]="
-                        loadingState === loadingStates.INITIAL_LOADING
+                        loadingState() === loadingStates.INITIAL_LOADING
                       "
                       data-cy="topo-image-form-description"
                     />
@@ -210,9 +210,11 @@
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveTopoImage()"
-          [disabled]="loadingState === loadingStates.LOADING || coordinatesBusy"
+          [disabled]="
+            loadingState() === loadingStates.LOADING || coordinatesBusy
+          "
           class="responsive-button"
           data-cy="submit"
           type="button"
@@ -226,7 +228,7 @@
         variant="secondary"
         class="responsive-button"
         (click)="cancel()"
-        [disabled]="loadingState === loadingStates.LOADING"
+        [disabled]="loadingState() === loadingStates.LOADING"
       >
         <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
       </button>

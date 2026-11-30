@@ -10,13 +10,13 @@
         [nullable]="false"
         data-cy="session-points-metric"
       >
-        @for (option of metricOptions; track $index) {
+        @for (option of metricOptions(); track $index) {
           <button hlmToggleGroupItem type="button" [value]="option.value">
             {{ option.label }}
           </button>
         }
       </div>
-      @if (rangeOptions.length > 1) {
+      @if (rangeOptions().length > 1) {
         <div
           hlmToggleGroup
           type="single"
@@ -25,14 +25,14 @@
           [nullable]="false"
           data-cy="session-points-range"
         >
-          @for (option of rangeOptions; track $index) {
+          @for (option of rangeOptions(); track $index) {
             <button hlmToggleGroupItem type="button" [value]="option.value">
               {{ option.label }}
             </button>
           }
         </div>
       }
-      @if (scaleOptions.length > 1) {
+      @if (scaleOptions().length > 1) {
         <hlm-select
           [(ngModel)]="scaleKey"
           [itemToString]="scaleLabel"
@@ -42,7 +42,7 @@
           ><hlm-select-trigger class="w-full"
             ><hlm-select-value /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (option of scaleOptions; track $index) {
+            @for (option of scaleOptions(); track $index) {
               <hlm-select-item [value]="option.key">{{
                 option.label
               }}</hlm-select-item>
@@ -53,16 +53,16 @@
     </div>
   }
 
-  @if (bars.length && chartData) {
+  @if (bars().length && chartData()) {
     <div
       class="session-chart-scroll charts-section-box charts-section-box--blue"
       data-cy="session-points-chart"
     >
-      <div class="session-chart-wrap" [style.minWidth.px]="chartMinWidth">
+      <div class="session-chart-wrap" [style.minWidth.px]="chartMinWidth()">
         <canvas
           lcChartJs="line"
-          [data]="chartData"
-          [options]="chartOptions"
+          [data]="chartData()"
+          [options]="chartOptions()"
         ></canvas>
       </div>
       @if (selectedBar()) {

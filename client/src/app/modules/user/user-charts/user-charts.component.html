@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'user.charts'">
   <div class="p-6">
-    @if (stats) {
+    @if (stats(); as stats) {
       <h3 class="charts-section-title charts-section-title--achievements">
         {{ t("achievements") }}
       </h3>
@@ -194,7 +194,7 @@
         </h3>
         <lc-session-points-chart
           [sessions]="stats.sessions"
-          [barChartColor]="barChartColor"
+          [barChartColor]="barChartColor()"
         />
       </ng-container>
 
@@ -203,7 +203,7 @@
       </h3>
       <lc-ascents-per-year-chart
         [ascentsPerYear]="stats.ascentsPerYear"
-        [barChartColor]="barChartColor"
+        [barChartColor]="barChartColor()"
       />
       @if (!gradeDiagramsSuppressed) {
         <h3

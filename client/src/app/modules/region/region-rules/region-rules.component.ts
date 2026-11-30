@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Region } from '../../../models/region';
 import { RegionService } from '../../../services/crud/region.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -18,21 +13,20 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-region-rules',
   imports: [SanitizeHtmlPipe, RulesViewMetaComponent, HlmSkeleton],
   templateUrl: './region-rules.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './region-rules.component.scss',
 })
 export class RegionRulesComponent implements OnInit {
-  public region: Region;
+  public readonly region = signal<Region | null>(null);
 
   private regionsService = inject(RegionService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
   ngOnInit() {
-    this.region = null;
+    this.region.set(null);
     this.regionsService.getRegion().subscribe((region) => {
-      this.region = region;
-      if (!this.region.rules) {
+      this.region.set(region);
+      if (!region.rules) {
         this.router.navigate(['../'], { relativeTo: this.route });
       }
     });

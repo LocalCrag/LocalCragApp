@@ -29,7 +29,7 @@
           }}</small>
           <lc-duplicate-name-warning
             [nameControl]="sectorForm.get('name')"
-            [excludeId]="$safeNavigationMigration(sector?.id)"
+            [excludeId]="$safeNavigationMigration(sector()?.id)"
             entityType="sector"
             [findByName]="findSectorsByName"
           />
@@ -45,7 +45,7 @@
             [placeholder]="t('sectorShortDescriptionPlaceholder')"
             height="200px"
             toolbar="basic"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
             data-cy="sector-form-shortDescription"
           />
         </div>
@@ -61,7 +61,7 @@
             height="200px"
             toolbar="rich"
             data-cy="sector-form-description"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
           />
         </div>
         <div class="flex flex-col gap-2" lcControlGroup>
@@ -75,7 +75,7 @@
             [placeholder]="t('sectorRulesPlaceholder')"
             height="200px"
             toolbar="basic"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
             data-cy="sector-form-rules"
           />
         </div>
@@ -160,7 +160,7 @@
             <p hlmAlertDescription>{{ t("closedBecauseParentIsClosed") }}</p>
           </div>
         }
-        @if (parentCrag?.secret && !sectorForm.get("secret").value) {
+        @if (parentCrag()?.secret && !sectorForm.get("secret").value) {
           <div hlmAlert variant="warning">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
@@ -168,7 +168,7 @@
             </p>
           </div>
         }
-        @if (sector?.slug !== environment.skippedSlug) {
+        @if (sector()?.slug !== environment.skippedSlug) {
           <div class="flex flex-col gap-2" lcControlGroup>
             <label class="form-label">{{ t("sectorOptionsLabel") }}</label>
             <div class="flex flex-col gap-2">
@@ -192,9 +192,9 @@
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveCrag()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -206,9 +206,9 @@
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveCrag()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -226,7 +226,7 @@
           <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
         @if (editMode) {
-          @if (parentCrag.slug !== environment.skippedSlug) {
+          @if (parentCrag()?.slug !== environment.skippedSlug) {
             <button
               hlmBtn
               type="button"
@@ -241,9 +241,9 @@
           <button
             lcLoadingButton
             icon="lucideTrash2"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="confirmDeleteSector($event)"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="delete"
             type="button"
@@ -260,7 +260,7 @@
       ></lc-move-object-dialog>
     }
 
-    @if (!sectorForm) {
+    @if (loadingState() === loadingStates.INITIAL_LOADING || !sectorForm) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

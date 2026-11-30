@@ -1,9 +1,9 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   OnInit,
   inject,
+  signal,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { LoadingState } from '../../../enums/loading-state';
@@ -80,7 +80,6 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
   ],
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     provideIcons({
       lucideArrowDownAZ,
@@ -98,15 +97,15 @@ export class UserListComponent implements OnInit {
   readonly menuIcon = lucideNameFromPrimeIcon;
 
   public users: User[] = [];
-  public filteredUsers: User[] | null = null;
+  public readonly filteredUsers = signal<User[] | null>(null);
   public searchQuery = '';
-  public loading = LoadingState.LOADING;
+  public readonly loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
-  public sortOptions: SelectItem[];
+  public readonly sortOptions = signal<SelectItem[]>([]);
   public sortKey: SelectItem;
   public sortOrder: number;
   public sortField: string;
-  public currentUser: User;
+  public readonly currentUser = signal<User | undefined>(undefined);
   public userActionItems: MenuItem[] = [];
 
   private isAdmin = false;
@@ -132,12 +131,12 @@ export class UserListComponent implements OnInit {
       this.store.select(selectCurrentUser).pipe(take(1)),
       this.store.select(selectIsAdmin).pipe(take(1)),
     ]).subscribe(([users, currentUser, isAdmin]) => {
-      this.currentUser = currentUser;
+      this.currentUser.set(currentUser);
       this.isAdmin = isAdmin;
       this.users = users;
       this.applyFilter();
-      this.loading = LoadingState.DEFAULT;
-      this.sortOptions = [
+      this.loading.set(LoadingState.DEFAULT);
+      this.sortOptions.set([
         {
           icon: 'lucideArrowDownAZ',
           label: this.translocoService.translate(marker('sortAZ')),
@@ -148,8 +147,8 @@ export class UserListComponent implements OnInit {
           label: this.translocoService.translate(marker('sortZA')),
           value: 'fullname',
         },
-      ];
-      this.sortKey = this.sortOptions[0];
+      ]);
+      this.sortKey = this.sortOptions()[0];
       this.changeDetector.markForCheck();
     });
   }
@@ -162,22 +161,25 @@ export class UserListComponent implements OnInit {
   applyFilter() {
     const q = this.searchQuery.trim().toLocaleLowerCase();
     if (!q) {
-      this.filteredUsers = this.users;
+      this.filteredUsers.set(this.users);
       return;
     }
-    this.filteredUsers = this.users.filter((user) => {
-      const name = (user.fullname ?? '').toLocaleLowerCase();
-      const email = (user.email ?? '').toLocaleLowerCase();
-      return name.includes(q) || email.includes(q);
-    });
+    this.filteredUsers.set(
+      this.users.filter((user) => {
+        const name = (user.fullname ?? '').toLocaleLowerCase();
+        const email = (user.email ?? '').toLocaleLowerCase();
+        return name.includes(q) || email.includes(q);
+      }),
+    );
   }
 
   isUserActionsEnabled(user: User): boolean {
-    if (!this.currentUser || this.currentUser.id === user.id) {
+    const currentUser = this.currentUser();
+    if (!currentUser || currentUser.id === user.id) {
       return false;
     }
     // Superadmins (and other admins for non-superadmin viewers): show menu disabled
-    if (user.superadmin || (user.admin && !this.currentUser.superadmin)) {
+    if (user.superadmin || (user.admin && !currentUser.superadmin)) {
       return false;
     }
     return true;

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CondicasterComponent } from '../../weather/condicaster/condicaster.component';
@@ -13,12 +7,11 @@ import { CondicasterComponent } from '../../weather/condicaster/condicaster.comp
   selector: 'lc-area-weather',
   imports: [CondicasterComponent],
   templateUrl: './area-weather.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './area-weather.component.scss',
 })
 export class AreaWeatherComponent implements OnInit {
-  public areaSlug: string;
-  public weatherLink: string[] = [];
+  public readonly areaSlug = signal<string | null>(null);
+  public readonly weatherLink = signal<string[]>([]);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -27,14 +20,14 @@ export class AreaWeatherComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.areaSlug = params.get('area-slug');
-        this.weatherLink = [
+        this.areaSlug.set(params.get('area-slug'));
+        this.weatherLink.set([
           '/topo',
           this.param('crag-slug'),
           this.param('sector-slug'),
-          this.areaSlug,
+          this.areaSlug(),
           'weather',
-        ];
+        ]);
       });
   }
 

@@ -4,10 +4,10 @@ import {
   HostBinding,
   OnDestroy,
   OnInit,
+  signal,
   ViewChild,
   inject,
   DestroyRef,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -54,7 +54,6 @@ import {
   selector: 'lc-login',
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     TranslocoPipe,
@@ -81,8 +80,8 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
   public loadingStates = LoadingState;
   public loadingState$: Observable<LoadingState>;
   public passkeySupported = isPasskeySupported();
-  public passkeyLoading = false;
-  public challenge: TwoFactorChallenge | null = null;
+  public readonly passkeyLoading = signal(false);
+  public readonly challenge = signal<TwoFactorChallenge | null>(null);
 
   private store = inject<Store<AppState>>(Store);
   private fb = inject(FormBuilder);
@@ -99,7 +98,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((challenge) => {
-        this.challenge = challenge;
+        this.challenge.set(challenge);
         if (challenge) {
           this.stopConditionalPasskey();
         }
@@ -138,7 +137,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
   public async loginWithPasskey() {
     const requestId = ++this.passkeyRequest;
     this.stopConditionalPasskey();
-    this.passkeyLoading = true;
+    this.passkeyLoading.set(true);
     try {
       const options = await firstValueFrom(this.passkeys.loginOptions());
       const credential = await getPasskey(options);
@@ -155,7 +154,7 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     } finally {
       if (requestId === this.passkeyRequest) {
-        this.passkeyLoading = false;
+        this.passkeyLoading.set(false);
       }
     }
   }

@@ -4,7 +4,7 @@ import {
   Input,
   OnChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -27,7 +27,6 @@ import { DatePipe } from '../../pipes/date.pipe';
   selector: 'lc-rules-view-meta',
   templateUrl: './rules-view-meta.component.html',
   styleUrl: './rules-view-meta.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TranslocoDirective, DatePipe],
 })
 export class RulesViewMetaComponent implements OnChanges {
@@ -35,8 +34,8 @@ export class RulesViewMetaComponent implements OnChanges {
   @Input({ required: true }) entityId: string;
   @Input() rulesUpdatedAt: Date | null = null;
 
-  public updatedSinceLastView = false;
-  public ready = false;
+  public readonly updatedSinceLastView = signal(false);
+  public readonly ready = signal(false);
 
   private rulesReadStatusService = inject(RulesReadStatusService);
   private rulesAlertService = inject(RulesAlertService);
@@ -52,11 +51,13 @@ export class RulesViewMetaComponent implements OnChanges {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((status) => {
-        this.updatedSinceLastView = isRulesUpdatedSinceLastView(
-          status?.acknowledgedUpdatedAt,
-          this.rulesUpdatedAt,
+        this.updatedSinceLastView.set(
+          isRulesUpdatedSinceLastView(
+            status?.acknowledgedUpdatedAt,
+            this.rulesUpdatedAt,
+          ),
         );
-        this.ready = true;
+        this.ready.set(true);
         this.rulesAlertService.markEntityRead(
           this.entityType,
           this.entityId,
@@ -69,7 +70,7 @@ export class RulesViewMetaComponent implements OnChanges {
     if (!this.entityId || !this.entityType) {
       return;
     }
-    this.ready = false;
+    this.ready.set(false);
     this.load$.next();
   }
 }

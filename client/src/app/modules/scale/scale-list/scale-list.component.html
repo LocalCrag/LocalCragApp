@@ -1,10 +1,10 @@
 <ng-container *transloco="let t; read: 'scale.scaleList'">
   <div class="content">
     <div class="p-6">
-      @if (loadingState === LoadingState.LOADING) {
+      @if (loadingState() === LoadingState.LOADING) {
         <lc-scale-list-skeleton></lc-scale-list-skeleton>
       }
-      @if (loadingState !== LoadingState.LOADING) {
+      @if (loadingState() !== LoadingState.LOADING) {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           @for (lineType of lineTypes; track lineType) {
             <section
@@ -28,7 +28,7 @@
                   <ng-icon name="lucidePlus" />
                 </button>
               </h4>
-              @if (scalesByType[lineType].length === 0) {
+              @if (scalesByType()[lineType].length === 0) {
                 <div hlmAlert class="m-2">
                   <ng-icon name="lucideInfo" />
                   <p hlmAlertDescription>
@@ -37,7 +37,7 @@
                 </div>
               } @else {
                 @for (
-                  scale of scalesByType[lineType];
+                  scale of scalesByType()[lineType];
                   track scale.name;
                   let first = $first
                 ) {
@@ -61,7 +61,7 @@
                         [attr.aria-label]="
                           scale.isDefault ? t('defaultScale') : t('makeDefault')
                         "
-                        [disabled]="makingDefault && !scale.isDefault"
+                        [disabled]="makingDefault() && !scale.isDefault"
                         (click)="makeDefault(scale)"
                       >
                         <ng-icon

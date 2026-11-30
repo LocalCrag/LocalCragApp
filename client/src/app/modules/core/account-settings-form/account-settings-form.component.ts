@@ -1,10 +1,4 @@
-import {
-  Component,
-  inject,
-  OnInit,
-  ViewChild,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, OnInit, ViewChild, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -44,7 +38,6 @@ export const NOTIFICATION_MAIL_SETTINGS_FRAGMENT = 'notification-mails';
     HasPermissionDirective,
   ],
   templateUrl: './account-settings-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './account-settings-form.component.scss',
 })
 export class AccountSettingsFormComponent implements OnInit {
@@ -52,7 +45,7 @@ export class AccountSettingsFormComponent implements OnInit {
 
   public accountSettingsForm: FormGroup;
   public accountSettings: AccountSettings;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public loadingState = signal(LoadingState.INITIAL_LOADING);
   protected readonly loadingStates = LoadingState;
 
   private accountService = inject(AccountService);
@@ -81,7 +74,7 @@ export class AccountSettingsFormComponent implements OnInit {
     this.accountService.getAccountSettings().subscribe((accountSettings) => {
       this.accountSettings = accountSettings;
       this.setFormValue();
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
       this.scrollToNotificationMailSettings();
     });
   }
@@ -109,7 +102,7 @@ export class AccountSettingsFormComponent implements OnInit {
 
   public saveAccountSettings() {
     if (this.accountSettingsForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const accountSettings = new AccountSettings();
       accountSettings.commentReplyMailsEnabled = this.accountSettingsForm.get(
         'commentReplyMailsEnabled',
@@ -150,7 +143,7 @@ export class AccountSettingsFormComponent implements OnInit {
               }
             });
           this.store.dispatch(toastNotification('ACCOUNT_SETTINGS_UPDATED'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         },
       });
     } else {

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CondicasterComponent } from '../../weather/condicaster/condicaster.component';
@@ -13,12 +7,11 @@ import { CondicasterComponent } from '../../weather/condicaster/condicaster.comp
   selector: 'lc-crag-weather',
   imports: [CondicasterComponent],
   templateUrl: './crag-weather.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './crag-weather.component.scss',
 })
 export class CragWeatherComponent implements OnInit {
-  public cragSlug: string;
-  public weatherLink: string[] = [];
+  public readonly cragSlug = signal<string | null>(null);
+  public readonly weatherLink = signal<string[]>([]);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -27,8 +20,8 @@ export class CragWeatherComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.cragSlug = params.get('crag-slug');
-        this.weatherLink = ['/topo', this.cragSlug, 'weather'];
+        this.cragSlug.set(params.get('crag-slug'));
+        this.weatherLink.set(['/topo', this.cragSlug(), 'weather']);
       });
   }
 }

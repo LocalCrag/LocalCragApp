@@ -1,10 +1,11 @@
 import {
+  ChangeDetectorRef,
   Component,
   Input,
   OnInit,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { RankingService } from '../../../services/crud/ranking.service';
 import { Ranking } from '../../../models/ranking';
@@ -69,7 +70,6 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
   ],
   templateUrl: './ranking-list.component.html',
   styleUrl: './ranking-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class RankingListComponent implements OnInit {
@@ -77,8 +77,8 @@ export class RankingListComponent implements OnInit {
   @Input() sector: Sector;
 
   public loadingStates = LoadingState;
-  public rankings: Ranking[];
-  public loading: LoadingState = LoadingState.LOADING;
+  public readonly rankings = signal<Ranking[] | undefined>(undefined);
+  public readonly loading = signal(LoadingState.LOADING);
   public sortField: string;
   public rankField: 'rankTop10' | 'rankTop50' | 'rankTotalCount' = 'rankTop10';
   public sortOrder = -1;
@@ -86,11 +86,11 @@ export class RankingListComponent implements OnInit {
   public rankingType: SelectItem;
   public secretRankings = false;
   public showInfoPopup = false;
-  public lineTypes: SelectItem<LineType>[] = null;
+  public readonly lineTypes = signal<SelectItem<LineType>[] | null>(null);
   public lineType: SelectItem<LineType> = null;
-  public scales: SelectItem<string>[] = [];
+  public readonly scales = signal<SelectItem<string>[]>([]);
   public scale: SelectItem<string> = null;
-  public rankingExample: RankingExample = null;
+  public readonly rankingExample = signal<RankingExample | null>(null);
   public rankingPastWeeks: Observable<number | null>;
 
   private rankingService = inject(RankingService);
@@ -100,6 +100,7 @@ export class RankingListComponent implements OnInit {
   private regionService = inject(RegionService);
   private scalesService = inject(ScalesService);
   private store = inject(Store);
+  private cdr = inject(ChangeDetectorRef);
   private scalesByLineType: Partial<Record<LineType, SelectItem<string>[]>> =
     {};
   private exampleRequest = 0;
@@ -135,7 +136,7 @@ export class RankingListComponent implements OnInit {
     this.rankingType = this.rankingTypes[0];
     this.rankingPastWeeks = this.store.select(selectRankingPastWeeks);
 
-    this.loading = LoadingState.LOADING;
+    this.loading.set(LoadingState.LOADING);
     if (this.crag) {
       this.cragsService
         .getCragGrades(this.crag.slug)
@@ -159,7 +160,7 @@ export class RankingListComponent implements OnInit {
   }
 
   interpretGradeDistribution(gradeDistribution: GradeDistribution) {
-    const lineTypes: typeof this.lineTypes = [];
+    const lineTypes: SelectItem<LineType>[] = [];
     const typeCounts = {
       BOULDER: 0,
       SPORT: 0,
@@ -200,9 +201,10 @@ export class RankingListComponent implements OnInit {
         });
       });
     this.lineType = lineTypes[0] ?? null;
-    this.lineTypes = lineTypes;
+    this.lineTypes.set(lineTypes);
     this.scalesByLineType = scalesByLineType;
     this.applyScalesForLineType();
+    this.cdr.markForCheck();
   }
 
   onLineTypeChange() {
@@ -213,13 +215,13 @@ export class RankingListComponent implements OnInit {
   loadRanking() {
     if (!this.lineType || !this.scale) {
       // There will be no line type if there is no line yet in an instance
-      this.rankings = [];
-      this.rankingExample = null;
-      this.loading = LoadingState.DEFAULT;
+      this.rankings.set([]);
+      this.rankingExample.set(null);
+      this.loading.set(LoadingState.DEFAULT);
       return;
     }
     this.refreshRankingExample();
-    this.loading = LoadingState.LOADING;
+    this.loading.set(LoadingState.LOADING);
     const params: ApiQueryParams = {
       line_type: this.lineType.value.toString(),
       scale: this.scale.value,
@@ -234,9 +236,9 @@ export class RankingListComponent implements OnInit {
       params.secret = '1';
     }
     this.rankingService.getRanking(params).subscribe((rankings) => {
-      this.rankings = rankings;
+      this.rankings.set(rankings);
       this.applyRankingTypeSort();
-      this.loading = LoadingState.DEFAULT;
+      this.loading.set(LoadingState.DEFAULT);
     });
   }
 
@@ -248,15 +250,18 @@ export class RankingListComponent implements OnInit {
     this.sortField = this.rankingType.value;
     this.rankField =
       RankingListComponent.RANK_FIELD_BY_SORT[this.sortField] ?? 'rankTop10';
-    if (!this.rankings?.length) {
+    const rankings = this.rankings();
+    if (!rankings?.length) {
       return;
     }
-    this.rankings.sort((a, b) =>
-      a[this.sortField] < b[this.sortField]
-        ? 1
-        : a[this.sortField] > b[this.sortField]
-          ? -1
-          : 0,
+    this.rankings.set(
+      [...rankings].sort((a, b) =>
+        a[this.sortField] < b[this.sortField]
+          ? 1
+          : a[this.sortField] > b[this.sortField]
+            ? -1
+            : 0,
+      ),
     );
   }
 
@@ -265,16 +270,17 @@ export class RankingListComponent implements OnInit {
   }
 
   private applyScalesForLineType() {
-    this.scales = this.lineType
+    const scales = this.lineType
       ? (this.scalesByLineType[this.lineType.value] ?? [])
       : [];
-    this.scale = this.scales[0] ?? null;
+    this.scales.set(scales);
+    this.scale = scales[0] ?? null;
   }
 
   private refreshRankingExample() {
     const lineType = this.lineType?.value;
     const scaleName = this.scale?.value;
-    this.rankingExample = null;
+    this.rankingExample.set(null);
     if (!lineType || !scaleName) {
       return;
     }
@@ -283,7 +289,7 @@ export class RankingListComponent implements OnInit {
       if (request !== this.exampleRequest) {
         return;
       }
-      this.rankingExample = rankingExampleFromGrades(scale.grades);
+      this.rankingExample.set(rankingExampleFromGrades(scale.grades));
     });
   }
 

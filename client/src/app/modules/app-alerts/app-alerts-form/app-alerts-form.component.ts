@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   AbstractControl,
@@ -73,7 +67,6 @@ interface SelectItem<T = any> {
   ],
   templateUrl: './app-alerts-form.component.html',
   styleUrl: './app-alerts-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideBan, lucideSave, lucideTrash2 })],
 })
 export class AppAlertsFormComponent implements OnInit {
@@ -81,7 +74,7 @@ export class AppAlertsFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public appAlertForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public appAlert: AppAlert;
   public editMode = false;
@@ -142,7 +135,7 @@ export class AppAlertsFormComponent implements OnInit {
         .subscribe((appAlert) => {
           this.appAlert = appAlert;
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setPageTitle();
@@ -160,7 +153,7 @@ export class AppAlertsFormComponent implements OnInit {
         endsDate: toDateOnly(nextWeek),
         endsTime: formatTime(now),
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -205,7 +198,7 @@ export class AppAlertsFormComponent implements OnInit {
 
   public saveAppAlert() {
     if (this.appAlertForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const appAlert = new AppAlert();
       appAlert.message = this.appAlertForm.get('message').value;
       appAlert.severity = this.appAlertForm.get('severity').value;
@@ -224,13 +217,13 @@ export class AppAlertsFormComponent implements OnInit {
         this.appAlertsService.updateAlert(appAlert).subscribe(() => {
           this.store.dispatch(toastNotification('APP_ALERT_UPDATED'));
           this.router.navigate(['/app-alerts']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       } else {
         this.appAlertsService.createAlert(appAlert).subscribe(() => {
           this.store.dispatch(toastNotification('APP_ALERT_CREATED'));
           this.router.navigate(['/app-alerts']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       }
     } else {
@@ -274,7 +267,7 @@ export class AppAlertsFormComponent implements OnInit {
     this.appAlertsService.deleteAlert(this.appAlert).subscribe(() => {
       this.store.dispatch(toastNotification('APP_ALERT_DELETED'));
       this.router.navigate(['/app-alerts']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 }

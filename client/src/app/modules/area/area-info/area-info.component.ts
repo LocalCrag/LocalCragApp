@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Area } from '../../../models/area';
 import { AreasService } from '../../../services/crud/areas.service';
@@ -23,7 +18,6 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-area-info',
   templateUrl: './area-info.component.html',
   styleUrls: ['./area-info.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     UpcomingClosureAlertComponent,
@@ -36,9 +30,9 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 })
 export class AreaInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public area: Area;
+  public readonly area = signal<Area | null>(null);
   public fetchAreaGrades: Observable<GradeDistribution>;
-  public areaCoordinates: Coordinates;
+  public readonly areaCoordinates = signal<Coordinates | null>(null);
 
   private route = inject(ActivatedRoute);
   private areasService = inject(AreasService);
@@ -46,10 +40,10 @@ export class AreaInfoComponent implements OnInit {
   ngOnInit() {
     const areaSlug = this.route.snapshot.paramMap.get('area-slug');
     this.areasService.getArea(areaSlug).subscribe((area) => {
-      this.area = area;
-      this.area.mapMarkers.map((marker) => {
+      this.area.set(area);
+      area.mapMarkers.map((marker) => {
         if (marker.type === MapMarkerType.AREA) {
-          this.areaCoordinates = marker.coordinates;
+          this.areaCoordinates.set(marker.coordinates);
         }
       });
     });

@@ -1,6 +1,5 @@
 import {
   AfterViewChecked,
-  ChangeDetectionStrategy,
   Component,
   ElementRef,
   EventEmitter,
@@ -38,7 +37,6 @@ import {
   selector: 'lc-condicaster-day-cards',
   templateUrl: './condicaster-day-cards.component.html',
   styleUrl: './condicaster-day-cards.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoDirective, NgIcon],
   providers: [
     provideIcons({

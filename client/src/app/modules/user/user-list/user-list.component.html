@@ -9,19 +9,19 @@
         [ngModel]="searchQuery"
         (ngModelChange)="onSearchChange($event)"
         [placeholder]="t('searchPlaceholder')"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         class="user-list-search"
         data-cy="user-list-search"
       />
       <hlm-select
         class="sm:shrink-0"
         [(ngModel)]="sortKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortChange({ value: $event })"
         ><hlm-select-trigger class="w-full sm:w-auto"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of sortOptions; track $index) {
+          @for (option of sortOptions(); track $index) {
             <hlm-select-item [value]="option"
               ><div class="flex items-center gap-2">
                 @if (option.icon) {
@@ -34,7 +34,7 @@
         </hlm-select-content></hlm-select
       >
     </div>
-    @if (!filteredUsers?.length && loading === loadingStates.DEFAULT) {
+    @if (!filteredUsers()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>
@@ -46,13 +46,13 @@
         </p>
       </div>
     }
-    @if (loading === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING) {
       <lc-user-list-skeleton></lc-user-list-skeleton>
     }
-    @if (loading !== loadingStates.LOADING) {
+    @if (loading() !== loadingStates.LOADING) {
       <div class="grid grid-cols-12">
         @for (
-          user of sortClientList(filteredUsers);
+          user of sortClientList(filteredUsers());
           track user.id;
           let first = $first
         ) {

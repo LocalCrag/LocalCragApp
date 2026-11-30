@@ -30,9 +30,9 @@
       class="closed-spot-tag-popover w-auto"
     >
       <div class="closed-spot-tag-popover-content">
-        @if (loading) {
+        @if (loading()) {
           <hlm-spinner class="closed-spot-tag-spinner size-8" />
-        } @else if (loadError) {
+        } @else if (loadError()) {
           <span class="closed-spot-tag-error">{{ t("loadError") }}</span>
         } @else if (displayReasons !== null) {
           <lc-closed-spot-alert

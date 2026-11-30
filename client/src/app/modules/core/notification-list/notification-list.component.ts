@@ -1,9 +1,9 @@
 import {
   Component,
   OnInit,
+  signal,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
@@ -51,7 +51,6 @@ import { SuggestionReviewMessageDialogService } from '../suggestion-review-messa
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     LineGradePipe,
     NotificationPresentationService,
@@ -70,10 +69,10 @@ import { SuggestionReviewMessageDialogService } from '../suggestion-review-messa
   ],
 })
 export class NotificationListComponent implements OnInit {
-  public notifications: NotificationItem[] = [];
+  public readonly notifications = signal<NotificationItem[]>([]);
   public currentPage = 0;
-  public hasNextPage = true;
-  public loading = false;
+  public readonly hasNextPage = signal(true);
+  public readonly loading = signal(false);
 
   private readonly perPage = 20;
   public notificationUi = inject(NotificationPresentationService);
@@ -145,32 +144,32 @@ export class NotificationListComponent implements OnInit {
 
   public loadFirstPage(): void {
     this.currentPage = 0;
-    this.notifications = [];
-    this.hasNextPage = true;
+    this.notifications.set([]);
+    this.hasNextPage.set(true);
     this.loadNextPage();
   }
 
   public loadNextPage(): void {
-    if (this.loading || !this.hasNextPage) {
+    if (this.loading() || !this.hasNextPage()) {
       return;
     }
-    this.loading = true;
+    this.loading.set(true);
     const nextPage = this.currentPage + 1;
     this.notificationsService
       .getNotifications(nextPage, this.perPage, true)
       .pipe(
         finalize(() => {
-          this.loading = false;
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (response) => {
           this.currentPage = nextPage;
-          this.hasNextPage = response.hasNext;
-          this.notifications = [...this.notifications, ...response.items];
+          this.hasNextPage.set(response.hasNext);
+          this.notifications.update((items) => [...items, ...response.items]);
         },
         error: () => {
-          this.hasNextPage = false;
+          this.hasNextPage.set(false);
         },
       });
   }
@@ -201,8 +200,10 @@ export class NotificationListComponent implements OnInit {
       return;
     }
     this.notificationsService.dismiss(notification.id).subscribe(() => {
-      this.notifications = this.notifications.map((item) =>
-        item.id === notification.id ? { ...item, isDismissed: true } : item,
+      this.notifications.update((items) =>
+        items.map((item) =>
+          item.id === notification.id ? { ...item, isDismissed: true } : item,
+        ),
       );
       go();
     });
@@ -213,8 +214,10 @@ export class NotificationListComponent implements OnInit {
       return;
     }
     this.notificationsService.dismiss(notification.id).subscribe(() => {
-      this.notifications = this.notifications.map((item) =>
-        item.id === notification.id ? { ...item, isDismissed: true } : item,
+      this.notifications.update((items) =>
+        items.map((item) =>
+          item.id === notification.id ? { ...item, isDismissed: true } : item,
+        ),
       );
     });
   }
@@ -224,10 +227,12 @@ export class NotificationListComponent implements OnInit {
       return;
     }
     this.notificationsService.dismissAll().subscribe(() => {
-      this.notifications = this.notifications.map((item) => ({
-        ...item,
-        isDismissed: true,
-      }));
+      this.notifications.update((items) =>
+        items.map((item) => ({
+          ...item,
+          isDismissed: true,
+        })),
+      );
       this.appNotifications.toast('NOTIFICATIONS_MARK_ALL_READ_SUCCESS');
     });
   }

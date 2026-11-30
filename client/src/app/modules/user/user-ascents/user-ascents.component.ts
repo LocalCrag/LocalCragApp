@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { UsersService } from '../../../services/crud/users.service';
@@ -18,17 +12,16 @@ import { EMPTY, throwError } from 'rxjs';
 import { catchError, take } from 'rxjs/operators';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { AscentListSkeletonComponent } from '../../ascent/ascent-list-skeleton/ascent-list-skeleton.component';
 
 @Component({
   selector: 'lc-user-ascents',
-  imports: [AscentListComponent, HlmSkeleton],
+  imports: [AscentListComponent, AscentListSkeletonComponent],
   templateUrl: './user-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './user-ascents.component.scss',
 })
 export class UserAscentsComponent implements OnInit {
-  public user: User;
+  public readonly user = signal<User | undefined>(undefined);
 
   private usersService = inject(UsersService);
   private translocoService = inject(TranslocoService);
@@ -56,7 +49,7 @@ export class UserAscentsComponent implements OnInit {
             }),
           )
           .subscribe((user) => {
-            this.user = user;
+            this.user.set(user);
             this.store
               .select(selectInstanceName)
               .pipe(take(1))
@@ -68,6 +61,4 @@ export class UserAscentsComponent implements OnInit {
           });
       });
   }
-
-  protected readonly Array = Array;
 }

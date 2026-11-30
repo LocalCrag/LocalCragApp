@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -44,7 +44,6 @@ interface OrderItemsDialogContext {
   selector: 'lc-order-items',
   templateUrl: './order-items.component.html',
   styleUrls: ['./order-items.component.scss'],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     DragDropModule,
@@ -63,7 +62,7 @@ export class OrderItemsComponent {
   /** Heterogeneous models (areas, lines, menu items, images) share this list. */
   public items: any[];
   public itemsName: string;
-  public loadingState = LoadingState.DEFAULT;
+  public readonly loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
   public showImage = false;
   public showLinePathLineName = false;
@@ -123,7 +122,7 @@ export class OrderItemsComponent {
    * Saves the items by calling the callback function with an order dictionary, then closes the dialog.
    */
   saveItems() {
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const newOrder: ItemOrder = {};
     this.items.forEach((item, index) => {
       newOrder[this.idAccessor(item)] = index;
@@ -133,7 +132,7 @@ export class OrderItemsComponent {
       callback = this.callback(newOrder, this.slugParameter);
     }
     callback.subscribe(() => {
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
       this.ref.close();
     });
   }

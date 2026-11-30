@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -48,7 +42,6 @@ import {
     NgIcon,
   ],
   templateUrl: './topo-quality-tree.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './topo-quality-tree.component.scss',
 })
 export class TopoQualityTreeComponent implements OnInit {
@@ -56,9 +49,9 @@ export class TopoQualityTreeComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private topoQualityService = inject(TopoQualityService);
 
-  tree: TopoQualityTree | null = null;
-  loading = true;
-  failed = false;
+  tree = signal<TopoQualityTree | null>(null);
+  loading = signal(true);
+  failed = signal(false);
   regionExpanded = true;
   readonly skeletonRows = ['10rem', '7rem', '12rem', '9rem'];
   expandedCrags = new Set<string>();
@@ -68,14 +61,14 @@ export class TopoQualityTreeComponent implements OnInit {
     this.route.queryParamMap
       .pipe(
         switchMap((params) => {
-          this.loading = true;
-          this.failed = false;
+          this.loading.set(true);
+          this.failed.set(false);
           return this.topoQualityService
             .tree(params.get('excludeSecret') === 'true')
             .pipe(
               catchError(() => {
-                this.loading = false;
-                this.failed = true;
+                this.loading.set(false);
+                this.failed.set(true);
                 return EMPTY;
               }),
             );
@@ -83,8 +76,8 @@ export class TopoQualityTreeComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((tree) => {
-        this.tree = tree;
-        this.loading = false;
+        this.tree.set(tree);
+        this.loading.set(false);
       });
   }
 

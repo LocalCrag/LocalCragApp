@@ -92,7 +92,7 @@
             }
           </hlm-select-content></hlm-select
         >
-        @if (hasActiveFilters) {
+        @if (hasActiveFilters()) {
           <button
             hlmBtn
             type="button"
@@ -163,7 +163,10 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of viewRows.slice(first, first + rows); track row.id) {
+            @for (
+              row of viewRows().slice(first(), first() + rows);
+              track row.id
+            ) {
               <tr
                 class="rock-explorer-list__row"
                 [class.rock-explorer-list__row--active]="
@@ -189,7 +192,7 @@
                 <td>{{ row.displayRockType }}</td>
               </tr>
             }
-            @if (!viewRows.length) {
+            @if (!viewRows().length) {
               <tr>
                 <td colspan="5" class="rock-explorer-list__empty">
                   <div hlmAlert>
@@ -210,8 +213,8 @@
           type="button"
           variant="outline"
           size="sm"
-          [disabled]="first === 0"
-          (click)="onPage({ first: first - rows, rows: rows })"
+          [disabled]="first() === 0"
+          (click)="onPage({ first: first() - rows, rows: rows })"
         >
           ‹
         </button>
@@ -220,8 +223,8 @@
           type="button"
           variant="outline"
           size="sm"
-          [disabled]="first + rows >= viewRows.length"
-          (click)="onPage({ first: first + rows, rows: rows })"
+          [disabled]="first() + rows >= viewRows().length"
+          (click)="onPage({ first: first() + rows, rows: rows })"
         >
           ›
         </button>

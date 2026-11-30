@@ -38,9 +38,9 @@
         <button
           lcLoadingButton
           icon="lucideMapPin"
-          [loading]="positionLoading"
+          [loading]="positionLoading()"
           (click)="getGeoLocation()"
-          [disabled]="positionLoading"
+          [disabled]="positionLoading()"
           [id]="locationButtonId"
           class="responsive-button"
           type="button"
@@ -50,17 +50,19 @@
       </div>
     </div>
   </form>
-  @if (coordinatesLoadingSuccess || coordinatesLoadingError) {
+  @if (coordinatesLoadingSuccess() || coordinatesLoadingError()) {
     <div class="mt-6">
-      @if (coordinatesLoadingSuccess && !positionLoading) {
+      @if (coordinatesLoadingSuccess() && !positionLoading()) {
         <div
           hlmAlert
           class="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
         >
-          {{ t("coordinatesLoadedSuccessfullyWithAccuracyX", { x: accuracy }) }}
+          {{
+            t("coordinatesLoadedSuccessfullyWithAccuracyX", { x: accuracy() })
+          }}
         </div>
       }
-      @if (coordinatesLoadingSuccess && positionLoading) {
+      @if (coordinatesLoadingSuccess() && positionLoading()) {
         <div
           hlmAlert
           class="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
@@ -68,12 +70,12 @@
           {{
             t(
               "coordinatesLoadedSuccessfullyWithAccuracyXTryingAccuracyImprovement",
-              { x: accuracy }
+              { x: accuracy() }
             )
           }}
         </div>
       }
-      @if (coordinatesLoadingError) {
+      @if (coordinatesLoadingError()) {
         <div hlmAlert variant="destructive">
           {{ t("coordinatesCouldNotBeLoaded") }}
         </div>

@@ -1,11 +1,10 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   Input,
   OnInit,
   inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -27,7 +26,6 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-condicaster',
   templateUrl: './condicaster.component.html',
   styleUrl: './condicaster.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslocoDirective,
     CondicasterDayCardsComponent,
@@ -40,17 +38,16 @@ export class CondicasterComponent implements OnInit {
   @Input() slug: string;
   @Input() weatherLink: string[] = [];
 
-  public conditions: CondicasterConditions | null = null;
-  public enabled = false;
-  public loading = false;
+  public conditions = signal<CondicasterConditions | null>(null);
+  public enabled = signal(false);
+  public loading = signal(false);
   public selectedDate: string | null = null;
   /** Stable lists. A fresh array on every check rebuilds the charts and resets the day scroller. */
-  protected dayChoices: CondicasterDay[] = [];
-  protected visibleHours: CondicasterHour[] = [];
+  protected dayChoices = signal<CondicasterDay[]>([]);
+  protected visibleHours = signal<CondicasterHour[]>([]);
 
   private condicasterService = inject(CondicasterService);
   private destroyRef = inject(DestroyRef);
-  private changeDetector = inject(ChangeDetectorRef);
   private transloco = inject(TranslocoService);
   private store = inject(Store);
 
@@ -64,33 +61,29 @@ export class CondicasterComponent implements OnInit {
       )
       .subscribe((settings) => {
         if (!settings.condicasterEnabled) {
-          this.changeDetector.markForCheck();
           return;
         }
-        this.enabled = true;
-        this.loading = true;
-        this.changeDetector.markForCheck();
+        this.enabled.set(true);
+        this.loading.set(true);
         this.condicasterService
           .getConditions(this.level, this.slug)
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
             next: (conditions) => {
-              this.conditions = conditions;
-              this.loading = false;
+              this.conditions.set(conditions);
+              this.loading.set(false);
               this.refreshDayChoices();
               this.refreshVisibleHours();
-              this.changeDetector.markForCheck();
             },
             error: () => {
-              this.loading = false;
-              this.changeDetector.markForCheck();
+              this.loading.set(false);
             },
           });
       });
   }
 
   protected attributionHref(): string {
-    const cragId = this.conditions?.condicasterCragId;
+    const cragId = this.conditions()?.condicasterCragId;
     if (!cragId) {
       return 'https://condicaster.wtf';
     }
@@ -98,7 +91,7 @@ export class CondicasterComponent implements OnInit {
   }
 
   protected timeZone(): string {
-    return this.conditions?.timezone || 'UTC';
+    return this.conditions()?.timezone || 'UTC';
   }
 
   protected selectDay(localDate: string): void {
@@ -108,25 +101,27 @@ export class CondicasterComponent implements OnInit {
 
   private refreshDayChoices(): void {
     const byDate = new Map<string, CondicasterDay>();
-    for (const day of this.conditions?.daily ?? []) {
+    for (const day of this.conditions()?.daily ?? []) {
       if (day.local_date) {
         byDate.set(day.local_date, day);
       }
     }
-    for (const hour of this.conditions?.hourly ?? []) {
+    for (const hour of this.conditions()?.hourly ?? []) {
       if (!hour.local_date || byDate.has(hour.local_date)) {
         continue;
       }
       byDate.set(hour.local_date, this.dayFromHours(hour.local_date));
     }
-    this.dayChoices = [...byDate.values()].sort((left, right) =>
-      left.local_date.localeCompare(right.local_date),
+    this.dayChoices.set(
+      [...byDate.values()].sort((left, right) =>
+        left.local_date.localeCompare(right.local_date),
+      ),
     );
   }
 
   /** A past day can still have hourly rows after its daily summary was missed. */
   private dayFromHours(localDate: string): CondicasterDay {
-    const hours = (this.conditions?.hourly ?? []).filter(
+    const hours = (this.conditions()?.hourly ?? []).filter(
       (hour) => hour.local_date === localDate,
     );
     const temps = hours
@@ -154,25 +149,26 @@ export class CondicasterComponent implements OnInit {
 
   private refreshVisibleHours(): void {
     const date = this.activeDate();
-    this.visibleHours = date
-      ? (this.conditions?.hourly ?? []).filter(
-          (hour) => hour.local_date === date,
-        )
-      : [];
+    const conditions = this.conditions();
+    this.visibleHours.set(
+      date
+        ? (conditions?.hourly ?? []).filter((hour) => hour.local_date === date)
+        : [],
+    );
   }
 
   protected activeDate(): string | null {
     if (
       this.selectedDate &&
-      this.dayChoices.some((day) => day.local_date === this.selectedDate)
+      this.dayChoices().some((day) => day.local_date === this.selectedDate)
     ) {
       return this.selectedDate;
     }
     const today = this.todayKey();
-    if (this.dayChoices.some((day) => day.local_date === today)) {
+    if (this.dayChoices().some((day) => day.local_date === today)) {
       return today;
     }
-    return this.dayChoices[0]?.local_date ?? null;
+    return this.dayChoices()[0]?.local_date ?? null;
   }
 
   protected formatDay(localDate: string): string {
@@ -191,12 +187,13 @@ export class CondicasterComponent implements OnInit {
 
   /** Today's reading stays on the current hour. Any other day uses that day's forecast. */
   protected headerScore(): number | null {
-    if (this.isSelectedToday() && this.conditions?.currentCondiscore != null) {
-      return this.conditions.currentCondiscore;
+    const conditions = this.conditions();
+    if (this.isSelectedToday() && conditions?.currentCondiscore != null) {
+      return conditions.currentCondiscore;
     }
     return (
       this.selectedDay()?.daytime_condiscore ??
-      this.conditions?.currentCondiscore ??
+      conditions?.currentCondiscore ??
       null
     );
   }
@@ -206,7 +203,7 @@ export class CondicasterComponent implements OnInit {
     if (!date) {
       return null;
     }
-    return this.dayChoices.find((day) => day.local_date === date) ?? null;
+    return this.dayChoices().find((day) => day.local_date === date) ?? null;
   }
 
   private isSelectedToday(): boolean {

@@ -2,7 +2,7 @@
   <form [formGroup]="instanceSettingsForm" lcForm>
     <lc-chrome-tabs
       appearance="plain"
-      [tabs]="settingsTabs"
+      [tabs]="settingsTabs()"
       [tab]="activeTab"
       (tabActivated)="onSettingsTab($event)"
     />
@@ -10,7 +10,7 @@
     @if (activeTab === "general") {
       <lc-instance-settings-general-tab
         [group]="generalGroup()"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveGeneralTab"
       />
     }
@@ -18,7 +18,7 @@
     @if (activeTab === "appearance") {
       <lc-instance-settings-appearance-tab
         [group]="appearanceGroup()"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveAppearanceTab"
       />
     }
@@ -26,7 +26,7 @@
     @if (activeTab === "analytics") {
       <lc-instance-settings-analytics-tab
         [group]="analyticsGroup()"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveAnalyticsTab"
       />
     }
@@ -34,7 +34,7 @@
     @if (activeTab === "maps") {
       <lc-instance-settings-maps-tab
         [group]="mapsGroup()"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveMapsTab"
       />
     }
@@ -42,7 +42,7 @@
     @if (activeTab === "storage") {
       <lc-instance-settings-storage-tab
         [group]="storageGroup()"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveStorageTab"
       />
     }

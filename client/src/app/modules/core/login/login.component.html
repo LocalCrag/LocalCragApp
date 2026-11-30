@@ -5,7 +5,7 @@
 
       {{ t("description") }}
 
-      @if (challenge) {
+      @if (challenge()) {
         <lc-two-factor-prompt></lc-two-factor-prompt>
       } @else {
         <form [formGroup]="loginForm" lcForm>
@@ -67,7 +67,7 @@
             type="button"
             (click)="loginWithPasskey()"
             data-cy="login-form-passkey"
-            [disabled]="passkeyLoading"
+            [disabled]="passkeyLoading()"
           >
             {{ t("passkeyButtonLabel") }}
           </button>

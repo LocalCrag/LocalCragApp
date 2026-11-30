@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -70,7 +64,6 @@ interface PlayableVideo {
       lucideYoutube,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     VideoPlayerComponent,
@@ -80,9 +73,9 @@ interface PlayableVideo {
   ],
 })
 export class LineVideosComponent implements OnInit {
-  line: Line;
+  readonly line = signal<Line | null>(null);
 
-  selectedKey: string | null = null;
+  readonly selectedKey = signal<string | null>(null);
   private requestedAscentId: string | null = null;
 
   private dialogService = inject(HlmDialogService);
@@ -107,8 +100,8 @@ export class LineVideosComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.line = undefined;
-        this.selectedKey = null;
+        this.line.set(null);
+        this.selectedKey.set(null);
         const lineSlug =
           this.route.parent.parent.snapshot.paramMap.get('line-slug');
         this.linesService
@@ -123,7 +116,7 @@ export class LineVideosComponent implements OnInit {
             }),
           )
           .subscribe((line) => {
-            this.line = line;
+            this.line.set(line);
             this.selectRequestedAscent();
             this.setPageTitle(line);
           });
@@ -160,10 +153,11 @@ export class LineVideosComponent implements OnInit {
   }
 
   get items(): PlayableVideo[] {
-    const lineVideos = (this.line?.videos ?? []).map((video, index) =>
+    const line = this.line();
+    const lineVideos = (line?.videos ?? []).map((video, index) =>
       this.lineVideo(video, index),
     );
-    const ascentVideos = (this.line?.ascentVideos ?? [])
+    const ascentVideos = (line?.ascentVideos ?? [])
       .map((group) => this.ascentVideo(group))
       .filter((item): item is PlayableVideo => item !== null);
     return [...lineVideos, ...ascentVideos];
@@ -174,22 +168,22 @@ export class LineVideosComponent implements OnInit {
     if (!items.length) {
       return null;
     }
-    return items.find((item) => item.key === this.selectedKey) ?? items[0];
+    return items.find((item) => item.key === this.selectedKey()) ?? items[0];
   }
 
   select(item: PlayableVideo) {
-    this.selectedKey = item.key;
+    this.selectedKey.set(item.key);
   }
 
   private selectRequestedAscent() {
-    if (!this.line || !this.requestedAscentId) {
+    if (!this.line() || !this.requestedAscentId) {
       return;
     }
     const match = this.items.find(
       (item) => item.ascentId === this.requestedAscentId,
     );
     if (match) {
-      this.selectedKey = match.key;
+      this.selectedKey.set(match.key);
     }
   }
 
@@ -212,7 +206,7 @@ export class LineVideosComponent implements OnInit {
       const removed = next?.url !== video.url;
       this.replaceAscentVideo(video.ascentId, next);
       if (removed) {
-        this.selectedKey = null;
+        this.selectedKey.set(null);
       }
     });
   }
@@ -284,17 +278,26 @@ export class LineVideosComponent implements OnInit {
   }
 
   private videoForAscent(ascentId: string) {
-    const group = (this.line.ascentVideos ?? []).find(
+    const group = (this.line()?.ascentVideos ?? []).find(
       (item) => item.ascentId === ascentId,
     );
     return group?.video ?? null;
   }
 
   private replaceAscentVideo(ascentId: string, video: Video | null) {
-    this.line.ascentVideos = (this.line.ascentVideos ?? [])
+    const line = this.line();
+    if (!line) {
+      return;
+    }
+    const ascentVideos = (line.ascentVideos ?? [])
       .map((group) =>
         group.ascentId === ascentId ? { ...group, video } : group,
       )
       .filter((group) => group.video != null);
+    this.line.set(
+      Object.assign(Object.create(Object.getPrototypeOf(line)), line, {
+        ascentVideos,
+      }),
+    );
   }
 }

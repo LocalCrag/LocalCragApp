@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { ChangeDetectorRef, DestroyRef, Signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GeoJSONSource,
@@ -19,8 +19,8 @@ import { ROCK_EXPLORER_SOURCES } from './rock-explorer-map.constants';
 
 /** Minimal shape of the panel gallery tab needed to drive map image pins. */
 type ImageLocationsGalleryHandle = {
-  editMode: boolean;
-  images: unknown[];
+  editMode: Signal<boolean>;
+  images: Signal<GalleryImage[]>;
   getGeotaggedMapFeatures(): Feature[];
   openGalleryById(galleryImageId: string): void;
 };
@@ -115,7 +115,7 @@ export class RockExplorerImageLocations {
           }
           // Don't overwrite live edit-mode GPS previews with a stale server list.
           const gallery = this.host.getPanelGallery();
-          if (gallery?.editMode) {
+          if (gallery?.editMode()) {
             this.refreshFromGallery();
             return;
           }
@@ -157,11 +157,11 @@ export class RockExplorerImageLocations {
   /** Panel gallery finished loading images — refresh dots if relevant. */
   onGalleryImagesLoaded(): void {
     const gallery = this.host.getPanelGallery();
-    if (gallery?.editMode) {
+    if (gallery?.editMode()) {
       this.refreshFromGallery();
       return;
     }
-    if (gallery && gallery.images.length > 0) {
+    if (gallery && gallery.images().length > 0) {
       this.refreshFromGallery();
     }
   }
@@ -433,6 +433,5 @@ export class RockExplorerImageLocations {
       this.host.setPanelActiveTab('images');
     }
     gallery.openGalleryById(galleryImageId);
-    this.host.cdr.detectChanges();
   }
 }

@@ -4,14 +4,14 @@
       <h3>{{ t("rockExplorer.images") }}</h3>
     }
 
-    @if (editMode) {
+    @if (editMode()) {
       <div
         *isMember="true"
         [formGroup]="uploadForm"
         class="rock-explorer-gallery__upload"
       >
         <lc-multi-image-upload formControlName="images"></lc-multi-image-upload>
-        @if (uploading) {
+        @if (uploading()) {
           <small class="rock-explorer-gallery__uploading"
             >{{ t("rockExplorer.addImage") }}…</small
           >
@@ -19,9 +19,9 @@
       </div>
     }
 
-    @if (!editMode) {
+    @if (!editMode()) {
       <div class="rock-explorer-gallery__strip">
-        @for (image of images; track image.id; let i = $index) {
+        @for (image of images(); track image.id; let i = $index) {
           <button
             type="button"
             class="rock-explorer-gallery__thumb rock-explorer-gallery__thumb--button"
@@ -46,8 +46,8 @@
         }
       </div>
 
-      @if (galleryVisible && images[activeIndex]; as item) {
-        <hlm-dialog state="open" (closed)="galleryVisible = false">
+      @if (galleryVisible() && images()[activeIndex()]; as item) {
+        <hlm-dialog state="open" (closed)="galleryVisible.set(false)">
           <hlm-dialog-content *hlmDialogPortal class="sm:max-w-5xl">
             <div class="mb-3 flex justify-between">
               <button
@@ -56,8 +56,9 @@
                 variant="outline"
                 size="sm"
                 (click)="
-                  activeIndex =
-                    (activeIndex + images.length - 1) % images.length
+                  activeIndex.set(
+                    (activeIndex() + images().length - 1) % images().length
+                  )
                 "
               >
                 <ng-icon name="lucideChevronLeft" />
@@ -67,7 +68,7 @@
                 type="button"
                 variant="outline"
                 size="sm"
-                (click)="activeIndex = (activeIndex + 1) % images.length"
+                (click)="activeIndex.set((activeIndex() + 1) % images().length)"
               >
                 <ng-icon name="lucideChevronRight" />
               </button>
@@ -94,11 +95,11 @@
       }
     } @else {
       <div class="rock-explorer-gallery__edit-list">
-        @for (image of images; track image.id) {
+        @for (image of images(); track image.id) {
           <div
             class="rock-explorer-gallery__edit-item"
             [class.rock-explorer-gallery__edit-item--picking]="
-              pickingImageId === image.id
+              pickingImageId() === image.id
             "
           >
             <img
@@ -124,7 +125,7 @@
                 class="rounded-full"
                 [hlmDropdownMenuTrigger]="gpsMenu"
                 (click)="openGpsMenu($event, image)"
-                [disabled]="saving"
+                [disabled]="saving()"
                 [attr.aria-label]="t('rockExplorer.imageCoordinatesLabel')"
               >
                 <ng-icon name="lucideMapPin" />
@@ -153,7 +154,7 @@
     }
 
     @if (
-      hasNextPage && loading !== loadingStates.LOADING && images.length > 0
+      hasNextPage && loading !== loadingStates.LOADING && images().length > 0
     ) {
       <button
         hlmBtn
@@ -165,7 +166,7 @@
         {{ t("rockExplorer.loadMore") }}
       </button>
     }
-    @if (loading !== loadingStates.LOADING && images.length === 0) {
+    @if (loading !== loadingStates.LOADING && images().length === 0) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("rockExplorer.noImages") }}</p>

@@ -1,3 +1,7 @@
-@if (areaSlug) {
-  <lc-condicaster level="area" [slug]="areaSlug" [weatherLink]="weatherLink" />
+@if (areaSlug(); as areaSlug) {
+  <lc-condicaster
+    level="area"
+    [slug]="areaSlug"
+    [weatherLink]="weatherLink()"
+  />
 }

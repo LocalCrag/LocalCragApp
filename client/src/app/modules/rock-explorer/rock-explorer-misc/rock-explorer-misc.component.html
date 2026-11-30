@@ -3,36 +3,36 @@
     <div class="rock-explorer-misc__section">
       <div class="rock-explorer-misc__section-header">
         <h3>{{ t("rockExplorer.parkingSites") }}</h3>
-        @if (editMode) {
+        @if (editMode()) {
           <button
             hlmBtn
             type="button"
             variant="ghost"
             size="sm"
             (click)="addParkingSite()"
-            [disabled]="saving"
+            [disabled]="saving()"
           >
             <ng-icon name="lucidePlus" /> {{ t("rockExplorer.addParking") }}
           </button>
         }
       </div>
 
-      @if (parkingSites.length === 0) {
+      @if (parkingSites().length === 0) {
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("rockExplorer.noParking") }}</p>
         </div>
       } @else {
         <div class="rock-explorer-misc__list">
-          @for (site of parkingSites; track site.id) {
+          @for (site of parkingSites(); track site.id) {
             <div
               class="rock-explorer-misc__item"
-              [class.rock-explorer-misc__item--view]="!editMode"
+              [class.rock-explorer-misc__item--view]="!editMode()"
               [class.rock-explorer-misc__item--picking]="
-                pickingParkingId === site.id
+                pickingParkingId() === site.id
               "
             >
-              @if (editMode) {
+              @if (editMode()) {
                 <div class="rock-explorer-misc__fields">
                   <input
                     hlmInput
@@ -43,7 +43,7 @@
                     "
                     [ngModelOptions]="{ standalone: true }"
                     [placeholder]="t('rockExplorer.parkingTitlePlaceholder')"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                   />
                   <textarea
                     hlmTextarea
@@ -57,7 +57,7 @@
                     [placeholder]="
                       t('rockExplorer.parkingDescriptionPlaceholder')
                     "
-                    [disabled]="saving"
+                    [disabled]="saving()"
                   ></textarea>
                   @if (!parkingHasCoordinates(site)) {
                     <small class="rock-explorer-misc__hint">{{
@@ -74,7 +74,7 @@
                     class="rounded-full"
                     [hlmDropdownMenuTrigger]="parkingMenu"
                     (click)="openParkingMenu($event, site)"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                     [attr.aria-label]="t('rockExplorer.parkingPickOnMap')"
                   >
                     <ng-icon name="lucideMapPin" />
@@ -85,7 +85,7 @@
                     variant="destructive"
                     size="icon-sm"
                     class="rounded-full"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                     (click)="confirmDeleteParking($event, site)"
                   >
                     <ng-icon name="lucideTrash2" />
@@ -124,36 +124,36 @@
     <div class="rock-explorer-misc__section">
       <div class="rock-explorer-misc__section-header">
         <h3>{{ t("rockExplorer.paths") }}</h3>
-        @if (editMode) {
+        @if (editMode()) {
           <button
             hlmBtn
             type="button"
             variant="ghost"
             size="sm"
             (click)="addPath()"
-            [disabled]="saving || !!drawingPathId"
+            [disabled]="saving() || !!drawingPathId()"
           >
             <ng-icon name="lucidePlus" /> {{ t("rockExplorer.addPath") }}
           </button>
         }
       </div>
 
-      @if (paths.length === 0) {
+      @if (paths().length === 0) {
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("rockExplorer.noPaths") }}</p>
         </div>
       } @else {
         <div class="rock-explorer-misc__list">
-          @for (path of paths; track path.id) {
+          @for (path of paths(); track path.id) {
             <div
               class="rock-explorer-misc__item"
-              [class.rock-explorer-misc__item--view]="!editMode"
+              [class.rock-explorer-misc__item--view]="!editMode()"
               [class.rock-explorer-misc__item--drawing]="
-                drawingPathId === path.id
+                drawingPathId() === path.id
               "
             >
-              @if (editMode) {
+              @if (editMode()) {
                 <div class="rock-explorer-misc__fields">
                   <input
                     hlmInput
@@ -162,7 +162,7 @@
                     (ngModelChange)="path.title = $event"
                     [ngModelOptions]="{ standalone: true }"
                     [placeholder]="t('rockExplorer.pathTitlePlaceholder')"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                   />
                   <textarea
                     hlmTextarea
@@ -172,9 +172,9 @@
                     (ngModelChange)="path.description = $event"
                     [ngModelOptions]="{ standalone: true }"
                     [placeholder]="t('rockExplorer.pathDescriptionPlaceholder')"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                   ></textarea>
-                  @if (drawingPathId === path.id) {
+                  @if (drawingPathId() === path.id) {
                     <div class="rock-explorer-misc__draw-bar">
                       <div class="rock-explorer-misc__draw-actions">
                         <button
@@ -183,7 +183,7 @@
                           variant="ghost"
                           size="sm"
                           (click)="undoPathVertex()"
-                          [disabled]="pathDraftVertices.length === 0"
+                          [disabled]="pathDraftVertices().length === 0"
                         >
                           <ng-icon name="lucideUndo2" />
                           {{ t("rockExplorer.undoVertex") }}
@@ -194,7 +194,7 @@
                           variant="destructive"
                           size="sm"
                           (click)="deletePathVertex()"
-                          [disabled]="selectedPathVertexIndex === null"
+                          [disabled]="selectedPathVertexIndex() === null"
                         >
                           <ng-icon name="lucideTrash2" />
                           {{ t("rockExplorer.deletePathVertex") }}
@@ -204,7 +204,7 @@
                           type="button"
                           size="sm"
                           (click)="finishPathDraw()"
-                          [disabled]="pathDraftVertices.length < 2"
+                          [disabled]="pathDraftVertices().length < 2"
                         >
                           <ng-icon name="lucideCheck" />
                           {{ t("rockExplorer.finishPath") }}
@@ -227,7 +227,7 @@
                   }
                 </div>
                 <div class="rock-explorer-misc__actions">
-                  @if (drawingPathId !== path.id) {
+                  @if (drawingPathId() !== path.id) {
                     <button
                       hlmBtn
                       type="button"
@@ -235,7 +235,7 @@
                       size="icon-sm"
                       class="rounded-full"
                       (click)="startPathDraw(path)"
-                      [disabled]="saving || !!drawingPathId"
+                      [disabled]="saving() || !!drawingPathId()"
                       [attr.aria-label]="t('rockExplorer.drawPath')"
                     >
                       <ng-icon name="lucidePencil" />
@@ -248,7 +248,7 @@
                         size="icon-sm"
                         class="rounded-full"
                         (click)="focusPath(path)"
-                        [disabled]="saving"
+                        [disabled]="saving()"
                       >
                         <ng-icon name="lucideEye" />
                       </button>
@@ -260,7 +260,7 @@
                     variant="destructive"
                     size="icon-sm"
                     class="rounded-full"
-                    [disabled]="saving"
+                    [disabled]="saving()"
                     (click)="confirmDeletePath($event, path)"
                   >
                     <ng-icon name="lucideTrash2" />

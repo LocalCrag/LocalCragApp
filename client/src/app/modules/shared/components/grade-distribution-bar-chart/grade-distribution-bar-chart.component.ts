@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -10,7 +9,7 @@ import {
   SimpleChanges,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { forkJoin, fromEvent, Observable, Subscription } from 'rxjs';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -62,7 +61,6 @@ type BarChartData = {
   providers: [provideIcons({ lucideInfo })],
   templateUrl: './grade-distribution-bar-chart.component.html',
   styleUrl: './grade-distribution-bar-chart.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
@@ -76,18 +74,17 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
 
   public gradeDistribution: GradeDistribution;
   public flashDistribution: GradeDistribution | null = null;
-  public chartData: BarChartData[] = [];
+  public readonly chartData = signal<BarChartData[]>([]);
   /** True when every scale in the distribution opted out of diagrams. */
-  public diagramsSuppressed = false;
+  public readonly diagramsSuppressed = signal(false);
   @Output() diagramsSuppressedChange = new EventEmitter<boolean>();
-  public options: any;
+  public readonly options = signal<any>(null);
 
   private isCondensed: boolean | null = null;
   private translocoService = inject(TranslocoService);
   private scalesService = inject(ScalesService);
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
-  private cdr = inject(ChangeDetectorRef);
   private themeService = inject(ThemeService);
   private dataSubscription: Subscription | null = null;
 
@@ -143,7 +140,7 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
 
   private buildChartOptions() {
     const { textColor } = getChartThemeColors();
-    this.options = {
+    this.options.set({
       layout: {
         padding: {
           left: 0,
@@ -216,7 +213,7 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
           },
         },
       },
-    };
+    });
   }
 
   /**
@@ -434,9 +431,9 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
 
                 // Configure the base chart options
                 const chartOptionsBase = {
-                  ...this.options,
+                  ...this.options(),
                   plugins: {
-                    ...this.options.plugins,
+                    ...this.options().plugins,
                     tooltip: tooltipOptions,
                   },
                 };
@@ -450,11 +447,11 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
                         legend: {
                           display: true,
                           labels: {
-                            color: this.options.scales.x.ticks.color,
+                            color: this.options().scales.x.ticks.color,
                           },
                         },
                         datalabels: {
-                          ...this.options.plugins.datalabels,
+                          ...this.options().plugins.datalabels,
                           display: (ctx: {
                             chart: {
                               data: { datasets: { data: unknown[] }[] };
@@ -513,9 +510,9 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
                         },
                       },
                       scales: {
-                        ...this.options.scales,
-                        x: { ...this.options.scales.x, stacked: true },
-                        y: { ...this.options.scales.y, stacked: true },
+                        ...this.options().scales,
+                        x: { ...this.options().scales.x, stacked: true },
+                        y: { ...this.options().scales.y, stacked: true },
                       },
                     }
                   : chartOptionsBase;
@@ -540,9 +537,8 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
     }
 
     if (scaleObservers.length === 0) {
-      this.chartData = [];
+      this.chartData.set([]);
       this.setDiagramsSuppressed(false);
-      this.cdr.markForCheck();
       return;
     }
 
@@ -553,18 +549,17 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
       this.setDiagramsSuppressed(
         chartData.length > 0 && visibleCharts.length === 0,
       );
-      this.chartData = visibleCharts.sort(
-        (a, b) => a.totalCount - b.totalCount,
+      this.chartData.set(
+        visibleCharts.sort((a, b) => a.totalCount - b.totalCount),
       );
-      this.cdr.markForCheck();
     });
   }
 
   private setDiagramsSuppressed(suppressed: boolean) {
-    if (this.diagramsSuppressed === suppressed) {
+    if (this.diagramsSuppressed() === suppressed) {
       return;
     }
-    this.diagramsSuppressed = suppressed;
+    this.diagramsSuppressed.set(suppressed);
     this.diagramsSuppressedChange.emit(suppressed);
   }
 

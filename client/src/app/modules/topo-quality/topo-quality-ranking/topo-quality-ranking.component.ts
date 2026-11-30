@@ -1,9 +1,10 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -42,7 +43,6 @@ import { ListSkeletonComponent } from '../../shared/components/list-skeleton/lis
     NgIcon,
   ],
   templateUrl: './topo-quality-ranking.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './topo-quality-ranking.component.scss',
 })
 export class TopoQualityRankingComponent implements OnInit {
@@ -50,13 +50,15 @@ export class TopoQualityRankingComponent implements OnInit {
   private store = inject(Store);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
-  rows: TopoQualityRankingRow[] = [];
-  loading = true;
-  failed = false;
-  canRestart = false;
+  rows = signal<TopoQualityRankingRow[]>([]);
+  loading = signal(true);
+  failed = signal(false);
+  canRestart = signal(false);
+  /** Banana-box target for the restart confirmation field. */
   confirmation = '';
-  restartFailed = false;
+  restartFailed = signal(false);
 
   ngOnInit() {
     this.store
@@ -75,35 +77,36 @@ export class TopoQualityRankingComponent implements OnInit {
       .select(selectAuthState)
       .pipe(take(1))
       .subscribe((auth) => {
-        this.canRestart = !!(auth.user?.admin || auth.user?.superadmin);
+        this.canRestart.set(!!(auth.user?.admin || auth.user?.superadmin));
       });
     this.load();
   }
 
   restart() {
-    this.restartFailed = false;
+    this.restartFailed.set(false);
     this.topoQualityService.restart(this.confirmation).subscribe({
       next: () => {
         this.confirmation = '';
+        this.cdr.markForCheck();
         this.load();
       },
       error: () => {
-        this.restartFailed = true;
+        this.restartFailed.set(true);
       },
     });
   }
 
   private load() {
-    this.loading = true;
-    this.failed = false;
+    this.loading.set(true);
+    this.failed.set(false);
     this.topoQualityService.ranking().subscribe({
       next: (rows) => {
-        this.rows = rows;
-        this.loading = false;
+        this.rows.set(rows);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
-        this.failed = true;
+        this.loading.set(false);
+        this.failed.set(true);
       },
     });
   }

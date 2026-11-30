@@ -3,7 +3,7 @@ import {
   Input,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -42,7 +42,6 @@ import { TodoPriority } from '../../../enums/todo-priority';
   ],
   templateUrl: './todo-button.component.html',
   styleUrl: './todo-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class TodoButtonComponent {
@@ -51,7 +50,7 @@ export class TodoButtonComponent {
   @Input() showLabel: boolean;
 
   public priorities = TodoPriority;
-  public saving = false;
+  public readonly saving = signal(false);
 
   private todosService = inject(TodosService);
   private router = inject(Router);
@@ -64,16 +63,16 @@ export class TodoButtonComponent {
       this.router.navigate(['/todos']);
       return;
     }
-    if (this.saving) return;
-    this.saving = true;
+    if (this.saving()) return;
+    this.saving.set(true);
     this.todosService.createTodo(this.line, priority).subscribe({
       next: () => {
-        this.saving = false;
+        this.saving.set(false);
         this.store.dispatch(todoAdded({ todoLineId: this.line.id }));
         this.store.dispatch(toastNotification('TODO_ADDED'));
       },
       error: () => {
-        this.saving = false;
+        this.saving.set(false);
         this.store.dispatch(toastNotification('TODO_ADD_ERROR'));
       },
     });
