@@ -29,6 +29,7 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { LanguageSelectComponent } from '../../shared/forms/controls/language-select/language-select.component';
 import { MenuPagesService } from '../../../services/crud/menu-pages.service';
+import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
 
 @Component({
   selector: 'lc-instance-settings-general-tab',
@@ -67,8 +68,7 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
     label: string;
     value: StartingPosition;
   }[] = [];
-  public rankingPastWeeksOptions: { label: string; value: number | null }[] =
-    [];
+  public rankingPastWeeksOptions: { label: string; value: number }[] = [];
   public timezoneOptions = getInstanceTimezoneOptions();
 
   private translocoService = inject(TranslocoService);
@@ -129,7 +129,7 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
         label: this.translocoService.translate(
           'instanceSettings.instanceSettingsForm.rankingPastWeeksAll',
         ),
-        value: null,
+        value: RANKING_PAST_WEEKS_ALL,
       },
       ...Array.from({ length: 20 }, (_, i) => i + 1).map((w) => ({
         label:

@@ -25,6 +25,7 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import {
   InstanceSettings,
   type InstanceSettingsPatch,
+  rankingPastWeeksToForm,
 } from '../../../models/instance-settings';
 import { InstanceSettingsService } from '../../../services/crud/instance-settings.service';
 import { UploadService } from '../../../services/crud/upload.service';
@@ -218,7 +219,9 @@ export class InstanceSettingsFormComponent implements OnInit {
         softGating: this.instanceSettings.softGating,
         faDefaultFormat: this.instanceSettings.faDefaultFormat,
         defaultStartingPosition: this.instanceSettings.defaultStartingPosition,
-        rankingPastWeeks: this.instanceSettings.rankingPastWeeks,
+        rankingPastWeeks: rankingPastWeeksToForm(
+          this.instanceSettings.rankingPastWeeks,
+        ),
         language: this.instanceSettings.language,
         timezone: this.instanceSettings.timezone,
       },

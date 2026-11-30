@@ -117,14 +117,16 @@
             <lc-notification-bell></lc-notification-bell>
           }
           @if (currentUser$ | async; as authUser) {
-            <div
+            <button
+              type="button"
               hlmDropdownMenuTrigger
+              lcAuthMenuTrigger
               [hlmDropdownMenuTrigger]="userMenu"
-              class="inline-flex items-center"
+              class="inline-flex cursor-pointer items-center border-0 bg-transparent p-0"
               data-cy="auth-menu-button"
             >
               <lc-user-avatar [user]="authUser" size="normal" />
-            </div>
+            </button>
           }
         </ng-container>
         <a

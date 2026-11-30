@@ -12,11 +12,11 @@ import { EMPTY, throwError } from 'rxjs';
 import { catchError, take } from 'rxjs/operators';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { AscentListSkeletonComponent } from '../../ascent/ascent-list-skeleton/ascent-list-skeleton.component';
 
 @Component({
   selector: 'lc-user-ascents',
-  imports: [AscentListComponent, HlmSkeleton],
+  imports: [AscentListComponent, AscentListSkeletonComponent],
   templateUrl: './user-ascents.component.html',
   styleUrl: './user-ascents.component.scss',
 })
@@ -61,6 +61,4 @@ export class UserAscentsComponent implements OnInit {
           });
       });
   }
-
-  protected readonly Array = Array;
 }

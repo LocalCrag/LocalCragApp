@@ -1,4 +1,5 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
 
 export function createGeneralFormGroup(fb: FormBuilder): FormGroup {
   return fb.group({
@@ -17,7 +18,7 @@ export function createGeneralFormGroup(fb: FormBuilder): FormGroup {
     softGating: [false],
     faDefaultFormat: [null],
     defaultStartingPosition: [null, [Validators.required]],
-    rankingPastWeeks: [null],
+    rankingPastWeeks: [RANKING_PAST_WEEKS_ALL],
     language: [null],
     timezone: [null, [Validators.required]],
   });

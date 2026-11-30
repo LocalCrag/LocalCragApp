@@ -1,11 +1,14 @@
 import {
   Component,
+  DestroyRef,
   HostBinding,
   OnDestroy,
   OnInit,
   ViewChild,
   inject,
+  signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -43,6 +46,7 @@ import { ControlGroupDirective } from '../../shared/forms/control-group.directiv
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
+import { PasswordStrengthComponent } from '../../shared/components/password-strength/password-strength.component';
 import { AsyncPipe } from '@angular/common';
 
 @Component({
@@ -60,6 +64,7 @@ import { AsyncPipe } from '@angular/common';
     FormControlDirective,
     IfErrorDirective,
     PasswordInputComponent,
+    PasswordStrengthComponent,
     AsyncPipe,
     TwoFactorPromptComponent,
   ],
@@ -74,6 +79,7 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   public loadingStates = LoadingState;
   public challenge$: Observable<TwoFactorChallenge | null> = of(null);
   public resetPasswordPressed = false;
+  public readonly newPassword = signal('');
   public routeParamSubscription: Subscription;
 
   private resetPasswordHash: string;
@@ -83,6 +89,7 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
+  private destroyRef = inject(DestroyRef);
 
   /**
    * Builds the form on component initialization.
@@ -101,6 +108,10 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
         }
       });
     this.buildForm();
+    this.resetPasswordForm
+      .get('newPasswords.password')
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value: string) => this.newPassword.set(value ?? ''));
     this.routeParamSubscription = this.route.params
       .pipe(take(1))
       .subscribe((params) => {

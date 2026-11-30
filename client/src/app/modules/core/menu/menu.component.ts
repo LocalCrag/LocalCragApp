@@ -89,6 +89,7 @@ import {
   MAX_NAVBAR_COLLAPSE_LEVEL,
   NAVBAR_COLLAPSE_LEVELS,
 } from './navbar-collapse';
+import { AuthMenuTriggerDirective } from './auth-menu-trigger.directive';
 
 @Component({
   selector: 'lc-menu',
@@ -133,6 +134,7 @@ import {
     ReactiveFormsModule,
     FormsModule,
     NotificationBellComponent,
+    AuthMenuTriggerDirective,
   ],
 })
 export class MenuComponent implements OnInit, AfterViewInit {
