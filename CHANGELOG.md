@@ -1,3 +1,10 @@
+## [1.73.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.0...v1.73.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update frontend (non-major) ([#1357](https://github.com/LocalCrag/LocalCragApp/issues/1357)) ([dba33e6](https://github.com/LocalCrag/LocalCragApp/commit/dba33e60a4e5cce7bcf2dd9c0d38f067b470b9b7)), closes [#8203](https://github.com/LocalCrag/LocalCragApp/issues/8203)
+
 # [1.73.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.72.2...v1.73.0) (2026-11-22)
 
 
