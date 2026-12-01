@@ -1,5 +1,6 @@
 import { Directive } from '@angular/core';
 import { BrnComboboxChipInput } from '@spartan-ng/brain/combobox';
+import { HlmIgnorePasswordManagers } from '@spartan-ng/helm/input';
 import { classes } from '@spartan-ng/helm/utils';
 
 @Directive({
@@ -7,6 +8,7 @@ import { classes } from '@spartan-ng/helm/utils';
   exportAs: 'hlmComboboxChipInput',
   hostDirectives: [
     { directive: BrnComboboxChipInput, inputs: ['id', 'aria-invalid'] },
+    HlmIgnorePasswordManagers,
   ],
   host: { 'data-slot': 'combobox-chip-input' },
 })
