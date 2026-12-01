@@ -32,6 +32,7 @@ import { selectRankingPastWeeks } from '../../../ngrx/selectors/instance-setting
 import { Observable } from 'rxjs';
 import { ApiQueryParams } from '../../../utility/http/query-params';
 import { RankingExample, rankingExampleFromGrades } from './ranking-example';
+import { rankingOpenedOnSecretSpot } from './secret-spot-ranking';
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
 import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
@@ -85,6 +86,8 @@ export class RankingListComponent implements OnInit {
   public rankingTypes: SelectItem[];
   public rankingType: SelectItem;
   public secretRankings = false;
+  /** True when this ranking belongs to a secret crag or sector. */
+  public secretSpotLocked = false;
   public showInfoPopup = false;
   public readonly lineTypes = signal<SelectItem<LineType>[] | null>(null);
   public lineType: SelectItem<LineType> = null;
@@ -135,6 +138,10 @@ export class RankingListComponent implements OnInit {
     ];
     this.rankingType = this.rankingTypes[0];
     this.rankingPastWeeks = this.store.select(selectRankingPastWeeks);
+    this.secretSpotLocked = rankingOpenedOnSecretSpot(this.crag, this.sector);
+    if (this.secretSpotLocked) {
+      this.secretRankings = true;
+    }
 
     this.loading.set(LoadingState.LOADING);
     if (this.crag) {
