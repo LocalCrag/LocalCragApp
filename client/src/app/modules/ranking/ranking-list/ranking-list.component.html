@@ -56,7 +56,7 @@
     >
     <div class="secret-switch-container" *isMember="true">
       <hlm-switch
-        [disabled]="loading() === loadingStates.LOADING"
+        [disabled]="secretSpotLocked || loading() === loadingStates.LOADING"
         [(ngModel)]="secretRankings"
         (ngModelChange)="loadRanking()"
       ></hlm-switch>
