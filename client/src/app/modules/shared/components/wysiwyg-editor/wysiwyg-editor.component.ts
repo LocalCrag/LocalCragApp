@@ -49,7 +49,7 @@ import {
   HlmDropdownMenuItem,
   HlmDropdownMenuTrigger,
 } from '@spartan-ng/helm/dropdown-menu';
-import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmIgnorePasswordManagers, HlmInput } from '@spartan-ng/helm/input';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { sharedLucideIcons } from '../../utils/prime-icon';
@@ -121,6 +121,7 @@ interface MediaChrome {
     NgIcon,
     HlmButton,
     HlmInput,
+    HlmIgnorePasswordManagers,
     HlmTooltip,
     HlmContextMenuTrigger,
     HlmDropdownMenu,
