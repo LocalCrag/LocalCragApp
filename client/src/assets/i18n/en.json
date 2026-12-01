@@ -1764,6 +1764,8 @@
   "duplicateNameWarning.sectorMessage": "A sector with this name already exists:",
   "duplicateNameWarning.areaMessage": "An area with this name already exists:",
   "duplicateNameWarning.lineMessage": "A line with this name already exists:",
+  "duplicateNameWarning.showMore": "Show {{count}} more",
+  "duplicateNameWarning.showLess": "Show less",
   "condicaster.loading": "Loading conditions...",
   "condicaster.empty": "Conditions have not been fetched yet. They refresh about once an hour.",
   "condicaster.scoreLabel": "CondiScore",

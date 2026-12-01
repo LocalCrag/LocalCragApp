@@ -1764,6 +1764,8 @@
   "duplicateNameWarning.sectorMessage": "Esiste già un settore con questo nome:",
   "duplicateNameWarning.areaMessage": "Esiste già un'area con questo nome:",
   "duplicateNameWarning.lineMessage": "Esiste già una linea con questo nome:",
+  "duplicateNameWarning.showMore": "Mostra altri {{count}}",
+  "duplicateNameWarning.showLess": "Mostra meno",
   "condicaster.loading": "Caricamento condizioni...",
   "condicaster.empty": "Le condizioni non sono ancora state caricate. Si aggiornano circa ogni ora.",
   "condicaster.scoreLabel": "CondiScore",

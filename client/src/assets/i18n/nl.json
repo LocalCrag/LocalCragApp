@@ -1764,6 +1764,8 @@
   "duplicateNameWarning.sectorMessage": "Er bestaat al een sector met deze naam:",
   "duplicateNameWarning.areaMessage": "Er bestaat al een gebied met deze naam:",
   "duplicateNameWarning.lineMessage": "Er bestaat al een route met deze naam:",
+  "duplicateNameWarning.showMore": "Toon nog {{count}}",
+  "duplicateNameWarning.showLess": "Toon minder",
   "condicaster.loading": "Weersomstandigheden laden...",
   "condicaster.empty": "De omstandigheden zijn nog niet opgehaald. Ze worden ongeveer elk uur vernieuwd.",
   "condicaster.scoreLabel": "CondiScore",
