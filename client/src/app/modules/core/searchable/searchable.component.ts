@@ -88,7 +88,7 @@ export class SearchableComponent {
     this.selected.emit();
   }
 
-  /** Parenthetical assumed interval for a project, empty otherwise. */
+  /** Bracketed assumed interval for a project, empty otherwise. */
   public assumedGradeSuffix(): Observable<string> {
     const line = this.searchable?.line;
     if (line === this.suffixLine) {

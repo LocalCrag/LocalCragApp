@@ -109,7 +109,7 @@ describe('LineGradePipe', () => {
       assumedGradeMax: 16,
     } as unknown as Line;
 
-    expect(pipe.transform(project)).toBe('grade--1 (~6A–7A)');
+    expect(pipe.transform(project)).toBe('grade--1 [6A / 7A]');
     expect(gradeNameByValueMap).toHaveBeenCalled();
   });
 
@@ -123,7 +123,7 @@ describe('LineGradePipe', () => {
       assumedGradeMax: 16,
     } as unknown as Line;
 
-    expect(pipe.transform(project)).toBe('grade--1 (~7A)');
+    expect(pipe.transform(project)).toBe('grade--1 [7A]');
   });
 
   it('omits the assumed interval when the displayed grade is a real grade', () => {
