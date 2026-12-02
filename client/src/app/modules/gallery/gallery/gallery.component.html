@@ -72,46 +72,40 @@
               (touchcancel)="onPreviewTouchCancel()"
             >
               <div class="gallery-preview__stage">
-                <div class="gallery-preview__row">
-                  <div class="gallery-preview__nav">
-                    @if (canStepPreview(-1)) {
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        class="rounded-full"
-                        (click)="stepPreview(-1, $event)"
-                        [attr.aria-label]="tp('previousImage')"
-                      >
-                        <ng-icon name="lucideChevronLeft" />
-                      </button>
-                    }
-                  </div>
-                  <div class="gallery-preview__frame">
-                    <img
-                      class="gallery-preview__img"
-                      [src]="item.image.thumbnailXL || item.image.path"
-                      [srcset]="item.image.srcSet"
-                      sizes="90vw"
-                      [alt]="item.description || ''"
-                    />
-                  </div>
-                  <div class="gallery-preview__nav">
-                    @if (canStepPreview(1)) {
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        class="rounded-full"
-                        (click)="stepPreview(1, $event)"
-                        [attr.aria-label]="tp('nextImage')"
-                      >
-                        <ng-icon name="lucideChevronRight" />
-                      </button>
-                    }
-                  </div>
+                <div class="gallery-preview__frame">
+                  <img
+                    class="gallery-preview__img"
+                    [src]="item.image.thumbnailXL || item.image.path"
+                    [srcset]="item.image.srcSet"
+                    sizes="(max-width: 1000px) calc(100vw - 2rem), 64rem"
+                    [alt]="item.description || ''"
+                  />
+                  @if (canStepPreview(-1)) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      class="gallery-preview__nav gallery-preview__nav--prev"
+                      (click)="stepPreview(-1, $event)"
+                      [attr.aria-label]="tp('previousImage')"
+                    >
+                      <ng-icon name="lucideChevronLeft" />
+                    </button>
+                  }
+                  @if (canStepPreview(1)) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      class="gallery-preview__nav gallery-preview__nav--next"
+                      (click)="stepPreview(1, $event)"
+                      [attr.aria-label]="tp('nextImage')"
+                    >
+                      <ng-icon name="lucideChevronRight" />
+                    </button>
+                  }
                 </div>
                 @if (item.description) {
                   <div class="gallery-preview__caption">

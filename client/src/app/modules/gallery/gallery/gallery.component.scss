@@ -25,50 +25,78 @@
 .gallery-preview {
   display: flex;
   justify-content: center;
+  width: 100%;
   max-width: 100%;
   touch-action: pan-y;
 }
 
 .gallery-preview__stage {
   position: relative;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.gallery-preview__row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
 }
 
 .gallery-preview__frame {
   position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
   min-width: 0;
 }
 
 .gallery-preview__img {
   display: block;
+  width: auto;
+  height: auto;
   min-width: 0;
   max-width: 100%;
   max-height: 80vh;
   object-fit: contain;
 }
 
+// Sit on the photo instead of reserving a column, so the image can use the
+// full dialog width. Empty slots are not rendered.
 .gallery-preview__nav {
-  display: flex;
-  flex: 0 0 2.25rem;
-  align-items: center;
-  justify-content: center;
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  color: rgb(255 255 255 / 0.9);
+  background: rgb(0 0 0 / 0.22);
+  box-shadow: none;
+  transform: translateY(-50%);
+
+  ng-icon {
+    font-size: 1rem;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: #fff;
+    background: rgb(0 0 0 / 0.4);
+  }
+}
+
+.gallery-preview__nav--prev {
+  left: 0.5rem;
+}
+
+.gallery-preview__nav--next {
+  right: 0.5rem;
 }
 
 .gallery-preview__caption {
   position: absolute;
-  left: calc(2.25rem + 0.75rem);
-  right: calc(2.25rem + 0.75rem);
+  left: 0;
+  right: 0;
   bottom: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 3rem;
   color: #fff;
   text-align: center;
   overflow-wrap: anywhere;
@@ -79,22 +107,38 @@
   );
 }
 
-// The overlay caption is only as wide as the photo. On a phone that column is
-// narrow, so a long description grows above the image and gets cut off.
+// The gallery card is full width minus the page padding. The dialog's default
+// inset plus side-by-side arrows made the lightbox photo narrower than that
+// card. On a phone the dialog is nearly full-bleed, arrows overlay the photo,
+// and the caption stays in normal flow so a long description is not clipped.
 @include m.on-mobile {
+  ::ng-deep [data-slot="dialog-content"]:has(.gallery-preview) {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+    padding: 2.75rem 0.5rem 0.75rem;
+  }
+
   .gallery-preview__stage {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    width: 100%;
-  }
-
-  .gallery-preview__row {
-    justify-content: center;
   }
 
   .gallery-preview__img {
-    max-height: calc(100dvh - 14rem);
+    max-height: calc(100dvh - 7rem);
+  }
+
+  .gallery-preview__nav {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .gallery-preview__nav--prev {
+    left: 0.35rem;
+  }
+
+  .gallery-preview__nav--next {
+    right: 0.35rem;
   }
 
   .gallery-preview__caption {
