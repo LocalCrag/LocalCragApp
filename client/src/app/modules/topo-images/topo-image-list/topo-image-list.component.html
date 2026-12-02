@@ -178,8 +178,8 @@
                       [href]="lineHref(linePath)"
                       (click)="openLine($event, linePath)"
                       (contextmenu)="openLineMenu($event, linePath, topoImage)"
-                      (mouseenter)="onLineEnter(linePath, topoImage)"
-                      (mouseleave)="onLineLeave(linePath)"
+                      (pointerenter)="onLineEnter($event, linePath, topoImage)"
+                      (pointerleave)="onLineLeave($event, linePath)"
                       [ngClass]="{
                         ticked: ticks().has(linePath.line.id),
                         highlighted: isLinePinned(linePath),
