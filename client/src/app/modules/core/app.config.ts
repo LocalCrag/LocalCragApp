@@ -50,6 +50,7 @@ import { DeviceEffects } from 'src/app/ngrx/effects/device.effects';
 import { AppLevelAlertsEffects } from 'src/app/ngrx/effects/app-level-alerts.effects';
 import { NotificationsEffects } from '../../ngrx/effects/notifications.effects';
 import { MatomoInitializerService, provideMatomo } from 'ngx-matomo-client';
+import { applyMatomoTrackerSettings } from './matomo-tracker';
 import { provideTranslocoMessageformat } from '@jsverse/transloco-messageformat';
 import { provideCalendarI18n } from '../../services/core/calendar-i18n';
 import { LanguageService } from '../../services/core/language.service';
@@ -118,13 +119,9 @@ const initMatomo = (
   matomoInitializer: MatomoInitializerService,
 ) => {
   return () => {
+    const state = { initialized: false };
     actions.pipe(ofType(updateInstanceSettings)).subscribe((action) => {
-      if (action.settings.matomoTrackerUrl && action.settings.matomoSiteId) {
-        matomoInitializer.initializeTracker({
-          trackerUrl: action.settings.matomoTrackerUrl,
-          siteId: action.settings.matomoSiteId,
-        });
-      }
+      applyMatomoTrackerSettings(action.settings, matomoInitializer, state);
     });
   };
 };
