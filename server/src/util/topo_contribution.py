@@ -1,15 +1,15 @@
 """Add to a user's stored topo points when a quality gate turns on.
 
-Points are a running total that only grows. Publishing a line, spot, or topo
-image pays a small base to the person who publishes it. Fields a member
-already put on a draft are paid to that member when the draft is published,
-not to the moderator who clicks publish. Adding a valuable property, such as
-GPS, pays its points. Editing something that is already counted, such as a
-second video or a replacement photo, adds a single bonus point. Removing a
-property, unpublishing, or deleting an entry takes nothing away, so cleaning
-up a bad entry does not cost the editor. Nothing is awarded when the request
-has no logged-in user, so migrations and seeds stay put until the backfill
-assigns existing rows to their creators.
+Points are a running total that only grows. Creating a published line, spot,
+or topo image pays a small base to the moderator who creates it. Publishing
+a suggestion pays no one: the suggestor is not a moderator, and the publish
+click is not new work. Adding a valuable property, such as GPS, pays its
+points. Editing something that is already counted, such as a second video or
+a replacement photo, adds a single bonus point. Removing a property,
+unpublishing, or deleting an entry takes nothing away, so cleaning up a bad
+entry does not cost the editor. Nothing is awarded when the request has no
+logged-in user, so migrations and seeds stay put until the backfill assigns
+existing rows to their creators.
 """
 
 from __future__ import annotations
@@ -35,7 +35,6 @@ from models.topo_point_event import TopoPointEvent
 from models.user import User
 from models.video import Video
 from util.topo_quality_score import (
-    CREATE_ITEM,
     EDIT_BONUS,
     LINE_DESCRIPTION,
     LINE_DRAWN,
@@ -84,10 +83,11 @@ def register_topo_contribution_listener(session: Session | None = None) -> None:
 def award_topo_points(session: Session, _flush_context, _instances) -> None:
     """Append this flush's point changes to the event log.
 
-    The ranking reads that log. Credits that belong to the signed-in user are
-    folded into their own delta, which is also what the toast shows. Other
-    users, such as the author of a published draft, get an event and no toast.
-    The flag stops those inserts from being scored again.
+    The ranking reads that log. Credits that belong to the signed-in moderator
+    are folded into their own delta, which is also what the toast shows. Other
+    moderators get an event and no toast. A suggestor is not a moderator, so
+    nothing is stored for them. The flag stops those inserts from being scored
+    again.
     """
     if session.info.get("awarding_topo_points"):
         return
@@ -104,18 +104,18 @@ def award_topo_points(session: Session, _flush_context, _instances) -> None:
     if delta < 0:
         delta = 0
     credits = {user_id: points for user_id, points in credits.items() if points > 0}
+    actor = session.get(User, actor_id)
+    if actor is None or not actor.moderator:
+        return
+    credits = {user_id: points for user_id, points in credits.items() if _is_moderator(session, user_id)}
     if not delta and not credits:
         return
     session.info["awarding_topo_points"] = True
     try:
-        account = session.get(User, actor_id)
-        if account is not None and delta:
+        if delta:
             session.add(TopoPointEvent(user_id=actor_id, points=delta))
         for user_id, points in credits.items():
             if not points:
-                continue
-            author = session.get(User, user_id)
-            if author is None:
                 continue
             session.add(TopoPointEvent(user_id=user_id, points=points))
     finally:
@@ -131,8 +131,9 @@ def award_topo_points(session: Session, _flush_context, _instances) -> None:
 def compute_topo_points_delta(session: Session) -> tuple[int, dict]:
     """Score every line, description quota, topo image, and spot in this flush.
 
-    The first value is the signed-in user's change. The dict maps other user
-    ids to points for work that was already on a draft.
+    The first value is the signed-in moderator's change. The dict maps other
+    moderator ids to points for work they already did, such as a description
+    that fills a newly opened slot. Suggestors are left out.
     """
     # Primary keys and the published default are filled in during the INSERT,
     # after this hook. Create scoring needs both in order to see GPS and the
@@ -144,7 +145,7 @@ def compute_topo_points_delta(session: Session) -> tuple[int, dict]:
     credits: dict = {}
     area_ids = set()
     for line_id in _affected_line_ids(session):
-        line_delta, before_area, after_area = _line_delta(session, line_id, gym, credits)
+        line_delta, before_area, after_area = _line_delta(session, line_id, gym)
         delta += line_delta
         if before_area is not None:
             area_ids.add(before_area)
@@ -156,10 +157,16 @@ def compute_topo_points_delta(session: Session) -> tuple[int, dict]:
         delta += description_delta
         _add_credits(credits, description_credits)
     for topo_id in _affected_topo_ids(session):
-        delta += _topo_delta(session, topo_id, gym, credits)
+        delta += _topo_delta(session, topo_id, gym)
     for level, spot_id in _affected_spots(session):
         delta += _spot_delta(session, level, spot_id, gym)
     return delta, credits
+
+
+def _is_moderator(session: Session, user_id) -> bool:
+    """True when this user is paid by the moderator game."""
+    user = session.get(User, user_id)
+    return user is not None and bool(user.moderator)
 
 
 def _add_credits(credits: dict, extra: dict) -> None:
@@ -405,12 +412,12 @@ def _facts(source, drawn: bool, gym: bool, published: bool) -> dict:
     }
 
 
-def _line_delta(session: Session, line_id, gym: bool, credits: dict) -> tuple[int, object, object]:
+def _line_delta(session: Session, line_id, gym: bool) -> tuple[int, object, object]:
     """Points for one line, plus the areas whose description quota may change.
 
-    The signed-in user gets the publish base and any gate they turn on or
-    off in this flush. Gates already filled on a draft are credited to the
-    line's creator instead.
+    The signed-in moderator gets the publish base for a line they create, and
+    any gate they turn on in this flush. Publishing a suggestion pays no one.
+    Gates already filled on that draft stay uncounted.
     """
     line = _line_in_session(session, line_id)
     if line is None:
@@ -466,31 +473,18 @@ def _line_delta(session: Session, line_id, gym: bool, credits: dict) -> tuple[in
         fa_fields = ("routesetter", "set_date") if gym else ("fa_name", "fa_date", "fa_year")
         fa_changed = _changed(line, *fa_fields)
         if _publishing_draft(line):
-            # Fields already stored on the draft belong to its author. The
-            # publisher is scored as if those fields were already counted.
+            # Fields already on the suggestion were not filled by a moderator,
+            # so they pay no one. The publisher is scored as if those fields
+            # were already counted.
             prior = _facts(before_obj, before_count > 0, gym, True)
-            _add_credits(
-                credits,
-                {
-                    line.created_by_id: (
-                        gate_delta(False, prior["drawn"], False, LINE_DRAWN)
-                        + gate_delta(False, prior["styled"], False, LINE_STYLE)
-                        + gate_delta(False, prior["video"], False, 0 if before_project else LINE_VIDEO)
-                        + gate_delta(False, prior["fa"], False, 0 if before_project else LINE_FA)
-                    )
-                },
-            )
             before = prior
             after = _facts(line, after_count > 0, gym, True)
 
     drawn_changed = before_count != after_count or geometry_changed
-    # The publish click itself pays only the base. `before` already includes
-    # the draft's gates, so only a change made in this same flush still pays
-    # the publisher.
-    if not state.pending and not deleting and _publishing_draft(line):
-        delta = CREATE_ITEM
-    else:
-        delta = publish_delta(before["published"], after["published"])
+    # Publishing a suggestion pays no base. `before` already includes the
+    # draft's gates, so only a property changed in this same flush still pays
+    # the publisher. A brand new published line still pays the base.
+    delta = publish_delta(before["published"], after["published"])
     delta += gate_delta(before["drawn"], after["drawn"], drawn_changed, LINE_DRAWN)
     delta += gate_delta(before["styled"], after["styled"], style_changed, LINE_STYLE)
     delta += gate_delta(
@@ -568,12 +562,14 @@ def _description_delta(session: Session, area_id, gym: bool) -> tuple[int, dict]
     earliest ones, matching the backfill. Gym mode pays nothing. The first
     value is the signed-in user's gain. The second credits other authors.
 
-    Writing a description pays the person who wrote it. A description that was
-    already stored, including one on a draft, pays the line's creator when a
-    newly opened slot takes it in. Adding an undescribed line that opens a
-    slot therefore pays the author of that description, not the person who
-    changed the line count. Dropping a slot pays nothing back. Rewriting a
-    counted description, or adding one past the quota, pays the edit bonus.
+    Writing a description pays the moderator who wrote it. A description that
+    was already stored pays its creator when a newly opened slot takes it in,
+    and only when that creator is a moderator. A description that arrives by
+    publishing a suggestion pays no one. Adding an undescribed line that opens
+    a slot therefore pays the moderator who wrote that description, not the
+    person who changed the line count. Dropping a slot pays nothing back.
+    Rewriting a counted description, or adding one past the quota, pays the
+    edit bonus.
     """
     if gym or area_id is None:
         return 0, {}
@@ -758,12 +754,13 @@ def _presence(
     return any(before_map.values()), any(after_map.values()), changed
 
 
-def _topo_delta(session: Session, topo_id, gym: bool, credits: dict) -> int:
+def _topo_delta(session: Session, topo_id, gym: bool) -> int:
     """Points for one topo image.
 
-    Outdoors, a GPS pin is its own gate. Publishing a draft pays the base to
-    the publisher. A pin that was already on the draft is paid to the image's
-    creator. Gym mode has no topo GPS points.
+    Outdoors, a GPS pin is its own gate. Publishing a suggestion pays no one:
+    the pin already on the draft was not set by a moderator, and the publish
+    click is not new work. A pin added in that same flush still pays the
+    publisher. Gym mode has no topo GPS points.
     """
     image = _topo_in_session(session, topo_id)
     if image is None:
@@ -803,11 +800,9 @@ def _topo_delta(session: Session, topo_id, gym: bool, credits: dict) -> int:
     points = 0 if gym else TOPO_GPS
     publishing = not state.pending and not deleting and _publishing_draft(image)
     if publishing:
-        # The pin already on the draft belongs to its author. A pin added in
-        # this same flush still pays the publisher through the gate below.
-        if before_gps and points and image.created_by_id:
-            _add_credits(credits, {image.created_by_id: points})
-        return CREATE_ITEM + gate_delta(before_gps, after_gps, gps_changed, points)
+        # The publish click pays nothing. A pin added in this same flush still
+        # pays the publisher.
+        return gate_delta(before_gps, after_gps, gps_changed, points)
     delta = publish_delta(before_published, after_published)
     delta += gate_delta(
         before_published and before_gps,
