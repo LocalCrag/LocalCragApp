@@ -1,7 +1,7 @@
 # This Dockerfile is used to build the localcragapp images for development purposes
 # For production separate Dockerfiles are provided in the server and client directories
 
-FROM python AS localcragapp-server
+FROM python:3.15 AS localcragapp-server
 RUN pip install pipenv
 ENV PYTHONPATH=/localcragapp/src
 RUN mkdir /.local && chown 1000:1000 /.local
