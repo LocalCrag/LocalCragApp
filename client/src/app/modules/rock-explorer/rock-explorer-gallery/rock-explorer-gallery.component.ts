@@ -52,6 +52,8 @@ import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import {
   lucideCheck,
+  lucideChevronLeft,
+  lucideChevronRight,
   lucideEye,
   lucideInfo,
   lucideMapPin,
@@ -86,6 +88,8 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
   providers: [
     provideIcons({
       lucideCheck,
+      lucideChevronLeft,
+      lucideChevronRight,
       lucideEye,
       lucideInfo,
       lucideMapPin,
@@ -334,16 +338,22 @@ export class RockExplorerGalleryComponent
       return;
     }
     if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.activeIndex.set((this.activeIndex() + 1) % this.images().length);
+      this.stepGallery(1, event);
       return;
     }
     if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.activeIndex.set(
-        (this.activeIndex() - 1 + this.images().length) % this.images().length,
-      );
+      this.stepGallery(-1, event);
     }
+  }
+
+  stepGallery(delta: number, event?: Event): void {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const count = this.images().length;
+    if (count < 1) {
+      return;
+    }
+    this.activeIndex.set((this.activeIndex() + delta + count) % count);
   }
 
   getImageCoordinates(image: GalleryImage): Coordinates | null {

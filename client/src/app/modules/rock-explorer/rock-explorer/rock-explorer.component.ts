@@ -525,7 +525,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             this.noBaseLayer.set(true);
             return;
           }
-          queueMicrotask(() => this.initMap(styleUrl));
+          // The map element is created by @if (loading()). Zoneless change
+          // detection runs on the next frame, after a microtask, so initMap
+          // would see no container and return. Refresh the view first.
+          this.cdr.detectChanges();
+          this.initMap(styleUrl);
         },
         error: () => {
           this.loading.set(false);
