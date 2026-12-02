@@ -7,7 +7,7 @@ import {
   HlmDropdownMenu,
   HlmDropdownMenuItem,
 } from '@spartan-ng/helm/dropdown-menu';
-import { openContextMenuAt } from './open-context-menu';
+import { menuMouseEventFrom, openContextMenuAt } from './open-context-menu';
 
 @Component({
   imports: [HlmContextMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem],
@@ -55,6 +55,27 @@ function pointerEvent(
     ...init,
   });
 }
+
+describe('menuMouseEventFrom', () => {
+  it('keeps a mouse event', () => {
+    const event = new MouseEvent('contextmenu', {
+      clientX: 3,
+      clientY: 4,
+      button: 2,
+    });
+    expect(menuMouseEventFrom(event)).toBe(event);
+  });
+
+  it('copies a touch point onto a mouse event', () => {
+    const event = new Event('touchstart');
+    Object.assign(event, {
+      changedTouches: [{ clientX: 12, clientY: 18 }],
+    });
+    const mouse = menuMouseEventFrom(event);
+    expect(mouse.clientX).toBe(12);
+    expect(mouse.clientY).toBe(18);
+  });
+});
 
 describe('openContextMenuAt', () => {
   let fixture: ComponentFixture<LineMenuHarness>;

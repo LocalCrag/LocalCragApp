@@ -27,6 +27,27 @@ export function openContextMenuAt(
   trigger._openOnContextMenu(contextMenuEventAt(event, point));
 }
 
+/**
+ * Context menus are opened from a mouse event. A long-press only has a touch,
+ * so the point is copied onto a mouse event the trigger can place.
+ */
+export function menuMouseEventFrom(event: Event): MouseEvent {
+  if (event instanceof MouseEvent) {
+    return event;
+  }
+  const withTouches = event as Event & {
+    touches?: ArrayLike<{ clientX: number; clientY: number }>;
+    changedTouches?: ArrayLike<{ clientX: number; clientY: number }>;
+  };
+  const touch = withTouches.touches?.[0] ?? withTouches.changedTouches?.[0];
+  return new MouseEvent('contextmenu', {
+    bubbles: false,
+    cancelable: true,
+    clientX: touch?.clientX ?? 0,
+    clientY: touch?.clientY ?? 0,
+  });
+}
+
 function contextMenuEventAt(
   event: MouseEvent,
   point: { x: number; y: number },
@@ -45,6 +66,5 @@ function contextMenuEventAt(
     shiftKey: event.shiftKey,
     altKey: event.altKey,
     metaKey: event.metaKey,
-    view: window,
   });
 }
