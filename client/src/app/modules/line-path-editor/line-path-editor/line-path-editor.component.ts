@@ -41,6 +41,7 @@ import { HlmContextMenuTrigger } from '@spartan-ng/helm/context-menu';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideRefreshCw, lucideTrash2 } from '@ng-icons/lucide';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
+import { openContextMenuAt } from '../../../utility/menu/open-context-menu';
 
 /**
  * Interactive canvas for drawing and editing a line path and tabu areas on a topo image.
@@ -267,10 +268,7 @@ export class LinePathEditorComponent
       return;
     }
     this.pendingAnchorIndex = event.index;
-    this.anchorMenu?.open({
-      x: event.originalEvent.clientX,
-      y: event.originalEvent.clientY,
-    });
+    openContextMenuAt(this.anchorMenu, event.originalEvent);
   }
 
   /**

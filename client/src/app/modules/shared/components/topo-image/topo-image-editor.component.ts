@@ -33,6 +33,7 @@ import {
   TABU_HOLD_UNASSIGNED_OPACITY,
   TabuArea,
 } from '../../../../utility/topo/tabu-holds';
+import { menuMouseEventFrom } from '../../../../utility/menu/open-context-menu';
 
 /**
  * Interactive topo image canvas for drawing and editing line paths.
@@ -409,26 +410,14 @@ export class TopoImageEditorComponent
               return;
             }
             originalEvent.preventDefault();
-            let pageX = (originalEvent as MouseEvent).pageX;
-            let pageY = (originalEvent as MouseEvent).pageY;
-            if (
-              (pageX == null || pageY == null) &&
-              'touches' in originalEvent
-            ) {
-              const touchEvent = originalEvent as TouchEvent;
-              const touch =
-                touchEvent.touches[0] ?? touchEvent.changedTouches[0];
-              pageX = touch?.pageX;
-              pageY = touch?.pageY;
+            // A long-press opens the menu while the finger is still down. The
+            // click that follows the release would otherwise dismiss it.
+            if (!(originalEvent instanceof MouseEvent)) {
+              swallowClickAfterPointerRelease();
             }
             this.anchorContextMenu.emit({
               index: anchorIndex,
-              originalEvent: {
-                pageX,
-                pageY,
-                preventDefault: () => originalEvent.preventDefault(),
-                stopPropagation: () => originalEvent.stopPropagation(),
-              } as MouseEvent,
+              originalEvent: menuMouseEventFrom(originalEvent),
             });
           };
 
@@ -919,4 +908,34 @@ export class TopoImageEditorComponent
       pointer.y * (1 / this.scale),
     ]);
   }
+}
+
+/**
+ * Drops the click a finger-up sends after a long-press has opened the menu.
+ * The listener stays quiet until the pointer is released, then catches that click.
+ */
+function swallowClickAfterPointerRelease(): void {
+  let released = false;
+  const stopClick = (event: Event) => {
+    if (!released) {
+      return;
+    }
+    cleanup();
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const onRelease = () => {
+    released = true;
+    document.removeEventListener('pointerup', onRelease, true);
+    document.removeEventListener('touchend', onRelease, true);
+    window.setTimeout(cleanup, 400);
+  };
+  const cleanup = () => {
+    document.removeEventListener('click', stopClick, true);
+    document.removeEventListener('pointerup', onRelease, true);
+    document.removeEventListener('touchend', onRelease, true);
+  };
+  document.addEventListener('click', stopClick, true);
+  document.addEventListener('pointerup', onRelease, true);
+  document.addEventListener('touchend', onRelease, true);
 }

@@ -86,6 +86,7 @@ import {
   buildLineContextMenuItems,
   LineContextMenuLabels,
 } from '../../../utility/topo/line-context-menu';
+import { openContextMenuAt } from '../../../utility/menu/open-context-menu';
 import { isLineHoverPointer } from '../../../utility/topo/line-hover-highlight';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -1137,8 +1138,11 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         toggleHighlight: () => this.togglePinnedHighlight(linePath, topoImage),
       },
     );
-    const point = this.contextMenuPoint(event);
-    this.lineMenuTrigger?.open(point);
+    openContextMenuAt(
+      this.lineMenuTrigger,
+      event,
+      this.contextMenuPoint(event),
+    );
   }
 
   onLineEnter(event: PointerEvent, linePath: LinePath, topoImage: TopoImage) {
@@ -1361,8 +1365,8 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   }
 
   /**
-   * PrimeNG positions the menu from page coordinates. A touch context menu
-   * sometimes only has the touch point.
+   * The menu is placed at client coordinates. A touch context menu sometimes
+   * only has the touch point.
    */
   private contextMenuPoint(event: MouseEvent): { x: number; y: number } {
     if (event.clientX || event.clientY) {
