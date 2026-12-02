@@ -38,6 +38,7 @@ from util.topo_quality_score import (
     LineRecord,
     SpotRecord,
     TopoRecord,
+    build_checks,
     creator_points,
     description_slots,
     score_scope,
@@ -760,6 +761,74 @@ def test_project_style_stays_out_of_the_percent_and_still_pays():
         gym=False,
     )
     assert points["user-1"] == CREATE_ITEM + LINE_DRAWN + LINE_STYLE
+
+
+def test_project_missing_video_and_fa_is_not_a_quality_malus():
+    """Projects cannot store a video or a first ascent, so a gap there is not a failing check."""
+    spot = _spot(has_gps=True, has_parking=True, has_description=True, has_image=True)
+    route = _line(id="route", name="Route", slug="route", has_description=True)
+    projects = [
+        _line(
+            id="open-project",
+            name="Open project",
+            slug="open-project",
+            is_project=True,
+            has_video=False,
+            fa_complete=False,
+            has_description=True,
+        ),
+        _line(
+            id="closed-project",
+            name="Closed project",
+            slug="closed-project",
+            is_project=True,
+            has_video=False,
+            fa_complete=False,
+            has_description=True,
+        ),
+    ]
+    without = score_scope([spot], [route], [], gym=False)
+    with_projects = score_scope([spot], [route, *projects], [], gym=False)
+    assert with_projects["percent"] == without["percent"]
+    assert with_projects["bonus"] == without["bonus"] == 0
+    assert with_projects["max"] == without["max"] + len(projects) * LINE_DRAWN
+
+    for gym in (False, True):
+        checks = {check["key"]: check for check in build_checks([spot], [route, *projects], [], gym)}
+        for key, points in (("lineVideo", LINE_VIDEO), ("lineFa", LINE_FA)):
+            assert checks[key]["bonus"] is True
+            assert checks[key]["max"] == points
+            assert {item["lineSlug"] for item in checks[key]["items"]} == {"route"}
+
+
+def test_turning_a_line_into_a_project_drops_video_and_fa_from_the_report(client, member_token):
+    line = Line.find_by_slug("super-spreader")
+    area = line.area
+    sector = area.sector
+    crag = sector.crag
+    url = f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}"
+    before = client.get(url, token=member_token)
+    assert before.status_code == 200, before.text
+    before_checks = {check["key"]: check for check in before.json["checks"]}
+
+    line.author_grade_value = -1
+    line.user_grade_value = -1
+    line.fa_name = None
+    line.fa_date = None
+    line.fa_year = None
+    line.videos = []
+    db.session.commit()
+
+    after = client.get(url, token=member_token)
+    assert after.status_code == 200, after.text
+    after_checks = {check["key"]: check for check in after.json["checks"]}
+    for key, points in (("lineVideo", LINE_VIDEO), ("lineFa", LINE_FA)):
+        listed = {item["lineSlug"] for item in after_checks.get(key, {}).get("items", [])}
+        assert line.slug not in listed
+        if key in after_checks:
+            assert after_checks[key]["max"] == before_checks[key]["max"] - points
+        else:
+            assert before_checks[key]["max"] == points
 
 
 def test_parent_parking_covers_children_without_dropping_the_points():

@@ -620,6 +620,7 @@
   "instanceSettings.storageUsage.topo": "Topoafbeeldingen",
   "instanceSettings.storageUsage.other": "Overig",
   "instanceSettings.storageUsage.summary": "{{free}} van {{total}} vrij",
+  "instanceSettings.storageUsage.used": "{{total}} in gebruik",
   "instanceSettings.storageUsage.unavailable": "Opslaggebruik kon niet worden geladen.",
   "instanceSettings.instanceSettingsForm.commonSettings": "Algemene Instellingen",
   "instanceSettings.instanceSettingsForm.imagesSettings": "Foto's",

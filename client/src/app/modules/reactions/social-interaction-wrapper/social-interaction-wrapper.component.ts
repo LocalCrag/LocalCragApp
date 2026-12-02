@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -59,13 +60,24 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   readonly softGating = signal(false);
 
   private readonly currentUser = signal<User | null>(null);
-  private longPressTimer: ReturnType<typeof setTimeout> | null = null;
-  private longPressFired = false;
+  private readonly outsideClick = new OutsideClickGuard(inject(DOCUMENT));
+  private pressTimer: ReturnType<typeof setTimeout> | null = null;
   private reactionsService = inject(ReactionsService);
   private store = inject(Store);
   private dialogService = inject(HlmDialogService);
   private translocoService = inject(TranslocoService);
   private destroyRef = inject(DestroyRef);
+  private static currentPicker: SocialInteractionWrapperComponent | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.outsideClick.clear();
+      this.cancelPress();
+      if (SocialInteractionWrapperComponent.currentPicker === this) {
+        SocialInteractionWrapperComponent.currentPicker = null;
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.store
@@ -160,10 +172,6 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
     if (this.hideReactionBar) {
       return;
     }
-    if (this.longPressFired) {
-      this.longPressFired = false;
-      return;
-    }
     if (!this.currentUser()) {
       if (this.totalReactions > 0) {
         this.openInfoModal(event);
@@ -188,37 +196,52 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   }
 
   onPickerShow(): void {
+    this.keepSinglePicker();
     this.isPickerOpen.set(true);
   }
 
   onPickerHide(): void {
     this.isPickerOpen.set(false);
+    if (SocialInteractionWrapperComponent.currentPicker === this) {
+      SocialInteractionWrapperComponent.currentPicker = null;
+    }
   }
 
   onTouchStart(): void {
     if (this.hideReactionBar) {
       return;
     }
-    this.longPressFired = false;
-    this.longPressTimer = setTimeout(() => {
-      this.longPressFired = true;
-      if (this.totalReactions > 0) {
-        this.openInfoModal();
-      } else if (this.canOpenPicker && this.popover) {
-        this.popover.toggle();
-      }
-    }, 500);
+    this.cancelPress();
+    this.outsideClick.clear();
+    this.pressTimer = setTimeout(() => this.showFromLongPress(), 500);
   }
 
-  onTouchEnd(): void {
-    if (this.longPressTimer !== null) {
-      clearTimeout(this.longPressTimer);
-      this.longPressTimer = null;
+  onTouchMove(): void {
+    if (this.pressTimer !== null) {
+      this.cancelPress();
+    }
+  }
+
+  onTouchEnd(event?: TouchEvent): void {
+    const stillWaiting = this.pressTimer !== null;
+    this.cancelPress();
+    if (stillWaiting || !this.outsideClick.active) {
+      return;
+    }
+    event?.preventDefault();
+    this.outsideClick.releaseAfter(700);
+  }
+
+  onContextMenu(event: Event): void {
+    if (this.pressTimer !== null || this.outsideClick.active) {
+      event.preventDefault();
+      event.stopPropagation();
     }
   }
 
   openInfoModal(event?: MouseEvent): void {
     event?.stopPropagation();
+    this.closeOtherPicker();
     this.dialogService.open(ReactionsInfoModalComponent, {
       contentClass: 'sm:max-w-md',
       context: {
@@ -251,5 +274,101 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
       });
     }
     this.popover?.close();
+  }
+
+  private showFromLongPress(): void {
+    this.pressTimer = null;
+    const showList = this.totalReactions > 0;
+    const showPicker = !showList && this.canOpenPicker && !!this.popover;
+    if (!showList && !showPicker) {
+      return;
+    }
+    this.outsideClick.arm();
+    if (showList) {
+      this.openInfoModal();
+      return;
+    }
+    this.keepSinglePicker();
+    this.popover?.open();
+  }
+
+  private keepSinglePicker(): void {
+    const previous = SocialInteractionWrapperComponent.currentPicker;
+    SocialInteractionWrapperComponent.currentPicker = this;
+    if (previous && previous !== this) {
+      previous.popover?.close();
+    }
+  }
+
+  private closeOtherPicker(): void {
+    const previous = SocialInteractionWrapperComponent.currentPicker;
+    if (!previous || previous === this) {
+      return;
+    }
+    SocialInteractionWrapperComponent.currentPicker = null;
+    previous.popover?.close();
+  }
+
+  private cancelPress(): void {
+    if (this.pressTimer !== null) {
+      clearTimeout(this.pressTimer);
+      this.pressTimer = null;
+    }
+  }
+}
+
+/**
+ * A long-press opens the overlay while the finger is still down. The click
+ * and context menu for that press land outside the overlay and would close it.
+ */
+class OutsideClickGuard {
+  private stop: ((event: Event) => void) | null = null;
+  private releaseTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private document: Document) {}
+
+  get active(): boolean {
+    return this.stop !== null;
+  }
+
+  arm(): void {
+    this.clear();
+    this.stop = (event: Event) => {
+      const insideOverlay =
+        event.type === 'click' &&
+        event.target instanceof Element &&
+        !!event.target.closest('.cdk-overlay-pane');
+      if (insideOverlay) {
+        this.clear();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === 'click') {
+        this.clear();
+      }
+    };
+    this.document.addEventListener('click', this.stop, true);
+    this.document.addEventListener('contextmenu', this.stop, true);
+  }
+
+  releaseAfter(ms: number): void {
+    if (!this.stop || this.releaseTimer !== null) {
+      return;
+    }
+    this.releaseTimer = setTimeout(() => this.clear(), ms);
+  }
+
+  clear(): void {
+    if (this.releaseTimer !== null) {
+      clearTimeout(this.releaseTimer);
+      this.releaseTimer = null;
+    }
+    if (!this.stop) {
+      return;
+    }
+    this.document.removeEventListener('click', this.stop, true);
+    this.document.removeEventListener('contextmenu', this.stop, true);
+    this.stop = null;
   }
 }
