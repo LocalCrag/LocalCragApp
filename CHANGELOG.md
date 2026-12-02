@@ -1,3 +1,16 @@
+## [1.73.2](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.1...v1.73.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **core:** fix clipping issues with long text in headers ([#1417](https://github.com/LocalCrag/LocalCragApp/issues/1417)) ([d047517](https://github.com/LocalCrag/LocalCragApp/commit/d047517ee1215003a9a3247813150c4ae12e941d)), closes [#1381](https://github.com/LocalCrag/LocalCragApp/issues/1381)
+* **core:** prevent password manager autocomplete for most inputs ([#1416](https://github.com/LocalCrag/LocalCragApp/issues/1416)) ([e4ac8c7](https://github.com/LocalCrag/LocalCragApp/commit/e4ac8c77d07290884b29361eb45a8d8af120510a)), closes [#1361](https://github.com/LocalCrag/LocalCragApp/issues/1361)
+* **gallery:** use correct edit image label ([#1422](https://github.com/LocalCrag/LocalCragApp/issues/1422)) ([d83ff6a](https://github.com/LocalCrag/LocalCragApp/commit/d83ff6a0d95645251a95e3bcfc9a3cbc072a4172))
+* **rankings:** viewing rankings in a secret spots now automatically enables the secret spot toggle ([#1420](https://github.com/LocalCrag/LocalCragApp/issues/1420)) ([bbd22e2](https://github.com/LocalCrag/LocalCragApp/commit/bbd22e278a8d8fe426e1a1ba9c44a57bc8d54bc7)), closes [#1409](https://github.com/LocalCrag/LocalCragApp/issues/1409)
+* **rock-explorer:** fix wrong German translations of unexplored spots ([#1421](https://github.com/LocalCrag/LocalCragApp/issues/1421)) ([650662d](https://github.com/LocalCrag/LocalCragApp/commit/650662d38075b6c3a08911774bd5d3c7cadea569)), closes [#1394](https://github.com/LocalCrag/LocalCragApp/issues/1394)
+* **topo:** hide title and description of topo images in line detail view ([#1418](https://github.com/LocalCrag/LocalCragApp/issues/1418)) ([de7edbc](https://github.com/LocalCrag/LocalCragApp/commit/de7edbcd5cba193c7b590d3ffba2b172bf8a4e71)), closes [#1366](https://github.com/LocalCrag/LocalCragApp/issues/1366)
+* **topo:** prevent warning alert for duplicate line names from getting too long ([#1419](https://github.com/LocalCrag/LocalCragApp/issues/1419)) ([6e4b960](https://github.com/LocalCrag/LocalCragApp/commit/6e4b960e3068032952a0686611c11fe36e81438a)), closes [#1364](https://github.com/LocalCrag/LocalCragApp/issues/1364)
+
 ## [1.73.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.0...v1.73.1) (2026-11-30)
 
 
