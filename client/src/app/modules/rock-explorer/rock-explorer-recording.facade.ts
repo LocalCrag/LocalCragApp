@@ -1,4 +1,10 @@
-import { ChangeDetectorRef, DestroyRef, NgZone, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  DestroyRef,
+  NgZone,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Store } from '@ngrx/store';
@@ -169,26 +175,24 @@ export class RockExplorerRecordingFacade {
   };
 
   /** 409 device-lock clone dialog. */
-  public deviceLockDialogVisible = false;
+  public deviceLockDialogVisible = signal(false);
   private deviceLockLocalId: string | null = null;
   private deviceLockServerId: string | null = null;
   private deviceLockCloneInFlight = false;
 
   /** Compact publish dialog. */
-  public publishDialogVisible = false;
+  public publishDialogVisible = signal(false);
   public publishPotential: string | null = null;
   public publishTitle = '';
   public publishDescription = '';
-  public publishInFlight = false;
+  public publishInFlight = signal(false);
   private publishLocalId: string | null = null;
 
   constructor(private readonly host: RockExplorerRecordingFacadeHost) {
     this.draftSync.deviceLockConflict$
       .pipe(takeUntilDestroyed(host.destroyRef))
       .subscribe((event) => {
-        host.ngZone.run(() => {
-          void this.handleDeviceLockConflict(event);
-        });
+        void this.handleDeviceLockConflict(event);
       });
   }
 
@@ -243,7 +247,6 @@ export class RockExplorerRecordingFacade {
     this.recordingSession.pause();
     this.syncRecordUiSignals();
     void this.persistAndSync(true);
-    this.host.cdr.detectChanges();
   }
 
   resumeRecording(): void {
@@ -257,7 +260,6 @@ export class RockExplorerRecordingFacade {
     this.syncRecordUiSignals();
     this.zoomCloseOnNextFix = true;
     this.startGeoWatch();
-    this.host.cdr.detectChanges();
   }
 
   finishRecordPath(): void {
@@ -275,7 +277,6 @@ export class RockExplorerRecordingFacade {
     this.syncRecordUiSignals();
     this.refreshRecordingPathsOnMap();
     void this.persistAndSync(true);
-    this.host.cdr.detectChanges();
   }
 
   newRecordPath(): void {
@@ -290,7 +291,6 @@ export class RockExplorerRecordingFacade {
     this.refreshRecordingPathsOnMap();
     this.startGeoWatch();
     void this.persistAndSync(true);
-    this.host.cdr.detectChanges();
   }
 
   exitRecordMode(): void {
@@ -323,7 +323,6 @@ export class RockExplorerRecordingFacade {
     await this.persistAndSync(true);
     await this.refreshLocalDraftPolygons();
     await this.host.images.refreshDraftPins();
-    this.host.cdr.detectChanges();
   }
 
   async onSyncNow(): Promise<void> {
@@ -349,7 +348,6 @@ export class RockExplorerRecordingFacade {
       this.releaseSyncUiHold();
       this.host.ui.syncStatus.set('error');
     }
-    this.host.cdr.detectChanges();
   }
 
   // ---------------------------------------------------------------------
@@ -362,7 +360,6 @@ export class RockExplorerRecordingFacade {
     }
     this.closeListPanelIfOpen();
     this.host.ui.sessionsPanelOpen.set(true);
-    this.host.cdr.detectChanges();
   }
 
   closeSessionsPanel(): void {
@@ -450,7 +447,6 @@ export class RockExplorerRecordingFacade {
         // Geolocate may throw if permissions pending; watch handles denial.
       }
     }
-    this.host.cdr.detectChanges();
   }
 
   async continueDraft(localId: string): Promise<void> {
@@ -708,8 +704,7 @@ export class RockExplorerRecordingFacade {
 
     this.publishLocalId = targetLocalId;
     this.prefillPublishDialogFromDraft(this.recordingSession.feature, draft);
-    this.publishDialogVisible = true;
-    this.host.cdr.detectChanges();
+    this.publishDialogVisible.set(true);
   }
 
   /**
@@ -753,16 +748,15 @@ export class RockExplorerRecordingFacade {
   }
 
   cancelPublishDialog(): void {
-    if (this.publishInFlight) {
+    if (this.publishInFlight()) {
       return;
     }
-    this.publishDialogVisible = false;
+    this.publishDialogVisible.set(false);
     this.publishLocalId = null;
-    this.host.cdr.detectChanges();
   }
 
   async confirmPublishDialog(): Promise<void> {
-    if (this.publishInFlight || !this.publishLocalId) {
+    if (this.publishInFlight() || !this.publishLocalId) {
       return;
     }
     if (!this.publishPotential) {
@@ -807,7 +801,7 @@ export class RockExplorerRecordingFacade {
       return;
     }
 
-    this.publishInFlight = true;
+    this.publishInFlight.set(true);
     try {
       const deviceId = (
         draft.deviceId ||
@@ -849,7 +843,7 @@ export class RockExplorerRecordingFacade {
         this.host.layers?.setPaths(emptyFeatureCollection());
       }
 
-      this.publishDialogVisible = false;
+      this.publishDialogVisible.set(false);
       this.publishLocalId = null;
       this.host.reloadFeatures();
       await this.refreshLocalDraftPolygons();
@@ -869,8 +863,7 @@ export class RockExplorerRecordingFacade {
         ),
       );
     } finally {
-      this.publishInFlight = false;
-      this.host.cdr.detectChanges();
+      this.publishInFlight.set(false);
     }
   }
 
@@ -1034,7 +1027,6 @@ export class RockExplorerRecordingFacade {
         this.transloco.translate(marker('rockExplorer.imageQueuedOffline')),
       );
     }
-    this.host.cdr.detectChanges();
   }
 
   private async uploadRecordImageNow(
@@ -1075,7 +1067,6 @@ export class RockExplorerRecordingFacade {
     // Open the feature form so title / potential / description can be edited
     // and later prefilled into Publish.
     this.host.applyFeatureToPanel(feature, true);
-    this.host.cdr.detectChanges();
   }
 
   // ---------------------------------------------------------------------
@@ -1137,7 +1128,6 @@ export class RockExplorerRecordingFacade {
 
     await this.refreshLocalDraftPolygons();
     await this.host.images.refreshDraftPins();
-    this.host.cdr.detectChanges();
   }
 
   // ---------------------------------------------------------------------
@@ -1187,7 +1177,6 @@ export class RockExplorerRecordingFacade {
     }
     this.closeSessionsPanelIfOpen();
     this.closeListPanelIfOpen();
-    this.host.cdr.detectChanges();
   }
 
   /**
@@ -1353,10 +1342,10 @@ export class RockExplorerRecordingFacade {
     }
     this.geoWatchId = navigator.geolocation.watchPosition(
       (pos) => {
-        this.host.ngZone.run(() => this.onRecordingGeoPosition(pos));
+        this.onRecordingGeoPosition(pos);
       },
       () => {
-        this.host.ngZone.run(() => this.onGeoPermissionDenied());
+        this.onGeoPermissionDenied();
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
@@ -1423,7 +1412,6 @@ export class RockExplorerRecordingFacade {
     if (this.recordingSession.shouldSyncNow()) {
       void this.persistAndSync(false);
     }
-    this.host.cdr.detectChanges();
   }
 
   private refreshRecordingPathsOnMap(): void {
@@ -1468,7 +1456,6 @@ export class RockExplorerRecordingFacade {
    */
   private refreshOnlineUi(): void {
     this.host.ui.online.set(this.browserOnline && !this.appOfflineAlert);
-    this.host.cdr.detectChanges();
   }
 
   async probeDraftStorage(): Promise<void> {
@@ -1485,7 +1472,6 @@ export class RockExplorerRecordingFacade {
       toast.error(
         this.transloco.translate(marker('rockExplorer.storageUnavailable')),
       );
-      this.host.cdr.detectChanges();
     }
   }
 
@@ -1510,7 +1496,6 @@ export class RockExplorerRecordingFacade {
       this.releaseSyncUiHold();
       this.host.ui.syncStatus.set('error');
     }
-    this.host.cdr.detectChanges();
   }
 
   /**
@@ -1587,8 +1572,6 @@ export class RockExplorerRecordingFacade {
         if (localId) {
           await this.draftStore.patch(localId, { syncStatus: 'error' });
         }
-      } finally {
-        this.host.cdr.detectChanges();
       }
 
       // Another force arrived while we were writing — run again before waiters resume.
@@ -1630,7 +1613,6 @@ export class RockExplorerRecordingFacade {
         return;
       }
       this.host.ui.syncStatus.set('syncing');
-      this.host.cdr.detectChanges();
     }, RockExplorerRecordingFacade.SYNCING_UI_DELAY_MS);
   }
 
@@ -1680,15 +1662,13 @@ export class RockExplorerRecordingFacade {
     this.syncRecordUiSignals();
     this.deviceLockLocalId = event.localId;
     this.deviceLockServerId = event.serverId;
-    this.deviceLockDialogVisible = true;
-    this.host.cdr.detectChanges();
+    this.deviceLockDialogVisible.set(true);
   }
 
   cancelDeviceLockDialog(): void {
-    this.deviceLockDialogVisible = false;
+    this.deviceLockDialogVisible.set(false);
     this.deviceLockLocalId = null;
     this.deviceLockServerId = null;
-    this.host.cdr.detectChanges();
   }
 
   async confirmDeviceLockClone(): Promise<void> {
@@ -1732,7 +1712,7 @@ export class RockExplorerRecordingFacade {
       this.host.ui.hasRecordingSession.set(true);
       this.syncRecordUiSignals();
       this.refreshRecordingPathsOnMap();
-      this.deviceLockDialogVisible = false;
+      this.deviceLockDialogVisible.set(false);
       this.deviceLockLocalId = null;
       this.deviceLockServerId = null;
     } catch {
@@ -1740,7 +1720,6 @@ export class RockExplorerRecordingFacade {
       this.host.ui.syncStatus.set('error');
     } finally {
       this.deviceLockCloneInFlight = false;
-      this.host.cdr.detectChanges();
     }
   }
 }

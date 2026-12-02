@@ -1,10 +1,11 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { LinesService } from '../../../services/crud/lines.service';
 import { select, Store } from '@ngrx/store';
@@ -56,7 +57,7 @@ import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { TopoImageViewerComponent } from '../../shared/components/topo-image/topo-image-viewer.component';
 import { TopoHierarchyBreadcrumbsComponent } from '../../shared/components/topo-hierarchy-breadcrumbs/topo-hierarchy-breadcrumbs.component';
 import { selectInstanceSettingsState } from '../../../ngrx/selectors/instance-settings.selectors';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import {
   LineAdvancedFiltersDialogComponent,
@@ -142,44 +143,70 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './line-list.component.html',
   styleUrl: './line-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class LineListComponent implements OnInit, PaginatedListView {
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
-  public lines: Line[];
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
+  public readonly lines = signal<Line[] | undefined>(undefined);
   public isMobile$: Observable<boolean>;
   public cragSlug: string;
   public sectorSlug: string;
   public areaSlug: string;
-  public hasNextPage = true;
-  public currentPage = 0;
-  public ticks: Set<string> = new Set();
-  public isTodo: Set<string> = new Set();
-  public displayUserRating?: boolean = undefined;
+  public readonly ticks = signal<Set<string>>(new Set());
+  public readonly isTodo = signal<Set<string>>(new Set());
+  public readonly displayUserRating = toSignal(
+    inject(Store)
+      .select(selectInstanceSettingsState)
+      .pipe(map((instanceSettings) => instanceSettings.displayUserRatings)),
+  );
 
-  public availableScales: LineListScaleSelectItem[] = [];
+  public readonly availableScales = signal<LineListScaleSelectItem[]>([]);
   public scaleKey: LineListScaleSelectItem;
 
   public minGradeValue = -2;
-  public maxGradeValue = null;
-  public gradeScaleBoundsLoading = false;
-  public gradeFilterRange: (number | null)[] = [
-    this.minGradeValue,
-    this.maxGradeValue,
-  ];
-  public orderOptions: SelectOption<string>[];
+  public readonly maxGradeValue = signal<number | null>(null);
+  public readonly gradeScaleBoundsLoading = signal(false);
+  public gradeFilterRange: (number | null)[] = [this.minGradeValue, null];
+  public readonly orderOptions = signal<SelectOption<string>[]>([]);
   public orderKey: SelectOption<string>;
-  public orderDirectionOptions: SelectOption<string>[];
+  public readonly orderDirectionOptions = signal<SelectOption<string>[]>([]);
   public orderDirectionKey: SelectOption<string>;
   public showArchive = false;
-  public advancedFilters: LineListAdvancedFilters =
-    defaultLineListAdvancedFilters();
+  public readonly advancedFilters = signal<LineListAdvancedFilters>(
+    defaultLineListAdvancedFilters(),
+  );
   public ref: BrnDialogRef<LineListFiltersDialogResult> | undefined;
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   private loadedGradeFilterRange: (number | null)[] | null = null;
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
   private linesService = inject(LinesService);
   private areasService = inject(AreasService);
   private sectorsService = inject(SectorsService);
@@ -222,19 +249,14 @@ export class LineListComponent implements OnInit, PaginatedListView {
       gradeDistributionObserver = this.regionService.getRegionGrades();
     }
     gradeDistributionObserver.subscribe((gradeDistribution) => {
-      this.availableScales = [];
       this.buildAvailableScales(gradeDistribution);
       this.applyPersistedGradeState(loadLineListFilters(), () =>
         this.loadFirstPage(),
       );
+      this.cdr.markForCheck();
     });
 
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
-    this.store
-      .select(selectInstanceSettingsState)
-      .subscribe((instanceSettings) => {
-        this.displayUserRating = instanceSettings.displayUserRatings;
-      });
     this.buildOrderOptions();
     this.languageService.renderedLanguage$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -242,19 +264,28 @@ export class LineListComponent implements OnInit, PaginatedListView {
         if (!rendered) return;
         this.buildOrderOptions();
         this.buildAvailableScalesFromCurrent();
+        this.cdr.markForCheck();
       });
     this.actions$
       .pipe(ofType(reloadAfterAscent), takeUntilDestroyed(this.destroyRef))
       .subscribe((action) => {
-        this.ticks.add(action.ascendedLineId);
-        if (this.advancedFilters.climbState !== 'any') {
+        this.ticks.update((current) => {
+          const next = new Set(current);
+          next.add(action.ascendedLineId);
+          return next;
+        });
+        if (this.advancedFilters().climbState !== 'any') {
           this.loadFirstPage();
         }
       });
     this.actions$
       .pipe(ofType(todoAdded), takeUntilDestroyed(this.destroyRef))
       .subscribe((action) => {
-        this.isTodo.add(action.todoLineId);
+        this.isTodo.update((current) => {
+          const next = new Set(current);
+          next.add(action.todoLineId);
+          return next;
+        });
       });
   }
 
@@ -270,9 +301,9 @@ export class LineListComponent implements OnInit, PaginatedListView {
   reloadOnSlideEnd() {
     if (
       !this.scaleKey?.value &&
-      this.maxGradeValue !== null &&
+      this.maxGradeValue() !== null &&
       (this.gradeFilterRange[0] !== this.minGradeValue ||
-        this.gradeFilterRange[1] !== this.maxGradeValue)
+        this.gradeFilterRange[1] !== this.maxGradeValue())
     ) {
       const sliderScale = this.sliderScaleItem;
       if (sliderScale) {
@@ -290,16 +321,16 @@ export class LineListComponent implements OnInit, PaginatedListView {
   }
 
   filtersMayHideLines(): boolean {
-    return advancedLineListFiltersActive(this.advancedFilters);
+    return advancedLineListFiltersActive(this.advancedFilters());
   }
 
   openAdvancedFiltersDialog() {
     const data: LineAdvancedFiltersDialogData = {
-      initial: this.advancedFilters,
-      availableScales: this.availableScales,
+      initial: this.advancedFilters(),
+      availableScales: this.availableScales(),
       scaleKey: this.scaleKey,
       gradeFilterRange: [...this.gradeFilterRange],
-      maxGradeValue: this.maxGradeValue,
+      maxGradeValue: this.maxGradeValue(),
     };
     this.ref = this.dialogService.open<LineListFiltersDialogResult>(
       LineAdvancedFiltersDialogComponent,
@@ -315,10 +346,10 @@ export class LineListComponent implements OnInit, PaginatedListView {
       .pipe(take(1))
       .subscribe((result: LineListFiltersDialogResult | undefined) => {
         if (result) {
-          this.advancedFilters = sanitizeLineListAdvancedFilters(
-            result.advanced,
+          this.advancedFilters.set(
+            sanitizeLineListAdvancedFilters(result.advanced),
           );
-          const match = this.availableScales.find(
+          const match = this.availableScales().find(
             (s) =>
               (s.value == null && result.scaleKey?.value == null) ||
               (s.value != null &&
@@ -328,14 +359,15 @@ export class LineListComponent implements OnInit, PaginatedListView {
           );
           this.scaleKey = match ?? result.scaleKey;
           this.gradeFilterRange = [...result.gradeFilterRange];
-          this.maxGradeValue = result.maxGradeValue;
-          if (this.sliderScaleItem?.value && this.maxGradeValue == null) {
+          this.maxGradeValue.set(result.maxGradeValue);
+          if (this.sliderScaleItem?.value && this.maxGradeValue() == null) {
             this.loadSliderBounds(() => this.loadFirstPage());
           } else {
-            this.gradeScaleBoundsLoading = false;
+            this.gradeScaleBoundsLoading.set(false);
             this.persistLineListFilters();
             this.loadFirstPage();
           }
+          this.cdr.markForCheck();
         }
       });
   }
@@ -352,7 +384,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
 
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.lines = [];
+      this.lines.set([]);
     });
     if (page === null) {
       return;
@@ -377,7 +409,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
     }
     appendLineListQueryParams(
       params,
-      this.advancedFilters,
+      this.advancedFilters(),
       this.scaleKey,
       this.gradeFilterRange,
     );
@@ -396,10 +428,13 @@ export class LineListComponent implements OnInit, PaginatedListView {
               : of(new Set<string>());
           return forkJoin([tickRequest, isTodoRequest]).pipe(
             map(([ticks, isTodo]) => {
-              this.lines.push(...lines.items);
+              this.lines.update((current) => [
+                ...(current ?? []),
+                ...lines.items,
+              ]);
               completePaginatedPageLoad(this, lines.hasNext);
-              this.ticks = new Set([...this.ticks, ...ticks]);
-              this.isTodo = new Set([...this.isTodo, ...isTodo]);
+              this.ticks.update((current) => new Set([...current, ...ticks]));
+              this.isTodo.update((current) => new Set([...current, ...isTodo]));
             }),
           );
         }),
@@ -416,14 +451,16 @@ export class LineListComponent implements OnInit, PaginatedListView {
   }
 
   private buildAvailableScales(gradeDistribution: GradeDistribution) {
-    this.availableScales.push({
-      label: this.translocoService.translate('ALL'),
-      value: undefined,
-    });
+    const scales: LineListScaleSelectItem[] = [
+      {
+        label: this.translocoService.translate('ALL'),
+        value: undefined,
+      },
+    ];
     for (const lineType in gradeDistribution) {
       for (const gradeScale in gradeDistribution[lineType]) {
         if (gradeDistribution[lineType][gradeScale]) {
-          this.availableScales.push({
+          scales.push({
             label: scaleChoiceLabel(
               this.translocoService.translate(lineType),
               gradeScale,
@@ -433,12 +470,13 @@ export class LineListComponent implements OnInit, PaginatedListView {
         }
       }
     }
-    this.scaleKey = defaultLineListScaleKey(this.availableScales);
+    this.availableScales.set(scales);
+    this.scaleKey = defaultLineListScaleKey(scales);
   }
 
   private buildAvailableScalesFromCurrent() {
     // Recompute availableScales labels in-place when language changes.
-    this.availableScales = this.availableScales.map((s) => {
+    const scales = this.availableScales().map((s) => {
       if (!s.value)
         return {
           label: this.translocoService.translate('ALL'),
@@ -453,13 +491,14 @@ export class LineListComponent implements OnInit, PaginatedListView {
         value: v,
       };
     });
+    this.availableScales.set(scales);
     this.scaleKey =
-      this.availableScales.find((s) => s.value === this.scaleKey?.value) ||
-      defaultLineListScaleKey(this.availableScales);
+      scales.find((s) => s.value === this.scaleKey?.value) ||
+      defaultLineListScaleKey(scales);
   }
 
   private buildOrderOptions() {
-    this.orderOptions = [
+    const orderOptions = [
       {
         label: this.translocoService.translate(marker('orderByGrade')),
         value: 'grade_value',
@@ -485,8 +524,9 @@ export class LineListComponent implements OnInit, PaginatedListView {
         value: 'time_created',
       },
     ];
-    this.orderKey = this.orderOptions[0];
-    this.orderDirectionOptions = [
+    this.orderOptions.set(orderOptions);
+    this.orderKey = orderOptions[0];
+    const orderDirectionOptions = [
       {
         label: this.translocoService.translate(marker('orderDescending')),
         value: 'desc',
@@ -496,13 +536,16 @@ export class LineListComponent implements OnInit, PaginatedListView {
         value: 'asc',
       },
     ];
-    this.orderDirectionKey = this.orderDirectionOptions[0];
+    this.orderDirectionOptions.set(orderDirectionOptions);
+    this.orderDirectionKey = orderDirectionOptions[0];
   }
 
   private applyStoredAdvancedFilters(): void {
     const persisted = loadLineListFilters();
-    this.advancedFilters = sanitizeLineListAdvancedFilters(
-      persisted?.advanced ?? defaultLineListAdvancedFilters(),
+    this.advancedFilters.set(
+      sanitizeLineListAdvancedFilters(
+        persisted?.advanced ?? defaultLineListAdvancedFilters(),
+      ),
     );
   }
 
@@ -524,7 +567,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
     onReady: () => void,
   ): void {
     // Nothing to filter by when this crag/sector/area has no grade distribution.
-    const defaultScale = defaultLineListScaleKey(this.availableScales);
+    const defaultScale = defaultLineListScaleKey(this.availableScales());
     if (!defaultScale) {
       onReady();
       return;
@@ -533,7 +576,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
 
     // Prefer the scale from localStorage if it still exists in this list's options.
     if (persisted?.grade?.scale) {
-      const match = this.availableScales.find(
+      const match = this.availableScales().find(
         (s) =>
           s.value?.lineType === persisted.grade.scale.lineType &&
           s.value?.gradeScale === persisted.grade.scale.gradeScale,
@@ -555,7 +598,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
 
   /** Grade scale currently drawn on the header slider. */
   get sliderScaleItem(): LineListScaleSelectItem | undefined {
-    return lineListSliderScale(this.availableScales, this.scaleKey);
+    return lineListSliderScale(this.availableScales(), this.scaleKey);
   }
 
   /**
@@ -568,33 +611,36 @@ export class LineListComponent implements OnInit, PaginatedListView {
   ): void {
     const sliderScale = this.sliderScaleItem;
     if (!sliderScale?.value) {
-      this.gradeScaleBoundsLoading = false;
-      this.maxGradeValue = null;
+      this.gradeScaleBoundsLoading.set(false);
+      this.maxGradeValue.set(null);
       this.gradeFilterRange = [-2, null];
       this.loadedGradeFilterRange = [...this.gradeFilterRange];
       this.persistLineListFilters();
+      this.cdr.markForCheck();
       onReady?.();
       return;
     }
 
-    this.gradeScaleBoundsLoading = true;
+    this.gradeScaleBoundsLoading.set(true);
     this.scalesService
       .getScale(sliderScale.value.lineType, sliderScale.value.gradeScale)
       .subscribe((scale) => {
-        this.maxGradeValue = Math.max(
+        const maxGradeValue = Math.max(
           ...scale.grades.map((grade) => grade.value),
         );
+        this.maxGradeValue.set(maxGradeValue);
         if (persistedRange) {
           this.gradeFilterRange = [
-            Math.max(-2, Math.min(persistedRange[0], this.maxGradeValue)),
-            Math.max(-2, Math.min(persistedRange[1], this.maxGradeValue)),
+            Math.max(-2, Math.min(persistedRange[0], maxGradeValue)),
+            Math.max(-2, Math.min(persistedRange[1], maxGradeValue)),
           ];
         } else {
-          this.gradeFilterRange = [-2, this.maxGradeValue];
+          this.gradeFilterRange = [-2, maxGradeValue];
         }
         this.loadedGradeFilterRange = [...this.gradeFilterRange];
-        this.gradeScaleBoundsLoading = false;
+        this.gradeScaleBoundsLoading.set(false);
         this.persistLineListFilters();
+        this.cdr.markForCheck();
         onReady?.();
       });
   }
@@ -604,7 +650,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
     const hi = this.gradeFilterRange[1];
     const hiNum = typeof hi === 'number' ? hi : lo;
     const payload: LineListFiltersPersisted = {
-      advanced: this.advancedFilters,
+      advanced: this.advancedFilters(),
       grade: {
         scale: this.scaleKey?.value
           ? {

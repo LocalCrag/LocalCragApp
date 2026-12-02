@@ -11,7 +11,7 @@
       class="w-full"
       [attr.maxlength]="maxMessageLength"
       [(ngModel)]="message"
-      [disabled]="saving"
+      [disabled]="saving()"
       [placeholder]="t('removeAscentVideoMessagePlaceholder')"
     ></textarea>
     <small class="message-hint">{{ t("removeAscentVideoMessageHint") }}</small>
@@ -27,7 +27,7 @@
               type="number"
               min="0"
               step="1"
-              [disabled]="saving"
+              [disabled]="saving()"
               [(ngModel)]="draft.startSeconds"
             />
           </label>
@@ -38,7 +38,7 @@
           variant="destructive"
           size="sm"
           (click)="startRemove()"
-          [disabled]="saving"
+          [disabled]="saving()"
         >
           {{ t("removeAscentVideo") }}
         </button>
@@ -54,15 +54,15 @@
       type="button"
       variant="ghost"
       (click)="cancel()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
       {{ t("removeAscentVideoReject") }}
     </button>
     <button
       lcLoadingButton
-      [loading]="saving"
+      [loading]="saving()"
       (click)="save()"
-      [disabled]="saving"
+      [disabled]="saving()"
       [variant]="removing ? 'destructive' : 'default'"
       type="button"
     >

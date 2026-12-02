@@ -1,10 +1,10 @@
 import {
-  ChangeDetectorRef,
   Component,
   forwardRef,
   Input,
   ViewEncapsulation,
   inject,
+  signal,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MapMarker } from '../../../models/map-marker';
@@ -60,16 +60,14 @@ export class MapMarkerFormArrayComponent implements ControlValueAccessor {
   @Input() disabledMarkerTypes: MapMarkerType[] = [];
   @Input() defaultMarkerType: MapMarkerType = null;
 
-  public markers: MapMarker[] = [];
-  public isDisabled = false;
+  public markers = signal<MapMarker[]>([]);
+  public isDisabled = signal(false);
   public descriptionMarker: MapMarker | null = null;
 
   private store = inject(Store);
-  private cdr = inject(ChangeDetectorRef);
 
   writeValue(value: MapMarker[]): void {
-    this.markers = value;
-    this.cdr.markForCheck();
+    this.markers.set(value ?? []);
   }
 
   registerOnChange(fn: any): void {
@@ -81,24 +79,23 @@ export class MapMarkerFormArrayComponent implements ControlValueAccessor {
   propagateChange = (_: any) => {};
 
   onChange() {
-    this.propagateChange(this.markers);
+    this.propagateChange(this.markers());
   }
 
   addMarker(marker: MapMarker) {
-    this.markers.push(marker);
+    this.markers.set([...this.markers(), marker]);
     this.onChange();
     this.store.dispatch(toastNotification('MAP_MARKER_ADDED'));
   }
 
   removeMarker(marker: MapMarker) {
-    this.markers.splice(this.markers.indexOf(marker), 1);
+    this.markers.set(this.markers().filter((item) => item !== marker));
     this.onChange();
     this.store.dispatch(toastNotification('MAP_MARKER_REMOVED'));
   }
 
   setDisabledState(isDisabled: boolean) {
-    this.isDisabled = isDisabled;
-    this.cdr.markForCheck();
+    this.isDisabled.set(isDisabled);
   }
 
   showDescriptionDialog(event: Event, marker: MapMarker) {

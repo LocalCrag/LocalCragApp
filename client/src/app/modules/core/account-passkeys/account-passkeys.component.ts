@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -57,7 +51,6 @@ import {
     TranslocoDirective,
     DatePipe,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({
       lucideCheck,
@@ -73,13 +66,13 @@ import {
   ],
 })
 export class AccountPasskeysComponent implements OnInit {
-  public passkeys: PasskeyCredentialSummary[] = [];
+  public passkeys = signal<PasskeyCredentialSummary[]>([]);
   public supported = isPasskeySupported();
-  public loading = false;
-  public adding = false;
-  public removingPassword = false;
-  public hasPassword = true;
-  public editingId: string | null = null;
+  public loading = signal(false);
+  public adding = signal(false);
+  public removingPassword = signal(false);
+  public hasPassword = signal(true);
+  public editingId = signal<string | null>(null);
   public draftName = '';
   private passkeyService = inject(PasskeyService);
   private confirmDialog = inject(ConfirmDialogService);
@@ -93,7 +86,7 @@ export class AccountPasskeysComponent implements OnInit {
       .select(selectCurrentUser)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((user) => {
-        this.hasPassword = user?.hasPassword !== false;
+        this.hasPassword.set(user?.hasPassword !== false);
       });
     if (this.supported) {
       this.load();
@@ -105,7 +98,7 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   public cannotDelete(): boolean {
-    return !this.hasPassword && this.passkeys.length <= 1;
+    return !this.hasPassword() && this.passkeys().length <= 1;
   }
 
   public setPassword(): void {
@@ -113,7 +106,7 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   public startRename(passkey: PasskeyCredentialSummary): void {
-    this.editingId = passkey.id;
+    this.editingId.set(passkey.id);
     this.draftName = passkey.name;
   }
 
@@ -126,10 +119,12 @@ export class AccountPasskeysComponent implements OnInit {
       const updated = await firstValueFrom(
         this.passkeyService.rename(passkey.id, name),
       );
-      this.passkeys = this.passkeys.map((item) =>
-        item.id === updated.id ? updated : item,
+      this.passkeys.set(
+        this.passkeys().map((item) =>
+          item.id === updated.id ? updated : item,
+        ),
       );
-      this.editingId = null;
+      this.editingId.set(null);
       this.store.dispatch(toastNotification('PASSKEY_RENAMED'));
     } catch {
       this.store.dispatch(toastNotification('PASSKEY_ERROR'));
@@ -137,7 +132,7 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   public async add(): Promise<void> {
-    this.adding = true;
+    this.adding.set(true);
     try {
       const options = await firstValueFrom(
         this.passkeyService.registerOptions(),
@@ -156,7 +151,7 @@ export class AccountPasskeysComponent implements OnInit {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {
-      this.adding = false;
+      this.adding.set(false);
     }
   }
 
@@ -188,14 +183,14 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   private load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.passkeyService.list().subscribe({
       next: (passkeys) => {
-        this.passkeys = passkeys;
-        this.loading = false;
+        this.passkeys.set(passkeys);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
+        this.loading.set(false);
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       },
     });
@@ -214,7 +209,9 @@ export class AccountPasskeysComponent implements OnInit {
   private delete(passkey: PasskeyCredentialSummary): void {
     this.passkeyService.delete(passkey.id).subscribe({
       next: () => {
-        this.passkeys = this.passkeys.filter((item) => item.id !== passkey.id);
+        this.passkeys.set(
+          this.passkeys().filter((item) => item.id !== passkey.id),
+        );
         this.store.dispatch(toastNotification('PASSKEY_REMOVED'));
       },
       error: (error) => {
@@ -226,15 +223,15 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   private removePassword(): void {
-    this.removingPassword = true;
+    this.removingPassword.set(true);
     this.passkeyService.removePassword().subscribe({
       next: (user) => {
-        this.removingPassword = false;
+        this.removingPassword.set(false);
         this.store.dispatch(updateAccountSettings({ user }));
         this.store.dispatch(toastNotification('PASSWORD_REMOVED'));
       },
       error: (error) => {
-        this.removingPassword = false;
+        this.removingPassword.set(false);
         if (error?.error?.message !== 'CANNOT_REMOVE_PASSWORD') {
           this.store.dispatch(toastNotification('PASSKEY_ERROR'));
         }

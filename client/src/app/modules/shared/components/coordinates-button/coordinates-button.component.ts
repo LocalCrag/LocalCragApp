@@ -3,7 +3,7 @@ import {
   Input,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -40,13 +40,12 @@ import {
   providers: [provideIcons(sharedLucideIcons)],
   templateUrl: './coordinates-button.component.html',
   styleUrl: './coordinates-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class CoordinatesButtonComponent {
   @Input() coordinates: Coordinates;
 
-  public items: MenuItem[];
+  public readonly items = signal<MenuItem[]>([]);
 
   private clipboardService = inject(ClipboardService);
   private translocoService = inject(TranslocoService);
@@ -72,7 +71,7 @@ export class CoordinatesButtonComponent {
   }
 
   private buildItems() {
-    this.items = [
+    this.items.set([
       {
         label: this.translocoService.translate(
           marker('copyCoordinatesToClipboard'),
@@ -93,7 +92,7 @@ export class CoordinatesButtonComponent {
           this.openCoordinates();
         },
       },
-    ];
+    ]);
   }
 
   openCoordinates() {

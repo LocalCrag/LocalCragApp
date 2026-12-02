@@ -4,7 +4,7 @@ import {
   inject,
   OnInit,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -82,7 +82,6 @@ import { HlmSeparator } from '@spartan-ng/helm/separator';
   ],
   templateUrl: './account-form.component.html',
   styleUrl: './account-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideInfo })],
 })
 export class AccountFormComponent implements OnInit {
@@ -90,11 +89,11 @@ export class AccountFormComponent implements OnInit {
 
   public accountForm: FormGroup;
   public loadingStates = LoadingState;
-  public loadingState: LoadingState = LoadingState.DEFAULT;
+  public loadingState = signal(LoadingState.DEFAULT);
   public emailChangedPreSave = false;
-  public emailChangedPostSave = false;
+  public emailChangedPostSave = signal(false);
   public savePressed = false;
-  public currentUser: User;
+  public currentUser = signal<User | undefined>(undefined);
   public deleteLoadingState: LoadingState = LoadingState.DEFAULT;
   public deleteError = false;
   public ref: BrnDialogRef<boolean> | undefined;
@@ -120,10 +119,11 @@ export class AccountFormComponent implements OnInit {
   public save() {
     this.savePressed = true;
     if (this.accountForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const user = new User();
       const emailChanged =
-        this.currentUser.email !== this.accountForm.get('emails.email').value;
+        this.currentUser()?.email !==
+        this.accountForm.get('emails.email').value;
       user.firstname = this.accountForm.get('firstname').value;
       user.lastname = this.accountForm.get('lastname').value;
       user.email = this.accountForm.get('emails.email').value;
@@ -131,8 +131,8 @@ export class AccountFormComponent implements OnInit {
       this.usersService.updateAccount(user).subscribe((updatedUser) => {
         this.store.dispatch(updateAccountSettings({ user: updatedUser }));
         this.store.dispatch(toastNotification('ACCOUNT_SETTINGS_UPDATED'));
-        this.loadingState = LoadingState.DEFAULT;
-        this.emailChangedPostSave = emailChanged;
+        this.loadingState.set(LoadingState.DEFAULT);
+        this.emailChangedPostSave.set(emailChanged);
       });
     } else {
       this.formDirective.markAsTouched();
@@ -144,7 +144,7 @@ export class AccountFormComponent implements OnInit {
       .select(selectCurrentUser)
       .pipe(take(1))
       .subscribe((currentUser) => {
-        this.currentUser = currentUser;
+        this.currentUser.set(currentUser);
         this.accountForm = this.fb.group({
           avatar: [currentUser.avatar],
           firstname: [
@@ -219,7 +219,7 @@ export class AccountFormComponent implements OnInit {
   public openDeleteDialog() {
     this.deleteError = false;
     this.ref = this.dialogService.open(DeleteOwnUserDialogComponent, {
-      context: { email: this.currentUser?.email },
+      context: { email: this.currentUser()?.email },
       showCloseButton: false,
       contentClass: 'max-w-[500px]',
     });

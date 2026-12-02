@@ -9,7 +9,7 @@ import {
   OnDestroy,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -107,7 +107,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   providers: [RockExplorerUiService, provideIcons({ lucideCopy })],
   templateUrl: './rock-explorer.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rock-explorer.component.scss',
 })
 export class RockExplorerComponent implements AfterViewInit, OnDestroy {
@@ -130,10 +129,10 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
 
   private lastFilters: RockExplorerFilters = {};
   private miscEditMode = false;
-  public loading = true;
-  public noBaseLayer = false;
+  public loading = signal(true);
+  public noBaseLayer = signal(false);
   /** Right-click popover: copy coordinates + optional vector overlay identify. */
-  public mapContextPopover: {
+  public mapContextPopover = signal<{
     x: number;
     y: number;
     coordinates: Coordinates;
@@ -144,7 +143,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       attributeLabel?: string;
       legend?: { value: string; color: string }[];
     }[];
-  } | null = null;
+  } | null>(null);
   /** Ignore document click that can follow a contextmenu in the same gesture. */
   private ignoreMapContextPopoverDocumentClick = false;
   /** Feature id from the route to open once the map is ready. */
@@ -157,7 +156,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   private customLayers?: RockExplorerCustomMapLayers;
   private mapBaseLayers: MapBaseLayer[] = [];
   private mapOverlays: MapOverlay[] = [];
-  features: FeatureCollection<Geometry> = emptyFeatureCollection();
+  features = signal<FeatureCollection<Geometry>>(emptyFeatureCollection());
   private draftGeometry: Geometry | null = null;
   private geolocateControl: GeolocateControl | null = null;
   private mobileMediaQuery?: MediaQueryList;
@@ -225,14 +224,9 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       },
       isPolygonToolActive: () => c.ui.isPolygonToolActive(),
       getPanelGallery: () => c.panel?.gallery ?? null,
-      getPanelActiveTab: () => c.panel?.panelActiveTab,
+      getPanelActiveTab: () => c.panel?.panelActiveTab() ?? 'info',
       setPanelActiveTab: (tab: string) => {
-        if (c.panel) {
-          // `panelActiveTab` is a private tab-name union on the panel;
-          // the collaborator interface only knows it as `string`.
-          c.panel.panelActiveTab =
-            tab as RockExplorerPanelComponent['panelActiveTab'];
-        }
+        c.panel?.panelActiveTab.set(tab as RockExplorerPanelTab);
       },
     };
   }
@@ -498,9 +492,8 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       .subscribe(() => {
         this.rebuildEnumOptions();
         this.applyUntitledMapLabels();
-        this.layers?.setFeatures(this.features);
+        this.layers?.setFeatures(this.features());
         void this.recording.refreshLocalDraftPolygons();
-        this.cdr.detectChanges();
       });
     forkJoin([
       this.store.select(selectInstanceSettingsState).pipe(take(1)),
@@ -522,26 +515,23 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             this.mapOverlays,
             defaultBase?.defaultOverlayIds,
           );
-          this.features = collection;
-          this.loading = false;
+          this.features.set(collection);
+          this.loading.set(false);
           const styleUrl = styleUrlForBaseLayer(
             this.mapBaseLayers,
             this.ui.mapStyle(),
           );
           if (!styleUrl) {
-            this.noBaseLayer = true;
-            this.cdr.detectChanges();
+            this.noBaseLayer.set(true);
             return;
           }
-          this.cdr.detectChanges();
-          this.initMap(styleUrl);
+          queueMicrotask(() => this.initMap(styleUrl));
         },
         error: () => {
-          this.loading = false;
+          this.loading.set(false);
           toast.error(
             this.transloco.translate(marker('rockExplorer.loadError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }
@@ -570,7 +560,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.ui.isMobileViewport.set(this.mobileMediaQuery.matches);
     this.mobileMediaListener = (event: MediaQueryListEvent) => {
       this.ui.isMobileViewport.set(event.matches);
-      this.cdr.detectChanges();
     };
     this.mobileMediaQuery.addEventListener('change', this.mobileMediaListener);
   }
@@ -693,7 +682,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       });
     }
     this.ignoreMapContextPopoverDocumentClick = true;
-    this.mapContextPopover = {
+    this.mapContextPopover.set({
       x: original.clientX,
       y: original.clientY,
       coordinates: {
@@ -701,37 +690,36 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
         lng: event.lngLat.lng,
       },
       hits,
-    };
+    });
     this.syncContextMarker();
-    this.cdr.detectChanges();
     queueMicrotask(() => {
       this.ignoreMapContextPopoverDocumentClick = false;
     });
   }
 
   public copyMapContextCoordinates(): void {
-    if (!this.mapContextPopover) {
+    if (!this.mapContextPopover()) {
       return;
     }
-    const { lat, lng } = this.mapContextPopover.coordinates;
+    const { lat, lng } = this.mapContextPopover().coordinates;
     this.clipboardService.copyTextToClipboard(`${lat}, ${lng}`);
     this.closeMapContextPopover();
   }
 
   public closeMapContextPopover(): void {
-    if (!this.mapContextPopover) {
+    if (!this.mapContextPopover()) {
       return;
     }
-    this.mapContextPopover = null;
+    this.mapContextPopover.set(null);
     this.layers?.clearContextMarker();
   }
 
   private syncContextMarker(): void {
-    if (!this.mapContextPopover) {
+    if (!this.mapContextPopover()) {
       this.layers?.clearContextMarker();
       return;
     }
-    this.layers?.setContextMarker(this.mapContextPopover.coordinates);
+    this.layers?.setContextMarker(this.mapContextPopover().coordinates);
   }
 
   private showTransientContextMarker(coordinates: Coordinates): void {
@@ -739,7 +727,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   }
 
   private clearTransientContextMarker(): void {
-    if (!this.mapContextPopover) {
+    if (!this.mapContextPopover()) {
       this.layers?.clearContextMarker();
     }
   }
@@ -824,7 +812,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   ): Promise<boolean> {
     feature.geometry = geometry;
     this.ui.saving.set(true);
-    this.cdr.detectChanges();
     return new Promise<boolean>((resolve) => {
       this.rockExplorerService
         .updateFeature(feature)
@@ -839,7 +826,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             if (saved?.id) {
               this.applyFeatureToPanel(saved, false);
             }
-            this.cdr.detectChanges();
             resolve(true);
           },
           error: () => {
@@ -847,7 +833,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             toast.error(
               this.transloco.translate(marker('rockExplorer.saveError')),
             );
-            this.cdr.detectChanges();
             resolve(false);
           },
         });
@@ -1023,7 +1008,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
           this.images.onMouseLeave(),
         );
         this.map!.on('click', ROCK_EXPLORER_LAYERS.imageLocations, (event) =>
-          this.ngZone.run(() => this.images.onClick(event)),
+          this.images.onClick(event),
         );
         for (const clusterLayerId of [
           ROCK_EXPLORER_LAYERS.imageClusters,
@@ -1041,32 +1026,26 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             this.images.onMouseLeave(),
           );
           this.map!.on('click', clusterLayerId, (event) =>
-            this.ngZone.run(() => this.images.onClick(event)),
+            this.images.onClick(event),
           );
         }
         this.map!.on('click', (event) => {
-          this.ngZone.run(() => {
-            this.closeMapContextPopover();
-            this.clearTransientContextMarker();
-            this.mapInteraction.onMapClick(event);
-          });
+          this.closeMapContextPopover();
+          this.clearTransientContextMarker();
+          this.mapInteraction.onMapClick(event);
         });
         this.map!.on('contextmenu', (event) => {
           event.preventDefault();
-          this.ngZone.run(() => this.onMapContextMenu(event));
+          this.onMapContextMenu(event);
         });
         this.map!.on('click', ROCK_EXPLORER_LAYERS.points, (event) =>
-          this.ngZone.run(() =>
-            this.mapInteraction.onFeatureSelectClick(event),
-          ),
+          this.mapInteraction.onFeatureSelectClick(event),
         );
         this.map!.on('click', ROCK_EXPLORER_LAYERS.polygonsFill, (event) =>
-          this.ngZone.run(() =>
-            this.mapInteraction.onFeatureSelectClick(event),
-          ),
+          this.mapInteraction.onFeatureSelectClick(event),
         );
         this.map!.on('click', ROCK_EXPLORER_LAYERS.localDraftsFill, (event) =>
-          this.ngZone.run(() => this.mapInteraction.onLocalDraftClick(event)),
+          this.mapInteraction.onLocalDraftClick(event),
         );
         this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.localDraftsFill, () => {
           if (this.map) {
@@ -1096,7 +1075,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     );
     this.layers = new RockExplorerMapLayers(this.map);
     this.applyUntitledMapLabels();
-    await this.layers.addAll(this.features);
+    await this.layers.addAll(this.features());
     this.syncContextMarker();
     this.images.reattachToLayers();
     this.applySelectionFilters();
@@ -1117,7 +1096,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   ) {
     if (this.ui.panelOpen() && this.ui.editingFeature()?.id === id) {
       if (options?.panelTab && this.panel) {
-        this.panel.panelActiveTab = options.panelTab;
+        this.panel.panelActiveTab.set(options.panelTab);
       }
       if (options?.focus) {
         this.mapInteraction.focusActiveFeature();
@@ -1164,7 +1143,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       this.images.loadFeature(feature.id);
     }
     this.syncFeatureUrl(feature.id ?? null);
-    this.cdr.detectChanges();
     queueMicrotask(() =>
       this.panel?.showFeature(feature, formActive, {
         tab: options?.panelTab,
@@ -1177,7 +1155,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     const panelTab = this.resolveDeepLinkTab();
     if (featureId === currentId) {
       if (featureId && panelTab && this.panel) {
-        this.panel.panelActiveTab = panelTab;
+        this.panel.panelActiveTab.set(panelTab);
       }
       return;
     }
@@ -1296,7 +1274,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       .getFeaturesGeoJSON(filters)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((collection) => {
-        this.features = collection;
+        this.features.set(collection);
         this.layers?.setFeatures(collection);
         if (options.fit) {
           this.fitToFeatures();
@@ -1316,7 +1294,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     const combined: FeatureCollection<Geometry> = {
       type: 'FeatureCollection',
       features: [
-        ...this.features.features,
+        ...this.features().features,
         ...this.recording.localDraftFeatures.features,
       ],
     };

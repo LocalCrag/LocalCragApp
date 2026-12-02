@@ -1,9 +1,4 @@
-import {
-  Component,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { ScalesService } from '../../../services/crud/scales.service';
 import {
   TranslocoDirective,
@@ -37,7 +32,6 @@ import {
   selector: 'lc-scale-list',
   templateUrl: './scale-list.component.html',
   styleUrl: './scale-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     RouterLink,
@@ -51,13 +45,13 @@ import {
   ],
 })
 export class ScaleListComponent implements OnInit {
-  public loadingState = LoadingState.LOADING;
-  public scalesByType: Record<LineType, Scale[]> = {
+  public loadingState = signal(LoadingState.LOADING);
+  public scalesByType = signal<Record<LineType, Scale[]>>({
     [LineType.BOULDER]: [],
     [LineType.SPORT]: [],
     [LineType.TRAD]: [],
-  };
-  public makingDefault = false;
+  });
+  public makingDefault = signal(false);
   public readonly lineTypes = [LineType.BOULDER, LineType.SPORT, LineType.TRAD];
 
   private scalesService = inject(ScalesService);
@@ -69,10 +63,10 @@ export class ScaleListComponent implements OnInit {
     this.pageTitleService.setTitle(
       this.translocoService.translate(marker('scale.scaleList.editScales')),
     );
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     this.scalesService.getScales().subscribe((scales) => {
       this.groupScales(scales);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -83,29 +77,40 @@ export class ScaleListComponent implements OnInit {
   }
 
   makeDefault(scale: Scale) {
-    if (scale.isDefault || this.makingDefault) {
+    if (scale.isDefault || this.makingDefault()) {
       return;
     }
-    this.makingDefault = true;
+    this.makingDefault.set(true);
     this.scalesService.setDefault(scale).subscribe({
       next: () => {
-        this.scalesByType[scale.lineType].forEach((item) => {
-          item.isDefault = item.name === scale.name;
+        const current = this.scalesByType();
+        this.scalesByType.set({
+          ...current,
+          [scale.lineType]: current[scale.lineType].map((item) => {
+            item.isDefault = item.name === scale.name;
+            return item;
+          }),
         });
-        this.makingDefault = false;
+        this.makingDefault.set(false);
       },
       error: () => {
-        this.makingDefault = false;
+        this.makingDefault.set(false);
       },
     });
   }
 
   private groupScales(scales: Scale[]) {
+    const grouped: Record<LineType, Scale[]> = {
+      [LineType.BOULDER]: [],
+      [LineType.SPORT]: [],
+      [LineType.TRAD]: [],
+    };
     for (const lineType of this.lineTypes) {
-      this.scalesByType[lineType] = this.sorted(
+      grouped[lineType] = this.sorted(
         scales.filter((scale) => scale.lineType === lineType),
       );
     }
+    this.scalesByType.set(grouped);
   }
 
   private sorted(scales: Scale[]): Scale[] {

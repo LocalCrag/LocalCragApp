@@ -7,7 +7,7 @@
 
   <p class="two-factor-description">{{ t("description") }}</p>
 
-  @if (!hasPassword) {
+  @if (!hasPassword()) {
     <p class="two-factor-description">{{ t("noPasswordHint") }}</p>
   }
 
@@ -27,28 +27,28 @@
         <div class="two-factor-meta">
           {{ t("authenticatorHint") }}
           <span class="two-factor-badge">{{
-            totpEnabled ? t("enabled") : t("disabled")
+            totpEnabled() ? t("enabled") : t("disabled")
           }}</span>
         </div>
 
-        @if (totpSecret) {
+        @if (totpSecret()) {
           <img
             class="two-factor-qr"
-            [src]="totpQr"
+            [src]="totpQr()"
             [alt]="t('qrAlt')"
             width="180"
             height="180"
           />
           <p class="two-factor-secret">
             {{ t("secretLabel") }}
-            <code>{{ totpSecret }}</code>
+            <code>{{ totpSecret() }}</code>
           </p>
           <div class="two-factor-actions">
             <input
               hlmInput
               class="two-factor-code"
-              [value]="totpCode"
-              (input)="totpCode = $any($event.target).value"
+              [value]="totpCode()"
+              (input)="totpCode.set($any($event.target).value)"
               inputmode="numeric"
               autocomplete="one-time-code"
               maxlength="6"
@@ -60,7 +60,7 @@
               hlmBtn
               type="button"
               (click)="confirmTotp()"
-              [disabled]="busy"
+              [disabled]="busy()"
               data-cy="account-totp-confirm"
             >
               {{ t("confirm") }}
@@ -74,7 +74,7 @@
               {{ t("cancel") }}
             </button>
           </div>
-        } @else if (disabling === "totp") {
+        } @else if (disabling() === "totp") {
           <div class="two-factor-actions">
             <lc-password-input
               [(ngModel)]="disablePassword"
@@ -86,7 +86,7 @@
               type="button"
               variant="destructive"
               (click)="disable('totp')"
-              [disabled]="busy"
+              [disabled]="busy()"
             >
               {{ t("disable") }}
             </button>
@@ -102,16 +102,16 @@
           <p class="two-factor-meta">{{ t("passwordHint") }}</p>
         }
       </div>
-      @if (!totpSecret && disabling !== "totp") {
+      @if (!totpSecret() && disabling() !== "totp") {
         <button
           hlmBtn
           type="button"
-          [variant]="totpEnabled ? 'destructive' : 'secondary'"
-          (click)="totpEnabled ? disable('totp') : startTotp()"
-          [disabled]="busy"
+          [variant]="totpEnabled() ? 'destructive' : 'secondary'"
+          (click)="totpEnabled() ? disable('totp') : startTotp()"
+          [disabled]="busy()"
           data-cy="account-totp-toggle"
         >
-          {{ totpEnabled ? t("disable") : t("enable") }}
+          {{ totpEnabled() ? t("disable") : t("enable") }}
         </button>
       }
     </article>
@@ -125,17 +125,17 @@
         <div class="two-factor-meta">
           {{ t("emailHint") }}
           <span class="two-factor-badge">{{
-            emailEnabled ? t("enabled") : t("disabled")
+            emailEnabled() ? t("enabled") : t("disabled")
           }}</span>
         </div>
 
-        @if (emailSetup) {
+        @if (emailSetup()) {
           <div class="two-factor-actions">
             <input
               hlmInput
               class="two-factor-code"
-              [value]="emailCode"
-              (input)="emailCode = $any($event.target).value"
+              [value]="emailCode()"
+              (input)="emailCode.set($any($event.target).value)"
               inputmode="numeric"
               autocomplete="one-time-code"
               maxlength="6"
@@ -147,7 +147,7 @@
               hlmBtn
               type="button"
               (click)="confirmEmail()"
-              [disabled]="busy"
+              [disabled]="busy()"
               data-cy="account-email-confirm"
             >
               {{ t("confirm") }}
@@ -161,7 +161,7 @@
               {{ t("cancel") }}
             </button>
           </div>
-        } @else if (disabling === "email") {
+        } @else if (disabling() === "email") {
           <div class="two-factor-actions">
             <lc-password-input
               [(ngModel)]="disablePassword"
@@ -173,7 +173,7 @@
               type="button"
               variant="destructive"
               (click)="disable('email')"
-              [disabled]="busy"
+              [disabled]="busy()"
             >
               {{ t("disable") }}
             </button>
@@ -189,16 +189,16 @@
           <p class="two-factor-meta">{{ t("passwordHint") }}</p>
         }
       </div>
-      @if (!emailSetup && disabling !== "email") {
+      @if (!emailSetup() && disabling() !== "email") {
         <button
           hlmBtn
           type="button"
-          [variant]="emailEnabled ? 'destructive' : 'secondary'"
-          (click)="emailEnabled ? disable('email') : startEmail()"
-          [disabled]="busy"
+          [variant]="emailEnabled() ? 'destructive' : 'secondary'"
+          (click)="emailEnabled() ? disable('email') : startEmail()"
+          [disabled]="busy()"
           data-cy="account-email-toggle"
         >
-          {{ emailEnabled ? t("disable") : t("enable") }}
+          {{ emailEnabled() ? t("disable") : t("enable") }}
         </button>
       }
     </article>

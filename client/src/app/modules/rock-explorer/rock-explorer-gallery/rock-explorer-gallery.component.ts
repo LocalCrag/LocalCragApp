@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -10,7 +9,7 @@ import {
   OnInit,
   Output,
   SimpleChanges,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -97,7 +96,6 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
     }),
   ],
   templateUrl: './rock-explorer-gallery.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rock-explorer-gallery.component.scss',
 })
 export class RockExplorerGalleryComponent
@@ -121,19 +119,42 @@ export class RockExplorerGalleryComponent
   /** Fly the map to an image's existing coordinates. */
   @Output() focusCoordinates = new EventEmitter<Coordinates>();
 
-  public images: GalleryImage[] = [];
-  public hasNextPage = true;
-  public currentPage = 0;
+  public images = signal<GalleryImage[]>([]);
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.DEFAULT;
-  public uploading = false;
-  public editMode = false;
+  public uploading = signal(false);
+  public editMode = signal(false);
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal(LoadingState.DEFAULT);
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
   /** Image currently waiting for a map click to set GPS. */
-  public pickingImageId: string | null = null;
-  public galleryVisible = false;
-  public activeIndex = 0;
-  public saving = false;
-  public loggedInUser: User | null = null;
+  public pickingImageId = signal<string | null>(null);
+  public galleryVisible = signal(false);
+  public activeIndex = signal(0);
+  public saving = signal(false);
+  public loggedInUser = signal<User | null>(null);
   public gpsMenuItems: MenuItem[] = [];
   public coordinatesDialogVisible = false;
   public coordinatesDialogValue: Coordinates | null = null;
@@ -150,15 +171,12 @@ export class RockExplorerGalleryComponent
   private galleryService = inject(GalleryService);
   private store = inject(Store);
   private transloco = inject(TranslocoService);
-  private cdr = inject(ChangeDetectorRef);
-
   ngOnInit(): void {
     this.store
       .select(selectCurrentUser)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((user) => {
-        this.loggedInUser = user;
-        this.cdr.detectChanges();
+        this.loggedInUser.set(user);
       });
 
     // Browse uploads raw files; attach each as a gallery image automatically.
@@ -167,7 +185,7 @@ export class RockExplorerGalleryComponent
       .valueChanges.pipe(
         filter(
           (files): files is LcFile[] =>
-            Array.isArray(files) && files.length > 0 && !this.uploading,
+            Array.isArray(files) && files.length > 0 && !this.uploading(),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -178,9 +196,9 @@ export class RockExplorerGalleryComponent
     if (!changes['object'] || !this.object?.id) {
       return;
     }
-    this.editMode = false;
-    this.galleryVisible = false;
-    this.saving = false;
+    this.editMode.set(false);
+    this.galleryVisible.set(false);
+    this.saving.set(false);
     this.cancelMapPick();
     this.descriptionSnapshot.clear();
     this.coordinatesSnapshot.clear();
@@ -191,9 +209,9 @@ export class RockExplorerGalleryComponent
   }
 
   setEditMode(enabled: boolean): void {
-    this.editMode = enabled;
+    this.editMode.set(enabled);
     if (enabled) {
-      this.galleryVisible = false;
+      this.galleryVisible.set(false);
       this.snapshotEditState();
     } else {
       this.cancelMapPick();
@@ -203,11 +221,10 @@ export class RockExplorerGalleryComponent
       this.coordinatesViewCache.clear();
     }
     this.editModeChange.emit(enabled);
-    this.cdr.detectChanges();
   }
 
   cancelEdit(): void {
-    for (const image of this.images) {
+    for (const image of this.images()) {
       if (this.descriptionSnapshot.has(image.id)) {
         image.description = this.descriptionSnapshot.get(image.id) ?? null;
       }
@@ -222,16 +239,15 @@ export class RockExplorerGalleryComponent
   }
 
   saveAll(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
-    const dirty = this.images.filter((image) => this.isImageDirty(image));
+    const dirty = this.images().filter((image) => this.isImageDirty(image));
     if (dirty.length === 0) {
       this.setEditMode(false);
       return;
     }
-    this.saving = true;
-    this.cdr.detectChanges();
+    this.saving.set(true);
     const gpsChanged = dirty.some((image) => this.isCoordinatesDirty(image));
     forkJoin(
       dirty.map((image) => {
@@ -258,12 +274,11 @@ export class RockExplorerGalleryComponent
               dirty[index].lng = updated.lng;
             }
           });
-          this.saving = false;
+          this.saving.set(false);
           if (failed > 0) {
             toast.error(
               this.transloco.translate(marker('rockExplorer.imageSaveError')),
             );
-            this.cdr.detectChanges();
             return;
           }
           this.store.dispatch(toastNotification('GALLERY_IMAGE_UPDATED'));
@@ -275,28 +290,29 @@ export class RockExplorerGalleryComponent
           }
         },
         error: () => {
-          this.saving = false;
+          this.saving.set(false);
           toast.error(
             this.transloco.translate(marker('rockExplorer.imageSaveError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }
 
   openGallery(index: number): void {
-    if (this.editMode) {
+    if (this.editMode()) {
       return;
     }
-    this.activeIndex = index;
-    this.galleryVisible = true;
+    this.activeIndex.set(index);
+    this.galleryVisible.set(true);
   }
 
   openGalleryById(galleryImageId: string): boolean {
-    if (this.editMode) {
+    if (this.editMode()) {
       return false;
     }
-    const index = this.images.findIndex((image) => image.id === galleryImageId);
+    const index = this.images().findIndex(
+      (image) => image.id === galleryImageId,
+    );
     if (index < 0) {
       return false;
     }
@@ -306,29 +322,27 @@ export class RockExplorerGalleryComponent
 
   @HostListener('document:keydown', ['$event'])
   onGalleryKeydown(event: KeyboardEvent): void {
-    if (!this.galleryVisible || this.editMode) {
+    if (!this.galleryVisible() || this.editMode()) {
       return;
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      this.galleryVisible = false;
-      this.cdr.detectChanges();
+      this.galleryVisible.set(false);
       return;
     }
-    if (this.images.length === 0) {
+    if (this.images().length === 0) {
       return;
     }
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      this.activeIndex = (this.activeIndex + 1) % this.images.length;
-      this.cdr.detectChanges();
+      this.activeIndex.set((this.activeIndex() + 1) % this.images().length);
       return;
     }
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      this.activeIndex =
-        (this.activeIndex - 1 + this.images.length) % this.images.length;
-      this.cdr.detectChanges();
+      this.activeIndex.set(
+        (this.activeIndex() - 1 + this.images().length) % this.images().length,
+      );
     }
   }
 
@@ -367,21 +381,21 @@ export class RockExplorerGalleryComponent
   }
 
   toggleMapPick(image: GalleryImage): void {
-    if (!image?.id || this.saving) {
+    if (!image?.id || this.saving()) {
       return;
     }
-    if (this.pickingImageId === image.id) {
+    if (this.pickingImageId() === image.id) {
       this.cancelMapPick();
       return;
     }
-    this.pickingImageId = image.id;
+    this.pickingImageId.set(image.id);
     this.mapPickChange.emit(true);
   }
 
   gpsButtonSeverity(
     image: GalleryImage,
   ): 'default' | 'secondary' | 'destructive' {
-    if (this.pickingImageId === image.id) {
+    if (this.pickingImageId() === image.id) {
       return 'destructive';
     }
     return this.getImageCoordinates(image) ? 'default' : 'secondary';
@@ -399,7 +413,6 @@ export class RockExplorerGalleryComponent
       this.getImageCoordinates(image),
     );
     this.coordinatesDialogVisible = true;
-    this.cdr.detectChanges();
   }
 
   closeCoordinatesDialog(): void {
@@ -423,7 +436,7 @@ export class RockExplorerGalleryComponent
   private buildGpsMenuItems(image: GalleryImage): MenuItem[] {
     const coordinates = this.getImageCoordinates(image);
     const items: MenuItem[] = [];
-    if (this.pickingImageId === image.id) {
+    if (this.pickingImageId() === image.id) {
       items.push({
         label: this.transloco.translate(
           marker('rockExplorer.cancelPickImageCoordinates'),
@@ -460,10 +473,10 @@ export class RockExplorerGalleryComponent
   }
 
   cancelMapPick(): void {
-    if (!this.pickingImageId) {
+    if (!this.pickingImageId()) {
       return;
     }
-    this.pickingImageId = null;
+    this.pickingImageId.set(null);
     this.mapPickChange.emit(false);
   }
 
@@ -472,10 +485,12 @@ export class RockExplorerGalleryComponent
    * @returns true if the click was consumed.
    */
   applyMapPick(lat: number, lng: number): boolean {
-    if (!this.pickingImageId) {
+    if (!this.pickingImageId()) {
       return false;
     }
-    const image = this.images.find((item) => item.id === this.pickingImageId);
+    const image = this.images().find(
+      (item) => item.id === this.pickingImageId(),
+    );
     if (!image) {
       this.cancelMapPick();
       return false;
@@ -487,7 +502,7 @@ export class RockExplorerGalleryComponent
 
   /** Current geotagged points from local edit state (for live map preview). */
   getGeotaggedMapFeatures(): Feature[] {
-    return this.images
+    return this.images()
       .map((image) => this.toMapFeature(image))
       .filter((feature): feature is Feature => feature != null);
   }
@@ -522,7 +537,7 @@ export class RockExplorerGalleryComponent
 
   loadNextPage(): void {
     const page = beginPaginatedPageLoad(this, () => {
-      this.images = [];
+      this.images.set([]);
     });
     if (page === null) {
       return;
@@ -537,31 +552,29 @@ export class RockExplorerGalleryComponent
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (pageResult) => {
-          this.images.push(...pageResult.items);
-          if (this.editMode) {
+          this.images.set([...this.images(), ...pageResult.items]);
+          if (this.editMode()) {
             this.snapshotEditState();
           }
           completePaginatedPageLoad(this, pageResult.hasNext);
-          this.countChange.emit(this.images.length);
+          this.countChange.emit(this.images().length);
           this.imagesLoaded.emit();
-          this.cdr.detectChanges();
         },
         error: () => {
           failPaginatedPageLoad(this);
           toast.error(
             this.transloco.translate(marker('rockExplorer.loadError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }
 
   uploadImages(files: LcFile[]): void {
-    if (!this.object?.id || this.uploading || files.length === 0) {
+    if (!this.object?.id || this.uploading() || files.length === 0) {
       return;
     }
     const objectType = this.resolveObjectType();
-    this.uploading = true;
+    this.uploading.set(true);
     this.uploadForm.disable({ emitEvent: false });
 
     forkJoin(
@@ -586,7 +599,7 @@ export class RockExplorerGalleryComponent
           );
           const failed = results.length - created.length;
           if (created.length > 0) {
-            this.images = [...created, ...this.images];
+            this.images.set([...created, ...this.images()]);
             for (const image of created) {
               this.descriptionSnapshot.set(image.id, image.description ?? null);
               this.coordinatesSnapshot.set(
@@ -594,7 +607,7 @@ export class RockExplorerGalleryComponent
                 this.cloneCoordinates(this.getImageCoordinates(image)),
               );
             }
-            this.countChange.emit(this.images.length);
+            this.countChange.emit(this.images().length);
             this.imagesChanged.emit();
             this.imagesLoaded.emit();
             toast.success(
@@ -612,25 +625,23 @@ export class RockExplorerGalleryComponent
           }
           this.uploadForm.reset({ images: [] }, { emitEvent: false });
           this.uploadForm.enable({ emitEvent: false });
-          this.uploading = false;
-          this.cdr.detectChanges();
+          this.uploading.set(false);
         },
         error: () => {
-          this.uploading = false;
+          this.uploading.set(false);
           this.uploadForm.reset({ images: [] }, { emitEvent: false });
           this.uploadForm.enable({ emitEvent: false });
           toast.error(
             this.transloco.translate(marker('rockExplorer.imageUploadError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }
 
   canDeleteImage(image: GalleryImage): boolean {
     return (
-      image.createdBy?.id === this.loggedInUser?.id ||
-      !!this.loggedInUser?.moderator
+      image.createdBy?.id === this.loggedInUser()?.id ||
+      !!this.loggedInUser()?.moderator
     );
   }
 
@@ -655,7 +666,7 @@ export class RockExplorerGalleryComponent
   private snapshotEditState(): void {
     this.descriptionSnapshot.clear();
     this.coordinatesSnapshot.clear();
-    for (const image of this.images) {
+    for (const image of this.images()) {
       this.descriptionSnapshot.set(image.id, image.description ?? null);
       this.coordinatesSnapshot.set(
         image.id,
@@ -719,20 +730,18 @@ export class RockExplorerGalleryComponent
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.images = this.images.filter((i) => i.id !== image.id);
+          this.images.set(this.images().filter((i) => i.id !== image.id));
           this.descriptionSnapshot.delete(image.id);
           this.coordinatesSnapshot.delete(image.id);
           this.coordinatesViewCache.delete(image.id);
-          this.countChange.emit(this.images.length);
+          this.countChange.emit(this.images().length);
           this.imagesChanged.emit();
           this.store.dispatch(toastNotification('GALLERY_IMAGE_DELETED'));
-          this.cdr.detectChanges();
         },
         error: () => {
           toast.error(
             this.transloco.translate(marker('rockExplorer.imageDeleteError')),
           );
-          this.cdr.detectChanges();
         },
       });
   }

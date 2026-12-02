@@ -17,8 +17,8 @@
   <button
     type="button"
     class="fmt"
-    [class.active]="bold"
-    [disabled]="!editable"
+    [class.active]="bold()"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.bold' | transloco"
     [hlmTooltip]="'wysiwygEditor.bold' | transloco"
     position="bottom"
@@ -30,8 +30,8 @@
   <button
     type="button"
     class="fmt"
-    [class.active]="italic"
-    [disabled]="!editable"
+    [class.active]="italic()"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.italic' | transloco"
     [hlmTooltip]="'wysiwygEditor.italic' | transloco"
     position="bottom"
@@ -43,8 +43,8 @@
   <button
     type="button"
     class="fmt"
-    [class.active]="underline"
-    [disabled]="!editable"
+    [class.active]="underline()"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.underline' | transloco"
     [hlmTooltip]="'wysiwygEditor.underline' | transloco"
     position="bottom"
@@ -59,7 +59,7 @@
     <button
       type="button"
       class="fmt"
-      [disabled]="!editable"
+      [disabled]="!editable()"
       [attr.aria-label]="'wysiwygEditor.orderedList' | transloco"
       [hlmTooltip]="'wysiwygEditor.orderedList' | transloco"
       position="bottom"
@@ -76,7 +76,7 @@
     <button
       type="button"
       class="fmt"
-      [disabled]="!editable"
+      [disabled]="!editable()"
       [attr.aria-label]="'wysiwygEditor.bulletList' | transloco"
       [hlmTooltip]="'wysiwygEditor.bulletList' | transloco"
       position="bottom"
@@ -91,9 +91,9 @@
   <button
     type="button"
     class="fmt"
-    [class.active]="linkActive"
-    [disabled]="!editable"
-    [attr.aria-pressed]="linkActive"
+    [class.active]="linkActive()"
+    [disabled]="!editable()"
+    [attr.aria-pressed]="linkActive()"
     [attr.aria-label]="'wysiwygEditor.link' | transloco"
     [hlmTooltip]="'wysiwygEditor.link' | transloco"
     position="bottom"
@@ -106,7 +106,7 @@
     <button
       type="button"
       class="fmt"
-      [disabled]="!editable || uploading"
+      [disabled]="!editable() || uploading()"
       [attr.aria-label]="'wysiwygEditor.image' | transloco"
       [hlmTooltip]="'wysiwygEditor.image' | transloco"
       position="bottom"
@@ -120,7 +120,7 @@
     <button
       type="button"
       class="fmt"
-      [disabled]="!editable || uploading"
+      [disabled]="!editable() || uploading()"
       [attr.aria-label]="'wysiwygEditor.video' | transloco"
       [hlmTooltip]="'wysiwygEditor.video' | transloco"
       position="bottom"
@@ -168,8 +168,8 @@
     <ng-icon name="lucidePalette" />
     <input
       type="color"
-      [disabled]="!editable"
-      [value]="color || '#222222'"
+      [disabled]="!editable()"
+      [value]="color() || '#222222'"
       [hlmTooltip]="'wysiwygEditor.textColor' | transloco"
       position="bottom"
       (input)="setColor($any($event.target).value)"
@@ -178,7 +178,7 @@
   <button
     type="button"
     class="fmt"
-    [disabled]="!editable"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.clearColor' | transloco"
     [hlmTooltip]="'wysiwygEditor.clearColor' | transloco"
     position="bottom"
@@ -192,7 +192,7 @@
   <button
     type="button"
     class="fmt"
-    [disabled]="!editable"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.alignLeft' | transloco"
     [hlmTooltip]="'wysiwygEditor.alignLeft' | transloco"
     position="bottom"
@@ -204,7 +204,7 @@
   <button
     type="button"
     class="fmt"
-    [disabled]="!editable"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.alignCenter' | transloco"
     [hlmTooltip]="'wysiwygEditor.alignCenter' | transloco"
     position="bottom"
@@ -216,7 +216,7 @@
   <button
     type="button"
     class="fmt"
-    [disabled]="!editable"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.alignRight' | transloco"
     [hlmTooltip]="'wysiwygEditor.alignRight' | transloco"
     position="bottom"
@@ -228,7 +228,7 @@
   <button
     type="button"
     class="fmt"
-    [disabled]="!editable"
+    [disabled]="!editable()"
     [attr.aria-label]="'wysiwygEditor.alignJustify' | transloco"
     [hlmTooltip]="'wysiwygEditor.alignJustify' | transloco"
     position="bottom"
@@ -378,13 +378,13 @@
       <div hlmDialogHeader>
         <h2 hlmDialogTitle>{{ "wysiwygEditor.uploadVideo" | transloco }}</h2>
       </div>
-      @if (videoUploadsEnabled) {
+      @if (videoUploadsEnabled()) {
         <div hlmDialogFooter>
           <button
             lcLoadingButton
-            [loading]="uploading"
+            [loading]="uploading()"
             (click)="openFilePicker(videoInput)"
-            [disabled]="uploading"
+            [disabled]="uploading()"
             type="button"
           >
             {{ "wysiwygEditor.uploadVideo" | transloco }}
@@ -400,20 +400,21 @@
 }
 
 <div #surface class="lc-wysiwyg-surface" [style.height]="height">
-  @if (showPlaceholder && placeholder) {
+  @if (showPlaceholder() && placeholder) {
     <div class="lc-wysiwyg-placeholder">{{ placeholder }}</div>
   }
   <div
     #editorRoot
     class="ql-editor"
+    hlmIgnorePasswordManagers
     [id]="editorId"
     role="textbox"
     [attr.aria-multiline]="true"
-    [attr.contenteditable]="editable ? 'true' : 'false'"
+    [attr.contenteditable]="editable() ? 'true' : 'false'"
     (contextmenu)="onMediaContextMenu($event)"
     (focusout)="markTouched()"
   ></div>
-  @if (chrome) {
+  @if (chrome(); as chrome) {
     <button
       type="button"
       class="lc-wysiwyg-delete"

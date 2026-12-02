@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Directive,
   Input,
   TemplateRef,
@@ -17,6 +18,7 @@ export class OutdoorModeDirective {
   private templateRef = inject<TemplateRef<any>>(TemplateRef);
   private viewContainerRef = inject(ViewContainerRef);
   private store = inject(Store);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input()
   set isOutdoorMode(value: boolean) {
@@ -31,6 +33,7 @@ export class OutdoorModeDirective {
     } else {
       this.removeComponent();
     }
+    this.cdr.markForCheck();
   }
 
   removeComponent(): void {

@@ -1,11 +1,11 @@
 <hlm-select
   align="center"
-  [value]="value"
-  [disabled]="disabled"
+  [value]="value()"
+  [disabled]="disabled()"
   (valueChange)="onSelect($event)"
 >
   <hlm-select-trigger class="w-full">
-    @if (value) {
+    @if (value(); as value) {
       <div class="language-option">
         <img [src]="getFlagSrc(value)" alt="" class="flag" />
         @if (!noLabel) {

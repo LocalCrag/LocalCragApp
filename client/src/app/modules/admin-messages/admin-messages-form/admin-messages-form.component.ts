@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -59,7 +53,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './admin-messages-form.component.html',
   styleUrl: './admin-messages-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideBan, lucideSave, lucideTrash2 })],
 })
 export class AdminMessagesFormComponent implements OnInit {
@@ -67,7 +60,7 @@ export class AdminMessagesFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public adminMessageForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public adminMessage: AdminMessage;
   public editMode = false;
@@ -107,7 +100,7 @@ export class AdminMessagesFormComponent implements OnInit {
         .subscribe((adminMessage) => {
           this.adminMessage = adminMessage;
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setPageTitle();
@@ -116,7 +109,7 @@ export class AdminMessagesFormComponent implements OnInit {
           `${this.translocoService.translate(marker('adminMessageFormBrowserTitle'))} - ${instanceName}`,
         );
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -151,7 +144,7 @@ export class AdminMessagesFormComponent implements OnInit {
 
   public saveAdminMessage() {
     if (this.adminMessageForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const adminMessage = new AdminMessage();
       adminMessage.title = this.adminMessageForm.get('title').value;
       adminMessage.text = this.adminMessageForm.get('text').value;
@@ -160,13 +153,13 @@ export class AdminMessagesFormComponent implements OnInit {
         this.adminMessagesService.updateMessage(adminMessage).subscribe(() => {
           this.store.dispatch(toastNotification('ADMIN_MESSAGE_UPDATED'));
           this.router.navigate(['/admin-messages']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       } else {
         this.adminMessagesService.createMessage(adminMessage).subscribe(() => {
           this.store.dispatch(toastNotification('ADMIN_MESSAGE_CREATED'));
           this.router.navigate(['/admin-messages']);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       }
     } else {
@@ -196,7 +189,7 @@ export class AdminMessagesFormComponent implements OnInit {
     this.adminMessagesService.deleteMessage(this.adminMessage).subscribe(() => {
       this.store.dispatch(toastNotification('ADMIN_MESSAGE_DELETED'));
       this.router.navigate(['/admin-messages']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 }

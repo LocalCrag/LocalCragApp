@@ -1,10 +1,9 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -116,7 +115,6 @@ import {
     NgIcon,
   ],
   templateUrl: './rock-explorer-panel.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rock-explorer-panel.component.scss',
 })
 export class RockExplorerPanelComponent {
@@ -126,7 +124,7 @@ export class RockExplorerPanelComponent {
 
   readonly ui = inject(RockExplorerUiService);
 
-  public panelActiveTab: PanelTab = 'info';
+  public panelActiveTab = signal<PanelTab>('info');
 
   public get panelTabs(): ChromeTab[] {
     return [
@@ -134,30 +132,30 @@ export class RockExplorerPanelComponent {
       {
         id: 'images',
         label: this.transloco.translate('rockExplorer.images'),
-        badge: this.panelImageCount,
+        badge: this.panelImageCount(),
       },
       {
         id: 'comments',
         label: this.transloco.translate('rockExplorer.comments'),
-        badge: this.panelCommentCount,
+        badge: this.panelCommentCount(),
       },
       {
         id: 'misc',
         label: this.transloco.translate('rockExplorer.misc'),
-        badge: this.panelMiscCount,
+        badge: this.panelMiscCount(),
       },
     ];
   }
-  public panelImageCount = 0;
-  public panelCommentCount = 0;
-  public panelMiscCount = 0;
+  public panelImageCount = signal(0);
+  public panelCommentCount = signal(0);
+  public panelMiscCount = signal(0);
   public imageEditMode = false;
   public miscEditMode = false;
 
-  public accessIssueOptions: SelectOption[] = [];
-  public lineTypeOptions: SelectOption[] = [];
-  public scaleOptions: SelectOption[] = [];
-  public gradeOptions: Grade[] = [];
+  public accessIssueOptions = signal<SelectOption[]>([]);
+  public lineTypeOptions = signal<SelectOption[]>([]);
+  public scaleOptions = signal<SelectOption[]>([]);
+  public gradeOptions = signal<Grade[]>([]);
 
   public featureForm = inject(FormBuilder).group({
     title: ['', [Validators.maxLength(120)]],
@@ -174,18 +172,18 @@ export class RockExplorerPanelComponent {
   });
 
   private destroyRef = inject(DestroyRef);
-  private cdr = inject(ChangeDetectorRef);
   private transloco = inject(TranslocoService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
 
   lineTypeLabel = (value: string | null): string =>
-    this.lineTypeOptions.find((option) => option.value === value)?.label ?? '';
+    this.lineTypeOptions().find((option) => option.value === value)?.label ??
+    '';
 
   scaleLabel = (value: string | null): string =>
-    this.scaleOptions.find((option) => option.value === value)?.label ?? '';
+    this.scaleOptions().find((option) => option.value === value)?.label ?? '';
 
   gradeLabel = (value: number | null): string => {
-    const grade = this.gradeOptions.find((option) => option.value === value);
+    const grade = this.gradeOptions().find((option) => option.value === value);
     return grade ? this.translateSpecialGrades.translate(grade.name) : '';
   };
 
@@ -214,9 +212,6 @@ export class RockExplorerPanelComponent {
       .subscribe(() => {
         this.rebuildAccessIssueOptions();
         this.rebuildLineTypeOptions();
-        // langChanges$ emits synchronously on subscribe; detectChanges during
-        // view creation (panel opened via @if) throws "Should be run in update mode".
-        queueMicrotask(() => this.cdr.detectChanges());
       });
   }
 
@@ -227,13 +222,12 @@ export class RockExplorerPanelComponent {
   ): void {
     this.resetTabs();
     if (options?.tab) {
-      this.panelActiveTab = options.tab;
+      this.panelActiveTab.set(options.tab);
     }
     this.imageEditMode = false;
     this.miscEditMode = false;
     this.setFeatureFormActive(formActive);
     this.patchFeatureForm(feature);
-    this.cdr.detectChanges();
   }
 
   public showCreateForm(): void {
@@ -254,9 +248,8 @@ export class RockExplorerPanelComponent {
       accessIssues: [],
       topoLinks: [],
     });
-    this.scaleOptions = [];
-    this.gradeOptions = [];
-    this.cdr.detectChanges();
+    this.scaleOptions.set([]);
+    this.gradeOptions.set([]);
   }
 
   public reset(): void {
@@ -278,8 +271,8 @@ export class RockExplorerPanelComponent {
       accessIssues: [],
       topoLinks: [],
     });
-    this.scaleOptions = [];
-    this.gradeOptions = [];
+    this.scaleOptions.set([]);
+    this.gradeOptions.set([]);
   }
 
   public onSaveFeature(): void {
@@ -323,7 +316,6 @@ export class RockExplorerPanelComponent {
     }
     this.setFeatureFormActive(true);
     this.patchFeatureForm(feature);
-    this.cdr.detectChanges();
   }
 
   public cancelFeatureEdit(): void {
@@ -334,11 +326,10 @@ export class RockExplorerPanelComponent {
     }
     this.setFeatureFormActive(false);
     this.patchFeatureForm(feature);
-    this.cdr.detectChanges();
   }
 
   public onPanelTabChange(tab: string | number): void {
-    this.panelActiveTab = tab as PanelTab;
+    this.panelActiveTab.set(tab as PanelTab);
     if (tab !== 'images' && this.gallery?.editMode) {
       this.gallery.cancelEdit();
     }
@@ -396,13 +387,13 @@ export class RockExplorerPanelComponent {
       }
     }
     const editing = this.ui.editingFeature();
-    const parkings = this.misc?.parkingSites ?? editing?.parkingSites ?? [];
+    const parkings = this.misc?.parkingSites() ?? editing?.parkingSites ?? [];
     for (const site of parkings) {
       if (site.lat != null && site.lng != null) {
         points.push([site.lng, site.lat]);
       }
     }
-    const paths = this.misc?.paths ?? editing?.paths ?? [];
+    const paths = this.misc?.paths() ?? editing?.paths ?? [];
     for (const path of paths) {
       for (const coord of path.geometry?.coordinates ?? []) {
         if (coord.length >= 2) {
@@ -427,10 +418,10 @@ export class RockExplorerPanelComponent {
   }
 
   private resetTabs(): void {
-    this.panelActiveTab = 'info';
-    this.panelImageCount = 0;
-    this.panelCommentCount = 0;
-    this.panelMiscCount = 0;
+    this.panelActiveTab.set('info');
+    this.panelImageCount.set(0);
+    this.panelCommentCount.set(0);
+    this.panelMiscCount.set(0);
   }
 
   private applyTopoLinksToEntity(entity: RockExplorerFeature): void {
@@ -468,26 +459,28 @@ export class RockExplorerPanelComponent {
     if (value == null) {
       return null;
     }
-    const grade = this.gradeOptions.find((g) => g.value === value);
+    const grade = this.gradeOptions().find((g) => g.value === value);
     return grade?.name ?? null;
   }
 
   private rebuildAccessIssueOptions(): void {
-    this.accessIssueOptions = Object.values(RockExplorerAccessIssue).map(
-      (value) => ({
+    this.accessIssueOptions.set(
+      Object.values(RockExplorerAccessIssue).map((value) => ({
         value,
         label: this.transloco.translate(`rockExplorer.accessIssue.${value}`),
-      }),
+      })),
     );
   }
 
   private rebuildLineTypeOptions(): void {
-    this.lineTypeOptions = Object.entries(this.groupedScales)
-      .filter(([, scales]) => scales.length > 0)
-      .map(([lineType]) => ({
-        value: lineType,
-        label: this.transloco.translate(lineType),
-      }));
+    this.lineTypeOptions.set(
+      Object.entries(this.groupedScales)
+        .filter(([, scales]) => scales.length > 0)
+        .map(([lineType]) => ({
+          value: lineType,
+          label: this.transloco.translate(lineType),
+        })),
+    );
   }
 
   private initGradeCascade(scales: Scale[]): void {
@@ -564,13 +557,15 @@ export class RockExplorerPanelComponent {
   }
 
   private onGradeLineTypeChanged(lineType: LineType | null, form: FormGroup) {
-    this.scaleOptions = lineType
-      ? this.groupedScales[lineType].map((scale) => ({
-          label: scale.name,
-          value: scale.name,
-        }))
-      : [];
-    this.gradeOptions = [];
+    this.scaleOptions.set(
+      lineType
+        ? this.groupedScales[lineType].map((scale) => ({
+            label: scale.name,
+            value: scale.name,
+          }))
+        : [],
+    );
+    this.gradeOptions.set([]);
     this.suppressGradeCascade = true;
     form.patchValue({
       gradeScale: null,
@@ -578,7 +573,6 @@ export class RockExplorerPanelComponent {
       gradeValueMax: null,
     });
     this.suppressGradeCascade = false;
-    this.cdr.detectChanges();
   }
 
   private onGradeScaleChanged(
@@ -588,26 +582,24 @@ export class RockExplorerPanelComponent {
     preserveValues: boolean,
   ) {
     if (!lineType || !scaleName) {
-      this.gradeOptions = [];
+      this.gradeOptions.set([]);
       if (!preserveValues) {
         this.suppressGradeCascade = true;
         form.patchValue({ gradeValueMin: null, gradeValueMax: null });
         this.suppressGradeCascade = false;
       }
-      this.cdr.detectChanges();
       return;
     }
     this.scalesService
       .getScale(lineType, scaleName)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((scale) => {
-        this.gradeOptions = this.selectableGrades(scale.grades);
+        this.gradeOptions.set(this.selectableGrades(scale.grades));
         if (!preserveValues) {
           this.suppressGradeCascade = true;
           form.patchValue({ gradeValueMin: null, gradeValueMax: null });
           this.suppressGradeCascade = false;
         }
-        this.cdr.detectChanges();
       });
   }
 
@@ -618,13 +610,15 @@ export class RockExplorerPanelComponent {
     max: number | null | undefined,
     form: FormGroup,
   ) {
-    this.scaleOptions = lineType
-      ? this.groupedScales[lineType].map((scale) => ({
-          label: scale.name,
-          value: scale.name,
-        }))
-      : [];
-    this.gradeOptions = [];
+    this.scaleOptions.set(
+      lineType
+        ? this.groupedScales[lineType].map((scale) => ({
+            label: scale.name,
+            value: scale.name,
+          }))
+        : [],
+    );
+    this.gradeOptions.set([]);
     if (!lineType || !scaleName) {
       return;
     }
@@ -632,14 +626,13 @@ export class RockExplorerPanelComponent {
       .getScale(lineType, scaleName)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((scale) => {
-        this.gradeOptions = this.selectableGrades(scale.grades);
+        this.gradeOptions.set(this.selectableGrades(scale.grades));
         this.suppressGradeCascade = true;
         form.patchValue({
           gradeValueMin: min ?? null,
           gradeValueMax: max ?? null,
         });
         this.suppressGradeCascade = false;
-        this.cdr.detectChanges();
       });
   }
 }

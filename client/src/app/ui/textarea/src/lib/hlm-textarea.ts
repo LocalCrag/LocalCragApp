@@ -1,6 +1,7 @@
 import { Directive } from '@angular/core';
 import { BrnFieldControlDescribedBy } from '@spartan-ng/brain/field';
 import { BrnTextarea } from '@spartan-ng/brain/textarea';
+import { HlmIgnorePasswordManagers } from '@spartan-ng/helm/input';
 import { classes } from '@spartan-ng/helm/utils';
 
 @Directive({
@@ -9,6 +10,7 @@ import { classes } from '@spartan-ng/helm/utils';
   hostDirectives: [
     { directive: BrnTextarea, inputs: ['id', 'forceInvalid'] },
     BrnFieldControlDescribedBy,
+    HlmIgnorePasswordManagers,
   ],
   host: { 'data-slot': 'textarea' },
 })

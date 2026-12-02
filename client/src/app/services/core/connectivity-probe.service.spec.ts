@@ -1,4 +1,4 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import {
   HttpClientTestingModule,
   HttpTestingController,
@@ -22,6 +22,7 @@ describe('ConnectivityProbeService', () => {
   }
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
       providers: [
@@ -42,12 +43,18 @@ describe('ConnectivityProbeService', () => {
   afterEach(() => {
     simulateOfflineAlertCleared();
     httpMock.verify();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
-  it('polls health while offline alert is shown and hides on 200', fakeAsync(() => {
+  function startPolling(): void {
     store.overrideSelector(selectShowOfflineAlert, true);
     store.refreshState();
-    tick(0);
+    vi.advanceTimersByTime(0);
+  }
+
+  it('polls health while offline alert is shown and hides on 200', () => {
+    startPolling();
 
     const req = httpMock.expectOne(api.health.check());
     expect(req.request.context.get(CONNECTIVITY_PROBE)).toBe(true);
@@ -55,12 +62,10 @@ describe('ConnectivityProbeService', () => {
 
     expect(store.dispatch).toHaveBeenCalledWith(hideOfflineAlert());
     simulateOfflineAlertCleared();
-  }));
+  });
 
-  it('hides offline alert when health returns 503 (server reachable)', fakeAsync(() => {
-    store.overrideSelector(selectShowOfflineAlert, true);
-    store.refreshState();
-    tick(0);
+  it('hides offline alert when health returns 503 (server reachable)', () => {
+    startPolling();
 
     const req = httpMock.expectOne(api.health.check());
     req.flush(
@@ -70,12 +75,10 @@ describe('ConnectivityProbeService', () => {
 
     expect(store.dispatch).toHaveBeenCalledWith(hideOfflineAlert());
     simulateOfflineAlertCleared();
-  }));
+  });
 
-  it('keeps polling after status 0 and does not hide', fakeAsync(() => {
-    store.overrideSelector(selectShowOfflineAlert, true);
-    store.refreshState();
-    tick(0);
+  it('keeps polling after status 0 and does not hide', () => {
+    startPolling();
 
     const first = httpMock.expectOne(api.health.check());
     first.error(new ProgressEvent('error'), {
@@ -84,22 +87,19 @@ describe('ConnectivityProbeService', () => {
     });
     expect(store.dispatch).not.toHaveBeenCalledWith(hideOfflineAlert());
 
-    tick(ConnectivityProbeService.INTERVAL_MS);
+    vi.advanceTimersByTime(ConnectivityProbeService.INTERVAL_MS);
     const second = httpMock.expectOne(api.health.check());
     second.flush({ server: 'healthy' });
     expect(store.dispatch).toHaveBeenCalledWith(hideOfflineAlert());
     simulateOfflineAlertCleared();
-  }));
+  });
 
-  it('stops polling when offline alert is hidden', fakeAsync(() => {
-    store.overrideSelector(selectShowOfflineAlert, true);
-    store.refreshState();
-    tick(0);
+  it('stops polling when offline alert is hidden', () => {
+    startPolling();
     httpMock.expectOne(api.health.check()).flush({ server: 'healthy' });
 
     simulateOfflineAlertCleared();
-    tick(ConnectivityProbeService.INTERVAL_MS * 2);
+    vi.advanceTimersByTime(ConnectivityProbeService.INTERVAL_MS * 2);
     httpMock.expectNone(api.health.check());
-    expect(true).toBe(true);
-  }));
+  });
 });

@@ -1,4 +1,5 @@
 import type { Mock } from 'vitest';
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
 import { Store } from '@ngrx/store';
@@ -52,6 +53,7 @@ describe('LineGradePipe', () => {
           useValue: { translate: (name: string) => name },
         },
         { provide: Store, useValue: { select: () => settings$ } },
+        { provide: ChangeDetectorRef, useValue: { markForCheck() {} } },
       ],
     });
 

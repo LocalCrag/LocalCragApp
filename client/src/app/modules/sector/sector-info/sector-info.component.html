@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'sector.sector'">
   <div class="p-6">
-    @if (sector) {
+    @if (sector(); as sector) {
       @if (sector.upcomingClosureWarnings?.length) {
         <lc-upcoming-closure-alert
           [warnings]="sector.upcomingClosureWarnings"
@@ -22,7 +22,7 @@
           ></section>
         }
       }
-      @if (sectorCoordinates) {
+      @if (sectorCoordinates(); as sectorCoordinates) {
         <lc-coordinates-button
           [coordinates]="sectorCoordinates"
         ></lc-coordinates-button>
@@ -30,7 +30,7 @@
       <lc-map [target]="sector"></lc-map>
     }
 
-    @if (!sector) {
+    @if (!sector()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

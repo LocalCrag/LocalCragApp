@@ -116,7 +116,7 @@
             ><hlm-select-value
               placeholder="{{ t('gradePlaceholder') }}" /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (grade of grades; track $index) {
+            @for (grade of grades(); track $index) {
               <hlm-select-item [value]="grade"
                 ><div
                   class="flex items-center gap-2"
@@ -142,7 +142,7 @@
         "validation.required" | transloco
       }}</small>
     </div>
-    @if (gradeDifferenceWarning) {
+    @if (gradeDifferenceWarning()) {
       <div hlmAlert variant="warning" class="ascent-form-alert mt-2">
         <ng-icon name="lucideTriangleAlert" />
         <p hlmAlertDescription>{{ t("unusualGradeDifferenceWarning") }}</p>
@@ -226,7 +226,7 @@
         />
       </div>
       @if (allowsVideoStart()) {
-        @if (videoStartOpen) {
+        @if (videoStartOpen()) {
           <div class="flex flex-col gap-2 mt-2" lcControlGroup>
             <label class="video-start-label" for="ascent-video-start">{{
               t("videoStartLabel")
@@ -350,9 +350,9 @@
   <div class="form-actions">
     <button
       lcLoadingButton
-      [loading]="loadingState === loadingStates.LOADING"
+      [loading]="loadingState() === loadingStates.LOADING"
       (click)="saveAscent()"
-      [disabled]="loadingState === loadingStates.LOADING"
+      [disabled]="loadingState() === loadingStates.LOADING"
       class="w-full"
       data-cy="submit"
       type="button"

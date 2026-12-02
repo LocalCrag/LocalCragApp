@@ -1,8 +1,8 @@
 <hlm-combobox-multiple
   #combo="brnComboboxMultiple"
   class="w-full"
-  [value]="value"
-  [disabled]="disabled"
+  [value]="value()"
+  [disabled]="disabled()"
   [itemToString]="searchableLabel"
   [isItemEqualToValue]="sameSearchable"
   [filter]="showSuggestion"
@@ -10,7 +10,7 @@
   (searchChange)="loadSuggestions($event)"
 >
   <div hlmComboboxChips>
-    @for (item of value; track item.id) {
+    @for (item of value(); track item.id) {
       <hlm-combobox-chip [value]="item">{{ item.name }}</hlm-combobox-chip>
     }
     <input
@@ -21,7 +21,7 @@
   </div>
   <div hlmComboboxContent *hlmComboboxPortal>
     <div hlmComboboxList class="searchable-autocomplete">
-      @for (searchable of suggestions; track searchable.id) {
+      @for (searchable of suggestions(); track searchable.id) {
         <hlm-combobox-item [value]="searchable">
           <lc-searchable
             [searchable]="searchable"

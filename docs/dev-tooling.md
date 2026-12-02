@@ -9,7 +9,7 @@ This guide is the hub for setting up LocalCrag for local development. Detailed n
 | **Git** | Clone the repository |
 | **Node.js** | Client: Node 24, which includes npm 11 (see [client README](../client/README.md)) |
 | **npm** | Used for the client, root Husky install, and server `lint-staged` |
-| **Python** | `3.14` (see `server/Pipfile` `[requires]`) |
+| **Python** | `3.15` (see `server/Pipfile` `[requires]`) |
 | **Pipenv** | Server dependency management |
 | **PostgreSQL** | Required for native server setup |
 | **Docker** | Optional; required for the Compose-based path and convenient for object storage |

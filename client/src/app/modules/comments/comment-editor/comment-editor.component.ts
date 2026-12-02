@@ -8,7 +8,7 @@ import {
   AfterViewInit,
   ElementRef,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import {
   ReactiveFormsModule,
@@ -48,7 +48,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     TranslocoPipe,
   ],
   templateUrl: './comment-editor.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./comment-editor.component.scss'],
   providers: [provideIcons({ lucideMessageSquare })],
 })
@@ -62,7 +61,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
   @Output() cancelled = new EventEmitter<void>();
 
   public form: FormGroup;
-  public saving = false;
+  public readonly saving = signal(false);
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
@@ -105,7 +104,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
     if (this.form.invalid) return;
     const message: string = this.form.get('message').value?.trim();
     if (!message) return;
-    this.saving = true;
+    this.saving.set(true);
     if (!this.commentToEdit) {
       const comment = new Comment();
       comment.message = message;
@@ -116,7 +115,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
         this.created.emit(created);
         this.reset();
         this.store.dispatch(toastNotification('COMMENT_CREATED_SUCCESS'));
-        this.saving = false;
+        this.saving.set(false);
       });
     } else {
       this.commentsService
@@ -126,7 +125,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
           this.reset();
           this.cancelled.emit();
           this.store.dispatch(toastNotification('COMMENT_UPDATED_SUCCESS'));
-          this.saving = false;
+          this.saving.set(false);
         });
     }
   }

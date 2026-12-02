@@ -5,7 +5,8 @@ import {
   OnInit,
   ViewChild,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  signal,
 } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import { forkJoin, mergeMap, Observable } from 'rxjs';
@@ -174,7 +175,6 @@ interface TopoSortOption {
     }),
   ],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     TranslocoDirective,
@@ -210,14 +210,12 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   @ViewChild('lineMenuHost', { read: CdkContextMenuTrigger })
   lineMenuTrigger?: CdkContextMenuTrigger;
 
-  public topoImages: TopoImage[] = [];
-  public currentPage = 0;
-  public hasNextPage = false;
+  public topoImages = signal<TopoImage[]>([]);
   public topoImageActionItems: ActionMenuItem[] = [];
   public lineActionItems: ActionMenuItem[] = [];
-  public loading = LoadingState.LOADING;
   public loadingStates = LoadingState;
-  public sortOptions: TopoSortOption[];
+  public sortOptions = signal<TopoSortOption[] | undefined>(undefined);
+  /** Banana-box target for the sort select. */
   public sortKey: TopoSortOption;
   public sortOrder = 1;
   public sortField: string;
@@ -226,14 +224,41 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   public sectorSlug: string;
   public areaSlug: string;
   public ref: BrnDialogRef | undefined;
-  public ticks: Set<string> = new Set();
+  public ticks = signal<Set<string>>(new Set());
   public isTodo: Set<string> = new Set();
   public showArchive = false;
-  public displayUserRating = false;
-  public currentUserId: string | null = null;
-  public viewerIsModerator = false;
-  public canContributeTopo = false;
+  public displayUserRating = signal(false);
+  public currentUserId = signal<string | null>(null);
+  public viewerIsModerator = signal(false);
+  public canContributeTopo = signal(false);
   public gymMode = false;
+
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal(LoadingState.LOADING);
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(false);
+  private cdr = inject(ChangeDetectorRef);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
   public softGating = false;
   /** Topo image ids whose variant lines are expanded in the list and drawing. */
   private expandedVariantImageIds = new Set<string>();
@@ -304,7 +329,9 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     this.actions$
       .pipe(ofType(reloadAfterAscent), takeUntilDestroyed(this.destroyRef))
       .subscribe((action) => {
-        this.ticks.add(action.ascendedLineId);
+        const ticks = new Set(this.ticks());
+        ticks.add(action.ascendedLineId);
+        this.ticks.set(ticks);
       });
     this.actions$
       .pipe(ofType(todoAdded), takeUntilDestroyed(this.destroyRef))
@@ -314,7 +341,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     this.store
       .select(selectInstanceSettingsState)
       .subscribe((instanceSettings) => {
-        this.displayUserRating = instanceSettings.displayUserRatings;
+        this.displayUserRating.set(instanceSettings.displayUserRatings);
         this.gymMode = instanceSettings.gymMode;
         this.softGating = instanceSettings.softGating;
       });
@@ -322,14 +349,14 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
       .select(selectCurrentUser)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((user) => {
-        this.currentUserId = user?.id ?? null;
-        this.viewerIsModerator = !!user?.moderator;
+        this.currentUserId.set(user?.id ?? null);
+        this.viewerIsModerator.set(!!user?.moderator);
       });
     this.store
       .select(selectCanContributeTopo)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((canContribute) => {
-        this.canContributeTopo = canContribute;
+        this.canContributeTopo.set(canContribute);
       });
   }
 
@@ -352,33 +379,33 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   canManage(topoImage: TopoImage): boolean {
     if (topoImage.publicationStatus === 'draft') {
-      return topoImage.createdById === this.currentUserId;
+      return topoImage.createdById === this.currentUserId();
     }
-    return this.viewerIsModerator;
+    return this.viewerIsModerator();
   }
 
   /** Create and draw stay with the draft owner. Moderators and suggesters keep them on published images. */
   private canDrawLines(topoImage: TopoImage): boolean {
     if (topoImage.publicationStatus === 'draft') {
-      return topoImage.createdById === this.currentUserId;
+      return topoImage.createdById === this.currentUserId();
     }
-    return this.canContributeTopo;
+    return this.canContributeTopo();
   }
 
   /** Reorder stays with the draft owner. On a published image it stays a moderator action. */
   private canReorderLines(topoImage: TopoImage): boolean {
     if (topoImage.publicationStatus === 'draft') {
-      return topoImage.createdById === this.currentUserId;
+      return topoImage.createdById === this.currentUserId();
     }
-    return this.viewerIsModerator;
+    return this.viewerIsModerator();
   }
 
   /** A moderator reviewing someone else's draft can open it for acceptance. */
   private canAcceptDraft(topoImage: TopoImage): boolean {
     return (
-      this.viewerIsModerator &&
+      this.viewerIsModerator() &&
       topoImage.publicationStatus === 'draft' &&
-      topoImage.createdById !== this.currentUserId
+      topoImage.createdById !== this.currentUserId()
     );
   }
 
@@ -387,16 +414,16 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   canDelete(topoImage: TopoImage): boolean {
     if (topoImage.publicationStatus === 'draft') {
-      return topoImage.createdById === this.currentUserId;
+      return topoImage.createdById === this.currentUserId();
     }
-    return this.viewerIsModerator;
+    return this.viewerIsModerator();
   }
 
   editTopoImage(topoImage: TopoImage) {
     if (
-      this.viewerIsModerator &&
+      this.viewerIsModerator() &&
       topoImage.publicationStatus === 'draft' &&
-      topoImage.createdById !== this.currentUserId
+      topoImage.createdById !== this.currentUserId()
     ) {
       this.router.navigate(['/suggestions']);
       return;
@@ -446,9 +473,9 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         if (generation !== this.loadGeneration) {
           return;
         }
-        this.ticks = ticks;
+        this.ticks.set(ticks);
         this.isTodo = isTodo;
-        this.topoImages = topoImages;
+        this.topoImages.set(topoImages);
         this.sortTopoImages();
         this.loading = LoadingState.DEFAULT;
         this.ensureSortOptions();
@@ -471,7 +498,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.topoImages = [];
+      this.topoImages.set([]);
     });
     if (page === null) {
       return;
@@ -512,9 +539,9 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         if (generation !== this.loadGeneration) {
           return;
         }
-        this.topoImages.push(...images.items);
+        this.topoImages.set([...this.topoImages(), ...images.items]);
         if (ticks) {
-          this.ticks = ticks;
+          this.ticks.set(ticks);
         }
         if (isTodo) {
           this.isTodo = isTodo;
@@ -634,27 +661,29 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   }
 
   private sortTopoImages() {
-    if (!this.topoImages || !this.sortField || this.showArchive) {
+    if (!this.topoImages() || !this.sortField || this.showArchive) {
       return;
     }
     const field = this.sortField as keyof TopoImage;
     const order = this.sortOrder;
-    this.topoImages = [...this.topoImages].sort((left, right) => {
-      const leftValue = left[field];
-      const rightValue = right[field];
-      const result =
-        typeof leftValue === 'string' || typeof rightValue === 'string'
-          ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
-          : (Number(leftValue) || 0) - (Number(rightValue) || 0);
-      return result * order;
-    });
+    this.topoImages.set(
+      [...this.topoImages()].sort((left, right) => {
+        const leftValue = left[field];
+        const rightValue = right[field];
+        const result =
+          typeof leftValue === 'string' || typeof rightValue === 'string'
+            ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
+            : (Number(leftValue) || 0) - (Number(rightValue) || 0);
+        return result * order;
+      }),
+    );
   }
 
   private ensureSortOptions() {
-    if (this.sortOptions?.length) {
+    if (this.sortOptions()?.length) {
       return;
     }
-    this.sortOptions = [
+    this.sortOptions.set([
       {
         label: this.translocoService.translate(marker('sortAscending')),
         value: '!orderIndex',
@@ -663,8 +692,9 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         label: this.translocoService.translate(marker('sortDescending')),
         value: 'orderIndex',
       },
-    ];
-    this.sortKey = this.sortOptions[0];
+    ]);
+    this.sortKey = this.sortOptions()[0];
+    this.cdr.markForCheck();
   }
 
   /**
@@ -710,7 +740,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         {
           id: 'edit-line-paths',
           label: this.translocoService.translate(
-            this.viewerIsModerator
+            this.viewerIsModerator()
               ? marker('topoImage.topoImageList.editLinePathsButtonLabel')
               : marker('topoImage.topoImageList.suggestLinePathsButtonLabel'),
           ),
@@ -730,7 +760,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         {
           id: 'create-line',
           label: this.translocoService.translate(
-            this.viewerIsModerator
+            this.viewerIsModerator()
               ? marker('topoImage.topoImageList.createLineButtonLabel')
               : marker('topoImage.topoImageList.suggestLineButtonLabel'),
           ),
@@ -833,7 +863,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   /** Archive is a gym-mode moderator action, and drafts cannot be archived. */
   private canArchive(topoImage: TopoImage): boolean {
     return (
-      this.viewerIsModerator &&
+      this.viewerIsModerator() &&
       this.gymMode &&
       (topoImage.publicationStatus === 'published' ||
         topoImage.publicationStatus === 'archived')
@@ -926,12 +956,13 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   public deleteTopoImage(topoImage: TopoImage) {
     topoImage.loadingState = LoadingState.LOADING;
+    this.topoImages.set([...this.topoImages()]);
     this.topoImagesService
       .deleteTopoImage(this.areaSlug, topoImage)
       .subscribe(() => {
         this.store.dispatch(toastNotification('TOPO_IMAGE_DELETED'));
-        this.topoImages.splice(this.topoImages.indexOf(topoImage), 1);
-        this.topoImages = [...this.topoImages];
+        this.topoImages().splice(this.topoImages().indexOf(topoImage), 1);
+        this.topoImages.set([...this.topoImages()]);
         topoImage.loadingState = LoadingState.DEFAULT;
       });
   }
@@ -973,9 +1004,11 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   public deleteLinePath(linePath: LinePath, topoImage: TopoImage) {
     linePath.loadingState = LoadingState.LOADING;
+    this.topoImages.set([...this.topoImages()]);
     this.linePathsService.deleteLinePath(linePath).subscribe(() => {
       this.store.dispatch(toastNotification('LINE_PATH_DELETED'));
       topoImage.linePaths.splice(topoImage.linePaths.indexOf(linePath), 1);
+      this.topoImages.set([...this.topoImages()]);
       linePath.konvaLine.destroy();
       linePath.konvaTabuShapes?.forEach((shape) => shape.destroy());
       linePath.konvaRect.destroy();
@@ -1077,10 +1110,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     }
     this.lineActionItems = buildLineContextMenuItems(
       {
-        loggedIn: this.currentUserId !== null,
+        loggedIn: this.currentUserId() !== null,
         softGating: this.softGating,
         isTodo: this.isTodo.has(linePath.line.id),
-        ticked: this.ticks.has(linePath.line.id),
+        ticked: this.ticks().has(linePath.line.id),
         highlighted: this.isLinePinned(linePath),
         publicationStatus: linePath.line.publicationStatus,
       },
@@ -1203,7 +1236,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
       ),
       contentClass: 'sm:max-w-lg',
       context: {
-        items: this.topoImages,
+        items: this.topoImages(),
         itemsName: this.translocoService.translate(
           marker('reorderTopoImagesDialogItemsName'),
         ),

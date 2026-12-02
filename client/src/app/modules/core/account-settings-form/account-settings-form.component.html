@@ -180,7 +180,7 @@
       hlmBtn
       type="button"
       (click)="saveAccountSettings()"
-      [disabled]="loadingState === loadingStates.LOADING"
+      [disabled]="loadingState() === loadingStates.LOADING"
     >
       {{ t("saveAccountSettingsButtonLabel") }}
     </button>

@@ -47,6 +47,7 @@
               hlmInput
               formControlName="email"
               placeholder="{{ t('emailPlaceholder') }}"
+              autocomplete="email"
               lcFormControl
               data-cy="register-form-email"
             />
@@ -100,7 +101,7 @@
         type="button"
         (click)="register()"
         data-cy="register-form-submit"
-        [disabled]="loadingState === loadingStates.LOADING"
+        [disabled]="loadingState() === loadingStates.LOADING"
       >
         {{ t("registerButtonLabel") }}
       </button>
@@ -118,7 +119,7 @@
           type="button"
           (click)="registerWithPasskey()"
           data-cy="register-form-passkey"
-          [disabled]="passkeyLoading"
+          [disabled]="passkeyLoading()"
         >
           {{ t("passkeyButtonLabel") }}
         </button>

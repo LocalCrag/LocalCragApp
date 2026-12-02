@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -7,8 +8,8 @@ import {
   Input,
   OnInit,
   Output,
+  signal,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Comment } from '../../../models/comment';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
@@ -73,7 +74,6 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
   templateUrl: './comment.component.html',
   styleUrl: './comment.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({
       lucideChevronDown,
@@ -93,20 +93,25 @@ export class CommentComponent implements OnInit {
 
   @Output() replyCreated = new EventEmitter<Comment>();
 
-  @HostBinding('class.is-highlighted') isHighlighted = false;
+  public readonly isHighlighted = signal(false);
+
+  @HostBinding('class.is-highlighted')
+  get highlighted(): boolean {
+    return this.isHighlighted();
+  }
 
   public replyActive = false;
-  public hasNextPage = false;
-  public loadingReplies = LoadingState.DEFAULT;
-  public replies: Comment[] = [];
+  public readonly hasNextPage = signal(false);
+  public readonly loadingReplies = signal(LoadingState.DEFAULT);
+  public readonly replies = signal<Comment[]>([]);
   public showReplies = false;
   public loadingStates = LoadingState;
   public currentPage = 0;
   public commentsContextService = inject(CommentsContextService);
-  public ellipsisMenuItems: MenuItem[] = [];
+  public readonly ellipsisMenuItems = signal<MenuItem[]>([]);
   public editModeActive = false;
   public isLoggedIn$: Observable<boolean>;
-  public showReplyButton = false;
+  public readonly showReplyButton = signal(false);
 
   private pageSize = 10;
   private commentsService = inject(CommentsService);
@@ -117,6 +122,7 @@ export class CommentComponent implements OnInit {
   private store = inject(Store);
   private languageService = inject(LanguageService);
   private dialogService = inject(HlmDialogService);
+  private changeDetector = inject(ChangeDetectorRef);
   private loggedIn = false;
 
   ngOnInit() {
@@ -135,17 +141,20 @@ export class CommentComponent implements OnInit {
     });
     // Determine if there are replies to load
     if (this.comment.replyCount > 0) {
-      this.hasNextPage = true;
+      this.hasNextPage.set(true);
     }
     // When @username is clicked, highlight the comment that was replied to (fragment will change)
     this.route.fragment
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((fragment) => {
-        this.isHighlighted = fragment && fragment === this.comment.id;
-        if (this.isHighlighted) {
-          timer(5000).subscribe(() => {
-            this.isHighlighted = false;
-          });
+        const highlighted = !!fragment && fragment === this.comment.id;
+        this.isHighlighted.set(highlighted);
+        if (highlighted) {
+          timer(5000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+              this.isHighlighted.set(false);
+            });
         }
       });
     this.isLoggedIn$ = this.store.pipe(select(selectIsLoggedIn), take(1));
@@ -156,7 +165,7 @@ export class CommentComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([loggedIn, softGating]) => {
         this.loggedIn = loggedIn;
-        this.showReplyButton = loggedIn || softGating;
+        this.showReplyButton.set(loggedIn || softGating);
       });
   }
 
@@ -174,17 +183,17 @@ export class CommentComponent implements OnInit {
 
   public toggleShowReplies(): void {
     this.showReplies = !this.showReplies;
-    if (this.showReplies && this.replies.length === 0) {
+    if (this.showReplies && this.replies().length === 0) {
       this.loadNextPageOfReplies();
     }
   }
 
   loadNextPageOfReplies() {
-    if (this.loadingReplies !== LoadingState.LOADING && this.hasNextPage) {
+    if (this.loadingReplies() !== LoadingState.LOADING && this.hasNextPage()) {
       this.currentPage += 1;
-      this.loadingReplies = LoadingState.LOADING;
+      this.loadingReplies.set(LoadingState.LOADING);
       if (this.currentPage === 1) {
-        this.replies = [];
+        this.replies.set([]);
       }
       const params: ApiQueryParams = {
         page: this.currentPage,
@@ -195,10 +204,10 @@ export class CommentComponent implements OnInit {
         .getComments(params)
         .pipe(
           map((comments) => {
-            this.replies.push(...comments.items);
+            this.replies.update((replies) => [...replies, ...comments.items]);
             this.commentsContextService.addComments(comments.items);
-            this.hasNextPage = comments.hasNext;
-            this.loadingReplies = LoadingState.DEFAULT;
+            this.hasNextPage.set(comments.hasNext);
+            this.loadingReplies.set(LoadingState.DEFAULT);
           }),
         )
         .subscribe();
@@ -211,8 +220,8 @@ export class CommentComponent implements OnInit {
       this.comment.replyCount += 1;
       this.showReplies = true;
       this.loadNextPageOfReplies();
-      if (!this.hasNextPage) {
-        this.replies.push(reply);
+      if (!this.hasNextPage()) {
+        this.replies.update((replies) => [...replies, reply]);
         this.commentsContextService.addComments([reply]);
       }
       this.commentsContextService.notifyCountChanged?.();
@@ -240,14 +249,15 @@ export class CommentComponent implements OnInit {
       this.comment.isDeleted = true;
       this.store.dispatch(toastNotification('COMMENT_DELETE_SUCCESS'));
       this.commentsContextService.notifyCountChanged?.();
+      this.changeDetector.markForCheck();
     });
   }
 
   private buildEllipsisMenu(currentUser: any, isModerator: boolean) {
-    this.ellipsisMenuItems = [];
+    const items: MenuItem[] = [];
     const isAuthor = currentUser?.id === this.comment.createdBy?.id;
     if (isAuthor) {
-      this.ellipsisMenuItems.push({
+      items.push({
         label: this.translocoService.translate(marker('comments.edit')),
         icon: 'pi pi-pencil',
         command: () => {
@@ -256,11 +266,12 @@ export class CommentComponent implements OnInit {
       });
     }
     if (isModerator || isAuthor) {
-      this.ellipsisMenuItems.push({
+      items.push({
         label: this.translocoService.translate(marker('comments.delete')),
         icon: 'pi pi-trash',
         command: () => this.deleteComment(),
       });
     }
+    this.ellipsisMenuItems.set(items);
   }
 }

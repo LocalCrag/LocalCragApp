@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import { forkJoin, Observable } from 'rxjs';
 import { select, Store } from '@ngrx/store';
@@ -50,7 +44,6 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   templateUrl: './sector-list.component.html',
   styleUrls: ['./sector-list.component.scss'],
   providers: [provideIcons({ lucideArrowUpDown, lucideInfo, lucidePlus })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
     RouterLink,
@@ -74,8 +67,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   ],
 })
 export class SectorListComponent implements OnInit {
-  public sectors: Sector[];
-  public loading = LoadingState.LOADING;
+  public readonly sectors = signal<Sector[] | null>(null);
+  public readonly loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public orderOptions: TopoListSortSelectOption[];
   public orderKey: TopoListSortSelectOption;
@@ -84,7 +77,7 @@ export class SectorListComponent implements OnInit {
   public sortOrder: number;
   public sortField: string;
   public isMobile$: Observable<boolean>;
-  public cragSlug: string;
+  public readonly cragSlug = signal<string | null>(null);
   public ref: BrnDialogRef | undefined;
   public sectorsService = inject(SectorsService);
 
@@ -101,8 +94,9 @@ export class SectorListComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.cragSlug =
-          this.route.parent.parent.snapshot.paramMap.get('crag-slug');
+        this.cragSlug.set(
+          this.route.parent.parent.snapshot.paramMap.get('crag-slug'),
+        );
         this.refreshData();
       });
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
@@ -112,10 +106,14 @@ export class SectorListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
-    forkJoin([this.sectorsService.getSectors(this.cragSlug)]).subscribe(
+    const cragSlug = this.cragSlug();
+    if (!cragSlug) {
+      return;
+    }
+    forkJoin([this.sectorsService.getSectors(cragSlug)]).subscribe(
       ([sectors]) => {
-        this.sectors = sectors;
-        this.loading = LoadingState.DEFAULT;
+        this.sectors.set(sectors);
+        this.loading.set(LoadingState.DEFAULT);
         this.initSortControls();
       },
     );
@@ -135,7 +133,7 @@ export class SectorListComponent implements OnInit {
       ),
       contentClass: 'sm:max-w-lg',
       context: {
-        items: [...this.sectors].sort(
+        items: [...(this.sectors() ?? [])].sort(
           (left, right) => (left.orderIndex ?? 0) - (right.orderIndex ?? 0),
         ),
         itemsName: this.translocoService.translate(
@@ -144,7 +142,7 @@ export class SectorListComponent implements OnInit {
         callback: this.sectorsService.updateSectorOrder.bind(
           this.sectorsService,
         ),
-        slugParameter: this.cragSlug,
+        slugParameter: this.cragSlug() ?? '',
       },
     });
     this.ref.closed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -172,17 +170,20 @@ export class SectorListComponent implements OnInit {
     );
     this.sortField = sortField;
     this.sortOrder = sortOrder;
-    if (!this.sectors) {
+    const sectors = this.sectors();
+    if (!sectors) {
       return;
     }
-    this.sectors = [...this.sectors].sort((left, right) => {
-      const leftValue = left[sortField as keyof typeof left];
-      const rightValue = right[sortField as keyof typeof right];
-      const result =
-        typeof leftValue === 'string' || typeof rightValue === 'string'
-          ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
-          : (Number(leftValue) || 0) - (Number(rightValue) || 0);
-      return result * sortOrder;
-    });
+    this.sectors.set(
+      [...sectors].sort((left, right) => {
+        const leftValue = left[sortField as keyof typeof left];
+        const rightValue = right[sortField as keyof typeof right];
+        const result =
+          typeof leftValue === 'string' || typeof rightValue === 'string'
+            ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
+            : (Number(leftValue) || 0) - (Number(rightValue) || 0);
+        return result * sortOrder;
+      }),
+    );
   }
 }

@@ -1,8 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { StatisticsService } from '../../../services/crud/statistics.service';
 import { ActivatedRoute } from '@angular/router';
@@ -56,32 +57,31 @@ interface SelectItem<T = any> {
     NgIcon,
   ],
   templateUrl: './completion.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './completion.component.scss',
 })
 export class CompletionComponent implements OnInit {
   private user: User;
   private userSlug: string;
 
-  public crags: Crag[];
-  public completion: Completion;
-  public loading = true;
-  public cragMap: Map<string, Crag> = new Map<string, Crag>();
-  public sectorMap: Map<string, Sector> = new Map<string, Sector>();
-  public areaMap: Map<string, Area> = new Map<string, Area>();
+  public readonly crags = signal<Crag[]>([]);
+  public readonly completion = signal<Completion | undefined>(undefined);
+  public readonly loading = signal(true);
+  public readonly cragMap = signal(new Map<string, Crag>());
+  public readonly sectorMap = signal(new Map<string, Sector>());
+  public readonly areaMap = signal(new Map<string, Area>());
   public regionExpanded = true;
   public expandedCrags: Set<string> = new Set<string>();
   public expandedSectors: Set<string> = new Set<string>();
 
-  public availableScales: SelectItem<
-    { lineType: LineType; gradeScale: string } | undefined
-  >[] = [];
+  public readonly availableScales = signal<
+    SelectItem<{ lineType: LineType; gradeScale: string } | undefined>[]
+  >([]);
   public scaleKey: SelectItem<
     { lineType: LineType; gradeScale: string } | undefined
   >;
   public minGradeValue = 0; // Skip project grades
-  public maxGradeValue = null;
-  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue];
+  public readonly maxGradeValue = signal<number | null>(null);
+  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue()];
   public includeClosed = false;
 
   private loadedGradeFilterRange: number[] = null;
@@ -91,6 +91,7 @@ export class CompletionComponent implements OnInit {
   private menuItemsService = inject(MenuItemsService);
   private regionService = inject(RegionService);
   private translocoService = inject(TranslocoService);
+  private cdr = inject(ChangeDetectorRef);
 
   protected scalesService = inject(ScalesService);
 
@@ -104,10 +105,11 @@ export class CompletionComponent implements OnInit {
       this.scalesService
         .getScale(this.scaleKey.value.lineType, this.scaleKey.value.gradeScale)
         .subscribe((scale) => {
-          this.maxGradeValue = Math.max(
-            ...scale.grades.map((grade) => grade.value),
+          this.maxGradeValue.set(
+            Math.max(...scale.grades.map((grade) => grade.value)),
           );
-          this.gradeFilterRange = [0, this.maxGradeValue];
+          this.gradeFilterRange = [0, this.maxGradeValue()];
+          this.cdr.markForCheck();
         });
     }
     this.loadCompletion();
@@ -124,7 +126,7 @@ export class CompletionComponent implements OnInit {
   }
 
   public loadCompletion() {
-    this.loading = true;
+    this.loading.set(true);
     this.loadedGradeFilterRange = [...this.gradeFilterRange];
     const params: ApiQueryParams = {
       user_id: this.user.id,
@@ -142,11 +144,11 @@ export class CompletionComponent implements OnInit {
     }
     return this.statisticsService.getCompletion(params).subscribe({
       next: (completion) => {
-        this.completion = completion;
-        this.loading = false;
+        this.completion.set(completion);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }
@@ -180,21 +182,26 @@ export class CompletionComponent implements OnInit {
         }),
       )
       .subscribe(({ menuItems, gradeDistribution }) => {
-        this.crags = menuItems;
-        this.cragMap.clear();
-        this.sectorMap.clear();
-        this.areaMap.clear();
-        this.crags.forEach((crag) => {
-          this.cragMap.set(crag.id, crag);
+        const cragMap = new Map<string, Crag>();
+        const sectorMap = new Map<string, Sector>();
+        const areaMap = new Map<string, Area>();
+        menuItems.forEach((crag) => {
+          cragMap.set(crag.id, crag);
           crag.sectors.forEach((sector) => {
-            this.sectorMap.set(sector.id, sector);
+            sectorMap.set(sector.id, sector);
             sector.areas.forEach((area) => {
-              this.areaMap.set(area.id, area);
+              areaMap.set(area.id, area);
             });
           });
         });
+        this.crags.set(menuItems);
+        this.cragMap.set(cragMap);
+        this.sectorMap.set(sectorMap);
+        this.areaMap.set(areaMap);
 
-        this.availableScales = [
+        const availableScales: SelectItem<
+          { lineType: LineType; gradeScale: string } | undefined
+        >[] = [
           {
             label: this.translocoService.translate('ALL'),
             value: undefined,
@@ -203,7 +210,7 @@ export class CompletionComponent implements OnInit {
         for (const lineType in gradeDistribution) {
           for (const gradeScale in gradeDistribution[lineType]) {
             if (gradeDistribution[lineType][gradeScale]) {
-              this.availableScales.push({
+              availableScales.push({
                 label: scaleChoiceLabel(
                   this.translocoService.translate(lineType),
                   gradeScale,
@@ -213,12 +220,14 @@ export class CompletionComponent implements OnInit {
             }
           }
         }
+        this.availableScales.set(availableScales);
 
-        if (this.availableScales.length <= 2) {
-          this.scaleKey = this.availableScales[1]; // Default: Select first scale, so range slider is available
+        if (availableScales.length <= 2) {
+          this.scaleKey = availableScales[1]; // Default: Select first scale, so range slider is available
         } else {
-          this.scaleKey = this.availableScales[0]; // Default: Select "ALL" if multiple scales are available
+          this.scaleKey = availableScales[0]; // Default: Select "ALL" if multiple scales are available
         }
+        this.cdr.markForCheck();
         this.selectScale();
 
         this.selectScale();

@@ -1,4 +1,4 @@
-@if (matches.length) {
+@if (matches().length) {
   <ng-container *transloco="let t; read: 'duplicateNameWarning'">
     <div
       hlmAlert
@@ -7,10 +7,15 @@
       data-cy="duplicate-name-warning"
     >
       <ng-icon name="lucideInfo" />
-      <div class="flex flex-col gap-1">
+      <div class="flex min-w-0 flex-col gap-1">
         <span>{{ t(messageKey) }}</span>
-        <ul class="m-0 pl-4">
-          @for (match of matches; track match.slug) {
+        <ul
+          class="m-0 pl-4"
+          [class.max-h-40]="matches().length > previewLimit"
+          [class.overflow-y-auto]="matches().length > previewLimit"
+          data-cy="duplicate-name-warning-list"
+        >
+          @for (match of visibleMatches(); track match.slug) {
             <li>
               <a [href]="match.routerLink" target="_blank" rel="noopener">
                 {{ matchLabel(match) }}
@@ -21,6 +26,21 @@
             </li>
           }
         </ul>
+        @if (matches().length > previewLimit) {
+          <button
+            type="button"
+            class="w-fit cursor-pointer border-0 bg-transparent p-0 text-start text-inherit underline underline-offset-2"
+            [attr.aria-expanded]="expanded()"
+            data-cy="duplicate-name-warning-toggle"
+            (click)="toggleExpanded()"
+          >
+            {{
+              expanded()
+                ? t("showLess")
+                : t("showMore", { count: hiddenCount() })
+            }}
+          </button>
+        }
       </div>
     </div>
   </ng-container>

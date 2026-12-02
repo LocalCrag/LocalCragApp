@@ -14,4 +14,6 @@ import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 })
 export class TopoImageDetailsComponent {
   @Input() topoImage: TopoImage;
+  /** Title and description name the whole image. The line page hides both. */
+  @Input() showTitleAndDescription = true;
 }

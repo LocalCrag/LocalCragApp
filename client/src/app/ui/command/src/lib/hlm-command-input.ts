@@ -2,13 +2,19 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
 import { BrnCommandInput } from '@spartan-ng/brain/command';
+import { HlmIgnorePasswordManagers } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { classes } from '@spartan-ng/helm/utils';
 
 @Component({
   selector: 'hlm-command-input',
   exportAs: 'hlmCommandInput',
-  imports: [HlmInputGroupImports, NgIcon, BrnCommandInput],
+  imports: [
+    HlmInputGroupImports,
+    NgIcon,
+    BrnCommandInput,
+    HlmIgnorePasswordManagers,
+  ],
   providers: [provideIcons({ lucideSearch })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -20,6 +26,7 @@ import { classes } from '@spartan-ng/helm/utils';
     >
       <input
         brnCommandInput
+        hlmIgnorePasswordManagers
         data-slot="command-input"
         class="w-full text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
         [id]="inputId()"

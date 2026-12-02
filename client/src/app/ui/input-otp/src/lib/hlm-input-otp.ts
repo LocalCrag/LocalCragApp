@@ -9,13 +9,14 @@ import {
   BrnInputOtpInput,
   type InputMode,
 } from '@spartan-ng/brain/input-otp';
+import { HlmIgnorePasswordManagers } from '@spartan-ng/helm/input';
 import { classes, hlm } from '@spartan-ng/helm/utils';
 import type { ClassValue } from 'clsx';
 
 @Component({
   selector: 'hlm-input-otp',
   exportAs: 'hlmInputOtp',
-  imports: [BrnInputOtpInput],
+  imports: [BrnInputOtpInput, HlmIgnorePasswordManagers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [
     {
@@ -40,6 +41,7 @@ import type { ClassValue } from 'clsx';
     <ng-content />
     <input
       brnInputOtpInput
+      hlmIgnorePasswordManagers
       [autocomplete]="inputAutocomplete()"
       [inputMode]="inputMode()"
       [class]="_inputClass()"

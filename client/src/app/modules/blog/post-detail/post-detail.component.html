@@ -7,7 +7,7 @@
           {{ t("postDetail.backToNews") }}
         </a>
       </div>
-      @if (post) {
+      @if (post(); as post) {
         <div
           class="text-2xl font-bold text-surface-900 dark:text-surface-0 mb-2"
         >
@@ -42,7 +42,7 @@
         </a>
         <div hlmSeparator class="my-4"></div>
       }
-      @if (post) {
+      @if (post(); as post) {
         <lc-comments [object]="post"></lc-comments>
       }
     </div>

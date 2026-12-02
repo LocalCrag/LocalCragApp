@@ -4,7 +4,7 @@ import {
   HostListener,
   inject,
   OnInit,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Line } from '../../../models/line';
@@ -62,7 +62,6 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   providers: [
     provideIcons({ lucideArrowUpDown, lucideChevronLeft, lucideChevronRight }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     UpcomingClosureAlertComponent,
     TranslocoDirective,
@@ -85,12 +84,12 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   ],
 })
 export class LineInfoComponent implements OnInit {
-  public line: Line;
+  public readonly line = signal<Line | null>(null);
   public ref: BrnDialogRef | undefined;
-  public ticks: Set<string>;
-  public todos: Set<string>;
-  public displayUserRating?: boolean = undefined;
-  public displayUserGrades?: boolean = undefined;
+  public readonly ticks = signal<Set<string> | null>(null);
+  public readonly todos = signal<Set<string> | null>(null);
+  public readonly displayUserRating = signal<boolean | undefined>(undefined);
+  public readonly displayUserGrades = signal<boolean | undefined>(undefined);
   public topoPreviewVisible = false;
   public topoPreviewIndex = 0;
 
@@ -111,7 +110,7 @@ export class LineInfoComponent implements OnInit {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.line = null;
+        this.line.set(null);
         this.lineSlug = this.route.snapshot.paramMap.get('line-slug');
         this.refreshData();
       });
@@ -126,8 +125,8 @@ export class LineInfoComponent implements OnInit {
     this.store
       .select(selectInstanceSettingsState)
       .subscribe((instanceSettings) => {
-        this.displayUserRating = instanceSettings.displayUserRatings;
-        this.displayUserGrades = instanceSettings.displayUserGrades;
+        this.displayUserRating.set(instanceSettings.displayUserRatings);
+        this.displayUserGrades.set(instanceSettings.displayUserGrades);
       });
   }
 
@@ -139,7 +138,7 @@ export class LineInfoComponent implements OnInit {
       .getLine(this.lineSlug)
       .pipe(
         switchMap((line) => {
-          this.line = line;
+          this.line.set(line);
           return forkJoin({
             ticks: this.ticksService.getTicks(null, null, null, [line.id]),
             todos: this.isTodoService.getIsTodo(null, null, null, [line.id]),
@@ -147,8 +146,8 @@ export class LineInfoComponent implements OnInit {
         }),
       )
       .subscribe(({ ticks, todos }) => {
-        this.ticks = ticks;
-        this.todos = todos;
+        this.ticks.set(ticks);
+        this.todos.set(todos);
       });
   }
 
@@ -157,7 +156,7 @@ export class LineInfoComponent implements OnInit {
    * List pages do not enable the control, so their row links keep working.
    */
   openTopoPreview(index: number) {
-    if (!this.line?.topoImages?.length) {
+    if (!this.line()?.topoImages?.length) {
       return;
     }
     this.topoPreviewTouch = null;
@@ -169,7 +168,7 @@ export class LineInfoComponent implements OnInit {
     return (
       stepGalleryPreview({
         index: this.topoPreviewIndex,
-        count: this.line?.topoImages?.length ?? 0,
+        count: this.line()?.topoImages?.length ?? 0,
         hasNextPage: false,
         direction,
       }) !== null
@@ -181,7 +180,7 @@ export class LineInfoComponent implements OnInit {
     event?.stopPropagation();
     const step = stepGalleryPreview({
       index: this.topoPreviewIndex,
-      count: this.line?.topoImages?.length ?? 0,
+      count: this.line()?.topoImages?.length ?? 0,
       hasNextPage: false,
       direction,
     });
@@ -252,20 +251,24 @@ export class LineInfoComponent implements OnInit {
    * Opens the reordering dialog for the line paths.
    */
   reorderLinePaths() {
+    const line = this.line();
+    if (!line) {
+      return;
+    }
     this.ref = this.dialogService.open(OrderItemsComponent, {
       title: this.translocoService.translate(
         marker('reorderLinePathsForLineDialogTitle'),
       ),
       contentClass: 'sm:max-w-lg',
       context: {
-        items: this.line.topoImages,
+        items: line.topoImages,
         itemsName: this.translocoService.translate(
           marker('reorderLinePathsForLineDialogItemsName'),
         ),
         callback: this.linePathsService.updateLinePathOrderForLines.bind(
           this.linePathsService,
         ),
-        slugParameter: this.line.slug,
+        slugParameter: line.slug,
         showImage: true,
         idAccessor: (item: any) => item.linePaths[0].id,
       },

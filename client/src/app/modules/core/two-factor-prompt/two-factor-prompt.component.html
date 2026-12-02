@@ -1,7 +1,7 @@
 <ng-container *transloco="let t; read: 'twoFactor'">
   <p class="two-factor-description">{{ t(descriptionKey()) }}</p>
 
-  @if (challenge?.emailSent) {
+  @if (challenge()?.emailSent) {
     <p class="two-factor-description">{{ t("emailSent") }}</p>
   }
 
@@ -31,22 +31,22 @@
     hlmBtn
     type="button"
     (click)="submit()"
-    [disabled]="submitting"
+    [disabled]="submitting()"
     data-cy="two-factor-submit"
   >
     {{ t("submit") }}
   </button>
 
-  @if (challenge?.emailTwoFactorEnabled) {
+  @if (challenge()?.emailTwoFactorEnabled) {
     <button
       hlmBtn
       variant="secondary"
       type="button"
       (click)="sendEmail()"
-      [disabled]="sending"
+      [disabled]="sending()"
       data-cy="two-factor-email"
     >
-      {{ challenge?.emailSent ? t("resendEmail") : t("sendEmail") }}
+      {{ challenge()?.emailSent ? t("resendEmail") : t("sendEmail") }}
     </button>
   }
 

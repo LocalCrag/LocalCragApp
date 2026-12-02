@@ -1,10 +1,10 @@
 import {
   Component,
   OnInit,
+  signal,
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
   DestroyRef,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
@@ -25,6 +25,7 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import {
   InstanceSettings,
   type InstanceSettingsPatch,
+  rankingPastWeeksToForm,
 } from '../../../models/instance-settings';
 import { InstanceSettingsService } from '../../../services/crud/instance-settings.service';
 import { UploadService } from '../../../services/crud/upload.service';
@@ -64,18 +65,17 @@ type SettingsTabId =
   ],
   templateUrl: './instance-settings-form.component.html',
   styleUrl: './instance-settings-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class InstanceSettingsFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public instanceSettingsForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public instanceSettings: InstanceSettings;
   public activeTab: SettingsTabId = 'general';
-  public settingsTabs: ChromeTab[] = [];
+  public readonly settingsTabs = signal<ChromeTab[]>([]);
   public saveGeneralTab = () => this.saveTab('general');
   public saveStorageTab = () => this.saveTab('storage');
   public saveAppearanceTab = () => this.saveTab('appearance');
@@ -118,7 +118,7 @@ export class InstanceSettingsFormComponent implements OnInit {
       .subscribe((instanceSettings) => {
         this.instanceSettings = instanceSettings;
         this.setFormValue();
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       });
   }
 
@@ -139,13 +139,13 @@ export class InstanceSettingsFormComponent implements OnInit {
       this.translocoService.translate(
         `instanceSettings.instanceSettingsForm.${key}`,
       );
-    this.settingsTabs = [
+    this.settingsTabs.set([
       { id: 'general', label: label('commonSettings') },
       { id: 'appearance', label: label('imagesSettings') },
       { id: 'analytics', label: label('matomoSettings') },
       { id: 'maps', label: label('mapSettings') },
       { id: 'storage', label: label('storageSettings') },
-    ];
+    ]);
   }
 
   mapsGroup(): FormGroup {
@@ -219,7 +219,9 @@ export class InstanceSettingsFormComponent implements OnInit {
         softGating: this.instanceSettings.softGating,
         faDefaultFormat: this.instanceSettings.faDefaultFormat,
         defaultStartingPosition: this.instanceSettings.defaultStartingPosition,
-        rankingPastWeeks: this.instanceSettings.rankingPastWeeks,
+        rankingPastWeeks: rankingPastWeeksToForm(
+          this.instanceSettings.rankingPastWeeks,
+        ),
         language: this.instanceSettings.language,
         timezone: this.instanceSettings.timezone,
       },
@@ -259,7 +261,7 @@ export class InstanceSettingsFormComponent implements OnInit {
       return;
     }
 
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const patch = this.buildPatchForTab(tab);
     const appearance = this.appearanceGroup().getRawValue();
     const preflight$ =
@@ -276,15 +278,15 @@ export class InstanceSettingsFormComponent implements OnInit {
       .subscribe({
         next: (instanceSettings) => {
           this.store.dispatch(toastNotification('INSTANCE_SETTINGS_UPDATED'));
-          this.loadingState = LoadingState.DEFAULT;
           this.instanceSettings = instanceSettings;
           this.setFormValue();
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(
             updateInstanceSettings({ settings: instanceSettings }),
           );
         },
         error: (e) => {
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           if (e.error?.message == 'MIGRATION_IMPOSSIBLE') {
             this.store.dispatch(
               toastNotification('INSTANCE_SETTINGS_ERROR_MIGRATION_IMPOSSIBLE'),

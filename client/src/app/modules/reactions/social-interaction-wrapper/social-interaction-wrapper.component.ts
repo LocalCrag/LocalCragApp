@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -9,9 +8,9 @@ import {
   OnChanges,
   OnInit,
   Output,
+  signal,
   SimpleChanges,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Reactions } from '../../../models/reactions';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -38,7 +37,6 @@ import { openAccountPrompt } from '../../core/account-prompt-dialog/account-prom
   imports: [...HlmPopoverImports, HasPermissionDirective, NgIcon],
   templateUrl: './social-interaction-wrapper.component.html',
   styleUrl: './social-interaction-wrapper.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideInfo, lucideMessageSquare, lucidePlus })],
 })
 export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
@@ -56,14 +54,13 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   @ViewChild('reactionBar') reactionBar: ElementRef<HTMLElement>;
 
   readonly availableReactions = ['💪', '❤️', '👍', '🤯', '🔥', '🎉', '😀'];
-  myReaction: string | null = null;
-  isPickerOpen = false;
-  softGating = false;
+  readonly myReaction = signal<string | null>(null);
+  readonly isPickerOpen = signal(false);
+  readonly softGating = signal(false);
 
-  private currentUser: User | null = null;
+  private readonly currentUser = signal<User | null>(null);
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressFired = false;
-  private cdr = inject(ChangeDetectorRef);
   private reactionsService = inject(ReactionsService);
   private store = inject(Store);
   private dialogService = inject(HlmDialogService);
@@ -75,14 +72,14 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
       .select(selectCurrentUser)
       .pipe(take(1))
       .subscribe((user) => {
-        this.currentUser = user;
+        this.currentUser.set(user);
         this.syncMyReaction();
       });
     this.store
       .select(selectSoftGating)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((softGating) => {
-        this.softGating = softGating;
+        this.softGating.set(softGating);
       });
   }
 
@@ -94,14 +91,13 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   }
 
   private syncMyReaction(): void {
-    if (!this.reactions || !this.currentUser) {
-      this.myReaction = null;
+    const currentUser = this.currentUser();
+    if (!this.reactions || !currentUser) {
+      this.myReaction.set(null);
       return;
     }
-    const existing = this.reactions.find(
-      (r) => r.user.id === this.currentUser.id,
-    );
-    this.myReaction = existing ? existing.emoji : null;
+    const existing = this.reactions.find((r) => r.user.id === currentUser.id);
+    this.myReaction.set(existing ? existing.emoji : null);
   }
 
   get sortedReactions(): { emoji: string; count: number }[] {
@@ -116,23 +112,22 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   }
 
   get isDisabled(): boolean {
+    const currentUser = this.currentUser();
     return (
-      !!this.currentUser &&
-      !!this.createdById &&
-      this.currentUser.id === this.createdById
+      !!currentUser && !!this.createdById && currentUser.id === this.createdById
     );
   }
 
   get canOpenPicker(): boolean {
-    return !!this.currentUser && !this.isDisabled && !this.hideReactionBar;
+    return !!this.currentUser() && !this.isDisabled && !this.hideReactionBar;
   }
 
   get isLoggedIn(): boolean {
-    return !!this.currentUser;
+    return !!this.currentUser();
   }
 
   get promptForAccount(): boolean {
-    return !this.isLoggedIn && this.softGating;
+    return !this.isLoggedIn && this.softGating();
   }
 
   get totalReactions(): number {
@@ -153,7 +148,7 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
       return;
     }
     if (!this.isLoggedIn && this.commentCount === 0) {
-      if (this.softGating) {
+      if (this.softGating()) {
         openAccountPrompt(this.dialogService, this.translocoService);
       }
       return;
@@ -169,7 +164,7 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
       this.longPressFired = false;
       return;
     }
-    if (!this.currentUser) {
+    if (!this.currentUser()) {
       if (this.totalReactions > 0) {
         this.openInfoModal(event);
       }
@@ -193,12 +188,11 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   }
 
   onPickerShow(): void {
-    this.isPickerOpen = true;
+    this.isPickerOpen.set(true);
   }
 
   onPickerHide(): void {
-    this.isPickerOpen = false;
-    this.cdr.markForCheck();
+    this.isPickerOpen.set(false);
   }
 
   onTouchStart(): void {
@@ -234,14 +228,14 @@ export class SocialInteractionWrapperComponent implements OnInit, OnChanges {
   }
 
   selectReaction(emoji: string): void {
-    if (this.myReaction === emoji) {
+    if (this.myReaction() === emoji) {
       this.reactionsService
         .deleteReaction(this.targetType, this.targetId)
         .subscribe((reactions) => {
           this.reactionsChange.emit(reactions);
         });
     } else {
-      const request$ = this.myReaction
+      const request$ = this.myReaction()
         ? this.reactionsService.updateReaction(
             this.targetType,
             this.targetId,

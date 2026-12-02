@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Directive,
   OnDestroy,
   OnInit,
@@ -21,6 +22,7 @@ export class IfNoErrorDirective implements OnInit, OnDestroy {
   private templateRef = inject<TemplateRef<any>>(TemplateRef);
   private controlGroupService = inject(ControlGroupService);
   private viewContainer = inject(ViewContainerRef);
+  private cdr = inject(ChangeDetectorRef);
   private hasView = false;
   private hasErrorSubscription: Subscription;
 
@@ -37,6 +39,7 @@ export class IfNoErrorDirective implements OnInit, OnDestroy {
         } else {
           this.createView();
         }
+        this.cdr.markForCheck();
       },
     );
   }

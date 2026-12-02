@@ -7,7 +7,7 @@
       <hlm-select
         [(ngModel)]="orderKey"
         (ngModelChange)="onSortControlsChange()"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
@@ -20,7 +20,7 @@
       >
       <hlm-select
         [(ngModel)]="orderDirectionKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortControlsChange()"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
@@ -37,8 +37,8 @@
       <a
         hlmBtn
         class="responsive-button"
-        routerLink="/topo/{{ cragSlug }}/create-sector"
-        [disabled]="loading === loadingStates.LOADING"
+        routerLink="/topo/{{ cragSlug() }}/create-sector"
+        [disabled]="loading() === loadingStates.LOADING"
         *isModerator="true"
         ><ng-icon name="lucidePlus" /> {{ t("newSectorButtonLabel") }}</a
       >
@@ -47,7 +47,9 @@
         type="button"
         class="responsive-button"
         (click)="reorderSectors()"
-        [disabled]="sectors?.length < 2 || loading === loadingStates.LOADING"
+        [disabled]="
+          sectors()?.length < 2 || loading() === loadingStates.LOADING
+        "
         *isModerator="true"
       >
         <ng-icon name="lucideArrowUpDown" />
@@ -56,22 +58,22 @@
     </div>
   </div>
 
-  @if (!sectors?.length && loading === loadingStates.DEFAULT) {
+  @if (!sectors()?.length && loading() === loadingStates.DEFAULT) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noSectorsFoundEmptyMessage") }}</p>
     </div>
   }
 
-  @if (loading === loadingStates.LOADING) {
+  @if (loading() === loadingStates.LOADING) {
     <lc-topo-dataview-skeleton></lc-topo-dataview-skeleton>
   }
-  @if (loading !== loadingStates.LOADING) {
+  @if (loading() !== loadingStates.LOADING) {
     <div class="grid grid-cols-12">
-      @for (sector of sectors; track sector; let first = $first) {
+      @for (sector of sectors(); track sector; let first = $first) {
         <a
           class="col-span-12 clickable-data-item"
-          routerLink="/topo/{{ cragSlug }}/{{ sector.slug }}/areas"
+          routerLink="/topo/{{ cragSlug() }}/{{ sector.slug }}/areas"
           data-cy="sector-list-item"
         >
           <div
@@ -120,7 +122,7 @@
                           *isOutdoorMode="true"
                           class="spot-status-tag--beside"
                           [score]="sector.condiscore"
-                          [link]="['/topo', cragSlug, sector.slug, 'weather']"
+                          [link]="['/topo', cragSlug(), sector.slug, 'weather']"
                         />
                       }
                     </div>
@@ -143,7 +145,7 @@
                     sectorsService.getSectorGrades(sector.slug)
                   "
                   [linesListUrl]="
-                    '/topo/' + cragSlug + '/' + sector.slug + '/lines'
+                    '/topo/' + cragSlug() + '/' + sector.slug + '/lines'
                   "
                 ></lc-leveled-grade-distribution>
                 <lc-ascent-count

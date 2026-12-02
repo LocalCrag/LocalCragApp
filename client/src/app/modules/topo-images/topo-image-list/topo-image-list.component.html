@@ -10,7 +10,7 @@
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of sortOptions; track $index) {
+          @for (option of sortOptions(); track $index) {
             <hlm-select-item [value]="option">{{
               option.label
             }}</hlm-select-item>
@@ -71,7 +71,7 @@
         (click)="reorderTopoImages()"
         [disabled]="
           showArchive ||
-          topoImages?.length < 2 ||
+          topoImages()?.length < 2 ||
           loading === loadingStates.LOADING
         "
         *isModerator="true"
@@ -82,7 +82,7 @@
     </div>
   </div>
 
-  @if (loading === loadingStates.DEFAULT && !topoImages?.length) {
+  @if (loading === loadingStates.DEFAULT && !topoImages()?.length) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noTopoImagesFoundEmptyMessage") }}</p>
@@ -94,7 +94,7 @@
   }
   @if (loading !== loadingStates.LOADING || currentPage > 1) {
     <div class="grid grid-cols-12">
-      @for (topoImage of topoImages; track topoImage; let first = $first) {
+      @for (topoImage of topoImages(); track topoImage; let first = $first) {
         <div
           class="col-span-12"
           data-cy="topo-image-list-item"
@@ -181,7 +181,7 @@
                       (mouseenter)="onLineEnter(linePath, topoImage)"
                       (mouseleave)="onLineLeave(linePath)"
                       [ngClass]="{
-                        ticked: ticks.has(linePath.line.id),
+                        ticked: ticks().has(linePath.line.id),
                         highlighted: isLinePinned(linePath),
                       }"
                       data-cy="line-row"
@@ -226,7 +226,7 @@
                               class="[&_svg]:fill-current"
                               [class.opacity-30]="
                                 star >
-                                (displayUserRating
+                                (displayUserRating()
                                   ? linePath.line.userRating
                                   : linePath.line.authorRating)
                               "
@@ -301,7 +301,7 @@
                         ) {
                           <lc-tick-button
                             [line]="linePath.line"
-                            [ticked]="ticks.has(linePath.line.id)"
+                            [ticked]="ticks().has(linePath.line.id)"
                           ></lc-tick-button>
                         }
                         <ng-container *isModerator="true">

@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { ScalesService } from '../../../services/crud/scales.service';
 import {
   TranslocoDirective,
@@ -97,7 +91,6 @@ import {
     HlmSeparator,
     NgIcon,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     provideIcons({
       lucideArrowDownAZ,
@@ -115,7 +108,7 @@ export class ScaleFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public scaleForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public loadingState = signal(LoadingState.INITIAL_LOADING);
   public scale: Scale;
   public editMode = true;
   private initialLineType: LineType | null = null;
@@ -162,11 +155,11 @@ export class ScaleFormComponent implements OnInit {
         .subscribe((scale) => {
           this.scale = scale;
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setFormValue();
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
     this.setPageTitle();
   }
@@ -455,7 +448,7 @@ export class ScaleFormComponent implements OnInit {
       return;
     }
 
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     this.scaleForm.disable();
 
     if (this.editMode) {
@@ -464,12 +457,12 @@ export class ScaleFormComponent implements OnInit {
       this.scalesService.updateScale(this.scale).subscribe({
         next: () => {
           this.store.dispatch(toastNotification('SCALE_UPDATED'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.scaleForm.enable();
         },
         error: () => {
           this.store.dispatch(toastNotification('SCALE_UPDATED_ERROR'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.scaleForm.enable();
         },
       });
@@ -482,13 +475,13 @@ export class ScaleFormComponent implements OnInit {
       this.scalesService.createScale(scale).subscribe({
         next: () => {
           this.store.dispatch(toastNotification('SCALE_CREATED'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.scaleForm.enable();
           this.router.navigate(['/scales']);
         },
         error: () => {
           this.store.dispatch(toastNotification('SCALE_CREATED_ERROR'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.scaleForm.enable();
         },
       });
@@ -512,16 +505,16 @@ export class ScaleFormComponent implements OnInit {
   }
 
   deleteScale() {
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     this.scalesService.deleteScale(this.scale).subscribe({
       next: () => {
         this.router.navigate(['/scales']);
         this.store.dispatch(toastNotification('SCALE_DELETED'));
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       },
       error: () => {
         this.store.dispatch(toastNotification('SCALE_DELETED_ERROR'));
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       },
     });
   }

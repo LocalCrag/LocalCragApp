@@ -8,8 +8,7 @@ import {
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
+  signal,
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -64,7 +63,6 @@ import {
     provideIcons(sharedLucideIcons),
   ],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     NgIcon,
@@ -84,26 +82,27 @@ export class SingleImageUploadComponent
   @Input() fullWidth = false;
 
   public uploadUrl: string;
-  public isDisabled = false;
+  public readonly isDisabled = signal(false);
   public formControl: NgControl;
-  public file: File;
+  public readonly file = signal<File | null>(null);
   public imageLoading = true;
   public imageLoadingError = false;
-  public progress: number = null;
-  public progressMode: 'determinate' | 'indeterminate' = 'determinate';
-  public showProgressBar = false;
+  public readonly progress = signal<number | null>(null);
+  public readonly progressMode = signal<'determinate' | 'indeterminate'>(
+    'determinate',
+  );
+  public readonly showProgressBar = signal(false);
   public maxImageSize: number;
   public focusAdjustActive = false;
-  public focusY: ImageFocusY = DEFAULT_IMAGE_FOCUS_Y;
-  public focusFrame: FocusFrameRect | null = null;
-  public focusDragging = false;
-  public imageEditOpen = false;
-  public transforming = false;
+  public readonly focusY = signal<ImageFocusY>(DEFAULT_IMAGE_FOCUS_Y);
+  public readonly focusFrame = signal<FocusFrameRect | null>(null);
+  public readonly focusDragging = signal(false);
+  public readonly imageEditOpen = signal(false);
+  public readonly transforming = signal(false);
   public previewUrl: string | null = null;
 
   private http = inject(HttpClient);
-  private cdr = inject(ChangeDetectorRef);
-  public currentUser: User | null = null;
+  public readonly currentUser = signal<User | null>(null);
 
   private api = inject(ApiService);
   private inj = inject(Injector);
@@ -121,7 +120,7 @@ export class SingleImageUploadComponent
       this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
     });
     this.store.select(selectCurrentUser).subscribe((user) => {
-      this.currentUser = user;
+      this.currentUser.set(user);
     });
   }
 
@@ -140,10 +139,11 @@ export class SingleImageUploadComponent
    * @param obj Value to write.
    */
   writeValue(obj: any): void {
-    this.file = obj ?? null;
-    if (this.file && this.file.focusYAtLoad === undefined) {
-      this.file.snapshotFocusYAtLoad();
+    const file = obj ?? null;
+    if (file && file.focusYAtLoad === undefined) {
+      file.snapshotFocusYAtLoad();
     }
+    this.file.set(file);
     this.syncFocusFromFile();
   }
 
@@ -161,14 +161,14 @@ export class SingleImageUploadComponent
    * Emits internal value when it changes.
    */
   onChange() {
-    this.propagateChange(this.file);
+    this.propagateChange(this.file());
   }
 
   /**
    * Validates whether there is an image uploaded.
    */
   validate() {
-    return this.file !== null;
+    return this.file() !== null;
   }
 
   /**
@@ -177,7 +177,7 @@ export class SingleImageUploadComponent
    * @param isDisabled Disabled state.
    */
   setDisabledState(isDisabled: boolean): void {
-    this.isDisabled = isDisabled;
+    this.isDisabled.set(isDisabled);
   }
 
   /**
@@ -186,10 +186,10 @@ export class SingleImageUploadComponent
    * @param event Event from PrimeNG containing the original upload response.
    */
   setMedia(event: any) {
-    this.file = File.deserialize(event.originalEvent.body[0]);
+    this.file.set(File.deserialize(event.originalEvent.body[0]));
     this.imageLoading = true;
     this.imageLoadingError = false;
-    this.showProgressBar = false;
+    this.showProgressBar.set(false);
     this.syncFocusFromFile();
     this.onChange();
   }
@@ -198,54 +198,56 @@ export class SingleImageUploadComponent
    * Removes the current media.
    */
   removeMedia() {
-    this.file = null;
+    this.file.set(null);
     this.focusAdjustActive = false;
-    this.imageEditOpen = false;
+    this.imageEditOpen.set(false);
     this.onChange();
   }
 
   openImageEdit(): void {
+    const file = this.file();
     if (
-      !this.file?.width ||
-      !this.file?.height ||
+      !file?.width ||
+      !file?.height ||
       this.focusAdjustActive ||
-      !this.canEdit(this.file)
+      !this.canEdit(file)
     ) {
       return;
     }
-    this.imageEditOpen = true;
+    this.imageEditOpen.set(true);
   }
 
   canEdit(file: File | null | undefined): boolean {
-    return canEditUploadedImage(this.currentUser, file?.createdById);
+    return canEditUploadedImage(this.currentUser(), file?.createdById);
   }
 
   onImageEditVisible(open: boolean): void {
-    if (!open && this.transforming) {
+    if (!open && this.transforming()) {
       return;
     }
-    this.imageEditOpen = open;
+    this.imageEditOpen.set(open);
   }
 
   applyImageEdit(request: ImageEditRequest): void {
-    if (!this.file || this.transforming) {
+    const current = this.file();
+    if (!current || this.transforming()) {
       return;
     }
-    this.transforming = true;
+    this.transforming.set(true);
     this.uploadService
-      .transformFile(this.file.id, request.rotation, request.crop)
+      .transformFile(current.id, request.rotation, request.crop)
       .subscribe({
         next: (file) => {
-          this.file = file;
+          this.file.set(file);
           this.imageLoading = true;
           this.imageLoadingError = false;
           this.syncFocusFromFile();
           this.onChange();
-          this.transforming = false;
-          this.imageEditOpen = false;
+          this.transforming.set(false);
+          this.imageEditOpen.set(false);
         },
         error: () => {
-          this.transforming = false;
+          this.transforming.set(false);
         },
       });
   }
@@ -280,7 +282,7 @@ export class SingleImageUploadComponent
       onProgress: (progress) => this.setProgress({ progress }),
       onBody: (body) => this.setMedia({ originalEvent: { body } }),
       onError: () => {
-        this.showProgressBar = false;
+        this.showProgressBar.set(false);
       },
     });
   }
@@ -289,9 +291,9 @@ export class SingleImageUploadComponent
    * Starts the progress bar.
    */
   startProgress() {
-    this.showProgressBar = true;
-    this.progress = 0;
-    this.progressMode = 'determinate';
+    this.showProgressBar.set(true);
+    this.progress.set(0);
+    this.progressMode.set('determinate');
   }
 
   /**
@@ -299,43 +301,44 @@ export class SingleImageUploadComponent
    * @param event Progress bar event.
    */
   setProgress(event: any) {
-    this.progress = event.progress;
-    if (this.progress === 100) {
-      this.progressMode = 'indeterminate';
-      this.progress = null;
+    this.progress.set(event.progress);
+    if (this.progress() === 100) {
+      this.progressMode.set('indeterminate');
+      this.progress.set(null);
     }
   }
 
   toggleFocusAdjust(): void {
-    if (!this.file?.width || !this.file?.height) {
+    const file = this.file();
+    if (!file?.width || !file?.height) {
       return;
     }
 
-    this.focusY = this.file.focusY ?? DEFAULT_IMAGE_FOCUS_Y;
-    this.persistedFocusY = this.file.focusY;
+    this.focusY.set(file.focusY ?? DEFAULT_IMAGE_FOCUS_Y);
+    this.persistedFocusY = file.focusY;
     this.focusAdjustActive = true;
     this.updateFocusFrame();
   }
 
   confirmFocusAdjust(): void {
-    const nextFocusY = normalizeImageFocusY(this.focusY);
-    this.file.applyFocusY(nextFocusY);
+    const nextFocusY = normalizeImageFocusY(this.focusY());
+    this.file()?.applyFocusY(nextFocusY);
     this.persistedFocusY = nextFocusY;
     this.onChange();
     this.focusAdjustActive = false;
-    this.focusDragging = false;
+    this.focusDragging.set(false);
   }
 
   cancelFocusAdjust(): void {
-    this.focusY = this.persistedFocusY ?? DEFAULT_IMAGE_FOCUS_Y;
-    this.file.applyFocusY(this.persistedFocusY);
+    this.focusY.set(this.persistedFocusY ?? DEFAULT_IMAGE_FOCUS_Y);
+    this.file()?.applyFocusY(this.persistedFocusY);
     this.updateFocusFrame();
     this.focusAdjustActive = false;
-    this.focusDragging = false;
+    this.focusDragging.set(false);
   }
 
   resetFocusAdjust(): void {
-    this.focusY = DEFAULT_IMAGE_FOCUS_Y;
+    this.focusY.set(DEFAULT_IMAGE_FOCUS_Y);
     this.updateFocusFrame();
   }
 
@@ -354,21 +357,18 @@ export class SingleImageUploadComponent
     }
 
     event.preventDefault();
-    this.focusDragging = true;
+    this.focusDragging.set(true);
     this.setFocusFromPointer(event);
 
     const handleMove = (moveEvent: PointerEvent) => {
-      if (!this.focusDragging) {
+      if (!this.focusDragging()) {
         return;
       }
       this.setFocusFromPointer(moveEvent);
-      // The preview sits under an OnPush parent, which a window listener
-      // does not mark, so the frame would stay put until release.
-      this.cdr.detectChanges();
     };
 
     const handleUp = () => {
-      this.focusDragging = false;
+      this.focusDragging.set(false);
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
@@ -380,28 +380,28 @@ export class SingleImageUploadComponent
   }
 
   private setFocusY(focusY: number): void {
-    this.focusY = clampImageFocusY(focusY);
+    this.focusY.set(clampImageFocusY(focusY));
     this.updateFocusFrame();
   }
 
   private syncFocusFromFile(): void {
-    if (!this.file) {
+    const file = this.file();
+    if (!file) {
       return;
     }
-    this.focusY = this.file.focusY ?? DEFAULT_IMAGE_FOCUS_Y;
-    this.persistedFocusY = this.file.focusY;
+    this.focusY.set(file.focusY ?? DEFAULT_IMAGE_FOCUS_Y);
+    this.persistedFocusY = file.focusY;
     this.updateFocusFrame();
   }
 
   private updateFocusFrame(): void {
-    if (!this.file?.width || !this.file?.height) {
-      this.focusFrame = null;
+    const file = this.file();
+    if (!file?.width || !file?.height) {
+      this.focusFrame.set(null);
       return;
     }
-    this.focusFrame = computeFocusFrameRect(
-      this.file.width,
-      this.file.height,
-      this.focusY,
+    this.focusFrame.set(
+      computeFocusFrameRect(file.width, file.height, this.focusY()),
     );
   }
 }

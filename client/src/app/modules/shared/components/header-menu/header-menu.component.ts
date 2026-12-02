@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ContentChild,
@@ -11,6 +10,7 @@ import {
   SimpleChanges,
   TemplateRef,
   inject,
+  signal,
 } from '@angular/core';
 import { MenuItem } from '../../models/menu-item';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
@@ -33,7 +33,6 @@ import { MOBILE_BREAKPOINT_HEADER_MENU } from '../../../../utility/misc/breakpoi
   ],
   templateUrl: './header-menu.component.html',
   styleUrl: './header-menu.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [HeaderMenuService, provideIcons({ lucideMenu })],
 })
 export class HeaderMenuComponent implements OnChanges, OnInit {
@@ -53,7 +52,7 @@ export class HeaderMenuComponent implements OnChanges, OnInit {
    * Also true implicitly on small viewports via {@link isMobile} in the template
    * (`isMobile || overflowDetected`).
    */
-  public overflowDetected = false;
+  public readonly overflowDetected = signal(false);
 
   readonly elementRef = inject(ElementRef);
 
@@ -80,11 +79,10 @@ export class HeaderMenuComponent implements OnChanges, OnInit {
 
   /** Updates {@link overflowDetected} during navbar reconciliation in `MenuComponent`. */
   setOverflowDetected(overflowDetected: boolean) {
-    if (this.overflowDetected === overflowDetected) {
+    if (this.overflowDetected() === overflowDetected) {
       return;
     }
-    this.overflowDetected = overflowDetected;
-    this.cdr.markForCheck();
+    this.overflowDetected.set(overflowDetected);
   }
 
   processItems(
@@ -121,7 +119,7 @@ export class HeaderMenuComponent implements OnChanges, OnInit {
 
   toggleMobileMenu() {
     this.mobileExpanded =
-      (this.isMobile || this.overflowDetected) && !this.mobileExpanded;
+      (this.isMobile || this.overflowDetected()) && !this.mobileExpanded;
     this.headerMenuService.setPreventNextMobileMenuCollapse(
       this.mobileExpanded,
     );

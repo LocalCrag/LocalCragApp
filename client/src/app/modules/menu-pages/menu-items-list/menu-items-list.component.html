@@ -5,7 +5,7 @@
     >
       <div class="flex flex-col justify-center">
         <h3>{{ t("topMenu") }}</h3>
-        @if (!isMobile && menuItemsTop?.length > 1) {
+        @if (!isMobile() && menuItemsTop()?.length > 1) {
           <p class="text-sm text-surface-500 m-0 mt-1">
             {{ t("nestByDragHint") }}
           </p>
@@ -15,18 +15,18 @@
         <a
           hlmBtn
           class="responsive-button"
-          [disabled]="loading === loadingStates.LOADING"
+          [disabled]="loading() === loadingStates.LOADING"
           routerLink="/menu-items/create-menu-item/top"
           ><ng-icon name="lucidePlus" /> {{ t("newMenuItemButtonLabel") }}</a
         >
-        @if (isMobile) {
+        @if (isMobile()) {
           <button
             hlmBtn
             type="button"
             class="responsive-button"
             (click)="reorderMenuItems(positions.TOP)"
             [disabled]="
-              menuItemsTop?.length < 2 || loading === loadingStates.LOADING
+              menuItemsTop()?.length < 2 || loading() === loadingStates.LOADING
             "
           >
             <ng-icon name="lucideArrowUpDown" />
@@ -35,19 +35,19 @@
         }
       </div>
     </div>
-    @if (!menuItemsTop?.length && loading === loadingStates.DEFAULT) {
+    @if (!menuItemsTop()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noMenuItemsFoundEmptyMessage") }}</p>
       </div>
     }
-    @if (loading === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING) {
       <lc-menu-list-skeleton></lc-menu-list-skeleton>
     }
-    @if (loading !== loadingStates.LOADING) {
+    @if (loading() !== loadingStates.LOADING) {
       <div class="grid grid-cols-12">
         @for (
-          menuItem of menuItemsTop;
+          menuItem of menuItemsTop();
           track menuItem.id;
           let first = $first;
           let last = $last
@@ -78,7 +78,7 @@
               <div
                 class="text-md font-bold text-surface-900 dark:text-surface-0 flex w-full items-center"
               >
-                @if (!isMobile) {
+                @if (!isMobile()) {
                   <div
                     class="menu-item-drag-handle"
                     role="button"
@@ -126,7 +126,7 @@
     >
       <div class="flex flex-col justify-center">
         <h3>{{ t("bottomMenu") }}</h3>
-        @if (!isMobile && menuItemsBottom?.length > 1) {
+        @if (!isMobile() && menuItemsBottom()?.length > 1) {
           <p class="text-sm text-surface-500 m-0 mt-1">
             {{ t("orderByDragHint") }}
           </p>
@@ -136,18 +136,19 @@
         <a
           hlmBtn
           class="responsive-button"
-          [disabled]="loading === loadingStates.LOADING"
+          [disabled]="loading() === loadingStates.LOADING"
           routerLink="/menu-items/create-menu-item/bottom"
           ><ng-icon name="lucidePlus" /> {{ t("newMenuItemButtonLabel") }}</a
         >
-        @if (isMobile) {
+        @if (isMobile()) {
           <button
             hlmBtn
             type="button"
             class="responsive-button"
             (click)="reorderMenuItems(positions.BOTTOM)"
             [disabled]="
-              menuItemsBottom?.length < 2 || loading === loadingStates.LOADING
+              menuItemsBottom()?.length < 2 ||
+              loading() === loadingStates.LOADING
             "
           >
             <ng-icon name="lucideArrowUpDown" />
@@ -156,19 +157,19 @@
         }
       </div>
     </div>
-    @if (!menuItemsBottom?.length && loading === loadingStates.DEFAULT) {
+    @if (!menuItemsBottom()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noMenuItemsFoundEmptyMessage") }}</p>
       </div>
     }
-    @if (loading === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING) {
       <lc-menu-list-skeleton></lc-menu-list-skeleton>
     }
-    @if (loading !== loadingStates.LOADING) {
+    @if (loading() !== loadingStates.LOADING) {
       <div class="grid grid-cols-12">
         @for (
-          menuItem of menuItemsBottom;
+          menuItem of menuItemsBottom();
           track menuItem.id;
           let first = $first;
           let last = $last
@@ -196,7 +197,7 @@
               <div
                 class="text-md font-bold text-surface-900 dark:text-surface-0 flex w-full items-center"
               >
-                @if (!isMobile) {
+                @if (!isMobile()) {
                   <div
                     class="menu-item-drag-handle"
                     role="button"

@@ -7,13 +7,12 @@ import {
   HostListener,
   inject,
   Input,
-  NgZone,
   OnChanges,
   OnDestroy,
   OnInit,
   SimpleChanges,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -50,7 +49,7 @@ import {
   HlmDropdownMenuItem,
   HlmDropdownMenuTrigger,
 } from '@spartan-ng/helm/dropdown-menu';
-import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmIgnorePasswordManagers, HlmInput } from '@spartan-ng/helm/input';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { sharedLucideIcons } from '../../utils/prime-icon';
@@ -122,6 +121,7 @@ interface MediaChrome {
     NgIcon,
     HlmButton,
     HlmInput,
+    HlmIgnorePasswordManagers,
     HlmTooltip,
     HlmContextMenuTrigger,
     HlmDropdownMenu,
@@ -134,7 +134,6 @@ interface MediaChrome {
     FormControlDirective,
     IfErrorDirective,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -178,19 +177,19 @@ export class WysiwygEditorComponent
   });
 
   editorId: string | null = null;
-  editable = true;
-  showPlaceholder = true;
-  uploading = false;
-  videoUploadsEnabled = false;
+  readonly editable = signal(true);
+  readonly showPlaceholder = signal(true);
+  readonly uploading = signal(false);
+  readonly videoUploadsEnabled = signal(false);
   panel: 'link' | 'video' | 'size' | null = null;
   videoSource: 'link' | 'upload' | null = null;
-  bold = false;
-  italic = false;
-  underline = false;
-  linkActive = false;
+  readonly bold = signal(false);
+  readonly italic = signal(false);
+  readonly underline = signal(false);
+  readonly linkActive = signal(false);
   canRemoveLink = false;
-  color = '';
-  chrome: MediaChrome | null = null;
+  readonly color = signal('');
+  readonly chrome = signal<MediaChrome | null>(null);
   readonly resizeCorners: ResizeCorner[] = ['nw', 'ne', 'sw', 'se'];
 
   private editor: LexicalEditor;
@@ -214,7 +213,6 @@ export class WysiwygEditorComponent
   private uploadService = inject(UploadService);
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
-  private ngZone = inject(NgZone);
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -234,7 +232,7 @@ export class WysiwygEditorComponent
       .select(selectInstanceSettingsState)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((settings) => {
-        this.videoUploadsEnabled = settings.videoUploadsEnabled === true;
+        this.videoUploadsEnabled.set(settings.videoUploadsEnabled === true);
       });
   }
 
@@ -255,17 +253,15 @@ export class WysiwygEditorComponent
     writeWysiwygHtml(this.editor, this.queuedHtml ?? this.lastHtml);
     const removeUpdateListener = this.editor.registerUpdateListener(
       ({ tags }) => {
-        this.ngZone.run(() => {
-          this.refreshChrome();
-          if (tags.has('external')) {
-            return;
-          }
-          const html = readWysiwygHtml(this.editor);
-          if (html !== this.lastHtml) {
-            this.lastHtml = html;
-            this.onChange(html);
-          }
-        });
+        this.refreshChrome();
+        if (tags.has('external')) {
+          return;
+        }
+        const html = readWysiwygHtml(this.editor);
+        if (html !== this.lastHtml) {
+          this.lastHtml = html;
+          this.onChange(html);
+        }
       },
     );
     this.unregister = chain(this.unregister, () => {
@@ -518,7 +514,7 @@ export class WysiwygEditorComponent
   private readonly onSurfaceScroll = () => this.scheduleChromePosition();
 
   private readonly onDocumentSelectionChange = () => {
-    this.ngZone.run(() => this.refreshChrome());
+    this.refreshChrome();
     queueMicrotask(() => this.alignSelectionWithDomLink());
   };
 
@@ -540,7 +536,7 @@ export class WysiwygEditorComponent
       event.preventDefault();
     }
     const embed = target.closest('[data-wysiwyg-key]');
-    if (!(embed instanceof HTMLElement) || !this.editable) {
+    if (!(embed instanceof HTMLElement) || !this.editable()) {
       return;
     }
     const key = embed.getAttribute('data-wysiwyg-key');
@@ -581,7 +577,7 @@ export class WysiwygEditorComponent
   }
 
   onMediaContextMenu(event: MouseEvent) {
-    if (!this.editable) {
+    if (!this.editable()) {
       return;
     }
     const target = event.target;
@@ -692,14 +688,14 @@ export class WysiwygEditorComponent
     if (!file) {
       return;
     }
-    this.uploading = true;
+    this.uploading.set(true);
     this.uploadService.uploadFile(file).subscribe({
       next: (uploaded) => {
-        this.uploading = false;
+        this.uploading.set(false);
         insert(uploaded);
       },
       error: () => {
-        this.uploading = false;
+        this.uploading.set(false);
       },
     });
   }
@@ -772,21 +768,28 @@ export class WysiwygEditorComponent
     if (!this.editor) {
       return;
     }
-    this.showPlaceholder = readWysiwygHtml(this.editor) === '';
+    this.showPlaceholder.set(readWysiwygHtml(this.editor) === '');
     this.editor.read(() => {
       const selection = $getSelection();
-      this.bold = $isRangeSelection(selection) && selection.hasFormat('bold');
-      this.italic =
-        $isRangeSelection(selection) && selection.hasFormat('italic');
-      this.underline =
-        $isRangeSelection(selection) && selection.hasFormat('underline');
+      this.bold.set(
+        $isRangeSelection(selection) && selection.hasFormat('bold'),
+      );
+      this.italic.set(
+        $isRangeSelection(selection) && selection.hasFormat('italic'),
+      );
+      this.underline.set(
+        $isRangeSelection(selection) && selection.hasFormat('underline'),
+      );
       const insideLink =
         !!linkFromSelection(selection) || !!this.domLinkPoint();
-      this.linkActive =
-        insideLink || (this.panel === 'link' && this.linkActive);
-      this.color = $isRangeSelection(selection)
-        ? $getSelectionStyleValueForProperty(selection, 'color', '')
-        : '';
+      this.linkActive.set(
+        insideLink || (this.panel === 'link' && this.linkActive()),
+      );
+      this.color.set(
+        $isRangeSelection(selection)
+          ? $getSelectionStyleValueForProperty(selection, 'color', '')
+          : '',
+      );
       this.selectedMediaKey = null;
       const selected = selection ? selection.getNodes()[0] : null;
       if ($isWysiwygImageNode(selected) || $isWysiwygVideoNode(selected)) {
@@ -811,20 +814,20 @@ export class WysiwygEditorComponent
         element.classList.remove('lc-wysiwyg-embed--selected'),
       );
     if (!dom || !surface) {
-      this.chrome = null;
+      this.chrome.set(null);
       return;
     }
     dom.classList.add('lc-wysiwyg-embed--selected');
     const media = dom.getBoundingClientRect();
     const box = surface.getBoundingClientRect();
-    this.chrome = {
+    this.chrome.set({
       top: media.top - box.top + surface.scrollTop,
       right: media.right - box.left + surface.scrollLeft,
       bottom: media.bottom - box.top + surface.scrollTop,
       left: media.left - box.left + surface.scrollLeft,
       image: !!dom.querySelector('img'),
       resizable: !!dom.querySelector('img, iframe, video'),
-    };
+    });
   }
 
   private selectedMediaElement(): HTMLElement | null {
@@ -872,12 +875,13 @@ export class WysiwygEditorComponent
   }
 
   private syncEditable() {
-    this.editable = !this.disabled && !this.readonly;
-    if (!this.editable) {
+    const editable = !this.disabled && !this.readonly;
+    if (!editable) {
       this.panel = null;
       this.videoSource = null;
     }
-    this.editor?.setEditable(this.editable);
+    this.editable.set(editable);
+    this.editor?.setEditable(editable);
   }
 }
 

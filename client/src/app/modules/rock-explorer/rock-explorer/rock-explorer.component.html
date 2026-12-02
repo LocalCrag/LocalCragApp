@@ -1,7 +1,7 @@
 <div class="rock-explorer" *transloco="let t">
   <hlm-dialog
-    [state]="recording.deviceLockDialogVisible ? 'open' : 'closed'"
-    (closed)="recording.deviceLockDialogVisible = false"
+    [state]="recording.deviceLockDialogVisible() ? 'open' : 'closed'"
+    (closed)="recording.deviceLockDialogVisible.set(false)"
     ><hlm-dialog-content *hlmDialogPortal class="sm:max-w-md"
       ><div hlmDialogHeader>
         <h2 hlmDialogTitle>{{ t("rockExplorer.deviceLockTitle") }}</h2>
@@ -28,8 +28,8 @@
   >
 
   <hlm-dialog
-    [state]="recording.publishDialogVisible ? 'open' : 'closed'"
-    (closed)="recording.publishDialogVisible = false"
+    [state]="recording.publishDialogVisible() ? 'open' : 'closed'"
+    (closed)="recording.publishDialogVisible.set(false)"
     ><hlm-dialog-content *hlmDialogPortal class="sm:max-w-md"
       ><div hlmDialogHeader>
         <h2 hlmDialogTitle>{{ t("rockExplorer.publishTitle") }}</h2>
@@ -41,7 +41,7 @@
         <hlm-select
           [(ngModel)]="recording.publishPotential"
           [itemToString]="ui.potentialLabel"
-          [disabled]="recording.publishInFlight"
+          [disabled]="recording.publishInFlight()"
           ><hlm-select-trigger class="w-full" id="re-publish-potential"
             ><hlm-select-value
               [placeholder]="
@@ -63,7 +63,7 @@
           hlmInput
           class="w-full"
           [(ngModel)]="recording.publishTitle"
-          [disabled]="recording.publishInFlight"
+          [disabled]="recording.publishInFlight()"
           maxlength="120"
         />
         <label
@@ -78,7 +78,7 @@
           class="w-full"
           rows="3"
           [(ngModel)]="recording.publishDescription"
-          [disabled]="recording.publishInFlight"
+          [disabled]="recording.publishInFlight()"
         ></textarea>
       </div>
       <div class="rock-explorer__device-lock-actions">
@@ -87,15 +87,15 @@
           type="button"
           variant="secondary"
           (click)="recording.cancelPublishDialog()"
-          [disabled]="recording.publishInFlight"
+          [disabled]="recording.publishInFlight()"
         >
           {{ t("rockExplorer.publishCancel") }}
         </button>
         <button
           lcLoadingButton
-          [loading]="recording.publishInFlight"
+          [loading]="recording.publishInFlight()"
           (click)="recording.confirmPublishDialog()"
-          [disabled]="recording.publishInFlight"
+          [disabled]="recording.publishInFlight()"
           type="button"
         >
           {{ t("rockExplorer.publishConfirm") }}
@@ -112,16 +112,16 @@
     (change)="recording.onRecordImageSelected($event)"
   />
 
-  @if (loading) {
+  @if (loading()) {
     <div class="rock-explorer__status">{{ t("rockExplorer.loading") }}</div>
-  } @else if (noBaseLayer) {
+  } @else if (noBaseLayer()) {
     <div class="rock-explorer__status">{{ t("rockExplorer.noBaseLayer") }}</div>
   } @else {
     <lc-rock-explorer-toolbar />
 
     <div #map class="rock-explorer__map"></div>
 
-    @if (mapContextPopover; as ctx) {
+    @if (mapContextPopover(); as ctx) {
       <div
         #mapContextPopoverPanel
         class="rock-explorer__vector-identify"
@@ -204,7 +204,7 @@
     <lc-rock-explorer-sessions />
 
     @if (ui.listPanelOpen()) {
-      <lc-rock-explorer-list [features]="features" />
+      <lc-rock-explorer-list [features]="features()" />
     }
   }
 </div>

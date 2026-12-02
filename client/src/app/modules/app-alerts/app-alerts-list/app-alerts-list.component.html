@@ -5,12 +5,12 @@
     >
       <hlm-select
         [(ngModel)]="sortKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortChange({ value: $event })"
         ><hlm-select-trigger class="w-full md:mb-0"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
-          @for (option of sortOptions; track $index) {
+          @for (option of sortOptions(); track $index) {
             <hlm-select-item [value]="option">{{
               option.label
             }}</hlm-select-item>
@@ -21,25 +21,25 @@
         <a
           hlmBtn
           class="responsive-button"
-          [disabled]="loading === loadingStates.LOADING"
+          [disabled]="loading() === loadingStates.LOADING"
           routerLink="/app-alerts/create"
           ><ng-icon name="lucidePlus" /> {{ t("newAppAlertButtonLabel") }}</a
         >
       </div>
     </div>
-    @if (!alerts?.length && loading === loadingStates.DEFAULT) {
+    @if (!alerts()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noAppAlertsFoundEmptyMessage") }}</p>
       </div>
     }
-    @if (loading === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING) {
       <lc-list-skeleton></lc-list-skeleton>
     }
-    @if (loading === loadingStates.DEFAULT) {
+    @if (loading() === loadingStates.DEFAULT) {
       <div class="grid grid-cols-12">
         @for (
-          alert of sortClientList(alerts);
+          alert of sortClientList(alerts());
           track alert.id;
           let first = $first
         ) {

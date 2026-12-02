@@ -5,7 +5,7 @@ import {
   OnInit,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -52,7 +52,6 @@ import { sharedLucideIcons } from '../../../utils/prime-icon';
     provideIcons(sharedLucideIcons),
   ],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     NgIcon,
@@ -65,19 +64,21 @@ import { sharedLucideIcons } from '../../../utils/prime-icon';
 })
 export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
   public uploadUrl: string;
-  public isDisabled = false;
+  public readonly isDisabled = signal(false);
   public formControl: NgControl;
-  public files: File[] = [];
+  public readonly files = signal<File[]>([]);
   public imageLoading = true;
   public imageLoadingError = false;
-  public progress: number = null;
-  public progressMode: 'determinate' | 'indeterminate' = 'determinate';
-  public showProgressBar = false;
+  public readonly progress = signal<number | null>(null);
+  public readonly progressMode = signal<'determinate' | 'indeterminate'>(
+    'determinate',
+  );
+  public readonly showProgressBar = signal(false);
   public maxImageSize: number;
-  public editingFileId: string | null = null;
-  public transforming = false;
+  public readonly editingFileId = signal<string | null>(null);
+  public readonly transforming = signal(false);
   public previewUrl: string | null = null;
-  public currentUser: User | null = null;
+  public readonly currentUser = signal<User | null>(null);
 
   private http = inject(HttpClient);
 
@@ -96,7 +97,7 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
       this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
     });
     this.store.select(selectCurrentUser).subscribe((user) => {
-      this.currentUser = user;
+      this.currentUser.set(user);
     });
   }
 
@@ -115,7 +116,7 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * @param obj Value to write.
    */
   writeValue(obj: any): void {
-    this.files = Array.isArray(obj) ? obj : obj ? [obj] : [];
+    this.files.set(Array.isArray(obj) ? obj : obj ? [obj] : []);
   }
 
   /**
@@ -132,14 +133,14 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * Emits internal value when it changes.
    */
   onChange() {
-    this.propagateChange(this.files);
+    this.propagateChange(this.files());
   }
 
   /**
    * Validates whether there is an image uploaded.
    */
   validate() {
-    return this.files.length > 0;
+    return this.files().length > 0;
   }
 
   /**
@@ -148,7 +149,7 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * @param isDisabled Disabled state.
    */
   setDisabledState(isDisabled: boolean): void {
-    this.isDisabled = isDisabled;
+    this.isDisabled.set(isDisabled);
   }
 
   /**
@@ -157,12 +158,13 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * @param event Event from PrimeNG containing the original upload response.
    */
   setMedia(event: any) {
-    event.originalEvent.body.forEach((fileBody: any) => {
-      this.files.push(File.deserialize(fileBody));
-    });
+    const added = event.originalEvent.body.map((fileBody: any) =>
+      File.deserialize(fileBody),
+    );
+    this.files.update((list) => [...list, ...added]);
     this.imageLoading = true;
     this.imageLoadingError = false;
-    this.showProgressBar = false;
+    this.showProgressBar.set(false);
     this.onChange();
   }
 
@@ -170,9 +172,12 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * Removes the current media.
    */
   removeMedia(index: number) {
-    const [removed] = this.files.splice(index, 1);
-    if (removed?.id === this.editingFileId) {
-      this.editingFileId = null;
+    const removed = this.files()[index];
+    this.files.update((list) =>
+      list.filter((_, itemIndex) => itemIndex !== index),
+    );
+    if (removed?.id === this.editingFileId()) {
+      this.editingFileId.set(null);
     }
     this.onChange();
   }
@@ -181,49 +186,52 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
     if (!file.width || !file.height || !this.canEdit(file)) {
       return;
     }
-    this.editingFileId = file.id;
+    this.editingFileId.set(file.id);
   }
 
   canEdit(file: File | null | undefined): boolean {
-    return canEditUploadedImage(this.currentUser, file?.createdById);
+    return canEditUploadedImage(this.currentUser(), file?.createdById);
   }
 
   onImageEditVisible(open: boolean): void {
-    if (!open && this.transforming) {
+    if (!open && this.transforming()) {
       return;
     }
     if (!open) {
-      this.editingFileId = null;
+      this.editingFileId.set(null);
     }
   }
 
   get editingFile(): File | null {
-    if (!this.editingFileId) {
+    const editingFileId = this.editingFileId();
+    if (!editingFileId) {
       return null;
     }
-    return this.files.find((file) => file.id === this.editingFileId) ?? null;
+    return this.files().find((file) => file.id === editingFileId) ?? null;
   }
 
   applyImageEdit(request: ImageEditRequest): void {
     const current = this.editingFile;
-    if (!current || this.transforming) {
+    if (!current || this.transforming()) {
       return;
     }
     const previousId = current.id;
-    this.transforming = true;
+    this.transforming.set(true);
     this.uploadService
       .transformFile(current.id, request.rotation, request.crop)
       .subscribe({
         next: (file) => {
-          this.files = this.files.map((existing) =>
-            existing.id === previousId ? file : existing,
+          this.files.set(
+            this.files().map((existing) =>
+              existing.id === previousId ? file : existing,
+            ),
           );
           this.onChange();
-          this.transforming = false;
-          this.editingFileId = null;
+          this.transforming.set(false);
+          this.editingFileId.set(null);
         },
         error: () => {
-          this.transforming = false;
+          this.transforming.set(false);
         },
       });
   }
@@ -258,7 +266,7 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
       onProgress: (progress) => this.setProgress({ progress }),
       onBody: (body) => this.setMedia({ originalEvent: { body } }),
       onError: () => {
-        this.showProgressBar = false;
+        this.showProgressBar.set(false);
       },
     });
   }
@@ -267,9 +275,9 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * Starts the progress bar.
    */
   startProgress() {
-    this.showProgressBar = true;
-    this.progress = 0;
-    this.progressMode = 'determinate';
+    this.showProgressBar.set(true);
+    this.progress.set(0);
+    this.progressMode.set('determinate');
   }
 
   /**
@@ -277,10 +285,10 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
    * @param event Progress bar event.
    */
   setProgress(event: any) {
-    this.progress = event.progress;
-    if (this.progress === 100) {
-      this.progressMode = 'indeterminate';
-      this.progress = null;
+    this.progress.set(event.progress);
+    if (this.progress() === 100) {
+      this.progressMode.set('indeterminate');
+      this.progress.set(null);
     }
   }
 }

@@ -5,7 +5,7 @@ import {
   ViewChild,
   ViewChildren,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -96,7 +96,6 @@ import {
     HlmSeparator,
     NgIcon,
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'topoImage' },
     provideIcons({
@@ -114,17 +113,17 @@ export class TopoImageFormComponent implements OnInit {
   @ViewChild('moveDialog') moveDialog: MoveObjectDialogComponent;
 
   public topoImageForm: FormGroup;
-  public loadingState = LoadingState.DEFAULT;
+  public loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
   public topoImage: TopoImage;
   public editMode = false;
   public uploadUrl: string;
   public maxImageSize: number;
-  public showProgressBar = false;
-  public progress: number = null;
-  public progressMode: 'determinate' | 'indeterminate' = 'determinate';
+  public showProgressBar = signal(false);
+  public progress = signal<number | null>(null);
+  public progressMode = signal<'determinate' | 'indeterminate'>('determinate');
   public imagesTouched = false;
-  public viewerIsModerator = false;
+  public viewerIsModerator = signal(false);
 
   private cragSlug: string;
   private sectorSlug: string;
@@ -148,7 +147,7 @@ export class TopoImageFormComponent implements OnInit {
    */
   ngOnInit() {
     waitForAuthState(this.store).subscribe((auth) => {
-      this.viewerIsModerator = !!auth.user?.moderator;
+      this.viewerIsModerator.set(!!auth.user?.moderator);
     });
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
@@ -172,12 +171,12 @@ export class TopoImageFormComponent implements OnInit {
         this.areasService.getArea(this.areaSlug),
         waitForAuthState(this.store),
       ]).subscribe(([topoImage, area, auth]) => {
-        this.viewerIsModerator = !!auth.user?.moderator;
+        this.viewerIsModerator.set(!!auth.user?.moderator);
         const ownsDraft =
           topoImage.publicationStatus === 'draft' &&
           topoImage.createdById === auth.user?.id;
         if (topoImage.publicationStatus === 'draft' && !ownsDraft) {
-          if (this.viewerIsModerator) {
+          if (this.viewerIsModerator()) {
             this.router.navigate(['/suggestions'], {
               queryParams: { topoImage: topoImage.id },
             });
@@ -187,7 +186,7 @@ export class TopoImageFormComponent implements OnInit {
           return;
         }
         if (
-          !this.viewerIsModerator &&
+          !this.viewerIsModerator() &&
           topoImage.publicationStatus !== 'draft'
         ) {
           this.router.navigate(['']);
@@ -196,7 +195,7 @@ export class TopoImageFormComponent implements OnInit {
         this.topoImage = topoImage;
         this.parentArea = area;
         this.setFormValue();
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       });
       this.store.select(selectInstanceName).subscribe((instanceName) => {
         this.title.setTitle(
@@ -215,7 +214,7 @@ export class TopoImageFormComponent implements OnInit {
           `${this.translocoService.translate(marker('addTopoImageBrowserTitle'))} - ${instanceName}`,
         );
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -240,7 +239,7 @@ export class TopoImageFormComponent implements OnInit {
 
   get coordinatesBusy(): boolean {
     return (
-      this.coordinateFields?.some((field) => field.positionLoading) ?? false
+      this.coordinateFields?.some((field) => field.positionLoading()) ?? false
     );
   }
 
@@ -297,7 +296,7 @@ export class TopoImageFormComponent implements OnInit {
 
   private uploadSequentially(files: globalThis.File[], index: number) {
     if (index >= files.length) {
-      this.showProgressBar = false;
+      this.showProgressBar.set(false);
       return;
     }
     this.startProgress();
@@ -313,23 +312,23 @@ export class TopoImageFormComponent implements OnInit {
         }
       },
       error: () => {
-        this.showProgressBar = false;
+        this.showProgressBar.set(false);
       },
       complete: () => this.uploadSequentially(files, index + 1),
     });
   }
 
   startProgress() {
-    this.showProgressBar = true;
-    this.progress = 0;
-    this.progressMode = 'determinate';
+    this.showProgressBar.set(true);
+    this.progress.set(0);
+    this.progressMode.set('determinate');
   }
 
   setProgress(event: { progress: number }) {
-    this.progress = event.progress;
-    if (this.progress === 100) {
-      this.progressMode = 'indeterminate';
-      this.progress = null;
+    this.progress.set(event.progress);
+    if (event.progress === 100) {
+      this.progressMode.set('indeterminate');
+      this.progress.set(null);
     }
   }
 
@@ -383,7 +382,7 @@ export class TopoImageFormComponent implements OnInit {
       this.formDirective.markAsTouched();
       return;
     }
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const topoImage = this.topoImageFromGroup(this.topoImageForm);
     topoImage.id = this.topoImage.id;
     this.uploadService
@@ -398,7 +397,7 @@ export class TopoImageFormComponent implements OnInit {
           this.areaSlug,
           'topo-images',
         ]);
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       });
   }
 
@@ -408,7 +407,7 @@ export class TopoImageFormComponent implements OnInit {
       this.formDirective.markAsTouched();
       return;
     }
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const groups = [...this.images.controls] as FormGroup[];
     from(groups)
       .pipe(
@@ -438,10 +437,10 @@ export class TopoImageFormComponent implements OnInit {
             this.areaSlug,
             'topo-images',
           ]);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         },
         error: () => {
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         },
       });
   }

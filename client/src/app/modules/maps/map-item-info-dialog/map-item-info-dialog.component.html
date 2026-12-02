@@ -1,15 +1,18 @@
 <ng-container *transloco="let t; read: 'maps.mapItemInfoDialog'">
-  <hlm-dialog [state]="isOpen ? 'open' : 'closed'" (closed)="isOpen = false">
+  <hlm-dialog
+    [state]="isOpen() ? 'open' : 'closed'"
+    (closed)="isOpen.set(false)"
+  >
     <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
       <div hlmDialogHeader>
         <h2 hlmDialogTitle>
-          {{ feature?.properties.name || t("block") }}
+          {{ feature()?.properties.name || t("block") }}
         </h2>
       </div>
       <div class="flex justify-end gap-2 flex-col">
         <div
           [innerHTML]="
-            $safeNavigationMigration(feature?.properties.description)
+            $safeNavigationMigration(feature()?.properties.description)
           "
         ></div>
         <button hlmBtn type="button" class="w-full" (click)="navigateToItem()">

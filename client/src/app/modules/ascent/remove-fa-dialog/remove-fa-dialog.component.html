@@ -19,15 +19,15 @@
       type="button"
       variant="ghost"
       (click)="cancel()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
       {{ t("removeFaCancel") }}
     </button>
     <button
       lcLoadingButton
-      [loading]="saving"
+      [loading]="saving()"
       (click)="confirm()"
-      [disabled]="saving"
+      [disabled]="saving()"
       type="button"
       variant="destructive"
     >

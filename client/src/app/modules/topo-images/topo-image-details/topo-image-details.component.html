@@ -1,7 +1,7 @@
-@if (topoImage.title || topoImage.mapMarker) {
+@if ((showTitleAndDescription && topoImage.title) || topoImage.mapMarker) {
   <div class="flex justify-center items-center mt-2">
     <div class="grow flex block-title">
-      @if (topoImage.title) {
+      @if (showTitleAndDescription && topoImage.title) {
         <h5 class="mt-0 mb-0 inline-block">
           {{ topoImage.title }}
         </h5>
@@ -15,7 +15,7 @@
   </div>
 }
 
-@if (topoImage.description) {
+@if (showTitleAndDescription && topoImage.description) {
   <section class="text-xs flex justify-start">
     <div [innerHTML]="topoImage.description | sanitizeHtml"></div>
   </section>

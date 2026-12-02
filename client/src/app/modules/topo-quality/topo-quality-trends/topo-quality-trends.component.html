@@ -1,12 +1,12 @@
 <ng-container *transloco="let t; read: 'topoQuality.ui'">
-  @if (failed) {
+  @if (failed()) {
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleX" />
       <p hlmAlertDescription>{{ t("loadFailed") }}</p>
     </div>
   }
 
-  @if (loading) {
+  @if (loading()) {
     <div class="trends-range" aria-hidden="true">
       <div hlmSkeleton style="width: 18rem; height: 2.5rem"></div>
       <div hlmSkeleton style="width: 14rem; height: 2.5rem"></div>
@@ -20,7 +20,7 @@
       ></div>
       <div hlmSkeleton style="height: 280px"></div>
     </section>
-    @if (gameEnabled) {
+    @if (gameEnabled()) {
       <section class="trends-section">
         <div hlmSkeleton style="width: 12rem; height: 1.5rem"></div>
         <div
@@ -33,9 +33,9 @@
     }
   }
 
-  @if (!loading && !failed) {
+  @if (!loading() && !failed()) {
     <div class="trends-range">
-      @if (rangeOptions.length > 1) {
+      @if (rangeOptions().length > 1) {
         <div
           hlmToggleGroup
           type="single"
@@ -44,7 +44,7 @@
           [nullable]="false"
           data-cy="topo-quality-trend-range"
         >
-          @for (option of rangeOptions; track $index) {
+          @for (option of rangeOptions(); track $index) {
             <button hlmToggleGroupItem type="button" [value]="option.value">
               {{ option.label }}
             </button>
@@ -62,7 +62,7 @@
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
-          @for (option of scopes; track option.key) {
+          @for (option of scopes(); track option.key) {
             <hlm-select-item [value]="option.key">{{
               option.name
             }}</hlm-select-item>
@@ -75,23 +75,23 @@
         <h3>{{ t("qualityHistory") }}</h3>
       </div>
       <p class="trends-hint">{{ t("qualityHistoryHint") }}</p>
-      @if (qualityEmpty) {
+      @if (qualityEmpty()) {
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("rangeEmpty") }}</p>
         </div>
-      } @else if (qualityData) {
+      } @else if (qualityData()) {
         <div class="chart-wrap">
           <canvas
             lcChartJs="line"
-            [data]="qualityData"
-            [options]="qualityOptions"
+            [data]="qualityData()"
+            [options]="qualityOptions()"
           ></canvas>
         </div>
       }
     </section>
 
-    @if (gameEnabled) {
+    @if (gameEnabled()) {
       <section class="trends-section">
         <div class="trends-toolbar">
           <h3>{{ t("pointsHistory") }}</h3>
@@ -106,19 +106,19 @@
           </label>
         </div>
         <p class="trends-hint">{{ t("pointsHistoryHint") }}</p>
-        @if (pointsEmpty) {
+        @if (pointsEmpty()) {
           <div hlmAlert>
             <ng-icon name="lucideInfo" />
             <p hlmAlertDescription>
-              {{ t(pointsFilteredOut ? "rangeEmpty" : "pointsEmpty") }}
+              {{ t(pointsFilteredOut() ? "rangeEmpty" : "pointsEmpty") }}
             </p>
           </div>
         } @else {
           <div class="chart-wrap">
             <canvas
               lcChartJs="line"
-              [data]="pointsData"
-              [options]="pointsOptions"
+              [data]="pointsData()"
+              [options]="pointsOptions()"
             ></canvas>
           </div>
         }

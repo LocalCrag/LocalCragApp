@@ -7,7 +7,7 @@ import {
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -59,16 +59,15 @@ import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
   ],
   templateUrl: './rock-explorer-location-search-dialog.component.html',
   styleUrl: './rock-explorer-location-search-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class RockExplorerLocationSearchDialogComponent implements AfterViewInit {
   @ViewChild('queryInput') private queryInput?: ElementRef<HTMLInputElement>;
 
   query = '';
-  errorMessage = '';
-  loading = false;
-  places: GeocodePlace[] = [];
+  errorMessage = signal('');
+  loading = signal(false);
+  places = signal<GeocodePlace[]>([]);
 
   private ref = inject(BrnDialogRef);
   private transloco = inject(TranslocoService);
@@ -83,10 +82,10 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
         debounceTime(350),
         distinctUntilChanged(),
         tap((query) => {
-          this.errorMessage = '';
+          this.errorMessage.set('');
           if (!query.trim() || parseCoordinatesInput(query)) {
-            this.loading = false;
-            this.places = [];
+            this.loading.set(false);
+            this.places.set([]);
           }
         }),
         switchMap((query) => {
@@ -94,7 +93,7 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
           if (!trimmed || parseCoordinatesInput(trimmed)) {
             return of([] as GeocodePlace[]);
           }
-          this.loading = true;
+          this.loading.set(true);
           return this.geocoding
             .search(trimmed, {
               limit: 6,
@@ -102,8 +101,10 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
             })
             .pipe(
               catchError(() => {
-                this.errorMessage = this.transloco.translate(
-                  marker('rockExplorer.locationSearchFailed'),
+                this.errorMessage.set(
+                  this.transloco.translate(
+                    marker('rockExplorer.locationSearchFailed'),
+                  ),
                 );
                 return of([] as GeocodePlace[]);
               }),
@@ -112,8 +113,8 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((places) => {
-        this.loading = false;
-        this.places = places;
+        this.loading.set(false);
+        this.places.set(places);
       });
   }
 
@@ -129,7 +130,7 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
 
   onQueryChange(value: string): void {
     this.query = value;
-    this.errorMessage = '';
+    this.errorMessage.set('');
     this.queryUpdate.next(value);
   }
 
@@ -139,18 +140,18 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
       this.goTo(parsed);
       return;
     }
-    if (this.loading) {
+    if (this.loading()) {
       return;
     }
-    if (this.places.length > 0) {
-      this.selectPlace(this.places[0]);
+    if (this.places().length > 0) {
+      this.selectPlace(this.places()[0]);
       return;
     }
     const trimmed = this.query.trim();
     if (!trimmed) {
       return;
     }
-    this.loading = true;
+    this.loading.set(true);
     this.geocoding
       .search(trimmed, {
         limit: 6,
@@ -159,22 +160,26 @@ export class RockExplorerLocationSearchDialogComponent implements AfterViewInit 
       .pipe(
         take(1),
         catchError(() => {
-          this.errorMessage = this.transloco.translate(
-            marker('rockExplorer.locationSearchFailed'),
+          this.errorMessage.set(
+            this.transloco.translate(
+              marker('rockExplorer.locationSearchFailed'),
+            ),
           );
           return of([] as GeocodePlace[]);
         }),
       )
       .subscribe((places) => {
-        this.loading = false;
-        this.places = places;
+        this.loading.set(false);
+        this.places.set(places);
         if (places.length > 0) {
           this.selectPlace(places[0]);
           return;
         }
-        if (!this.errorMessage) {
-          this.errorMessage = this.transloco.translate(
-            marker('rockExplorer.locationSearchNoResults'),
+        if (!this.errorMessage()) {
+          this.errorMessage.set(
+            this.transloco.translate(
+              marker('rockExplorer.locationSearchNoResults'),
+            ),
           );
         }
       });

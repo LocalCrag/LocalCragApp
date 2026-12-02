@@ -5,7 +5,7 @@ import {
   OnDestroy,
   SimpleChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -34,7 +34,6 @@ import {
   selector: 'lc-line-consensus',
   templateUrl: './line-consensus.component.html',
   styleUrl: './line-consensus.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TranslocoDirective, FormsModule, LineGradePipe, NgIcon],
   providers: [provideIcons({ lucideChevronDown, lucideChevronUp, lucideStar })],
 })
@@ -44,7 +43,7 @@ export class LineConsensusComponent implements OnChanges, OnDestroy {
   @Input() displayUserRating?: boolean;
 
   public ratingsOpen = false;
-  public gradeNames: Record<number, string> = {};
+  public readonly gradeNames = signal<Record<number, string>>({});
 
   private namesSub: Subscription | null = null;
   private scalesService = inject(ScalesService);
@@ -67,7 +66,7 @@ export class LineConsensusComponent implements OnChanges, OnDestroy {
   get gradeBars(): GradeVoteBar[] {
     return buildGradeVoteBars(
       this.line?.gradeVotes?.votes,
-      this.gradeNames,
+      this.gradeNames(),
       this.line?.userGradeValue ?? null,
     );
   }
@@ -107,7 +106,7 @@ export class LineConsensusComponent implements OnChanges, OnDestroy {
 
   private loadGradeNames() {
     this.namesSub?.unsubscribe();
-    this.gradeNames = {};
+    this.gradeNames.set({});
     if (!this.line?.type || !this.line.gradeScale) {
       return;
     }
@@ -118,7 +117,7 @@ export class LineConsensusComponent implements OnChanges, OnDestroy {
         catchError(() => of({})),
       )
       .subscribe((names) => {
-        this.gradeNames = names ?? {};
+        this.gradeNames.set(names ?? {});
       });
   }
 }

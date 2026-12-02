@@ -1,11 +1,12 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewChild,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import {
@@ -112,23 +113,22 @@ import {
   ],
   templateUrl: './ascent-form.component.html',
   styleUrl: './ascent-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class AscentFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public ascentForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public line: Line;
   public ascent: Ascent;
-  public grades = [];
+  public readonly grades = signal<Grade[]>([]);
   public today: Date;
-  public gradeDifferenceWarning = false;
+  public readonly gradeDifferenceWarning = signal(false);
   public editMode = false;
   public videoFormOpen = false;
-  public videoStartOpen = false;
+  public readonly videoStartOpen = signal(false);
   public formatDay = (date: Date) =>
     `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
   public formatYear = (date: Date) => String(date.getFullYear());
@@ -147,6 +147,7 @@ export class AscentFormComponent implements OnInit {
   private ascentsService = inject(AscentsService);
   private scalesService = inject(ScalesService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
+  private cdr = inject(ChangeDetectorRef);
 
   gradeLabel = (grade: { name?: string } | null): string =>
     grade?.name ? this.translateSpecialGrades.translate(grade.name) : '';
@@ -159,7 +160,7 @@ export class AscentFormComponent implements OnInit {
     this.scalesService
       .getScale(this.line.type, this.line.gradeScale)
       .subscribe((scale) => {
-        this.grades = scale.grades.filter((grade) => grade.value >= 0);
+        this.grades.set(scale.grades.filter((grade) => grade.value >= 0));
       });
     this.today = new Date();
     this.today.setHours(23, 59, 59, 999);
@@ -174,9 +175,10 @@ export class AscentFormComponent implements OnInit {
     if (this.ascent) {
       this.editMode = true;
       this.videoFormOpen = !!this.ascent.video?.url;
-      this.videoStartOpen =
+      this.videoStartOpen.set(
         (this.ascent.video?.startSeconds ?? 0) > 0 &&
-        providerForUrl(this.ascent.video?.url) !== 'instagram';
+          providerForUrl(this.ascent.video?.url) !== 'instagram',
+      );
       this.setFormValue();
     } else {
       this.store
@@ -200,6 +202,7 @@ export class AscentFormComponent implements OnInit {
                 },
               });
               this.ascentForm.enable();
+              this.cdr.markForCheck();
             }),
         );
     }
@@ -230,7 +233,7 @@ export class AscentFormComponent implements OnInit {
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((url) => {
         if (providerForUrl(url) === 'instagram') {
-          this.videoStartOpen = false;
+          this.videoStartOpen.set(false);
           this.ascentForm
             .get('videoStartSeconds')
             .setValue(null, { emitEvent: false });
@@ -261,12 +264,13 @@ export class AscentFormComponent implements OnInit {
           .get('grade')
           .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe((newGrade: Grade) => {
-            this.gradeDifferenceWarning =
+            this.gradeDifferenceWarning.set(
               Math.abs(
                 (instanceSettings.displayUserGrades
                   ? this.line.userGradeValue
                   : this.line.authorGradeValue) - newGrade?.value,
-              ) >= 3;
+              ) >= 3,
+            );
           }),
       );
   }
@@ -306,12 +310,13 @@ export class AscentFormComponent implements OnInit {
           yearOnly: this.ascent.year !== null,
         });
         this.ascentForm.enable();
+        this.cdr.markForCheck();
       });
   }
 
   public saveAscent() {
     if (this.ascentForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const ascent = new Ascent();
       ascent.gradeValue = this.ascentForm.get('grade').value.value;
       ascent.rating = this.ascentForm.get('rating').value;
@@ -332,7 +337,7 @@ export class AscentFormComponent implements OnInit {
       if (!this.editMode) {
         this.ascentsService.createAscent(ascent).subscribe(() => {
           this.store.dispatch(toastNotification('ASCENT_ADDED'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(
             reloadAfterAscent({ ascendedLineId: this.line.id }),
           );
@@ -342,7 +347,7 @@ export class AscentFormComponent implements OnInit {
         ascent.id = this.ascent.id;
         this.ascentsService.updateAscent(ascent).subscribe(() => {
           this.store.dispatch(toastNotification('ASCENT_UPDATED'));
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(
             reloadAfterAscent({ ascendedLineId: this.line.id }),
           );
@@ -360,7 +365,7 @@ export class AscentFormComponent implements OnInit {
 
   hideVideoForm() {
     this.videoFormOpen = false;
-    this.videoStartOpen = false;
+    this.videoStartOpen.set(false);
     this.ascentForm.patchValue({
       videoUrl: null,
       videoTitle: null,
@@ -375,11 +380,11 @@ export class AscentFormComponent implements OnInit {
   }
 
   showVideoStart() {
-    this.videoStartOpen = true;
+    this.videoStartOpen.set(true);
   }
 
   hideVideoStart() {
-    this.videoStartOpen = false;
+    this.videoStartOpen.set(false);
     this.ascentForm.patchValue({ videoStartSeconds: null });
   }
 
@@ -393,7 +398,7 @@ export class AscentFormComponent implements OnInit {
     }
     const title = (this.ascentForm.get('videoTitle').value || '').trim();
     const start =
-      this.videoStartOpen && this.allowsVideoStart()
+      this.videoStartOpen() && this.allowsVideoStart()
         ? this.ascentForm.get('videoStartSeconds').value
         : null;
     const startSeconds = start === null || start === '' ? null : Number(start);

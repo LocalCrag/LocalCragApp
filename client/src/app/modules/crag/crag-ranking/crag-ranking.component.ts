@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Crag } from '../../../models/crag';
 import { ActivatedRoute } from '@angular/router';
 import { CragsService } from '../../../services/crud/crags.service';
@@ -17,11 +11,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   selector: 'lc-crag-ranking',
   imports: [RankingListComponent],
   templateUrl: './crag-ranking.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './crag-ranking.component.scss',
 })
 export class CragRankingComponent implements OnInit {
-  public crag: Crag;
+  public readonly crag = signal<Crag | null>(null);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -31,10 +24,10 @@ export class CragRankingComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.crag = null;
+        this.crag.set(null);
         const cragSlug = params.get('crag-slug');
         this.cragsService.getCrag(cragSlug).subscribe((crag) => {
-          this.crag = crag;
+          this.crag.set(crag);
         });
       });
   }

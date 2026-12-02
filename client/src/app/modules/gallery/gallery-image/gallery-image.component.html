@@ -30,7 +30,9 @@
       @for (tag of image.tags; track tag) {
         <lc-tag [tag]="tag"></lc-tag>
       }
-      @if (image.createdBy.id === loggedInUser?.id || loggedInUser?.moderator) {
+      @if (
+        image.createdBy.id === loggedInUser()?.id || loggedInUser()?.moderator
+      ) {
         <div class="speed-dial-container">
           <button
             hlmBtn
@@ -49,7 +51,7 @@
                 (triggered)="edit.emit()"
               >
                 <ng-icon name="lucidePencil" />
-                {{ "gallery.deleteImage" | transloco }}
+                {{ "gallery.editImage" | transloco }}
               </button>
               <button
                 hlmDropdownMenuItem

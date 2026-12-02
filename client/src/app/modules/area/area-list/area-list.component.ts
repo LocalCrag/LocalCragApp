@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import { forkJoin, Observable } from 'rxjs';
 import { select, Store } from '@ngrx/store';
@@ -50,7 +44,6 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   templateUrl: './area-list.component.html',
   styleUrls: ['./area-list.component.scss'],
   providers: [provideIcons({ lucideArrowUpDown, lucideInfo, lucidePlus })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     FormsModule,
@@ -76,8 +69,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 export class AreaListComponent implements OnInit {
   public areasService = inject(AreasService);
 
-  public areas: Area[];
-  public loading = LoadingState.LOADING;
+  public readonly areas = signal<Area[] | null>(null);
+  public readonly loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public orderOptions: TopoListSortSelectOption[];
   public orderKey: TopoListSortSelectOption;
@@ -86,8 +79,8 @@ export class AreaListComponent implements OnInit {
   public sortOrder: number;
   public sortField: string;
   public isMobile$: Observable<boolean>;
-  public cragSlug: string;
-  public sectorSlug: string;
+  public readonly cragSlug = signal<string | null>(null);
+  public readonly sectorSlug = signal<string | null>(null);
   public ref: BrnDialogRef | undefined;
 
   private destroyRef = inject(DestroyRef);
@@ -103,10 +96,12 @@ export class AreaListComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.cragSlug =
-          this.route.parent.parent.snapshot.paramMap.get('crag-slug');
-        this.sectorSlug =
-          this.route.parent.parent.snapshot.paramMap.get('sector-slug');
+        this.cragSlug.set(
+          this.route.parent.parent.snapshot.paramMap.get('crag-slug'),
+        );
+        this.sectorSlug.set(
+          this.route.parent.parent.snapshot.paramMap.get('sector-slug'),
+        );
         this.refreshData();
       });
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
@@ -116,13 +111,15 @@ export class AreaListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
-    forkJoin([this.areasService.getAreas(this.sectorSlug)]).subscribe(
-      ([areas]) => {
-        this.areas = areas;
-        this.loading = LoadingState.DEFAULT;
-        this.initSortControls();
-      },
-    );
+    const sectorSlug = this.sectorSlug();
+    if (!sectorSlug) {
+      return;
+    }
+    forkJoin([this.areasService.getAreas(sectorSlug)]).subscribe(([areas]) => {
+      this.areas.set(areas);
+      this.loading.set(LoadingState.DEFAULT);
+      this.initSortControls();
+    });
   }
 
   onSortControlsChange() {
@@ -137,14 +134,14 @@ export class AreaListComponent implements OnInit {
       title: this.translocoService.translate(marker('reorderAreasDialogTitle')),
       contentClass: 'sm:max-w-lg',
       context: {
-        items: [...this.areas].sort(
+        items: [...(this.areas() ?? [])].sort(
           (left, right) => (left.orderIndex ?? 0) - (right.orderIndex ?? 0),
         ),
         itemsName: this.translocoService.translate(
           marker('reorderAreasDialogItemsName'),
         ),
         callback: this.areasService.updateAreaOrder.bind(this.areasService),
-        slugParameter: this.sectorSlug,
+        slugParameter: this.sectorSlug() ?? '',
       },
     });
     this.ref.closed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -172,17 +169,20 @@ export class AreaListComponent implements OnInit {
     );
     this.sortField = sortField;
     this.sortOrder = sortOrder;
-    if (!this.areas) {
+    const areas = this.areas();
+    if (!areas) {
       return;
     }
-    this.areas = [...this.areas].sort((left, right) => {
-      const leftValue = left[sortField as keyof typeof left];
-      const rightValue = right[sortField as keyof typeof right];
-      const result =
-        typeof leftValue === 'string' || typeof rightValue === 'string'
-          ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
-          : (Number(leftValue) || 0) - (Number(rightValue) || 0);
-      return result * sortOrder;
-    });
+    this.areas.set(
+      [...areas].sort((left, right) => {
+        const leftValue = left[sortField as keyof typeof left];
+        const rightValue = right[sortField as keyof typeof right];
+        const result =
+          typeof leftValue === 'string' || typeof rightValue === 'string'
+            ? String(leftValue ?? '').localeCompare(String(rightValue ?? ''))
+            : (Number(leftValue) || 0) - (Number(rightValue) || 0);
+        return result * sortOrder;
+      }),
+    );
   }
 }

@@ -1,10 +1,11 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   ViewChild,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -56,7 +57,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './gallery-form.component.html',
   styleUrl: './gallery-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class GalleryFormComponent implements OnInit {
@@ -65,7 +65,7 @@ export class GalleryFormComponent implements OnInit {
   public galleryImageForm: FormGroup;
   public editMode = false;
   public galleryImage: GalleryImage;
-  public loadingState = LoadingState.DEFAULT;
+  public readonly loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
   private context = injectBrnDialogContext<Record<string, any>>();
 
@@ -74,16 +74,17 @@ export class GalleryFormComponent implements OnInit {
   private ref = inject(BrnDialogRef);
   private galleryService = inject(GalleryService);
   private objectUtilsService = inject(ObjectUtilsService);
+  private cdr = inject(ChangeDetectorRef);
 
   ngOnInit() {
     this.buildForm();
     if (this.context.galleryImage) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       this.editMode = true;
       this.galleryImageForm.disable();
       this.galleryImage = this.context.galleryImage;
       this.setFormValue();
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     } else {
       this.galleryImageForm.get('searchables').disable();
       this.objectUtilsService
@@ -95,9 +96,11 @@ export class GalleryFormComponent implements OnInit {
         .subscribe({
           next: (searchable) => {
             this.galleryImageForm.get('searchables').setValue([searchable]);
+            this.cdr.markForCheck();
           },
           complete: () => {
             this.galleryImageForm.get('searchables').enable();
+            this.cdr.markForCheck();
           },
         });
     }
@@ -124,7 +127,7 @@ export class GalleryFormComponent implements OnInit {
       this.formDirective.markAsTouched();
       return;
     }
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const galleryImage = new GalleryImage();
     galleryImage.image = this.galleryImageForm.get('image').value;
     galleryImage.tags = (
@@ -142,14 +145,14 @@ export class GalleryFormComponent implements OnInit {
       : this.galleryService.createGalleryImage(galleryImage);
     request.subscribe({
       next: (saved) => {
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
         if (!this.editMode) {
           this.store.dispatch(toastNotification('GALLERY_IMAGE_CREATED'));
         }
         this.ref.close(saved);
       },
       error: () => {
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       },
     });
   }

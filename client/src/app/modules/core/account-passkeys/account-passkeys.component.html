@@ -10,23 +10,23 @@
   @if (!supported) {
     <div hlmAlert class="mt-4 w-full">{{ t("unsupported") }}</div>
   } @else {
-    @if (!loading && passkeys.length === 0) {
+    @if (!loading() && passkeys().length === 0) {
       <div class="passkey-empty">
         <ng-icon name="lucideKey" />
         <p>{{ t("empty") }}</p>
       </div>
     }
 
-    @if (passkeys.length > 0) {
+    @if (passkeys().length > 0) {
       <div class="passkey-list">
-        @for (passkey of passkeys; track passkey.id) {
+        @for (passkey of passkeys(); track passkey.id) {
           <article class="passkey-card">
             <div class="passkey-icon" aria-hidden="true">
               <ng-icon name="lucideKey" />
             </div>
 
             <div class="passkey-main">
-              @if (editingId === passkey.id) {
+              @if (editingId() === passkey.id) {
                 <div class="passkey-edit">
                   <input
                     hlmInput
@@ -54,7 +54,7 @@
                     type="button"
                     variant="ghost"
                     size="sm"
-                    (click)="editingId = null"
+                    (click)="editingId.set(null)"
                     [attr.aria-label]="t('cancelRename')"
                     [hlmTooltip]="t('cancelRename')"
                     position="top"
@@ -82,7 +82,7 @@
               }
             </div>
 
-            @if (editingId !== passkey.id) {
+            @if (editingId() !== passkey.id) {
               <div class="passkey-actions">
                 <button
                   hlmBtn
@@ -118,7 +118,7 @@
       </div>
     }
 
-    @if (cannotDelete() && passkeys.length > 0) {
+    @if (cannotDelete() && passkeys().length > 0) {
       <div hlmAlert class="passkey-hint">{{ t("lastPasskeyHint") }}</div>
     }
 
@@ -127,13 +127,13 @@
       type="button"
       class="passkey-add"
       (click)="add()"
-      [disabled]="adding"
+      [disabled]="adding()"
       data-cy="account-passkey-add"
     >
       <ng-icon name="lucidePlus" /> {{ t("add") }}
     </button>
 
-    @if (!hasPassword) {
+    @if (!hasPassword()) {
       <div class="passkey-panel">
         <ng-icon name="lucideShield" />
         <p class="passkey-panel-copy">{{ t("passkeyOnly") }}</p>
@@ -147,7 +147,7 @@
           {{ t("setPassword") }}
         </button>
       </div>
-    } @else if (passkeys.length > 0) {
+    } @else if (passkeys().length > 0) {
       <div class="passkey-panel">
         <ng-icon name="lucideLock" />
         <p class="passkey-panel-copy">{{ t("removePasswordHint") }}</p>
@@ -156,7 +156,7 @@
           type="button"
           variant="destructive"
           (click)="confirmRemovePassword()"
-          [disabled]="removingPassword"
+          [disabled]="removingPassword()"
           data-cy="account-passkey-remove-password"
         >
           {{ t("removePassword") }}

@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { TranslocoService } from '@jsverse/transloco';
@@ -22,11 +16,10 @@ import { SectorsService } from '../../../services/crud/sectors.service';
   selector: 'lc-sector-ascents',
   imports: [AscentListComponent],
   templateUrl: './sector-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './sector-ascents.component.scss',
 })
 export class SectorAscentsComponent implements OnInit {
-  public sector: Sector;
+  public readonly sector = signal<Sector | null>(null);
 
   private sectorsService = inject(SectorsService);
   private translocoService = inject(TranslocoService);
@@ -54,7 +47,7 @@ export class SectorAscentsComponent implements OnInit {
             }),
           )
           .subscribe((sector) => {
-            this.sector = sector;
+            this.sector.set(sector);
             this.store
               .select(selectInstanceName)
               .pipe(take(1))

@@ -1,8 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -50,20 +51,21 @@ interface SelectItem<T = any> {
     NgIcon,
   ],
   templateUrl: './admin-messages-list.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-messages-list.component.scss',
 })
 export class AdminMessagesListComponent implements OnInit {
-  public messages: AdminMessage[];
-  public loading = LoadingState.LOADING;
+  public messages = signal<AdminMessage[] | undefined>(undefined);
+  public loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
-  public sortOptions: SelectItem[];
+  public sortOptions = signal<SelectItem[]>([]);
+  /** Banana-box target for the sort select. */
   public sortKey: SelectItem;
   public sortOrder: number;
   public sortField: string;
   public isMobile$: Observable<boolean>;
   public adminMessagesService = inject(AdminMessagesService);
 
+  private cdr = inject(ChangeDetectorRef);
   private store = inject(Store);
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
@@ -91,9 +93,7 @@ export class AdminMessagesListComponent implements OnInit {
 
   refreshData() {
     this.adminMessagesService.getAllMessages().subscribe((messages) => {
-      this.messages = messages;
-      this.loading = LoadingState.DEFAULT;
-      this.sortOptions = [
+      const sortOptions = [
         {
           label: this.translocoService.translate(marker('sortNewToOld')),
           value: 'timeCreated',
@@ -103,7 +103,11 @@ export class AdminMessagesListComponent implements OnInit {
           value: '!timeCreated',
         },
       ];
-      this.sortKey = this.sortOptions[0];
+      this.messages.set(messages);
+      this.loading.set(LoadingState.DEFAULT);
+      this.sortOptions.set(sortOptions);
+      this.sortKey = sortOptions[0];
+      this.cdr.markForCheck();
     });
   }
 

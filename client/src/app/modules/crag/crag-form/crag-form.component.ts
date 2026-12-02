@@ -3,8 +3,8 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -83,7 +83,6 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
       lucideTrash2,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     TranslocoDirective,
@@ -113,9 +112,9 @@ export class CragFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public cragForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
-  public crag: Crag;
+  public readonly crag = signal<Crag | null>(null);
   public editMode = false;
 
   private destroyRef = inject(DestroyRef);
@@ -166,9 +165,9 @@ export class CragFormComponent implements OnInit {
           }),
         )
         .subscribe((crag) => {
-          this.crag = crag;
+          this.crag.set(crag);
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
     } else {
       this.setPageTitle();
@@ -177,7 +176,7 @@ export class CragFormComponent implements OnInit {
           `${this.translocoService.translate(marker('cragFormBrowserTitle'))} - ${instanceName}`,
         );
       });
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     }
   }
 
@@ -215,19 +214,23 @@ export class CragFormComponent implements OnInit {
    * Sets the form value based on an input crag and enables the form afterwards.
    */
   private setFormValue() {
+    const crag = this.crag();
+    if (!crag) {
+      return;
+    }
     this.cragForm.enable();
     this.cragForm.patchValue({
-      name: this.crag.name,
-      description: this.crag.description,
-      shortDescription: this.crag.shortDescription,
-      rules: this.crag.rules,
-      rulesTitle: this.crag.rulesTitle,
-      portraitImage: this.crag.portraitImage,
-      secret: this.crag.secret,
-      mapMarkers: this.crag.mapMarkers,
-      condicasterCragId: this.crag.condicasterCragId,
-      condicasterCragName: this.crag.condicasterCragName,
-      closureSchedules: this.crag.closureSchedules ?? [],
+      name: crag.name,
+      description: crag.description,
+      shortDescription: crag.shortDescription,
+      rules: crag.rules,
+      rulesTitle: crag.rulesTitle,
+      portraitImage: crag.portraitImage,
+      secret: crag.secret,
+      mapMarkers: crag.mapMarkers,
+      condicasterCragId: crag.condicasterCragId,
+      condicasterCragName: crag.condicasterCragName,
+      closureSchedules: crag.closureSchedules ?? [],
     });
   }
 
@@ -235,8 +238,9 @@ export class CragFormComponent implements OnInit {
    * Cancels the form.
    */
   cancel() {
-    if (this.crag) {
-      this.router.navigate(['/topo', this.crag.slug]);
+    const crag = this.crag();
+    if (crag) {
+      this.router.navigate(['/topo', crag.slug]);
     } else {
       this.router.navigate(['/topo/crags']);
     }
@@ -247,7 +251,7 @@ export class CragFormComponent implements OnInit {
    */
   public saveCrag() {
     if (this.cragForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const crag = new Crag();
       crag.name = this.cragForm.get('name').value;
       crag.description = this.cragForm.get('description').value;
@@ -266,15 +270,16 @@ export class CragFormComponent implements OnInit {
       crag.condicasterCragName = crag.condicasterCragId
         ? this.cragForm.get('condicasterCragName').value || null
         : null;
-      if (this.crag) {
-        crag.slug = this.crag.slug;
+      const existing = this.crag();
+      if (existing) {
+        crag.slug = existing.slug;
         this.uploadService
           .saveFileFocusIfChanged(crag.portraitImage)
           .pipe(switchMap(() => this.cragsService.updateCrag(crag)))
           .subscribe((crag) => {
             this.store.dispatch(toastNotification('CRAG_UPDATED'));
             this.router.navigate(['/topo', crag.slug]);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       } else {
         this.uploadService
@@ -283,7 +288,7 @@ export class CragFormComponent implements OnInit {
           .subscribe(() => {
             this.store.dispatch(toastNotification('CRAG_CREATED'));
             this.router.navigate(['/topo/crags']);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       }
     } else {
@@ -313,10 +318,14 @@ export class CragFormComponent implements OnInit {
    * Deletes the crag and navigates to the crag list.
    */
   public deleteCrag() {
-    this.cragsService.deleteCrag(this.crag).subscribe(() => {
+    const crag = this.crag();
+    if (!crag) {
+      return;
+    }
+    this.cragsService.deleteCrag(crag).subscribe(() => {
       this.store.dispatch(toastNotification('CRAG_DELETED'));
       this.router.navigate(['/topo']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 

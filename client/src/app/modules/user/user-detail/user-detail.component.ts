@@ -5,8 +5,8 @@ import {
   OnInit,
   TemplateRef,
   ViewChild,
+  signal,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
@@ -40,14 +40,13 @@ import {
   imports: [RouterOutlet, UserAvatarComponent],
   templateUrl: './user-detail.component.html',
   styleUrl: './user-detail.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class UserDetailComponent implements OnInit {
   @ViewChild('pageTitle', { read: TemplateRef })
   pageTitleTemplate: TemplateRef<unknown>;
 
-  public user: User;
+  public readonly user = signal<User | undefined>(undefined);
   public items: UserDetailTab[];
   private todosTabVisible = false;
 
@@ -76,7 +75,7 @@ export class UserDetailComponent implements OnInit {
             }),
           ),
         ]).subscribe(([user]) => {
-          this.user = user;
+          this.user.set(user);
           this.pageTitleService.setTitle(
             `${user.firstname} ${user.lastname}`.trim(),
             { template: this.pageTitleTemplate },

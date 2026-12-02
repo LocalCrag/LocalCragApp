@@ -19,7 +19,7 @@
           <span class="opacity-80">{{ comment.timeCreated | timeAgo }}</span>
         </div>
         @if (
-          ellipsisMenuItems?.length &&
+          ellipsisMenuItems().length &&
             !comment.isDeleted &&
             !editModeActive &&
             !replyActive &&
@@ -75,7 +75,7 @@
       }
       @if (showReplies) {
         <div class="flex flex-col gap-6 mt-6">
-          @for (reply of replies; track reply) {
+          @for (reply of replies(); track reply) {
             <lc-comment
               [comment]="reply"
               [isRootComment]="false"
@@ -84,8 +84,8 @@
           }
           @if (
             currentPage === 1 &&
-            hasNextPage &&
-            loadingReplies !== loadingStates.LOADING
+            hasNextPage() &&
+            loadingReplies() !== loadingStates.LOADING
           ) {
             <div>
               <button
@@ -101,7 +101,7 @@
               </button>
             </div>
           }
-          @if (loadingReplies === loadingStates.LOADING) {
+          @if (loadingReplies() === loadingStates.LOADING) {
             <hlm-spinner />
           }
         </div>
@@ -144,7 +144,7 @@
       }
     </div>
     @if (
-      !replyActive && !comment.isDeleted && !editModeActive && showReplyButton
+      !replyActive && !comment.isDeleted && !editModeActive && showReplyButton()
     ) {
       <div>
         <button
@@ -174,7 +174,7 @@
 
   <ng-template #commentMenu>
     <div hlmDropdownMenu>
-      @for (item of ellipsisMenuItems; track item.label) {
+      @for (item of ellipsisMenuItems(); track item.label) {
         <button
           hlmDropdownMenuItem
           type="button"

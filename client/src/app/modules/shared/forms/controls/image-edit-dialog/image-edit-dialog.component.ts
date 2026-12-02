@@ -1,17 +1,15 @@
 import {
-  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
   HostListener,
-  inject,
   Input,
-  NgZone,
   OnChanges,
   Output,
   SimpleChanges,
   ViewChild,
   ViewEncapsulation,
+  signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRotateCcw, lucideRotateCw } from '@ng-icons/lucide';
@@ -77,7 +75,7 @@ export class ImageEditDialogComponent implements OnChanges {
   @Output() applyEdit = new EventEmitter<ImageEditRequest>();
 
   public rotation: ImageRotation = 0;
-  public crop: NormalizedCrop = { ...FULL_CROP };
+  public readonly crop = signal<NormalizedCrop>({ ...FULL_CROP });
   public viewWidth = 1;
   public viewHeight = 1;
   public readonly handles: Exclude<CropDragMode, 'move'>[] = [
@@ -90,9 +88,6 @@ export class ImageEditDialogComponent implements OnChanges {
     'sw',
     'se',
   ];
-
-  private readonly cdr = inject(ChangeDetectorRef);
-  private readonly ngZone = inject(NgZone);
 
   private drag: {
     mode: CropDragMode;
@@ -108,7 +103,7 @@ export class ImageEditDialogComponent implements OnChanges {
       !changes['visible'].previousValue
     ) {
       this.rotation = 0;
-      this.crop = { ...FULL_CROP };
+      this.crop.set({ ...FULL_CROP });
       this.drag = null;
     }
     if (this.visible) {
@@ -148,7 +143,7 @@ export class ImageEditDialogComponent implements OnChanges {
       return;
     }
     this.rotation = 0;
-    this.crop = { ...FULL_CROP };
+    this.crop.set({ ...FULL_CROP });
     this.updateViewSize();
   }
 
@@ -163,12 +158,12 @@ export class ImageEditDialogComponent implements OnChanges {
     if (this.saving || !this.imageWidth || !this.imageHeight) {
       return;
     }
-    if (this.rotation === 0 && isFullCrop(this.crop)) {
+    if (this.rotation === 0 && isFullCrop(this.crop())) {
       this.visibleChange.emit(false);
       return;
     }
     const pixelCrop = toPixelCrop(
-      this.crop,
+      this.crop(),
       this.imageWidth,
       this.imageHeight,
       this.rotation,
@@ -208,22 +203,23 @@ export class ImageEditDialogComponent implements OnChanges {
     const dx = point.x - this.drag.originX;
     const dy = point.y - this.drag.originY;
     if (this.drag.mode === 'move') {
-      this.crop = moveCrop(this.drag.start, dx, dy);
+      this.crop.set(moveCrop(this.drag.start, dx, dy));
     } else {
       const min = this.minCropFraction();
-      this.crop = resizeCrop(
-        this.drag.start,
-        dx,
-        dy,
-        HANDLE_EDGES[this.drag.mode],
-        min.width,
-        min.height,
+      this.crop.set(
+        resizeCrop(
+          this.drag.start,
+          dx,
+          dy,
+          HANDLE_EDGES[this.drag.mode],
+          min.width,
+          min.height,
+        ),
       );
     }
     // Paint immediately. Captured pointer moves often run outside the dialog
     // view's change detection, so bindings would otherwise update only on release.
     this.paintCrop();
-    this.ngZone.run(() => this.cdr.detectChanges());
   }
 
   private paintCrop(): void {
@@ -231,7 +227,7 @@ export class ImageEditDialogComponent implements OnChanges {
     if (!stage) {
       return;
     }
-    const { x, y, width, height } = this.crop;
+    const { x, y, width, height } = this.crop();
     const pct = (value: number) => `${value * 100}%`;
     const set = (selector: string, styles: Partial<CSSStyleDeclaration>) => {
       const el = stage.querySelector(selector) as HTMLElement | null;
@@ -270,7 +266,7 @@ export class ImageEditDialogComponent implements OnChanges {
     if (this.saving) {
       return;
     }
-    this.crop = rotateCrop(this.crop, direction);
+    this.crop.set(rotateCrop(this.crop(), direction));
     this.rotation = nextRotation(this.rotation, direction);
     this.updateViewSize();
   }
@@ -285,7 +281,7 @@ export class ImageEditDialogComponent implements OnChanges {
     this.drag = {
       mode,
       pointerId: event.pointerId,
-      start: { ...this.crop },
+      start: { ...this.crop() },
       originX: point.x,
       originY: point.y,
     };

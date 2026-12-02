@@ -1,9 +1,4 @@
-import {
-  Component,
-  Input,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, Input, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBan, lucideCircleHelp } from '@ng-icons/lucide';
 import { HlmBadge } from '@spartan-ng/helm/badge';
@@ -32,7 +27,6 @@ import { injectDisableHeaderChipTooltip } from '../header-chip-tooltip';
   ],
   providers: [provideIcons({ lucideBan, lucideCircleHelp })],
   templateUrl: './closed-spot-tag.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './closed-spot-tag.component.scss',
 })
 export class ClosedSpotTagComponent {
@@ -43,10 +37,10 @@ export class ClosedSpotTagComponent {
   @Input() reasons: ClosureReasonAlert[] | null = null;
   @Input() closureIsPermanent = true;
 
-  protected loading = false;
-  protected loadError = false;
-  protected loadedReasons: ClosureReasonAlert[] | null = null;
-  protected loadedClosureIsPermanent: boolean | null = null;
+  protected readonly loading = signal(false);
+  protected readonly loadError = signal(false);
+  protected readonly loadedReasons = signal<ClosureReasonAlert[] | null>(null);
+  protected readonly loadedClosureIsPermanent = signal<boolean | null>(null);
 
   private closureStateService = inject(ClosureStateService);
   private loadStarted = false;
@@ -65,32 +59,32 @@ export class ClosedSpotTagComponent {
   protected onPopoverShow(): void {
     if (
       this.hasPreloadedReasons() ||
-      this.loadedReasons !== null ||
+      this.loadedReasons() !== null ||
       this.loadStarted
     ) {
       return;
     }
     this.loadStarted = true;
-    this.loading = true;
-    this.loadError = false;
+    this.loading.set(true);
+    this.loadError.set(false);
     this.closureStateService
       .getClosureState(this.spotType, this.slug)
       .subscribe({
         next: (state) => {
-          this.loadedReasons = state.closedReasons;
-          this.loadedClosureIsPermanent = state.closureIsPermanent;
-          this.loading = false;
+          this.loadedReasons.set(state.closedReasons);
+          this.loadedClosureIsPermanent.set(state.closureIsPermanent);
+          this.loading.set(false);
         },
         error: () => {
-          this.loadError = true;
-          this.loading = false;
+          this.loadError.set(true);
+          this.loading.set(false);
         },
       });
   }
 
   protected get displayReasons(): ClosureReasonAlert[] | null {
-    if (this.loadedReasons !== null) {
-      return this.loadedReasons;
+    if (this.loadedReasons() !== null) {
+      return this.loadedReasons();
     }
     if (this.hasPreloadedReasons()) {
       return this.reasons;
@@ -103,8 +97,8 @@ export class ClosedSpotTagComponent {
   }
 
   protected get isPermanentClosure(): boolean {
-    if (this.loadedClosureIsPermanent !== null) {
-      return this.loadedClosureIsPermanent;
+    if (this.loadedClosureIsPermanent() !== null) {
+      return this.loadedClosureIsPermanent();
     }
     return this.closureIsPermanent;
   }

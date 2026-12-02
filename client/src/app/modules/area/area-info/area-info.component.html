@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'area.area'">
   <div class="p-6">
-    @if (area) {
+    @if (area(); as area) {
       @if (area.upcomingClosureWarnings?.length) {
         <lc-upcoming-closure-alert
           [warnings]="area.upcomingClosureWarnings"
@@ -20,7 +20,7 @@
           class="wysiwyg-content"
         ></section>
       }
-      @if (areaCoordinates) {
+      @if (areaCoordinates(); as areaCoordinates) {
         <lc-coordinates-button
           [coordinates]="areaCoordinates"
         ></lc-coordinates-button>
@@ -28,7 +28,7 @@
       <lc-map [target]="area"></lc-map>
     }
 
-    @if (!area) {
+    @if (!area()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

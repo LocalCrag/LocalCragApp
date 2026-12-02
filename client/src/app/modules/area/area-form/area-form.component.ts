@@ -3,8 +3,8 @@ import {
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -96,7 +96,6 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
       lucideTriangleAlert,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     TranslocoDirective,
@@ -131,11 +130,11 @@ export class AreaFormComponent implements OnInit {
   @ViewChild('moveDialog') moveDialog: MoveObjectDialogComponent;
 
   public areaForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
-  public area: Area;
+  public readonly area = signal<Area | null>(null);
   public editMode = false;
-  public parentSector: Sector;
+  public readonly parentSector = signal<Sector | null>(null);
   public parentClosureState: ClosureState | null = null;
 
   private cragSlug: string;
@@ -170,7 +169,7 @@ export class AreaFormComponent implements OnInit {
       this.sectorsService.getSector(this.sectorSlug),
       this.closureStateService.getSectorClosureState(this.sectorSlug),
     ]).subscribe(([sector, parentClosureState]) => {
-      this.parentSector = sector;
+      this.parentSector.set(sector);
       this.parentClosureState = parentClosureState;
       this.buildForm();
       if (areaSlug) {
@@ -189,9 +188,9 @@ export class AreaFormComponent implements OnInit {
             }),
           )
           .subscribe((area) => {
-            this.area = area;
+            this.area.set(area);
             this.setFormValue();
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       } else {
         this.setPageTitle();
@@ -200,8 +199,8 @@ export class AreaFormComponent implements OnInit {
             `${this.translocoService.translate(marker('areaFormBrowserTitle'))} - ${instanceName}`,
           );
         });
-        this.areaForm.get('secret').setValue(this.parentSector.secret);
-        this.loadingState = LoadingState.DEFAULT;
+        this.areaForm.get('secret').setValue(sector.secret);
+        this.loadingState.set(LoadingState.DEFAULT);
       }
     });
   }
@@ -238,17 +237,21 @@ export class AreaFormComponent implements OnInit {
    * Sets the form value based on an input sector and enables the form afterwards.
    */
   private setFormValue() {
+    const area = this.area();
+    if (!area) {
+      return;
+    }
     this.areaForm.enable();
     this.areaForm.patchValue({
-      name: this.area.name,
-      description: this.area.description,
-      shortDescription: this.area.shortDescription,
-      portraitImage: this.area.portraitImage,
-      secret: this.area.secret,
-      mapMarkers: this.area.mapMarkers,
-      condicasterCragId: this.area.condicasterCragId,
-      condicasterCragName: this.area.condicasterCragName,
-      closureSchedules: this.area.closureSchedules ?? [],
+      name: area.name,
+      description: area.description,
+      shortDescription: area.shortDescription,
+      portraitImage: area.portraitImage,
+      secret: area.secret,
+      mapMarkers: area.mapMarkers,
+      condicasterCragId: area.condicasterCragId,
+      condicasterCragName: area.condicasterCragName,
+      closureSchedules: area.closureSchedules ?? [],
     });
   }
 
@@ -256,12 +259,13 @@ export class AreaFormComponent implements OnInit {
    * Cancels the form.
    */
   cancel() {
-    if (this.area) {
+    const area = this.area();
+    if (area) {
       this.router.navigate([
         '/topo',
         this.cragSlug,
         this.sectorSlug,
-        this.area.slug,
+        area.slug,
       ]);
     } else {
       this.router.navigate(['/topo', this.cragSlug, this.sectorSlug, 'areas']);
@@ -273,7 +277,7 @@ export class AreaFormComponent implements OnInit {
    */
   public saveArea() {
     if (this.areaForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const area = new Area();
       area.name = this.areaForm.get('name').value;
       area.description = this.areaForm.get('description').value;
@@ -290,8 +294,9 @@ export class AreaFormComponent implements OnInit {
       area.condicasterCragName = area.condicasterCragId
         ? this.areaForm.get('condicasterCragName').value || null
         : null;
-      if (this.area) {
-        area.slug = this.area.slug;
+      const existing = this.area();
+      if (existing) {
+        area.slug = existing.slug;
         this.uploadService
           .saveFileFocusIfChanged(area.portraitImage)
           .pipe(switchMap(() => this.areasService.updateArea(area)))
@@ -303,7 +308,7 @@ export class AreaFormComponent implements OnInit {
               this.sectorSlug,
               area.slug,
             ]);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       } else {
         this.uploadService
@@ -321,7 +326,7 @@ export class AreaFormComponent implements OnInit {
               this.sectorSlug,
               'areas',
             ]);
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       }
     } else {
@@ -351,10 +356,14 @@ export class AreaFormComponent implements OnInit {
    * Deletes the area and navigates to the area list.
    */
   public deleteArea() {
-    this.areasService.deleteArea(this.area).subscribe(() => {
+    const area = this.area();
+    if (!area) {
+      return;
+    }
+    this.areasService.deleteArea(area).subscribe(() => {
       this.store.dispatch(toastNotification('AREA_DELETED'));
       this.router.navigate(['/topo', this.cragSlug, this.sectorSlug, 'areas']);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -375,7 +384,12 @@ export class AreaFormComponent implements OnInit {
   protected readonly MapMarkerType = MapMarkerType;
 
   openMoveDialog() {
-    this.moveDialog.open(this.area, this.parentSector.id);
+    const area = this.area();
+    const parentSector = this.parentSector();
+    if (!area || !parentSector) {
+      return;
+    }
+    this.moveDialog.open(area, parentSector.id);
   }
 
   onObjectMoved(obj: Sector | Area | Line | TopoImage) {

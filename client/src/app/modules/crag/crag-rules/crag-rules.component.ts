@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  OnInit,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Crag } from '../../../models/crag';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CragsService } from '../../../services/crud/crags.service';
@@ -20,11 +14,10 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
   selector: 'lc-crag-rules',
   imports: [SanitizeHtmlPipe, RulesViewMetaComponent, HlmSkeleton],
   templateUrl: './crag-rules.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './crag-rules.component.scss',
 })
 export class CragRulesComponent implements OnInit {
-  public crag: Crag;
+  public readonly crag = signal<Crag | null>(null);
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
@@ -35,11 +28,11 @@ export class CragRulesComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.crag = null;
+        this.crag.set(null);
         const cragSlug = params.get('crag-slug');
         this.cragsService.getCrag(cragSlug).subscribe((crag) => {
-          this.crag = crag;
-          if (!this.crag.rules) {
+          this.crag.set(crag);
+          if (!crag.rules) {
             this.router.navigate(['../'], { relativeTo: this.route });
           }
         });

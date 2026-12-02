@@ -1,8 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -57,20 +58,21 @@ interface SelectItem<T = any> {
     NgIcon,
   ],
   templateUrl: './app-alerts-list.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app-alerts-list.component.scss',
 })
 export class AppAlertsListComponent implements OnInit {
-  public alerts: AppAlert[];
-  public loading = LoadingState.LOADING;
+  public alerts = signal<AppAlert[] | undefined>(undefined);
+  public loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
-  public sortOptions: SelectItem[];
+  public sortOptions = signal<SelectItem[]>([]);
+  /** Banana-box target for the sort select. */
   public sortKey: SelectItem;
   public sortOrder: number;
   public sortField: string;
   public isMobile$: Observable<boolean>;
   public appAlertsService = inject(AppAlertsService);
 
+  private cdr = inject(ChangeDetectorRef);
   private store = inject(Store);
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
@@ -98,9 +100,7 @@ export class AppAlertsListComponent implements OnInit {
 
   refreshData() {
     forkJoin([this.appAlertsService.getAllAlerts()]).subscribe(([alerts]) => {
-      this.alerts = alerts;
-      this.loading = LoadingState.DEFAULT;
-      this.sortOptions = [
+      const sortOptions = [
         {
           label: this.translocoService.translate(marker('sortNewToOld')),
           value: 'startsAt',
@@ -110,7 +110,11 @@ export class AppAlertsListComponent implements OnInit {
           value: '!startsAt',
         },
       ];
-      this.sortKey = this.sortOptions[0];
+      this.alerts.set(alerts);
+      this.loading.set(LoadingState.DEFAULT);
+      this.sortOptions.set(sortOptions);
+      this.sortKey = sortOptions[0];
+      this.cdr.markForCheck();
     });
   }
 

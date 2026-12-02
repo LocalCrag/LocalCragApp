@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, DestroyRef, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -24,7 +17,6 @@ export type CondicasterCragLink = {
   selector: 'lc-condicaster-crag-link',
   templateUrl: './condicaster-crag-link.component.html',
   styleUrl: './condicaster-crag-link.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [TranslocoDirective, HlmButton],
 })
 export class CondicasterCragLinkComponent {

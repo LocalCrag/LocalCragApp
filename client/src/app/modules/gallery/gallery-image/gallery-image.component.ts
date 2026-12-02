@@ -2,12 +2,11 @@ import {
   Component,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { GalleryImage } from '../../../models/gallery-image';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -25,7 +24,6 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { TagComponent } from '../../shared/components/tag/tag.component';
 import { Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
-import { User } from '../../../models/user';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { take } from 'rxjs/operators';
 import { galleryImageAspectRatio } from '../../../utility/gallery-masonry';
@@ -54,10 +52,9 @@ import { galleryImageAspectRatio } from '../../../utility/gallery-masonry';
   ],
   templateUrl: './gallery-image.component.html',
   styleUrl: './gallery-image.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
-export class GalleryImageComponent implements OnInit {
+export class GalleryImageComponent {
   @Input() image: GalleryImage;
 
   @Output() delete: EventEmitter<Event> = new EventEmitter<Event>();
@@ -68,16 +65,9 @@ export class GalleryImageComponent implements OnInit {
     this.delete.emit(new MouseEvent('click'));
   }
 
-  public loggedInUser: User;
-
-  private store = inject(Store);
-
-  ngOnInit() {
-    this.store
-      .select(selectCurrentUser)
-      .pipe(take(1))
-      .subscribe((user) => (this.loggedInUser = user));
-  }
+  public readonly loggedInUser = toSignal(
+    inject(Store).select(selectCurrentUser).pipe(take(1)),
+  );
 
   aspectRatio(): string {
     return galleryImageAspectRatio(

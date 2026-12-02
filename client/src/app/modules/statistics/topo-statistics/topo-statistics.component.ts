@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest, Observable } from 'rxjs';
@@ -99,36 +92,34 @@ const PIE_COLOR_VARS = [
   ],
   templateUrl: './topo-statistics.component.html',
   styleUrl: './topo-statistics.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TopoStatisticsComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
-  public stats: TopoStatistics | null = null;
-  public loading = true;
-  public failed = false;
-  public objectType: ObjectType = ObjectType.Region;
+  public stats = signal<TopoStatistics | null>(null);
+  public loading = signal(true);
+  public failed = signal(false);
+  public objectType = signal<ObjectType>(ObjectType.Region);
   public gradeDistribution$: Observable<GradeDistribution> | null = null;
-  public heatmap: PaintedHeatRow[] = [];
-  public heatMax = 0;
-  public legendSwatches: string[] = [];
-  public barColor: string | null = null;
+  public heatmap = signal<PaintedHeatRow[]>([]);
+  public heatMax = signal(0);
+  public legendSwatches = signal<string[]>([]);
+  public barColor = signal<string | null>(null);
   public weekHeaders = Array.from({ length: 53 }, (_, index) => index + 1);
-  public ratingChartData: any;
-  public ratingChartOptions: any;
-  public disciplineChartData: any;
-  public disciplineChartOptions: any;
-  public childrenChartData: any;
-  public childrenChartOptions: any;
-  public voteChartData: any;
-  public voteChartOptions: any;
-  public ascentsYearLabel = '';
-  public ascentsYearEmpty = '';
-  public faYearLabel = '';
-  public faYearEmpty = '';
+  public ratingChartData = signal<any>(undefined);
+  public ratingChartOptions = signal<any>(undefined);
+  public disciplineChartData = signal<any>(undefined);
+  public disciplineChartOptions = signal<any>(undefined);
+  public childrenChartData = signal<any>(undefined);
+  public childrenChartOptions = signal<any>(undefined);
+  public voteChartData = signal<any>(undefined);
+  public voteChartOptions = signal<any>(undefined);
+  public ascentsYearLabel = signal('');
+  public ascentsYearEmpty = signal('');
+  public faYearLabel = signal('');
+  public faYearEmpty = signal('');
 
   private slug: string | null = null;
   private gradeLines = new WeakMap<object, Line>();
-  private cdr = inject(ChangeDetectorRef);
   private gradeNames: Record<number, string> = {};
   private voteLoadToken = 0;
   private destroyRef = inject(DestroyRef);
@@ -152,9 +143,8 @@ export class TopoStatisticsComponent implements OnInit {
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([color, darkColor, isDark]) => {
-        this.barColor = resolveBarChartColor(color, darkColor, isDark);
+        this.barColor.set(resolveBarChartColor(color, darkColor, isDark));
         this.buildCharts();
-        this.cdr.markForCheck();
       });
   }
 
@@ -162,12 +152,11 @@ export class TopoStatisticsComponent implements OnInit {
     this.route.data
       .pipe(
         switchMap((data) => {
-          this.objectType = data['objectType'] ?? ObjectType.Region;
-          this.loading = true;
-          this.failed = false;
-          this.stats = null;
-          this.cdr.markForCheck();
-          if (this.objectType === ObjectType.Region) {
+          this.objectType.set(data['objectType'] ?? ObjectType.Region);
+          this.loading.set(true);
+          this.failed.set(false);
+          this.stats.set(null);
+          if (this.objectType() === ObjectType.Region) {
             this.gradeDistribution$ = this.regionService.getRegionGrades();
             return this.statisticsService.get('region');
           }
@@ -176,7 +165,7 @@ export class TopoStatisticsComponent implements OnInit {
               this.slug = this.readSlug(params);
               this.gradeDistribution$ = this.gradesForScope();
               return this.statisticsService.get(
-                this.objectType.toLowerCase(),
+                this.objectType().toLowerCase(),
                 this.slug,
               );
             }),
@@ -186,26 +175,24 @@ export class TopoStatisticsComponent implements OnInit {
       )
       .subscribe({
         next: (stats) => {
-          this.stats = stats;
-          this.loading = false;
+          this.stats.set(stats);
+          this.loading.set(false);
           this.buildCharts();
           this.loadVoteNames();
-          this.cdr.markForCheck();
         },
         error: () => {
-          this.loading = false;
-          this.failed = true;
-          this.cdr.markForCheck();
+          this.loading.set(false);
+          this.failed.set(true);
         },
       });
   }
 
   get isLine(): boolean {
-    return this.objectType === ObjectType.Line;
+    return this.objectType() === ObjectType.Line;
   }
 
   get showDisciplines(): boolean {
-    const counts = this.stats?.disciplines;
+    const counts = this.stats()?.disciplines;
     if (!counts) {
       return false;
     }
@@ -213,11 +200,11 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   get showChildren(): boolean {
-    return (this.stats?.children?.length ?? 0) > 1;
+    return (this.stats()?.children?.length ?? 0) > 1;
   }
 
   get completionPercent(): number {
-    const completion = this.stats?.myCompletion;
+    const completion = this.stats()?.myCompletion;
     if (!completion?.total) {
       return 0;
     }
@@ -233,19 +220,19 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private cellColor(count: number): string {
-    if (!count || !this.heatMax) {
+    if (!count || !this.heatMax()) {
       return 'var(--p-content-border-color)';
     }
-    const level = Math.max(1, Math.ceil((count / this.heatMax) * 4));
+    const level = Math.max(1, Math.ceil((count / this.heatMax()) * 4));
     const alpha = 0.25 * level;
-    return toRgba(this.barColor || 'rgb(239, 68, 68)', alpha);
+    return toRgba(this.barColor() || 'rgb(239, 68, 68)', alpha);
   }
 
   private legendColor(level: number): string {
-    if (!this.heatMax) {
+    if (!this.heatMax()) {
       return this.cellColor(0);
     }
-    return this.cellColor(Math.ceil((this.heatMax * level) / 4));
+    return this.cellColor(Math.ceil((this.heatMax() * level) / 4));
   }
 
   /**
@@ -276,7 +263,7 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   childHeadingKey(): string {
-    switch (this.stats?.childKind) {
+    switch (this.stats()?.childKind) {
       case 'sector':
         return 'topoStatistics.childrenSectors';
       case 'area':
@@ -287,7 +274,7 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private readSlug(params: { get(name: string): string | null }): string {
-    switch (this.objectType) {
+    switch (this.objectType()) {
       case ObjectType.Crag:
         return params.get('crag-slug');
       case ObjectType.Sector:
@@ -302,7 +289,7 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private gradesForScope(): Observable<GradeDistribution> | null {
-    switch (this.objectType) {
+    switch (this.objectType()) {
       case ObjectType.Crag:
         return this.cragsService.getCragGrades(this.slug);
       case ObjectType.Sector:
@@ -315,11 +302,11 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private loadVoteNames(): void {
-    const votes = this.stats?.gradeVotes;
+    const votes = this.stats()?.gradeVotes;
     const token = ++this.voteLoadToken;
     if (!votes || !Object.keys(votes.votes).length) {
       this.gradeNames = {};
-      this.voteChartData = null;
+      this.voteChartData.set(null);
       return;
     }
     this.scalesService
@@ -331,24 +318,23 @@ export class TopoStatisticsComponent implements OnInit {
         }
         this.gradeNames = names ?? {};
         this.buildVoteChart();
-        this.cdr.markForCheck();
       });
   }
 
   private buildCharts(): void {
-    this.ascentsYearLabel = this.transloco.translate(
-      'topoStatistics.ascentsPerYear',
+    this.ascentsYearLabel.set(
+      this.transloco.translate('topoStatistics.ascentsPerYear'),
     );
-    this.ascentsYearEmpty = this.transloco.translate(
-      'topoStatistics.noAscentYearData',
+    this.ascentsYearEmpty.set(
+      this.transloco.translate('topoStatistics.noAscentYearData'),
     );
-    this.faYearLabel = this.transloco.translate(
-      'topoStatistics.firstAscentsPerYear',
+    this.faYearLabel.set(
+      this.transloco.translate('topoStatistics.firstAscentsPerYear'),
     );
-    this.faYearEmpty = this.transloco.translate(
-      'topoStatistics.noFirstAscentYearData',
+    this.faYearEmpty.set(
+      this.transloco.translate('topoStatistics.noFirstAscentYearData'),
     );
-    if (!this.stats) {
+    if (!this.stats()) {
       return;
     }
     this.paintHeatmap();
@@ -359,95 +345,99 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private paintHeatmap(): void {
-    const rows = buildWeekHeatmap(this.stats?.heatmap);
-    this.heatMax = heatmapMax(rows);
+    const rows = buildWeekHeatmap(this.stats()?.heatmap);
+    this.heatMax.set(heatmapMax(rows));
     const weekdayLabels = new Map(
       HEATMAP_WEEKDAYS.map((weekday) => [weekday, this.weekdayLabel(weekday)]),
     );
-    this.heatmap = rows.map((row) => {
-      const weekdayName = weekdayLabels.get(row.weekday) ?? '';
-      return {
-        weekday: row.weekday,
-        label: weekdayName,
-        cells: row.cells.map((cell) => ({
-          ...cell,
-          color: this.cellColor(cell.count),
-          label: this.cellLabel(cell.week, weekdayName, cell.count),
-        })),
-      };
-    });
-    this.legendSwatches = [1, 2, 3, 4].map((level) => this.legendColor(level));
+    this.heatmap.set(
+      rows.map((row) => {
+        const weekdayName = weekdayLabels.get(row.weekday) ?? '';
+        return {
+          weekday: row.weekday,
+          label: weekdayName,
+          cells: row.cells.map((cell) => ({
+            ...cell,
+            color: this.cellColor(cell.count),
+            label: this.cellLabel(cell.week, weekdayName, cell.count),
+          })),
+        };
+      }),
+    );
+    this.legendSwatches.set(
+      [1, 2, 3, 4].map((level) => this.legendColor(level)),
+    );
   }
 
   private buildRatingChart(): void {
-    const distribution = this.stats?.ratings.distribution ?? {};
+    const distribution = this.stats()?.ratings.distribution ?? {};
     const labels = ['1', '2', '3', '4', '5'];
-    this.ratingChartData = {
+    this.ratingChartData.set({
       labels: labels.map((star) =>
         this.transloco.translate('topoStatistics.stars', { count: star }),
       ),
       datasets: [
         {
           data: labels.map((star) => distribution[star] ?? 0),
-          backgroundColor: this.barColor,
+          backgroundColor: this.barColor(),
           borderWidth: 0,
         },
       ],
-    };
-    this.ratingChartOptions = this.barOptions();
+    });
+    this.ratingChartOptions.set(this.barOptions());
   }
 
   private buildDisciplineChart(): void {
-    if (!this.showDisciplines || !this.stats?.disciplines) {
-      this.disciplineChartData = null;
+    if (!this.showDisciplines || !this.stats()?.disciplines) {
+      this.disciplineChartData.set(null);
       return;
     }
-    const slices = Object.entries(this.stats.disciplines)
+    const slices = Object.entries(this.stats().disciplines)
       .filter(([, count]) => count > 0)
       .map(([type, count]) => ({
         label: this.transloco.translate(type),
         value: count,
       }));
     const pie = this.toPie(slices);
-    this.disciplineChartData = pie.data;
-    this.disciplineChartOptions = this.pieOptions();
+    this.disciplineChartData.set(pie.data);
+    this.disciplineChartOptions.set(this.pieOptions());
   }
 
   private buildChildrenChart(): void {
-    if (!this.showChildren || !this.stats?.children) {
-      this.childrenChartData = null;
+    if (!this.showChildren || !this.stats()?.children) {
+      this.childrenChartData.set(null);
       return;
     }
     const pie = this.toPie(
-      this.stats.children.map((child) => ({
+      this.stats().children.map((child) => ({
         label: child.name,
         value: child.lineCount,
       })),
     );
-    this.childrenChartData = pie.data;
-    this.childrenChartOptions = this.pieOptions();
+    this.childrenChartData.set(pie.data);
+    this.childrenChartOptions.set(this.pieOptions());
   }
 
   private buildVoteChart(): void {
-    const votes = this.stats?.gradeVotes?.votes;
+    const votes = this.stats()?.gradeVotes?.votes;
     if (!votes || !Object.keys(votes).length) {
-      this.voteChartData = null;
+      this.voteChartData.set(null);
       return;
     }
     const values = Object.keys(votes)
       .map((value) => Number(value))
       .sort((left, right) => left - right);
-    this.voteChartData = {
+    this.voteChartData.set({
       labels: values.map((value) => this.gradeNames[value] || String(value)),
       datasets: [
         {
           data: values.map((value) => votes[String(value)] ?? 0),
-          backgroundColor: this.barColor,
+          backgroundColor: this.barColor(),
           borderWidth: 0,
         },
       ],
-    };
-    this.voteChartOptions = this.barOptions();
+    });
+    this.voteChartOptions.set(this.barOptions());
   }
 
   private toPie(items: { label: string; value: number }[]): { data: any } {
@@ -471,7 +461,7 @@ export class TopoStatisticsComponent implements OnInit {
             data: head.map((item) => item.value),
             backgroundColor: head.map((_, index) =>
               index < PIE_COLOR_VARS.length
-                ? resolveCssColorVar(PIE_COLOR_VARS[index], this.barColor)
+                ? resolveCssColorVar(PIE_COLOR_VARS[index], this.barColor())
                 : textColor,
             ),
             borderWidth: 0,

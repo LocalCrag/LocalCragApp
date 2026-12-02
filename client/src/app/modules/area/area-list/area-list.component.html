@@ -7,7 +7,7 @@
       <hlm-select
         [(ngModel)]="orderKey"
         (ngModelChange)="onSortControlsChange()"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
@@ -20,7 +20,7 @@
       >
       <hlm-select
         [(ngModel)]="orderDirectionKey"
-        [disabled]="loading === loadingStates.LOADING"
+        [disabled]="loading() === loadingStates.LOADING"
         (ngModelChange)="onSortControlsChange()"
         ><hlm-select-trigger class="w-full"
           ><hlm-select-value /></hlm-select-trigger
@@ -37,8 +37,8 @@
       <a
         hlmBtn
         class="responsive-button"
-        routerLink="/topo/{{ cragSlug }}/{{ sectorSlug }}/create-area"
-        [disabled]="loading === loadingStates.LOADING"
+        routerLink="/topo/{{ cragSlug() }}/{{ sectorSlug() }}/create-area"
+        [disabled]="loading() === loadingStates.LOADING"
         *isModerator="true"
         ><ng-icon name="lucidePlus" /> {{ t("newAreaButtonLabel") }}</a
       >
@@ -47,7 +47,7 @@
         type="button"
         class="responsive-button"
         (click)="reorderAreas()"
-        [disabled]="areas?.length < 2 || loading === loadingStates.LOADING"
+        [disabled]="areas()?.length < 2 || loading() === loadingStates.LOADING"
         *isModerator="true"
       >
         <ng-icon name="lucideArrowUpDown" /> {{ t("reorderAreasButtonLabel") }}
@@ -55,22 +55,22 @@
     </div>
   </div>
 
-  @if (!areas?.length && loading === loadingStates.DEFAULT) {
+  @if (!areas()?.length && loading() === loadingStates.DEFAULT) {
     <div hlmAlert class="m-4">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noAreasFoundEmptyMessage") }}</p>
     </div>
   }
 
-  @if (loading === loadingStates.LOADING) {
+  @if (loading() === loadingStates.LOADING) {
     <lc-topo-dataview-skeleton></lc-topo-dataview-skeleton>
   }
-  @if (loading !== loadingStates.LOADING) {
+  @if (loading() !== loadingStates.LOADING) {
     <div class="grid grid-cols-12">
-      @for (area of areas; track area; let first = $first) {
+      @for (area of areas(); track area; let first = $first) {
         <a
           class="col-span-12 clickable-data-item"
-          routerLink="/topo/{{ cragSlug }}/{{ sectorSlug }}/{{
+          routerLink="/topo/{{ cragSlug() }}/{{ sectorSlug() }}/{{
             area.slug
           }}/topo-images"
           data-cy="area-list-item"
@@ -123,8 +123,8 @@
                           [score]="area.condiscore"
                           [link]="[
                             '/topo',
-                            cragSlug,
-                            sectorSlug,
+                            cragSlug(),
+                            sectorSlug(),
                             area.slug,
                             'weather',
                           ]"
@@ -149,9 +149,9 @@
                   [fetchingObservable]="areasService.getAreaGrades(area.slug)"
                   [linesListUrl]="
                     '/topo/' +
-                    cragSlug +
+                    cragSlug() +
                     '/' +
-                    sectorSlug +
+                    sectorSlug() +
                     '/' +
                     area.slug +
                     '/lines'

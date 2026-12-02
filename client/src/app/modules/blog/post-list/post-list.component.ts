@@ -1,9 +1,10 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   inject,
   DestroyRef,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import { forkJoin, Observable } from 'rxjs';
@@ -64,14 +65,13 @@ interface SelectItem<T = any> {
     NgIcon,
   ],
   templateUrl: './post-list.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './post-list.component.scss',
 })
 export class PostListComponent implements OnInit {
-  public posts: Post[];
-  public loading = LoadingState.LOADING;
+  public readonly posts = signal<Post[] | undefined>(undefined);
+  public readonly loading = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
-  public sortOptions: SelectItem[];
+  public readonly sortOptions = signal<SelectItem[]>([]);
   public sortKey: SelectItem;
   public sortOrder: number;
   public sortField: string;
@@ -84,6 +84,7 @@ export class PostListComponent implements OnInit {
   private languageService = inject(LanguageService);
   private destroyRef = inject(DestroyRef);
   private pageTitleService = inject(PageTitleService);
+  private cdr = inject(ChangeDetectorRef);
 
   /**
    * Loads the posts on initialization.
@@ -124,20 +125,22 @@ export class PostListComponent implements OnInit {
    */
   refreshData() {
     forkJoin([this.postsService.getPosts()]).subscribe(([posts]) => {
-      this.posts = posts;
-      this.loading = LoadingState.DEFAULT;
+      this.posts.set(posts);
+      this.loading.set(LoadingState.DEFAULT);
       this.buildSortOptions();
+      this.cdr.markForCheck();
       this.languageService.renderedLanguage$
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((rendered) => {
           if (!rendered) return;
           this.buildSortOptions();
+          this.cdr.markForCheck();
         });
     });
   }
 
   private buildSortOptions() {
-    this.sortOptions = [
+    this.sortOptions.set([
       {
         label: this.translocoService.translate(marker('sortNewToOld')),
         value: 'timeCreated',
@@ -146,8 +149,8 @@ export class PostListComponent implements OnInit {
         label: this.translocoService.translate(marker('sortOldToNew')),
         value: '!timeCreated',
       },
-    ];
-    this.sortKey = this.sortOptions[0];
+    ]);
+    this.sortKey = this.sortOptions()[0];
   }
 
   /**

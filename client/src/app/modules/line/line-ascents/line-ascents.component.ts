@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { TranslocoService } from '@jsverse/transloco';
@@ -28,11 +22,10 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
   selector: 'lc-line-ascents',
   imports: [AscentListComponent],
   templateUrl: './line-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './line-ascents.component.scss',
 })
 export class LineAscentsComponent implements OnInit {
-  public line: Line;
+  public readonly line = signal<Line | null>(null);
 
   private linesService = inject(LinesService);
   private translocoService = inject(TranslocoService);
@@ -48,7 +41,7 @@ export class LineAscentsComponent implements OnInit {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.line = undefined;
+        this.line.set(null);
         const lineSlug =
           this.route.parent.parent.snapshot.paramMap.get('line-slug');
         forkJoin([
@@ -63,7 +56,7 @@ export class LineAscentsComponent implements OnInit {
           ),
           this.store.pipe(select(selectInstanceSettingsState), take(1)),
         ]).subscribe(([line, instanceSettings]) => {
-          this.line = line;
+          this.line.set(line);
           const gradeValue = instanceSettings.displayUserGrades
             ? line.userGradeValue
             : line.authorGradeValue;

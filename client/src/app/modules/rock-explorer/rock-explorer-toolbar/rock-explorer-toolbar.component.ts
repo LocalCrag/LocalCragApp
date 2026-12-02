@@ -6,7 +6,6 @@ import {
   OnInit,
   inject,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -99,7 +98,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     }),
   ],
   templateUrl: './rock-explorer-toolbar.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rock-explorer-toolbar.component.scss',
 })
 export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
@@ -114,7 +112,7 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
     createdBy: [null as User | null],
   });
 
-  public createdBySuggestions: User[] = [];
+  public createdBySuggestions = signal<User[]>([]);
 
   private destroyRef = inject(DestroyRef);
   private dialogService = inject(HlmDialogService);
@@ -176,17 +174,17 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
   public searchCreatedBy(query: string): void {
     query = query?.trim();
     if (!query) {
-      this.createdBySuggestions = [];
+      this.createdBySuggestions.set([]);
       return;
     }
     this.rockExplorerService.searchCreators(query).subscribe((users) => {
-      this.createdBySuggestions = users;
+      this.createdBySuggestions.set(users);
     });
   }
 
   public selectCreatedBy(user: User): void {
     this.filterForm.get('createdBy')?.setValue(user);
-    this.createdBySuggestions = [];
+    this.createdBySuggestions.set([]);
   }
 
   public openLocationSearch(): void {
@@ -203,7 +201,7 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
   }
 
   public clearFilters(): void {
-    this.createdBySuggestions = [];
+    this.createdBySuggestions.set([]);
     this.filterForm.reset({
       potential: null,
       rockQuality: null,

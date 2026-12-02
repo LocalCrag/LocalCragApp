@@ -5,7 +5,7 @@ import {
   inject,
   OnInit,
   ViewEncapsulation,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
@@ -49,7 +49,6 @@ const SECTION_HEADER_KEY: Record<RulesAlertLevel, string> = {
   templateUrl: './rules-alert.component.html',
   styleUrl: './rules-alert.component.scss',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     AsyncPipe,
     TranslocoDirective,
@@ -67,16 +66,16 @@ export class RulesAlertComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private store = inject(Store);
 
-  public dialogOpen = false;
+  public readonly dialogOpen = signal(false);
   public dialogAlert: RulesAlertItem | null = null;
   /** Level of the rules tab currently open, if any. */
-  public activeRulesTabLevel: RulesAlertLevel | null = null;
+  public readonly activeRulesTabLevel = signal<RulesAlertLevel | null>(null);
 
   readonly sectionHeaderKey = SECTION_HEADER_KEY;
 
   ngOnInit(): void {
-    this.activeRulesTabLevel = this.computeActiveRulesTabLevel(
-      this.router.routerState.snapshot.root,
+    this.activeRulesTabLevel.set(
+      this.computeActiveRulesTabLevel(this.router.routerState.snapshot.root),
     );
     this.router.events
       .pipe(
@@ -84,21 +83,23 @@ export class RulesAlertComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => {
-        this.activeRulesTabLevel = this.computeActiveRulesTabLevel(
-          this.router.routerState.snapshot.root,
+        this.activeRulesTabLevel.set(
+          this.computeActiveRulesTabLevel(
+            this.router.routerState.snapshot.root,
+          ),
         );
-        if (this.activeRulesTabLevel) {
-          this.dialogOpen = false;
+        if (this.activeRulesTabLevel()) {
+          this.dialogOpen.set(false);
         }
       });
   }
 
   protected visibleAlerts(state: RulesAlertState): RulesAlertItem[] {
-    if (!this.activeRulesTabLevel) {
+    if (!this.activeRulesTabLevel()) {
       return state.alerts;
     }
     return state.alerts.filter(
-      (alert) => alert.level !== this.activeRulesTabLevel,
+      (alert) => alert.level !== this.activeRulesTabLevel(),
     );
   }
 
@@ -109,12 +110,12 @@ export class RulesAlertComponent implements OnInit {
 
   protected readMore(alert: RulesAlertItem): void {
     this.dialogAlert = alert;
-    this.dialogOpen = true;
+    this.dialogOpen.set(true);
   }
 
   protected confirmRead(): void {
     const alert = this.dialogAlert;
-    this.dialogOpen = false;
+    this.dialogOpen.set(false);
     this.dialogAlert = null;
     if (!alert) {
       return;

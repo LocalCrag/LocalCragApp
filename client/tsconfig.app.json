@@ -4,9 +4,9 @@
     "outDir": "./out-tsc/app",
     "types": []
   },
-  "files": ["src/main.ts", "src/polyfills.ts"],
+  "files": ["src/main.ts"],
   "include": ["src/**/*.d.ts", "src/app/ui/**/src/**/*.ts"],
-  "exclude": ["src/app/ui/chart/**"],
+  "exclude": ["src/app/ui/chart/**", "src/**/*.spec.ts"],
   "angularCompilerOptions": {
     "extendedDiagnostics": {
       "checks": {

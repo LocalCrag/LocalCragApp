@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -42,7 +36,6 @@ import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.co
     provideIcons({ lucideArrowLeft, lucideCircleQuestionMark, lucideCircleX }),
   ],
   templateUrl: './topo-quality-detail.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './topo-quality-detail.component.scss',
 })
 export class TopoQualityDetailComponent implements OnInit {
@@ -50,9 +43,9 @@ export class TopoQualityDetailComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private topoQualityService = inject(TopoQualityService);
 
-  detail: TopoQualityDetail | null = null;
+  detail = signal<TopoQualityDetail | null>(null);
   loading = true;
-  failed = false;
+  failed = signal(false);
   itemLink = itemLink;
   itemCrumbs = itemCrumbs;
 
@@ -66,7 +59,7 @@ export class TopoQualityDetailComponent implements OnInit {
         switchMap(([params, query, data]) => {
           const level = data['level'] as string;
           this.loading = true;
-          this.failed = false;
+          this.failed.set(false);
           return this.topoQualityService
             .detail(
               level,
@@ -80,7 +73,7 @@ export class TopoQualityDetailComponent implements OnInit {
             .pipe(
               catchError(() => {
                 this.loading = false;
-                this.failed = true;
+                this.failed.set(true);
                 return EMPTY;
               }),
             );
@@ -88,7 +81,7 @@ export class TopoQualityDetailComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((detail) => {
-        this.detail = detail;
+        this.detail.set(detail);
         this.loading = false;
       });
   }

@@ -1,10 +1,4 @@
-import {
-  booleanAttribute,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLoader2 } from '@ng-icons/lucide';
 import {
@@ -22,7 +16,6 @@ import { classes } from '@spartan-ng/helm/utils';
   providers: [provideIcons({ lucideLoader2 })],
   templateUrl: './loading-button.component.html',
   styleUrl: './loading-button.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     'data-slot': 'button',
     '[attr.disabled]': 'isDisabled() || null',

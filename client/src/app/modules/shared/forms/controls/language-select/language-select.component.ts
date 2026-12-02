@@ -1,10 +1,9 @@
 import {
-  ChangeDetectorRef,
   Component,
   forwardRef,
   HostBinding,
-  inject,
   Input,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -32,8 +31,8 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 })
 export class LanguageSelectComponent implements ControlValueAccessor {
   readonly languages = [...LANGUAGE_CODES];
-  value: LanguageCode | null = null;
-  disabled = false;
+  readonly value = signal<LanguageCode | null>(null);
+  readonly disabled = signal(false);
 
   @Input() placeholder: string | undefined;
   @HostBinding('class.no-label')
@@ -42,11 +41,9 @@ export class LanguageSelectComponent implements ControlValueAccessor {
 
   private onChange: (value: LanguageCode | null) => void = () => {};
   private onTouched: () => void = () => {};
-  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   writeValue(value: LanguageCode | null): void {
-    this.value = value;
-    this.changeDetectorRef.markForCheck();
+    this.value.set(value);
   }
 
   registerOnChange(fn: (value: LanguageCode | null) => void): void {
@@ -58,8 +55,7 @@ export class LanguageSelectComponent implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabled = isDisabled;
-    this.changeDetectorRef.markForCheck();
+    this.disabled.set(isDisabled);
   }
 
   getFlagSrc(code: LanguageCode | null): string | undefined {
@@ -68,8 +64,8 @@ export class LanguageSelectComponent implements ControlValueAccessor {
   }
 
   onSelect(code: LanguageCode | null): void {
-    if (this.disabled) return;
-    this.value = code;
+    if (this.disabled()) return;
+    this.value.set(code);
     this.onChange(code);
     this.onTouched();
   }

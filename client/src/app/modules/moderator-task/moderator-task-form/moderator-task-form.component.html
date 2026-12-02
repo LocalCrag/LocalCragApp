@@ -26,7 +26,7 @@
         <hlm-select
           formControlName="assignedTo"
           [itemToString]="assigneeItemLabel"
-          [disabled]="usersLoading"
+          [disabled]="usersLoading()"
           lcFormControl
           ><hlm-select-trigger class="w-full"
             ><hlm-select-value
@@ -34,7 +34,7 @@
                 t('assignedToPlaceholder')
               }}" /></hlm-select-trigger
           ><hlm-select-content *hlmSelectPortal>
-            @for (user of assigneeUsers; track $index) {
+            @for (user of assigneeUsers(); track $index) {
               <hlm-select-item [value]="user">{{
                 assigneeLabel(user)
               }}</hlm-select-item>
@@ -64,7 +64,7 @@
           lcFormControl
           height="320px"
           toolbar="rich-no-video"
-          [readonly]="loadingState === loadingStates.LOADING"
+          [readonly]="loadingState() === loadingStates.LOADING"
         />
       </div>
     </form>
@@ -73,9 +73,9 @@
       <button
         lcLoadingButton
         icon="lucideSave"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         (click)="saveTask()"
-        [disabled]="loadingState === loadingStates.LOADING"
+        [disabled]="loadingState() === loadingStates.LOADING"
         type="button"
       >
         {{ editMode ? t("saveTaskButton") : t("createTaskButton") }}
@@ -87,9 +87,9 @@
         <button
           lcLoadingButton
           icon="lucideTrash2"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="confirmDelete($event)"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           type="button"
           variant="destructive"
         >

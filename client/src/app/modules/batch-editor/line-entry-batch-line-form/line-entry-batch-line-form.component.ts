@@ -9,7 +9,6 @@ import {
   SimpleChanges,
   ViewChild,
   inject,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -97,7 +96,6 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
     provideIcons({ lucideTrash2 }),
   ],
   templateUrl: './line-entry-batch-line-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './line-entry-batch-line-form.component.scss',
 })
 export class LineEntryBatchLineFormComponent

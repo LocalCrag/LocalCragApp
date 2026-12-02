@@ -31,7 +31,7 @@
           lcFormControl
           height="500px"
           toolbar="rich"
-          [readonly]="loadingState === loadingStates.LOADING"
+          [readonly]="loadingState() === loadingStates.LOADING"
         />
         <small class="lc-error" *lcIfError="'required'">{{
           "validation.required" | transloco
@@ -44,9 +44,9 @@
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveMenuPage()"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
         >
@@ -57,9 +57,9 @@
         <button
           lcLoadingButton
           icon="lucideSave"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="saveMenuPage()"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
         >
@@ -79,9 +79,9 @@
         <button
           lcLoadingButton
           icon="lucideTrash2"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="confirmDeleteMenuPage($event)"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
           variant="destructive"

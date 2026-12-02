@@ -27,7 +27,7 @@
           }}</small>
           <lc-duplicate-name-warning
             [nameControl]="areaForm.get('name')"
-            [excludeId]="$safeNavigationMigration(area?.id)"
+            [excludeId]="$safeNavigationMigration(area()?.id)"
             entityType="area"
             [findByName]="findAreasByName"
           />
@@ -44,7 +44,7 @@
             [placeholder]="t('areaShortDescriptionPlaceholder')"
             height="200px"
             toolbar="basic"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
           />
         </div>
         <div class="flex flex-col gap-2" lcControlGroup>
@@ -59,7 +59,7 @@
             height="200px"
             toolbar="rich"
             data-cy="area-form-description"
-            [readonly]="loadingState === loadingStates.INITIAL_LOADING"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
           />
         </div>
         <div class="flex flex-col gap-2" lcControlGroup>
@@ -118,7 +118,7 @@
             <p hlmAlertDescription>{{ t("closedBecauseParentIsClosed") }}</p>
           </div>
         }
-        @if (parentSector?.secret && !areaForm.get("secret").value) {
+        @if (parentSector()?.secret && !areaForm.get("secret").value) {
           <div hlmAlert variant="warning">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
@@ -148,9 +148,9 @@
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveArea()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -162,9 +162,9 @@
           <button
             lcLoadingButton
             icon="lucideSave"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="saveArea()"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="submit"
             type="button"
@@ -182,7 +182,7 @@
           <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
         @if (editMode) {
-          @if (parentSector.slug !== environment.skippedSlug) {
+          @if (parentSector()?.slug !== environment.skippedSlug) {
             <button
               hlmBtn
               type="button"
@@ -197,9 +197,9 @@
           <button
             lcLoadingButton
             icon="lucideTrash2"
-            [loading]="loadingState === loadingStates.LOADING"
+            [loading]="loadingState() === loadingStates.LOADING"
             (click)="confirmDeleteArea($event)"
-            [disabled]="loadingState === loadingStates.LOADING"
+            [disabled]="loadingState() === loadingStates.LOADING"
             class="responsive-button"
             data-cy="delete"
             type="button"
@@ -216,7 +216,7 @@
       ></lc-move-object-dialog>
     }
 
-    @if (!areaForm) {
+    @if (loadingState() === loadingStates.INITIAL_LOADING || !areaForm) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

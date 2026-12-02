@@ -2,6 +2,7 @@ import { Directive } from '@angular/core';
 import { BrnFieldControlDescribedBy } from '@spartan-ng/brain/field';
 import { BrnInput } from '@spartan-ng/brain/input';
 import { classes } from '@spartan-ng/helm/utils';
+import { HlmIgnorePasswordManagers } from './hlm-ignore-password-managers';
 
 @Directive({
   selector: '[hlmInput]',
@@ -9,6 +10,7 @@ import { classes } from '@spartan-ng/helm/utils';
   hostDirectives: [
     { directive: BrnInput, inputs: ['id', 'forceInvalid'] },
     BrnFieldControlDescribedBy,
+    HlmIgnorePasswordManagers,
   ],
   host: { 'data-slot': 'input' },
 })

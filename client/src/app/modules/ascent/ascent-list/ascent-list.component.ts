@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
@@ -7,6 +6,7 @@ import {
   Input,
   OnChanges,
   OnInit,
+  signal,
   SimpleChanges,
   ViewEncapsulation,
 } from '@angular/core';
@@ -139,7 +139,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
       lucideVideo,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AscentListComponent
   implements OnInit, OnChanges, PaginatedListView
@@ -161,25 +160,29 @@ export class AscentListComponent
   @Input() parentLoading = false;
 
   public loadingStates = LoadingState;
-  public loading: LoadingState = LoadingState.INITIAL_LOADING;
-  public ascents: Ascent[];
+  public readonly ascents = signal<Ascent[] | undefined>(undefined);
   public ref: BrnDialogRef | undefined;
-  public hasNextPage = true;
-  public currentPage = 0;
 
-  public availableScales: SelectItem<
-    { lineType: LineType; gradeScale: string } | undefined
-  >[] = [];
+  /** Written by the paginated-list helpers; the setters notify the template. */
+  private readonly loadingState = signal<LoadingState>(
+    LoadingState.INITIAL_LOADING,
+  );
+  private readonly pageIndex = signal(0);
+  private readonly morePages = signal(true);
+
+  public readonly availableScales = signal<
+    SelectItem<{ lineType: LineType; gradeScale: string } | undefined>[]
+  >([]);
   public scaleKey: SelectItem<
     { lineType: LineType; gradeScale: string } | undefined
   >;
 
   public minGradeValue = 0; // Skip project grades
-  public maxGradeValue = null;
-  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue];
-  public orderOptions: SelectItem[];
+  public readonly maxGradeValue = signal<number | null>(null);
+  public gradeFilterRange = [this.minGradeValue, this.maxGradeValue()];
+  public readonly orderOptions = signal<SelectItem[]>([]);
   public orderKey: SelectItem;
-  public orderDirectionOptions: SelectItem[];
+  public readonly orderDirectionOptions = signal<SelectItem[]>([]);
   public orderDirectionKey: SelectItem;
   public filterFlash = false;
   public filterFa = false;
@@ -191,7 +194,28 @@ export class AscentListComponent
   };
   public ascentActionItems: MenuItem[] = [];
   public clickedAscentForAction: Ascent;
-  private currentUser: User | null = null;
+  private readonly currentUser = signal<User | null>(null);
+
+  get loading(): LoadingState {
+    return this.loadingState();
+  }
+  set loading(value: LoadingState) {
+    this.loadingState.set(value);
+  }
+
+  get currentPage(): number {
+    return this.pageIndex();
+  }
+  set currentPage(value: number) {
+    this.pageIndex.set(value);
+  }
+
+  get hasNextPage(): boolean {
+    return this.morePages();
+  }
+  set hasNextPage(value: boolean) {
+    this.morePages.set(value);
+  }
 
   private loadedGradeFilterRange: number[] = null;
   private regionGradesLoaded = false;
@@ -226,8 +250,7 @@ export class AscentListComponent
         // bootstrap and show the built-in skeleton while waiting.
         this.initialLoadStarted = false;
         this.reloadWhenReady = false;
-        this.ascents = undefined;
-        this.cdr.markForCheck();
+        this.ascents.set(undefined);
       }
       this.tryBootstrapList();
     }
@@ -268,6 +291,7 @@ export class AscentListComponent
         this.buildAvailableScales(gradeDistribution);
         this.regionGradesLoaded = true;
         this.tryBootstrapList();
+        this.cdr.markForCheck();
       });
     }
 
@@ -275,8 +299,7 @@ export class AscentListComponent
       .select(selectCurrentUser)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((user) => {
-        this.currentUser = user;
-        this.cdr.markForCheck();
+        this.currentUser.set(user);
       });
 
     this.languageService.renderedLanguage$
@@ -335,7 +358,6 @@ export class AscentListComponent
     this.applyScaleBounds(() => {
       this.loadedGradeFilterRange = [...this.gradeFilterRange];
       this.loadFirstPage();
-      this.cdr.markForCheck();
     });
   }
 
@@ -349,18 +371,20 @@ export class AscentListComponent
 
   private applyScaleBounds(onReady: () => void): void {
     if (this.disableGradeOrderAndFiltering || !this.scaleKey?.value) {
-      this.maxGradeValue = null;
+      this.maxGradeValue.set(null);
       this.gradeFilterRange = [0, null];
+      this.cdr.markForCheck();
       onReady();
       return;
     }
     this.scalesService
       .getScale(this.scaleKey.value.lineType, this.scaleKey.value.gradeScale)
       .subscribe((scale) => {
-        this.maxGradeValue = Math.max(
-          ...scale.grades.map((grade) => grade.value),
+        this.maxGradeValue.set(
+          Math.max(...scale.grades.map((grade) => grade.value)),
         );
-        this.gradeFilterRange = [0, this.maxGradeValue];
+        this.gradeFilterRange = [0, this.maxGradeValue()];
+        this.cdr.markForCheck();
         onReady();
       });
   }
@@ -391,7 +415,7 @@ export class AscentListComponent
 
   loadNextPage() {
     const page = beginPaginatedPageLoad(this, () => {
-      this.ascents = [];
+      this.ascents.set([]);
     });
     if (page === null) {
       return;
@@ -438,7 +462,7 @@ export class AscentListComponent
       params.line_id = this.lineId;
     }
     this.ascentsService.getAscents(params).subscribe((ascents) => {
-      this.ascents.push(...ascents.items);
+      this.ascents.update((items) => [...(items ?? []), ...ascents.items]);
       completePaginatedPageLoad(this, ascents.hasNext);
       if (this.reloadWhenReady) {
         this.reloadWhenReady = false;
@@ -446,7 +470,6 @@ export class AscentListComponent
         return;
       }
       this.tryOpenAscentCommentsDeepLink();
-      this.cdr.detectChanges();
     });
   }
 
@@ -470,7 +493,10 @@ export class AscentListComponent
         commentCount: ascent.commentCount,
         onCountChange: (count: number) => {
           ascent.commentCount = count;
-          this.cdr.markForCheck();
+          const ascents = this.ascents();
+          if (ascents) {
+            this.ascents.set([...ascents]);
+          }
         },
       },
     });
@@ -487,11 +513,12 @@ export class AscentListComponent
     if (this.loading === this.loadingStates.LOADING) {
       return;
     }
-    if (!this.ascents) {
+    const ascents = this.ascents();
+    if (!ascents) {
       return;
     }
 
-    const ascent = this.ascents.find(
+    const ascent = ascents.find(
       (item) => item.id === this.pendingAscentDeepLinkId,
     );
     if (ascent) {
@@ -550,16 +577,17 @@ export class AscentListComponent
   }
 
   public canShowAscentActions(ascent: Ascent): boolean {
-    if (!this.currentUser || !ascent.createdBy) {
+    const currentUser = this.currentUser();
+    if (!currentUser || !ascent.createdBy) {
       return false;
     }
-    if (this.currentUser.id === ascent.createdBy.id) {
+    if (currentUser.id === ascent.createdBy.id) {
       return true;
     }
-    if (this.currentUser.moderator && ascent.video) {
+    if (currentUser.moderator && ascent.video) {
       return true;
     }
-    return !!(this.currentUser.moderator && ascent.fa);
+    return !!(currentUser.moderator && ascent.fa);
   }
 
   public openAscentActionsMenu(event: Event, ascent: Ascent): void {
@@ -582,7 +610,10 @@ export class AscentListComponent
         return;
       }
       ascent.video = video;
-      this.cdr.markForCheck();
+      const ascents = this.ascents();
+      if (ascents) {
+        this.ascents.set([...ascents]);
+      }
     });
   }
 
@@ -596,7 +627,8 @@ export class AscentListComponent
 
   private buildAscentActionItemsFor(ascent: Ascent): MenuItem[] {
     const items: MenuItem[] = [];
-    if (this.currentUser && ascent.createdBy?.id === this.currentUser.id) {
+    const currentUser = this.currentUser();
+    if (currentUser && ascent.createdBy?.id === currentUser.id) {
       items.push(
         {
           label: this.translocoService.translate('ascent.editAscent'),
@@ -617,9 +649,9 @@ export class AscentListComponent
       );
     }
     if (
-      this.currentUser?.moderator &&
+      currentUser?.moderator &&
       ascent.video &&
-      ascent.createdBy?.id !== this.currentUser.id
+      ascent.createdBy?.id !== currentUser.id
     ) {
       items.push({
         label: this.translocoService.translate(
@@ -633,9 +665,9 @@ export class AscentListComponent
       });
     }
     if (
-      this.currentUser?.moderator &&
+      currentUser?.moderator &&
       ascent.fa &&
-      ascent.createdBy?.id !== this.currentUser.id
+      ascent.createdBy?.id !== currentUser.id
     ) {
       items.push({
         label: this.translocoService.translate(marker('ascent.removeFaTag')),
@@ -650,7 +682,7 @@ export class AscentListComponent
   }
 
   private buildOrderOptions() {
-    this.orderOptions = [
+    const orderOptions: SelectItem[] = [
       {
         label: this.translocoService.translate(marker('orderByTimeCreated')),
         value: 'time_created',
@@ -661,16 +693,17 @@ export class AscentListComponent
       },
     ];
     if (!this.disableGradeOrderAndFiltering) {
-      this.orderOptions.push({
+      orderOptions.push({
         label: this.translocoService.translate(marker('orderByGrade')),
         value: 'grade_value',
       });
     }
-    this.orderKey = this.orderOptions[0];
+    this.orderOptions.set(orderOptions);
+    this.orderKey = orderOptions[0];
   }
 
   private buildDirectionOptions() {
-    this.orderDirectionOptions = [
+    this.orderDirectionOptions.set([
       {
         label: this.translocoService.translate(marker('orderDescending')),
         value: 'desc',
@@ -679,20 +712,23 @@ export class AscentListComponent
         label: this.translocoService.translate(marker('orderAscending')),
         value: 'asc',
       },
-    ];
-    this.orderDirectionKey = this.orderDirectionOptions[0];
+    ]);
+    this.orderDirectionKey = this.orderDirectionOptions()[0];
   }
 
   private buildAvailableScales(gradeDistribution: any) {
-    this.availableScales = [];
-    this.availableScales.push({
-      label: this.translocoService.translate('ALL'),
-      value: undefined,
-    });
+    const availableScales: SelectItem<
+      { lineType: LineType; gradeScale: string } | undefined
+    >[] = [
+      {
+        label: this.translocoService.translate('ALL'),
+        value: undefined,
+      },
+    ];
     for (const lineType in gradeDistribution) {
       for (const gradeScale in gradeDistribution[lineType]) {
         if (gradeDistribution[lineType][gradeScale]) {
-          this.availableScales.push({
+          availableScales.push({
             label: scaleChoiceLabel(
               this.translocoService.translate(lineType),
               gradeScale,
@@ -702,32 +738,35 @@ export class AscentListComponent
         }
       }
     }
-    if (this.availableScales.length <= 2) {
-      this.scaleKey = this.availableScales[1]; // Default: Select first scale, so range slider is available
+    this.availableScales.set(availableScales);
+    if (availableScales.length <= 2) {
+      this.scaleKey = availableScales[1]; // Default: Select first scale, so range slider is available
     } else {
-      this.scaleKey = this.availableScales[0]; // Default: Select "ALL" if multiple scales are available
+      this.scaleKey = availableScales[0]; // Default: Select "ALL" if multiple scales are available
     }
   }
 
   private buildAvailableScalesFromCurrent() {
-    this.availableScales = this.availableScales.map((s) => {
-      if (!s.value)
+    this.availableScales.set(
+      this.availableScales().map((s) => {
+        if (!s.value)
+          return {
+            label: this.translocoService.translate('ALL'),
+            value: undefined,
+          };
+        const v = s.value as { lineType: LineType; gradeScale: string };
         return {
-          label: this.translocoService.translate('ALL'),
-          value: undefined,
+          label: scaleChoiceLabel(
+            this.translocoService.translate(v.lineType),
+            v.gradeScale,
+          ),
+          value: v,
         };
-      const v = s.value as { lineType: LineType; gradeScale: string };
-      return {
-        label: scaleChoiceLabel(
-          this.translocoService.translate(v.lineType),
-          v.gradeScale,
-        ),
-        value: v,
-      };
-    });
+      }),
+    );
     this.scaleKey =
-      this.availableScales.find((s) => s.value === this.scaleKey?.value) ||
-      this.availableScales[0];
+      this.availableScales().find((s) => s.value === this.scaleKey?.value) ||
+      this.availableScales()[0];
   }
 
   protected readonly LineType = LineType;

@@ -42,9 +42,9 @@
       <button
         lcLoadingButton
         icon="lucideSave"
-        [loading]="loadingState === loadingStates.LOADING"
+        [loading]="loadingState() === loadingStates.LOADING"
         (click)="saveAdminMessage()"
-        [disabled]="loadingState === loadingStates.LOADING"
+        [disabled]="loadingState() === loadingStates.LOADING"
         class="responsive-button"
         type="button"
       >
@@ -67,9 +67,9 @@
         <button
           lcLoadingButton
           icon="lucideTrash2"
-          [loading]="loadingState === loadingStates.LOADING"
+          [loading]="loadingState() === loadingStates.LOADING"
           (click)="confirmDeleteAdminMessage($event)"
-          [disabled]="loadingState === loadingStates.LOADING"
+          [disabled]="loadingState() === loadingStates.LOADING"
           class="responsive-button"
           type="button"
           variant="destructive"

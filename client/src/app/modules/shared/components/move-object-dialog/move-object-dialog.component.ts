@@ -5,7 +5,7 @@ import {
   Input,
   Output,
   ViewChild,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { Sector } from '../../../../models/sector';
 import { Area } from '../../../../models/area';
@@ -59,7 +59,6 @@ import { LoadingButtonComponent } from '../loading-button/loading-button.compone
   ],
   providers: [provideIcons({ lucideInfo, lucideTriangleAlert })],
   templateUrl: './move-object-dialog.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './move-object-dialog.component.scss',
 })
 export class MoveObjectDialogComponent {
@@ -67,11 +66,11 @@ export class MoveObjectDialogComponent {
   @Output() objectMoved = new EventEmitter<Sector | Area | Line | TopoImage>();
   @Input() hasUnsavedChanges = false;
 
-  public isOpen = false;
-  public loading = false;
+  public readonly isOpen = signal(false);
+  public readonly loading = signal(false);
   public submitted = false;
   public form: FormGroup;
-  public suggestions: Searchable[] = [];
+  public readonly suggestions = signal<Searchable[]>([]);
   public objectToMove: Sector | Area | Line | TopoImage;
 
   private currentParentId: string | null = null;
@@ -125,15 +124,15 @@ export class MoveObjectDialogComponent {
     this.objectToMove = objectToMove;
     this.currentParentId = currentParentId;
     this.submitted = false;
-    this.suggestions = [];
+    this.suggestions.set([]);
     this.form = this.fb.group({
       target: [null, Validators.required],
     });
-    this.isOpen = true;
+    this.isOpen.set(true);
   }
 
   public close() {
-    this.isOpen = false;
+    this.isOpen.set(false);
     this.form = null;
   }
 
@@ -142,15 +141,17 @@ export class MoveObjectDialogComponent {
   searchSuggestions(query: string) {
     const trimmed = query?.trim();
     if (!trimmed) {
-      this.suggestions = [];
+      this.suggestions.set([]);
       return;
     }
     this.searchService
       .search(trimmed, this.targetObjectType)
       .subscribe((results) => {
-        this.suggestions = this.currentParentId
-          ? results.filter((s) => s.id !== this.currentParentId)
-          : results;
+        this.suggestions.set(
+          this.currentParentId
+            ? results.filter((s) => s.id !== this.currentParentId)
+            : results,
+        );
       });
   }
 
@@ -161,7 +162,7 @@ export class MoveObjectDialogComponent {
       return;
     }
     const target: Searchable = this.form.get('target').value;
-    this.loading = true;
+    this.loading.set(true);
 
     let moveObservable;
     if (this.objectToMove instanceof Sector) {
@@ -189,13 +190,13 @@ export class MoveObjectDialogComponent {
     moveObservable.subscribe({
       next: (movedObject) => {
         this.store.dispatch(toastNotification('OBJECT_MOVED'));
-        this.loading = false;
+        this.loading.set(false);
         this.close();
         this.objectMoved.emit(movedObject);
       },
       error: () => {
         this.store.dispatch(toastNotification('OBJECT_MOVE_ERROR'));
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }

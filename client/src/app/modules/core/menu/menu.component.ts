@@ -4,11 +4,11 @@ import {
   Component,
   HostListener,
   OnInit,
+  signal,
   ViewChild,
   ViewEncapsulation,
   inject,
   DestroyRef,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { select, Store } from '@ngrx/store';
 import { combineLatest, forkJoin, Observable } from 'rxjs';
@@ -89,6 +89,7 @@ import {
   MAX_NAVBAR_COLLAPSE_LEVEL,
   NAVBAR_COLLAPSE_LEVELS,
 } from './navbar-collapse';
+import { AuthMenuTriggerDirective } from './auth-menu-trigger.directive';
 
 @Component({
   selector: 'lc-menu',
@@ -118,7 +119,6 @@ import {
       lucideUsers,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     HeaderMenuComponent,
     AsyncPipe,
@@ -134,14 +134,15 @@ import {
     ReactiveFormsModule,
     FormsModule,
     NotificationBellComponent,
+    AuthMenuTriggerDirective,
   ],
 })
 export class MenuComponent implements OnInit, AfterViewInit {
   @ViewChild(HeaderMenuComponent)
   headerMenu?: HeaderMenuComponent;
 
-  items: MenuItem[] = [];
-  userMenuItems: MenuItem[] = [];
+  readonly items = signal<MenuItem[]>([]);
+  readonly userMenuItems = signal<MenuItem[]>([]);
   isMobile$: Observable<boolean>;
   logoImage$: Observable<File>;
   instanceName$: Observable<string>;
@@ -152,7 +153,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
    * How many optional header controls are currently hidden (0 = all visible).
    * Recomputed from scratch on resize and layout changes; see `reconcileNavbarOverflow()`.
    */
-  navbarCollapseLevel = 0;
+  readonly navbarCollapseLevel = signal(0);
 
   /** Threshold constants for `showNavbarElement()` in the template. */
   readonly navbarCollapseLevels = NAVBAR_COLLAPSE_LEVELS;
@@ -197,6 +198,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
         if (!rendered) return;
         // update two-letter language selector for the UI (strip possible -gym suffix)
         this.language = rendered.split('-')[0] as LanguageCode;
+        this.cdr.markForCheck();
         this.recomputeMenus();
       });
 
@@ -239,7 +241,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
 
   /** Whether an optional header control should render at the current collapse level. */
   showNavbarElement(threshold: number): boolean {
-    return this.navbarCollapseLevel < threshold;
+    return this.navbarCollapseLevel() < threshold;
   }
 
   /**
@@ -270,7 +272,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
     this.isReconcilingNavbarOverflow = true;
     try {
       // Stage 1a: prefer the full horizontal link menu with all controls visible.
-      this.navbarCollapseLevel = 0;
+      this.navbarCollapseLevel.set(0);
       this.headerMenu.setOverflowDetected(false);
       this.cdr.detectChanges();
 
@@ -285,9 +287,9 @@ export class MenuComponent implements OnInit, AfterViewInit {
       // Stage 2: hide optional controls one by one until the menubar fits.
       while (
         this.headerMenu.isOverflowing() &&
-        this.navbarCollapseLevel < MAX_NAVBAR_COLLAPSE_LEVEL
+        this.navbarCollapseLevel() < MAX_NAVBAR_COLLAPSE_LEVEL
       ) {
-        this.navbarCollapseLevel++;
+        this.navbarCollapseLevel.update((level) => level + 1);
         this.cdr.detectChanges();
       }
     } finally {
@@ -478,9 +480,9 @@ export class MenuComponent implements OnInit, AfterViewInit {
           // the user menu receives a flat list of entries instead of
           // a single grouped object with a label.
           if (items.length === 1 && Array.isArray(items[0].items)) {
-            this.userMenuItems = items[0].items as MenuItem[];
+            this.userMenuItems.set(items[0].items as MenuItem[]);
           } else {
-            this.userMenuItems = items;
+            this.userMenuItems.set(items);
           }
         }
         queueMicrotask(() => this.reconcileNavbarOverflow());
@@ -499,12 +501,14 @@ export class MenuComponent implements OnInit, AfterViewInit {
       const menuItemsTop = menuItems.filter(
         (menuItem) => menuItem.position === MenuItemPosition.TOP,
       );
-      this.items = nestHeaderMenuItems(
-        menuItemsTop,
-        (menuItem) =>
-          this.toPrimeMenuItem(menuItem, skippedHierarchyLayersSlug),
-        this.buildCragNavigationMenu(crags),
-      ) as MenuItem[];
+      this.items.set(
+        nestHeaderMenuItems(
+          menuItemsTop,
+          (menuItem) =>
+            this.toPrimeMenuItem(menuItem, skippedHierarchyLayersSlug),
+          this.buildCragNavigationMenu(crags),
+        ) as MenuItem[],
+      );
       queueMicrotask(() => this.reconcileNavbarOverflow());
     });
   }

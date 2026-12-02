@@ -1,11 +1,10 @@
 import {
-  ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   DestroyRef,
   Input,
   OnChanges,
   inject,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -427,7 +426,6 @@ Chart.register(nowLinePlugin, daylightPlugin, hoverSyncPlugin);
   selector: 'lc-condicaster-hourly-charts',
   templateUrl: './condicaster-hourly-charts.component.html',
   styleUrl: './condicaster-hourly-charts.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoDirective, ChartJsDirective, NgIcon],
   providers: [
     provideIcons({
@@ -446,8 +444,8 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
   @Input() days: CondicasterDay[] = [];
   @Input() timeZone = 'UTC';
 
-  protected plotLeft = 0;
-  protected plotRight = 0;
+  protected plotLeft = signal(0);
+  protected plotRight = signal(0);
 
   protected iconLeft(index: number): number {
     const count = this.hours.length;
@@ -456,26 +454,25 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
     }
     return (index / (count - 1)) * 100;
   }
-  protected scoreData: ChartData | null = null;
-  protected scoreOptions: ChartOptions | null = null;
-  protected temperatureData: ChartData | null = null;
-  protected temperatureOptions: ChartOptions | null = null;
-  protected rainData: ChartData | null = null;
-  protected rainOptions: ChartOptions | null = null;
-  protected humidityData: ChartData | null = null;
-  protected humidityOptions: ChartOptions | null = null;
-  protected windData: ChartData | null = null;
-  protected windOptions: ChartOptions | null = null;
-  protected cloudData: ChartData | null = null;
-  protected cloudOptions: ChartOptions | null = null;
-  protected sunData: ChartData | null = null;
-  protected sunOptions: ChartOptions | null = null;
+  protected scoreData = signal<ChartData | null>(null);
+  protected scoreOptions = signal<ChartOptions | null>(null);
+  protected temperatureData = signal<ChartData | null>(null);
+  protected temperatureOptions = signal<ChartOptions | null>(null);
+  protected rainData = signal<ChartData | null>(null);
+  protected rainOptions = signal<ChartOptions | null>(null);
+  protected humidityData = signal<ChartData | null>(null);
+  protected humidityOptions = signal<ChartOptions | null>(null);
+  protected windData = signal<ChartData | null>(null);
+  protected windOptions = signal<ChartOptions | null>(null);
+  protected cloudData = signal<ChartData | null>(null);
+  protected cloudOptions = signal<ChartOptions | null>(null);
+  protected sunData = signal<ChartData | null>(null);
+  protected sunOptions = signal<ChartOptions | null>(null);
 
   private readonly hoverGroup = `hourly-${hoverGroupSequence++}`;
   private transloco = inject(TranslocoService);
   private theme = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
-  private changeDetector = inject(ChangeDetectorRef);
   private isDarkMode = false;
 
   constructor() {
@@ -487,7 +484,6 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
       .subscribe(([isDarkMode]) => {
         this.isDarkMode = isDarkMode;
         this.build();
-        this.changeDetector.markForCheck();
       });
   }
 
@@ -521,13 +517,13 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
   private build(): void {
     const hours = this.hours ?? [];
     if (!hours.length) {
-      this.scoreData = null;
-      this.temperatureData = null;
-      this.rainData = null;
-      this.humidityData = null;
-      this.windData = null;
-      this.cloudData = null;
-      this.sunData = null;
+      this.scoreData.set(null);
+      this.temperatureData.set(null);
+      this.rainData.set(null);
+      this.humidityData.set(null);
+      this.windData.set(null);
+      this.cloudData.set(null);
+      this.sunData.set(null);
       return;
     }
     const labels = hours.map((hour) => this.hourLabel(hour));
@@ -572,8 +568,8 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
       percent,
       (value) => `${Math.round(value)}%`,
     );
-    this.humidityData = humidity?.data ?? null;
-    this.humidityOptions = humidity?.options ?? null;
+    this.humidityData.set(humidity?.data ?? null);
+    this.humidityOptions.set(humidity?.options ?? null);
     const wind = this.metricChart(
       hours,
       labels,
@@ -587,8 +583,8 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
       { min: 0 },
       (value) => `${value.toFixed(1)} km/h`,
     );
-    this.windData = wind?.data ?? null;
-    this.windOptions = wind?.options ?? null;
+    this.windData.set(wind?.data ?? null);
+    this.windOptions.set(wind?.options ?? null);
     const clouds = this.metricChart(
       hours,
       labels,
@@ -602,8 +598,8 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
       percent,
       (value) => `${Math.round(value)}%`,
     );
-    this.cloudData = clouds?.data ?? null;
-    this.cloudOptions = clouds?.options ?? null;
+    this.cloudData.set(clouds?.data ?? null);
+    this.cloudOptions.set(clouds?.options ?? null);
     const sun = this.metricChart(
       hours,
       labels,
@@ -617,8 +613,8 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
       percent,
       (value) => `${Math.round(value)}%`,
     );
-    this.sunData = sun?.data ?? null;
-    this.sunOptions = sun?.options ?? null;
+    this.sunData.set(sun?.data ?? null);
+    this.sunOptions.set(sun?.options ?? null);
   }
 
   private buildScore(
@@ -629,7 +625,7 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
     nowIndex: number | null,
     daylight: DaylightOptions,
   ): void {
-    this.scoreData = {
+    this.scoreData.set({
       labels,
       datasets: [
         {
@@ -648,21 +644,23 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
           pointHoverRadius: 4,
         },
       ],
-    };
-    this.scoreOptions = this.options(
-      textColor,
-      gridColor,
-      nowIndex,
-      hours,
-      { min: 0, max: 5, step: 1 },
-      (hour, value) => {
-        const band = this.transloco.translate(
-          `condicaster.band.${condiScoreBand(value)}`,
-        );
-        return `${value.toFixed(1)} · ${band} · ${this.skyLabel(hour)}`;
-      },
-      nowIndex != null,
-      daylight,
+    });
+    this.scoreOptions.set(
+      this.options(
+        textColor,
+        gridColor,
+        nowIndex,
+        hours,
+        { min: 0, max: 5, step: 1 },
+        (hour, value) => {
+          const band = this.transloco.translate(
+            `condicaster.band.${condiScoreBand(value)}`,
+          );
+          return `${value.toFixed(1)} · ${band} · ${this.skyLabel(hour)}`;
+        },
+        nowIndex != null,
+        daylight,
+      ),
     );
   }
 
@@ -676,11 +674,11 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
   ): void {
     const values = hours.map((hour) => hour.temperature_c);
     if (values.every((value) => value == null)) {
-      this.temperatureData = null;
+      this.temperatureData.set(null);
       return;
     }
     const color = this.isDarkMode ? '#93c5fd' : '#1d4ed8';
-    this.temperatureData = {
+    this.temperatureData.set({
       labels,
       datasets: [
         {
@@ -694,16 +692,18 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
           pointHoverRadius: 4,
         },
       ],
-    };
-    this.temperatureOptions = this.options(
-      textColor,
-      gridColor,
-      nowIndex,
-      hours,
-      undefined,
-      (_hour, value) => `${value.toFixed(1)}°`,
-      false,
-      daylight,
+    });
+    this.temperatureOptions.set(
+      this.options(
+        textColor,
+        gridColor,
+        nowIndex,
+        hours,
+        undefined,
+        (_hour, value) => `${value.toFixed(1)}°`,
+        false,
+        daylight,
+      ),
     );
   }
 
@@ -717,11 +717,11 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
   ): void {
     const values = hours.map((hour) => hour.rain_mm);
     if (values.every((value) => value == null)) {
-      this.rainData = null;
+      this.rainData.set(null);
       return;
     }
     const color = this.isDarkMode ? '#7dd3fc' : '#0369a1';
-    this.rainData = {
+    this.rainData.set({
       labels,
       datasets: [
         {
@@ -733,22 +733,24 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
           clip: false,
         },
       ],
-    };
-    this.rainOptions = this.options(
-      textColor,
-      gridColor,
-      nowIndex,
-      hours,
-      { min: 0 },
-      (hour, value) => {
-        const probability =
-          hour.rain_probability_pct == null
-            ? ''
-            : ` · ${Math.round(hour.rain_probability_pct)}%`;
-        return `${value.toFixed(1)} mm${probability}`;
-      },
-      false,
-      daylight,
+    });
+    this.rainOptions.set(
+      this.options(
+        textColor,
+        gridColor,
+        nowIndex,
+        hours,
+        { min: 0 },
+        (hour, value) => {
+          const probability =
+            hour.rain_probability_pct == null
+              ? ''
+              : ` · ${Math.round(hour.rain_probability_pct)}%`;
+          return `${value.toFixed(1)} mm${probability}`;
+        },
+        false,
+        daylight,
+      ),
     );
   }
 
@@ -875,13 +877,12 @@ export class CondicasterHourlyChartsComponent implements OnChanges {
   private rememberPlotInsets(left: number, right: number): void {
     const nextLeft = Math.round(left);
     const nextRight = Math.round(right);
-    if (nextLeft === this.plotLeft && nextRight === this.plotRight) {
+    if (nextLeft === this.plotLeft() && nextRight === this.plotRight()) {
       return;
     }
     queueMicrotask(() => {
-      this.plotLeft = nextLeft;
-      this.plotRight = nextRight;
-      this.changeDetector.detectChanges();
+      this.plotLeft.set(nextLeft);
+      this.plotRight.set(nextRight);
     });
   }
 

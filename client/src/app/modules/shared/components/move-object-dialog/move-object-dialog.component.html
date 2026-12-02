@@ -1,6 +1,6 @@
 <ng-container *transloco="let t">
   @if (form) {
-    <hlm-dialog [state]="isOpen ? 'open' : 'closed'" (closed)="close()">
+    <hlm-dialog [state]="isOpen() ? 'open' : 'closed'" (closed)="close()">
       <hlm-dialog-content *hlmDialogPortal class="sm:max-w-lg">
         <div hlmDialogHeader>
           <h2 hlmDialogTitle>{{ t(titleKey) }}</h2>
@@ -37,7 +37,7 @@
               />
               <div hlmAutocompleteContent *hlmAutocompletePortal>
                 <div hlmAutocompleteList>
-                  @for (suggestion of suggestions; track suggestion.id) {
+                  @for (suggestion of suggestions(); track suggestion.id) {
                     <hlm-autocomplete-item [value]="suggestion">
                       {{ suggestion.name }}
                     </hlm-autocomplete-item>
@@ -56,16 +56,16 @@
             hlmBtn
             type="button"
             variant="secondary"
-            [disabled]="loading"
+            [disabled]="loading()"
             (click)="close()"
           >
             {{ t("moveObjectDialog.cancel") }}
           </button>
           <button
             lcLoadingButton
-            [loading]="loading"
+            [loading]="loading()"
             (click)="submit()"
-            [disabled]="loading"
+            [disabled]="loading()"
             type="button"
           >
             {{ t("moveObjectDialog.submit") }}

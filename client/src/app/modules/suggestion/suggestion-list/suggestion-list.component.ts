@@ -1,8 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -71,20 +72,21 @@ interface SuggestionTopoImageView extends SuggestionTopoImage {
     NgIcon,
   ],
   templateUrl: './suggestion-list.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './suggestion-list.component.scss',
 })
 export class SuggestionListComponent implements OnInit {
-  lines: SuggestionLineView[] = [];
-  topoImages: SuggestionTopoImageView[] = [];
-  loading = LoadingState.INITIAL_LOADING;
+  lines = signal<SuggestionLineView[]>([]);
+  topoImages = signal<SuggestionTopoImageView[]>([]);
+  loading = signal(LoadingState.INITIAL_LOADING);
   loadingStates = LoadingState;
-  dialogVisible = false;
+  dialogVisible = signal(false);
+  /** Banana-box target for the review message. */
   message = '';
-  saving = false;
-  reviewActionChosen = false;
+  saving = signal(false);
+  reviewActionChosen = signal(false);
   private pending: ReviewTarget | null = null;
 
+  private cdr = inject(ChangeDetectorRef);
   private suggestionsService = inject(SuggestionsService);
   private route = inject(ActivatedRoute);
   private title = inject(Title);
@@ -107,26 +109,30 @@ export class SuggestionListComponent implements OnInit {
   }
 
   load() {
-    this.loading = LoadingState.LOADING;
+    this.loading.set(LoadingState.LOADING);
     this.suggestionsService.getQueue().subscribe({
       next: (queue) => {
-        this.lines = queue.lines.map((line) => ({
-          ...line,
-          preview: this.linePreview(line),
-        }));
-        this.topoImages = queue.topoImages.map((image) => {
-          const preview = TopoImage.deserialize(image);
-          preview.linePaths = [];
-          preview.tabuAreas = [];
-          return { ...image, preview };
-        });
-        this.loading = LoadingState.DEFAULT;
+        this.lines.set(
+          queue.lines.map((line) => ({
+            ...line,
+            preview: this.linePreview(line),
+          })),
+        );
+        this.topoImages.set(
+          queue.topoImages.map((image) => {
+            const preview = TopoImage.deserialize(image);
+            preview.linePaths = [];
+            preview.tabuAreas = [];
+            return { ...image, preview };
+          }),
+        );
+        this.loading.set(LoadingState.DEFAULT);
         this.openFromQuery();
       },
       error: () => {
-        this.lines = [];
-        this.topoImages = [];
-        this.loading = LoadingState.DEFAULT;
+        this.lines.set([]);
+        this.topoImages.set([]);
+        this.loading.set(LoadingState.DEFAULT);
       },
     });
   }
@@ -135,17 +141,19 @@ export class SuggestionListComponent implements OnInit {
     const lineSlug = this.route.snapshot.queryParamMap.get('line');
     const imageId = this.route.snapshot.queryParamMap.get('topoImage');
     if (lineSlug) {
-      const line = this.lines.find((item) => item.slug === lineSlug);
+      const line = this.lines().find((item) => item.slug === lineSlug);
       if (line) {
         this.openReview({ kind: 'line', item: line, action: null });
+        this.cdr.markForCheck();
         this.scrollToSuggestion(`suggestion-line-${line.slug}`);
       }
       return;
     }
     if (imageId) {
-      const image = this.topoImages.find((item) => item.id === imageId);
+      const image = this.topoImages().find((item) => item.id === imageId);
       if (image) {
         this.openReview({ kind: 'topoImage', item: image, action: null });
+        this.cdr.markForCheck();
         this.scrollToSuggestion(`suggestion-image-${image.id}`);
       }
     }
@@ -178,18 +186,18 @@ export class SuggestionListComponent implements OnInit {
 
   openReview(target: ReviewTarget) {
     this.pending = target;
-    this.reviewActionChosen = target.action != null;
+    this.reviewActionChosen.set(target.action != null);
     this.message = '';
-    this.dialogVisible = true;
+    this.dialogVisible.set(true);
   }
 
   confirm(action?: ReviewAction) {
-    if (!this.pending || this.saving) {
+    if (!this.pending || this.saving()) {
       return;
     }
     if (action) {
       this.pending = { ...this.pending, action };
-      this.reviewActionChosen = true;
+      this.reviewActionChosen.set(true);
     }
     const pending = this.pending;
     if (!pending.action) {
@@ -204,17 +212,17 @@ export class SuggestionListComponent implements OnInit {
         : pending.action === 'publish'
           ? this.suggestionsService.publishTopoImage(pending.item.id, message)
           : this.suggestionsService.rejectTopoImage(pending.item.id, message);
-    this.saving = true;
+    this.saving.set(true);
     request.subscribe({
       next: () => {
-        this.saving = false;
-        this.dialogVisible = false;
+        this.saving.set(false);
+        this.dialogVisible.set(false);
         this.pending = null;
-        this.reviewActionChosen = false;
+        this.reviewActionChosen.set(false);
         this.load();
       },
       error: () => {
-        this.saving = false;
+        this.saving.set(false);
       },
     });
   }

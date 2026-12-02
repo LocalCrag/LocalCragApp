@@ -4,7 +4,7 @@
     <ng-icon name="lucideCircleHelp" />
   </p>
 
-  @if (loading) {
+  @if (loading()) {
     <ul class="quality-tree" aria-hidden="true">
       <li>
         <div class="quality-node">
@@ -30,14 +30,14 @@
     </ul>
   }
 
-  @if (failed) {
+  @if (failed()) {
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleX" />
       <p hlmAlertDescription>{{ t("loadFailed") }}</p>
     </div>
   }
 
-  @if (tree && !loading) {
+  @if (!loading() && tree(); as tree) {
     <ul class="quality-tree">
       <li>
         <div class="quality-node">

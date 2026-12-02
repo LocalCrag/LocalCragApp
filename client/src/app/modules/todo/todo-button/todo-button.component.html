@@ -10,7 +10,7 @@
         data-cy="todo-button"
         [attr.aria-label]="t('addTodo')"
         (click)="addWithPriority($event, priorities.MEDIUM)"
-        [disabled]="saving"
+        [disabled]="saving()"
       >
         <ng-icon name="lucidePlus" />
         @if (showLabel) {
@@ -25,7 +25,7 @@
         class="todo-priority-trigger rounded-full"
         data-cy="todo-priority-menu"
         [attr.aria-label]="t('choosePriority')"
-        [disabled]="saving"
+        [disabled]="saving()"
         [hlmDropdownMenuTrigger]="priorityMenu"
         (click)="$event.preventDefault(); $event.stopPropagation()"
       >

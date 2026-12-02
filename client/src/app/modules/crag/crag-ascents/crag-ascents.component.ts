@@ -1,10 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,11 +16,10 @@ import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.compon
   selector: 'lc-crag-ascents',
   imports: [AscentListComponent],
   templateUrl: './crag-ascents.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './crag-ascents.component.scss',
 })
 export class CragAscentsComponent implements OnInit {
-  public crag: Crag;
+  public readonly crag = signal<Crag | null>(null);
 
   private cragsService = inject(CragsService);
   private translocoService = inject(TranslocoService);
@@ -54,7 +47,7 @@ export class CragAscentsComponent implements OnInit {
             }),
           )
           .subscribe((crag) => {
-            this.crag = crag;
+            this.crag.set(crag);
             this.store
               .select(selectInstanceName)
               .pipe(take(1))

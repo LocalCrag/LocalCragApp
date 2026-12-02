@@ -5,7 +5,7 @@ import {
   OnChanges,
   SimpleChanges,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormArray } from '@angular/forms';
@@ -50,7 +50,6 @@ type PreviewMode = 'stacked' | 'bar';
   selector: 'lc-scale-bracket-preview',
   templateUrl: './scale-bracket-preview.component.html',
   styleUrl: './scale-bracket-preview.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     TranslocoDirective,
     HlmAlert,
@@ -65,14 +64,16 @@ export class ScaleBracketPreviewComponent implements OnChanges {
   @Input({ required: true }) grades: FormArray;
   @Input({ required: true }) brackets: FormArray;
 
-  public stacked: StackedBracketPreview | null = null;
-  public bar: BarBracketPreview | null = null;
-  public chartData: ChartData | null = null;
-  public chartOptions: unknown = null;
+  public stacked = signal<StackedBracketPreview | null>(null);
+  public bar = signal<BarBracketPreview | null>(null);
+  public chartData = signal<ChartData | null>(null);
+  public chartOptions = signal<unknown>(null);
   public readonly chartPlugins = [ChartDataLabels];
 
   /** Non-empty stacked segments in the shape PrimeNG's meter group expects. */
-  public meterItems: { label: string; color: string; value: number }[] = [];
+  public meterItems = signal<{ label: string; color: string; value: number }[]>(
+    [],
+  );
 
   private barColor = '#ef4444';
   private listeningToForm = false;
@@ -130,9 +131,9 @@ export class ScaleBracketPreviewComponent implements OnChanges {
       return;
     }
     if (this.mode === 'stacked') {
-      this.bar = null;
-      this.chartData = null;
-      this.stacked = buildStackedBracketPreview(
+      this.bar.set(null);
+      this.chartData.set(null);
+      const stacked = buildStackedBracketPreview(
         this.grades.value,
         this.brackets.value,
         {
@@ -140,36 +141,40 @@ export class ScaleBracketPreviewComponent implements OnChanges {
           from: this.transloco.translate('leveledGradeDistributionFrom'),
         },
       );
-      this.meterItems = (this.stacked?.segments ?? [])
-        .filter((segment) => segment.count > 0)
-        .map((segment) => ({
-          label: segment.label,
-          color: segment.color,
-          value: segment.count,
-        }));
+      this.stacked.set(stacked);
+      this.meterItems.set(
+        (stacked?.segments ?? [])
+          .filter((segment) => segment.count > 0)
+          .map((segment) => ({
+            label: segment.label,
+            color: segment.color,
+            value: segment.count,
+          })),
+      );
       return;
     }
 
-    this.stacked = null;
-    this.meterItems = [];
-    this.bar = buildBarBracketPreview(this.grades.value, this.brackets.value);
-    if (!this.bar || this.bar.gradedCount === 0) {
-      this.chartData = null;
-      this.chartOptions = null;
+    this.stacked.set(null);
+    this.meterItems.set([]);
+    const bar = buildBarBracketPreview(this.grades.value, this.brackets.value);
+    this.bar.set(bar);
+    if (!bar || bar.gradedCount === 0) {
+      this.chartData.set(null);
+      this.chartOptions.set(null);
       return;
     }
     const { textColor: labelColor } = getChartThemeColors();
-    this.chartData = {
-      labels: this.bar.buckets.map((bucket) => bucket.label),
+    this.chartData.set({
+      labels: bar.buckets.map((bucket) => bucket.label),
       datasets: [
         {
-          data: this.bar.buckets.map((bucket) => bucket.count),
+          data: bar.buckets.map((bucket) => bucket.count),
           backgroundColor: this.barColor,
           borderWidth: 0,
         },
       ],
-    };
-    this.chartOptions = {
+    });
+    this.chartOptions.set({
       animation: false,
       responsive: true,
       maintainAspectRatio: false,
@@ -211,6 +216,6 @@ export class ScaleBracketPreviewComponent implements OnChanges {
           grid: { display: false },
         },
       },
-    };
+    });
   }
 }

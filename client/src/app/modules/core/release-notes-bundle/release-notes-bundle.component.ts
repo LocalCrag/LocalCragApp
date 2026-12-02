@@ -4,7 +4,7 @@ import {
   OnInit,
   ViewEncapsulation,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -40,7 +40,6 @@ import '../../../utility/release-note-transloco-keys';
   imports: [TranslocoDirective, HlmAlert],
   templateUrl: './release-notes-bundle.component.html',
   styleUrl: './release-notes-bundle.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class ReleaseNotesBundleComponent implements OnInit {
@@ -53,11 +52,11 @@ export class ReleaseNotesBundleComponent implements OnInit {
   private languageService = inject(LanguageService);
   private pageTitleService = inject(PageTitleService);
 
-  bundle: ReleaseNoteBundlePayload | null = null;
-  loadError = false;
+  bundle = signal<ReleaseNoteBundlePayload | null>(null);
+  loadError = signal(false);
 
   get bundleItems(): ReleaseNoteBundleItem[] {
-    return releaseNoteBundleItemsInDisplayOrder(this.bundle);
+    return releaseNoteBundleItemsInDisplayOrder(this.bundle());
   }
 
   ngOnInit(): void {
@@ -75,16 +74,16 @@ export class ReleaseNotesBundleComponent implements OnInit {
         distinctUntilChanged(),
         switchMap((id) => {
           if (!id) {
-            this.bundle = null;
-            this.loadError = true;
+            this.bundle.set(null);
+            this.loadError.set(true);
             return EMPTY;
           }
-          this.bundle = null;
-          this.loadError = false;
+          this.bundle.set(null);
+          this.loadError.set(false);
           return this.releaseNotesService.getBundle(id).pipe(
             catchError(() => {
-              this.loadError = true;
-              this.bundle = null;
+              this.loadError.set(true);
+              this.bundle.set(null);
               return of(undefined);
             }),
           );
@@ -95,8 +94,8 @@ export class ReleaseNotesBundleComponent implements OnInit {
         if (b === undefined) {
           return;
         }
-        this.bundle = b;
-        this.loadError = false;
+        this.bundle.set(b);
+        this.loadError.set(false);
         this.store
           .select(selectInstanceName)
           .pipe(take(1))

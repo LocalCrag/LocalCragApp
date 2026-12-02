@@ -1,10 +1,10 @@
 <ng-container *transloco="let t">
   <div hlmInputGroup>
     <div hlmInputGroupAddon>
-      @if (!loading) {
+      @if (!loading()) {
         <ng-icon name="lucideSearch" />
       }
-      @if (loading) {
+      @if (loading()) {
         <ng-icon name="lucideLoader2" class="animate-spin" />
       }
     </div>
@@ -31,10 +31,10 @@
     </div>
   </div>
 
-  @if (places.length > 0) {
+  @if (places().length > 0) {
     <div class="spacer"></div>
     <ul class="rock-explorer-location-search-dialog__results" role="listbox">
-      @for (place of places; track place.id) {
+      @for (place of places(); track place.id) {
         <li>
           <button
             type="button"
@@ -51,14 +51,14 @@
     </ul>
   }
 
-  @if (errorMessage) {
+  @if (errorMessage()) {
     <div
       hlmAlert
       variant="destructive"
       class="rock-explorer-location-search-dialog__error"
     >
       <ng-icon name="lucideTriangleAlert" />
-      <p hlmAlertDescription>{{ errorMessage }}</p>
+      <p hlmAlertDescription>{{ errorMessage() }}</p>
     </div>
   }
 </ng-container>

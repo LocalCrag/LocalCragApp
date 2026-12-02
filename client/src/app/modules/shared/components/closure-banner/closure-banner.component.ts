@@ -1,13 +1,13 @@
 import { AsyncPipe } from '@angular/common';
 import {
   AfterViewChecked,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
   QueryList,
   ViewChildren,
   inject,
+  signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBan } from '@ng-icons/lucide';
@@ -33,8 +33,8 @@ export class ClosureBannerComponent implements AfterViewChecked {
   protected closureBannerService = inject(ClosureBannerService);
   private translocoService = inject(TranslocoService);
   private languageService = inject(LanguageService);
-  private changeDetectorRef = inject(ChangeDetectorRef);
-  private overflows: boolean[] = [];
+  private overflowFlags: boolean[] = [];
+  private readonly overflows = signal<boolean[]>([]);
   private expanded: boolean[] = [];
   private measureScheduled = false;
 
@@ -47,7 +47,7 @@ export class ClosureBannerComponent implements AfterViewChecked {
   }
 
   protected isOverflowing(index: number): boolean {
-    return this.overflows[index] === true;
+    return this.overflows()[index] === true;
   }
 
   protected isExpanded(index: number): boolean {
@@ -79,8 +79,8 @@ export class ClosureBannerComponent implements AfterViewChecked {
       }
       const element = ref.nativeElement;
       const overflows = element.scrollWidth > element.clientWidth + 1;
-      if (this.overflows[index] !== overflows) {
-        this.overflows[index] = overflows;
+      if (this.overflowFlags[index] !== overflows) {
+        this.overflowFlags[index] = overflows;
         changed = true;
       }
     });
@@ -96,7 +96,7 @@ export class ClosureBannerComponent implements AfterViewChecked {
     this.measureScheduled = true;
     queueMicrotask(() => {
       this.measureScheduled = false;
-      this.changeDetectorRef.detectChanges();
+      this.overflows.set([...this.overflowFlags]);
     });
   }
 }

@@ -83,16 +83,16 @@
       hlmBtn
       type="button"
       variant="secondary"
-      [disabled]="loadingState === loadingStates.LOADING"
+      [disabled]="loadingState() === loadingStates.LOADING"
       (click)="cancel()"
     >
       {{ t("cancelButtonLabel") }}
     </button>
     <button
       lcLoadingButton
-      [loading]="loadingState === loadingStates.LOADING"
+      [loading]="loadingState() === loadingStates.LOADING"
       (click)="saveItems()"
-      [disabled]="loadingState === loadingStates.LOADING"
+      [disabled]="loadingState() === loadingStates.LOADING"
       type="button"
     >
       {{ t("saveButtonLabel") }}

@@ -4,7 +4,7 @@ import {
   Input,
   OnInit,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,6 +29,7 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { LanguageSelectComponent } from '../../shared/forms/controls/language-select/language-select.component';
 import { MenuPagesService } from '../../../services/crud/menu-pages.service';
+import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
 
 @Component({
   selector: 'lc-instance-settings-general-tab',
@@ -48,7 +49,6 @@ import { MenuPagesService } from '../../../services/crud/menu-pages.service';
   ],
   templateUrl: './instance-settings-general-tab.component.html',
   providers: [provideIcons({ lucideCircleHelp, lucideSave })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './instance-settings-general-tab.component.scss',
 })
 export class InstanceSettingsGeneralTabComponent implements OnInit {
@@ -60,14 +60,15 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
   public faDefaultFormats = FaDefaultFormat;
   public landingPages = LandingPage;
   public landingPageOptions: { label: string; value: LandingPage }[] = [];
-  public menuPageOptions: { label: string; value: string }[] = [];
-  public menuPagesLoaded = false;
+  public readonly menuPageOptions = signal<{ label: string; value: string }[]>(
+    [],
+  );
+  public readonly menuPagesLoaded = signal(false);
   public startingPositionsOptions: {
     label: string;
     value: StartingPosition;
   }[] = [];
-  public rankingPastWeeksOptions: { label: string; value: number | null }[] =
-    [];
+  public rankingPastWeeksOptions: { label: string; value: number }[] = [];
   public timezoneOptions = getInstanceTimezoneOptions();
 
   private translocoService = inject(TranslocoService);
@@ -115,18 +116,20 @@ export class InstanceSettingsGeneralTabComponent implements OnInit {
       .getMenuPages()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((pages) => {
-        this.menuPageOptions = pages.map((page) => ({
-          label: page.title,
-          value: page.slug,
-        }));
-        this.menuPagesLoaded = true;
+        this.menuPageOptions.set(
+          pages.map((page) => ({
+            label: page.title,
+            value: page.slug,
+          })),
+        );
+        this.menuPagesLoaded.set(true);
       });
     this.rankingPastWeeksOptions = [
       {
         label: this.translocoService.translate(
           'instanceSettings.instanceSettingsForm.rankingPastWeeksAll',
         ),
-        value: null,
+        value: RANKING_PAST_WEEKS_ALL,
       },
       ...Array.from({ length: 20 }, (_, i) => i + 1).map((w) => ({
         label:

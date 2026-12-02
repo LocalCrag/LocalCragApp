@@ -1,7 +1,7 @@
-@if (ready) {
+@if (ready()) {
   <ng-container *transloco="let t; read: 'rulesAlert'">
     <div class="rules-view-meta">
-      @if (updatedSinceLastView) {
+      @if (updatedSinceLastView()) {
         <p class="rules-view-meta__updated" data-cy="rules-updated-notice">
           {{ t("updatedSinceLastView") }}
         </p>

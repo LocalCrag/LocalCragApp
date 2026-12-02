@@ -24,10 +24,10 @@
             {{ t("notificationsMarkAllRead") }}
           </button>
         </div>
-        @if (notifications.length === 0 && !loading) {
+        @if (notifications().length === 0 && !loading()) {
           <div class="notifications-empty">{{ t("notificationsEmpty") }}</div>
         } @else {
-          @for (item of notifications; track item.id) {
+          @for (item of notifications(); track item.id) {
             <div
               class="notifications-item"
               [class.is-read]="item.isDismissed"
@@ -85,7 +85,7 @@
             </div>
           }
         }
-        @if (loading) {
+        @if (loading()) {
           <div class="notifications-loading">
             <hlm-spinner class="size-6" />
           </div>

@@ -1,7 +1,7 @@
-@if (sectorSlug) {
+@if (sectorSlug(); as sectorSlug) {
   <lc-condicaster
     level="sector"
     [slug]="sectorSlug"
-    [weatherLink]="weatherLink"
+    [weatherLink]="weatherLink()"
   />
 }

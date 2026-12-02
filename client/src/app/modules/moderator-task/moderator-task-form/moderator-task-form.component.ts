@@ -1,10 +1,4 @@
-import {
-  Component,
-  OnInit,
-  ViewChild,
-  inject,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -64,7 +58,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   templateUrl: './moderator-task-form.component.html',
   styleUrl: './moderator-task-form.component.scss',
-  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [provideIcons({ lucideBan, lucideSave, lucideTrash2 })],
 })
 export class ModeratorTaskFormComponent implements OnInit {
@@ -72,12 +65,12 @@ export class ModeratorTaskFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public taskForm: FormGroup;
-  public loadingState = LoadingState.LOADING;
+  public loadingState = signal(LoadingState.LOADING);
   public loadingStates = LoadingState;
   public editMode = false;
   public listLink: string;
-  public assigneeUsers: User[] = [];
-  public usersLoading = true;
+  public assigneeUsers = signal<User[]>([]);
+  public usersLoading = signal(true);
 
   private taskId: string;
   private objectType: ObjectType;
@@ -122,11 +115,11 @@ export class ModeratorTaskFormComponent implements OnInit {
         this.usersService.getUsers({ isModerator: true }),
       ]).subscribe({
         next: ([task, users]) => {
-          this.usersLoading = false;
+          this.usersLoading.set(false);
           if (!task) return;
           this.objectType = task.objectType;
           this.objectId = task.objectId;
-          this.assigneeUsers = users;
+          this.assigneeUsers.set(users);
           this.taskForm.patchValue({
             title: task.title,
             description: task.description,
@@ -135,11 +128,11 @@ export class ModeratorTaskFormComponent implements OnInit {
                 task.assignedTo)
               : null,
           });
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         },
         error: () => {
-          this.usersLoading = false;
-          this.loadingState = LoadingState.DEFAULT;
+          this.usersLoading.set(false);
+          this.loadingState.set(LoadingState.DEFAULT);
         },
       });
       return;
@@ -151,13 +144,13 @@ export class ModeratorTaskFormComponent implements OnInit {
     ]).subscribe({
       next: ([objectId, users]) => {
         this.objectId = objectId;
-        this.assigneeUsers = users;
-        this.usersLoading = false;
-        this.loadingState = LoadingState.DEFAULT;
+        this.assigneeUsers.set(users);
+        this.usersLoading.set(false);
+        this.loadingState.set(LoadingState.DEFAULT);
       },
       error: () => {
-        this.usersLoading = false;
-        this.loadingState = LoadingState.DEFAULT;
+        this.usersLoading.set(false);
+        this.loadingState.set(LoadingState.DEFAULT);
       },
     });
   }
@@ -177,7 +170,7 @@ export class ModeratorTaskFormComponent implements OnInit {
       this.formDirective.markAsTouched();
       return;
     }
-    this.loadingState = LoadingState.LOADING;
+    this.loadingState.set(LoadingState.LOADING);
     const task = new ModeratorTask();
     task.title = this.taskForm.get('title').value;
     task.description = this.taskForm.get('description').value;
@@ -207,7 +200,7 @@ export class ModeratorTaskFormComponent implements OnInit {
         this.router.navigate([this.listLink]);
       },
       error: () => {
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       },
     });
   }
@@ -223,7 +216,7 @@ export class ModeratorTaskFormComponent implements OnInit {
       ),
       destructive: true,
       accept: () => {
-        this.loadingState = LoadingState.LOADING;
+        this.loadingState.set(LoadingState.LOADING);
         this.moderatorTasksService.deleteTask(this.taskId).subscribe({
           next: () => {
             this.store.dispatch(toastNotification('MODERATOR_TASK_DELETED'));

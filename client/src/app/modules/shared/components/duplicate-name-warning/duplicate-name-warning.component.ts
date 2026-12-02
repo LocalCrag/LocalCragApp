@@ -5,8 +5,9 @@ import {
   OnChanges,
   OnInit,
   SimpleChanges,
+  computed,
   inject,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -39,7 +40,6 @@ type TopoEntity = Crag | Sector | Area | Line;
   selector: 'lc-duplicate-name-warning',
   imports: [HlmAlert, NgIcon, TranslocoDirective, LineGradePipe],
   providers: [provideIcons({ lucideInfo })],
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './duplicate-name-warning.component.html',
 })
 export class DuplicateNameWarningComponent implements OnInit, OnChanges {
@@ -51,10 +51,28 @@ export class DuplicateNameWarningComponent implements OnInit, OnChanges {
     excludeId?: string | null,
   ) => Observable<TopoEntity[]>;
 
-  public matches: TopoEntity[] = [];
+  /** Links shown before the list has to be expanded. */
+  public readonly previewLimit = 3;
+  public readonly matches = signal<TopoEntity[]>([]);
+  public readonly expanded = signal(false);
+  public readonly visibleMatches = computed(() => {
+    const matches = this.matches();
+    if (this.expanded() || matches.length <= this.previewLimit) {
+      return matches;
+    }
+    return matches.slice(0, this.previewLimit);
+  });
+  public readonly hiddenCount = computed(() => {
+    const extra = this.matches().length - this.previewLimit;
+    if (this.expanded() || extra <= 0) {
+      return 0;
+    }
+    return extra;
+  });
 
   private destroyRef = inject(DestroyRef);
   private excludeId$ = new BehaviorSubject<string | null>(null);
+  private matchesKey = '';
 
   get messageKey(): string {
     return `${this.entityType}Message`;
@@ -91,8 +109,25 @@ export class DuplicateNameWarningComponent implements OnInit, OnChanges {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((matches) => {
-        this.matches = matches;
+        this.applyMatches(matches);
       });
+  }
+
+  toggleExpanded(): void {
+    this.expanded.update((open) => !open);
+  }
+
+  /**
+   * Replaces the match list. A different set of duplicates collapses the list
+   * so a new name does not keep a previously expanded warning open.
+   */
+  private applyMatches(matches: TopoEntity[]): void {
+    const nextKey = matches.map((match) => match.slug).join('\0');
+    if (nextKey !== this.matchesKey) {
+      this.expanded.set(false);
+      this.matchesKey = nextKey;
+    }
+    this.matches.set(matches);
   }
 
   asLine(match: TopoEntity): Line {

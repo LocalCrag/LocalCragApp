@@ -1,10 +1,11 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
   OnInit,
+  signal,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -73,7 +74,7 @@ import { AsFormGroupPipe } from '../../shared/pipes/as-form-group.pipe';
 import { FormSkeletonComponent } from '../../shared/components/form-skeleton/form-skeleton.component';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { MoveObjectDialogComponent } from '../../shared/components/move-object-dialog/move-object-dialog.component';
@@ -150,7 +151,6 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
       lucideX,
     }),
   ],
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     LoadingButtonComponent,
     TranslocoDirective,
@@ -192,18 +192,18 @@ export class LineFormComponent implements OnInit {
   @ViewChild('moveDialog') moveDialog: MoveObjectDialogComponent;
 
   public lineForm: FormGroup;
-  public loadingState = LoadingState.INITIAL_LOADING;
+  public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
 
   public crag: Crag;
   public sector: Sector;
   public area: Area;
 
-  public line: Line;
-  public viewerIsModerator = false;
-  public editMode = false;
-  public grades = null;
-  public assumedGradeOptions: Grade[] = [];
+  public readonly line = signal<Line | null>(null);
+  public readonly viewerIsModerator = signal(false);
+  public readonly editMode = signal(false);
+  public readonly grades = signal<Grade[] | null>(null);
+  public readonly assumedGradeOptions = signal<Grade[]>([]);
   public startingPositions = [
     StartingPosition.STAND,
     StartingPosition.SIT,
@@ -214,9 +214,9 @@ export class LineFormComponent implements OnInit {
   ];
   public dryingOptions = [Drying.FAST, Drying.SLOW];
   public today = new Date(new Date().getFullYear(), 11, 31);
-  public parentArea: Area;
-  public parentClosureState: ClosureState | null = null;
-  public faFormat = FaDefaultFormat.YEAR;
+  public readonly parentArea = signal<Area | null>(null);
+  public readonly parentClosureState = signal<ClosureState | null>(null);
+  public readonly faFormat = signal(FaDefaultFormat.YEAR);
   public faFormats = FaDefaultFormat;
   public groupedScales: Record<LineType, Scale[]> = null;
 
@@ -226,12 +226,21 @@ export class LineFormComponent implements OnInit {
     [LineType.TRAD]: null,
   };
 
-  public typeOptions = null;
-  public scaleOptions = null;
-  public videoUploadsEnabled = false;
-  public uploadingVideoIndex: number | null = null;
-  public videoUploadProgress: number | null = null;
-  public videoUploadIndeterminate = false;
+  public readonly typeOptions = signal<
+    { label: string; value: string }[] | null
+  >(null);
+  public readonly scaleOptions = signal<
+    { label: string; value: string }[] | null
+  >(null);
+  public readonly videoUploadsEnabled = toSignal(
+    inject(Store)
+      .select(selectInstanceSettingsState)
+      .pipe(map((settings) => settings.videoUploadsEnabled === true)),
+    { initialValue: false },
+  );
+  public readonly uploadingVideoIndex = signal<number | null>(null);
+  public readonly videoUploadProgress = signal<number | null>(null);
+  public readonly videoUploadIndeterminate = signal(false);
 
   private uploadService = inject(UploadService);
   private cragSlug: string;
@@ -241,6 +250,7 @@ export class LineFormComponent implements OnInit {
   private drawOnTopoImageId: string | null = null;
 
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private title = inject(Title);
@@ -267,13 +277,7 @@ export class LineFormComponent implements OnInit {
     waitForAuthState(this.store)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((auth) => {
-        this.viewerIsModerator = !!auth.user?.moderator;
-      });
-    this.store
-      .select(selectInstanceSettingsState)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((settings) => {
-        this.videoUploadsEnabled = settings.videoUploadsEnabled === true;
+        this.viewerIsModerator.set(!!auth.user?.moderator);
       });
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
@@ -287,8 +291,8 @@ export class LineFormComponent implements OnInit {
       this.closureStateService.getAreaClosureState(this.areaSlug),
       this.scalesService.getScales(),
     ]).subscribe(([area, parentClosureState, scales]) => {
-      this.parentArea = area;
-      this.parentClosureState = parentClosureState;
+      this.parentArea.set(area);
+      this.parentClosureState.set(parentClosureState);
 
       this.groupedScales = {
         [LineType.BOULDER]: [],
@@ -319,13 +323,14 @@ export class LineFormComponent implements OnInit {
         .get('type')
         .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((item) => {
-          this.scaleOptions = this.groupedScales[item].map((scale) => ({
+          const scaleOptions = this.groupedScales[item].map((scale) => ({
             label: scale.name,
             value: scale.name,
           }));
+          this.scaleOptions.set(scaleOptions);
           this.lineForm
             .get('scale')
-            .setValue(this.defaultScales[item] ?? this.scaleOptions[0].value);
+            .setValue(this.defaultScales[item] ?? scaleOptions[0].value);
           if (item !== LineType.SPORT) {
             this.lineForm.get('bolter').setValue(null);
             this.lineForm.get('boltDate').setValue(null);
@@ -335,33 +340,33 @@ export class LineFormComponent implements OnInit {
         .get('scale')
         .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((item) => {
-          if (!this.editMode) {
+          if (!this.editMode()) {
             this.lineForm.get('assumedGradeMin').setValue(null);
             this.lineForm.get('assumedGradeMax').setValue(null);
           }
           this.syncAssumedGradeOptions();
-          if (this.editMode) return;
+          if (this.editMode()) return;
 
           this.scalesService
             .getScale(this.lineForm.get('type').value, item)
             .subscribe((scale) => {
-              this.grades = this.filterGradesForSelect(scale.grades);
-              if (!this.line || this.line.type != item) {
+              const grades = this.filterGradesForSelect(scale.grades);
+              this.grades.set(grades);
+              const line = this.line();
+              if (!line || line.type != item) {
                 this.lineForm.get('grade').reset();
               } else {
                 this.lineForm
                   .get('grade')
                   .setValue(
-                    this.grades.filter(
-                      (g) => g.value == this.line.authorGradeValue,
-                    )[0],
+                    grades.filter((g) => g.value == line.authorGradeValue)[0],
                   );
               }
             });
         });
 
       if (lineSlug) {
-        this.editMode = true;
+        this.editMode.set(true);
         this.setPageTitle();
         this.lineForm.disable();
         forkJoin([
@@ -376,12 +381,12 @@ export class LineFormComponent implements OnInit {
           ),
           waitForAuthState(this.store),
         ]).subscribe(([line, auth]) => {
-          this.viewerIsModerator = !!auth.user?.moderator;
+          this.viewerIsModerator.set(!!auth.user?.moderator);
           const ownsDraft =
             line.publicationStatus === 'draft' &&
             line.createdById === auth.user?.id;
           if (line.publicationStatus === 'draft' && !ownsDraft) {
-            if (this.viewerIsModerator) {
+            if (this.viewerIsModerator()) {
               this.router.navigate(['/suggestions'], {
                 queryParams: { line: line.slug },
               });
@@ -390,21 +395,21 @@ export class LineFormComponent implements OnInit {
             this.router.navigate(['']);
             return;
           }
-          if (!this.viewerIsModerator && line.publicationStatus !== 'draft') {
+          if (!this.viewerIsModerator() && line.publicationStatus !== 'draft') {
             this.router.navigate(['']);
             return;
           }
-          this.line = line;
+          this.line.set(line);
           this.buildTypeOptionsForLine();
           // find() must always find a result if the backend state is not corrupted
-          const scale = this.groupedScales[this.line.type].find(
-            (scale) => scale.name == this.line.gradeScale,
+          const scale = this.groupedScales[line.type].find(
+            (scale) => scale.name == line.gradeScale,
           );
-          this.scaleOptions = [{ label: scale.name, value: scale.name }];
-          this.grades = this.filterGradesForSelect(scale.grades);
+          this.scaleOptions.set([{ label: scale.name, value: scale.name }]);
+          this.grades.set(this.filterGradesForSelect(scale.grades));
 
           this.setFormValue();
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
         // Rebuild type/scale labels on language change
         this.languageService.renderedLanguage$
@@ -412,8 +417,8 @@ export class LineFormComponent implements OnInit {
           .subscribe((rendered) => {
             if (!rendered) return;
             this.setPageTitle();
-            if (this.editMode) {
-              if (this.line) {
+            if (this.editMode()) {
+              if (this.line()) {
                 this.buildTypeOptionsForLine();
               }
             } else {
@@ -427,9 +432,9 @@ export class LineFormComponent implements OnInit {
             `${this.translocoService.translate(marker('lineFormBrowserTitle'))} - ${instanceName}`,
           );
         });
-        this.lineForm.get('secret').setValue(this.parentArea.secret);
+        this.lineForm.get('secret').setValue(this.parentArea()?.secret);
         this.lineForm.get('type').setValue(LineType.BOULDER);
-        this.loadingState = LoadingState.DEFAULT;
+        this.loadingState.set(LoadingState.DEFAULT);
       }
     });
   }
@@ -438,7 +443,7 @@ export class LineFormComponent implements OnInit {
   private setPageTitle(): void {
     this.pageTitleService.setTitle(
       this.translocoService.translate(
-        this.editMode
+        this.editMode()
           ? 'line.lineForm.editLineTitle'
           : 'line.lineForm.createLineTitle',
       ),
@@ -452,7 +457,7 @@ export class LineFormComponent implements OnInit {
     this.store
       .select(selectInstanceSettingsState)
       .subscribe((instanceSettings) => {
-        this.faFormat = instanceSettings.faDefaultFormat;
+        this.faFormat.set(instanceSettings.faDefaultFormat);
         this.lineForm = this.fb.group(
           {
             name: ['', [Validators.required, Validators.maxLength(120)]],
@@ -523,6 +528,7 @@ export class LineFormComponent implements OnInit {
           .subscribe(() => {
             this.setFormDisabledState();
           });
+        this.cdr.markForCheck();
       });
   }
 
@@ -558,20 +564,20 @@ export class LineFormComponent implements OnInit {
     return (
       gradeValue != null &&
       gradeValue < 0 &&
-      this.assumedGradeOptions.length > 0
+      this.assumedGradeOptions().length > 0
     );
   }
 
   get assumedGradeMinOptions(): Grade[] {
     const max = this.lineForm?.get('assumedGradeMax')?.value;
-    return this.assumedGradeOptions.filter(
+    return this.assumedGradeOptions().filter(
       (grade) => max == null || grade.value <= max,
     );
   }
 
   get assumedGradeMaxOptions(): Grade[] {
     const min = this.lineForm?.get('assumedGradeMin')?.value;
-    return this.assumedGradeOptions.filter(
+    return this.assumedGradeOptions().filter(
       (grade) => min == null || grade.value >= min,
     );
   }
@@ -586,14 +592,15 @@ export class LineFormComponent implements OnInit {
     const scale = this.groupedScales?.[type]?.find(
       (item) => item.name === name,
     );
-    this.assumedGradeOptions = (scale?.grades ?? [])
+    const assumedGradeOptions = (scale?.grades ?? [])
       .filter((grade) => grade.value > 0)
       .sort((a, b) => a.value - b.value);
+    this.assumedGradeOptions.set(assumedGradeOptions);
     for (const key of ['assumedGradeMin', 'assumedGradeMax'] as const) {
       const current = this.lineForm?.get(key)?.value;
       if (
         current != null &&
-        !this.assumedGradeOptions.some((grade) => grade.value === current)
+        !assumedGradeOptions.some((grade) => grade.value === current)
       ) {
         this.lineForm.get(key).setValue(null);
       }
@@ -682,17 +689,17 @@ export class LineFormComponent implements OnInit {
     input.value = '';
     if (
       !file ||
-      !this.videoUploadsEnabled ||
-      this.uploadingVideoIndex !== null
+      !this.videoUploadsEnabled() ||
+      this.uploadingVideoIndex() !== null
     ) {
       return;
     }
     const group = (this.lineForm.get('videos') as FormArray).at(
       index,
     ) as FormGroup;
-    this.uploadingVideoIndex = index;
-    this.videoUploadProgress = 0;
-    this.videoUploadIndeterminate = false;
+    this.uploadingVideoIndex.set(index);
+    this.videoUploadProgress.set(0);
+    this.videoUploadIndeterminate.set(false);
     group.patchValue({ fileLabel: file.name });
     this.uploadService
       .uploadFileWithProgress(file)
@@ -711,13 +718,13 @@ export class LineFormComponent implements OnInit {
             return;
           }
           if (!update.total || update.loaded >= update.total) {
-            this.videoUploadIndeterminate = true;
-            this.videoUploadProgress = null;
+            this.videoUploadIndeterminate.set(true);
+            this.videoUploadProgress.set(null);
             return;
           }
-          this.videoUploadIndeterminate = false;
-          this.videoUploadProgress = Math.round(
-            (100 * update.loaded) / update.total,
+          this.videoUploadIndeterminate.set(false);
+          this.videoUploadProgress.set(
+            Math.round((100 * update.loaded) / update.total),
           );
         },
         error: () => {
@@ -728,28 +735,32 @@ export class LineFormComponent implements OnInit {
   }
 
   private clearVideoUploadProgress() {
-    this.uploadingVideoIndex = null;
-    this.videoUploadProgress = null;
-    this.videoUploadIndeterminate = false;
+    this.uploadingVideoIndex.set(null);
+    this.videoUploadProgress.set(null);
+    this.videoUploadIndeterminate.set(false);
   }
 
   /**
    * Sets the form value based on an input crag and enables the form afterward.
    */
   private setFormValue() {
-    if (this.line.faDate) {
-      this.faFormat = FaDefaultFormat.DATE;
-    } else if (this.line.faYear) {
-      this.faFormat = FaDefaultFormat.YEAR;
+    const line = this.line();
+    if (!line) {
+      return;
+    }
+    if (line.faDate) {
+      this.faFormat.set(FaDefaultFormat.DATE);
+    } else if (line.faYear) {
+      this.faFormat.set(FaDefaultFormat.YEAR);
     }
 
-    for (const video of this.line.videos ?? []) {
+    for (const video of line.videos ?? []) {
       this.addLineVideoFormControl(video);
     }
     this.lineForm.patchValue({
-      name: this.line.name,
-      description: this.line.description,
-      videos: (this.line.videos ?? []).map((video) => ({
+      name: line.name,
+      description: line.description,
+      videos: (line.videos ?? []).map((video) => ({
         url: video.url,
         title: video.title,
         source: video.fileId || video.source === 'upload' ? 'upload' : 'link',
@@ -761,52 +772,52 @@ export class LineFormComponent implements OnInit {
             ? (video.startSeconds ?? null)
             : null,
       })),
-      type: this.line.type,
-      scale: this.line.gradeScale,
-      grade: this.line.authorGradeValue,
-      assumedGradeMin: this.line.assumedGradeMin,
-      assumedGradeMax: this.line.assumedGradeMax,
-      color: this.line.color,
-      rating: this.line.authorRating,
-      faYear: this.line.faYear ? new Date(this.line.faYear, 6, 15) : null,
-      faDate: this.line.faDate,
-      faName: this.line.faName,
-      routesetter: this.line.routesetter,
-      setDate: this.line.setDate,
-      bolter: this.line.bolter,
-      boltDate: this.line.boltDate,
-      startingPosition: this.line.startingPosition,
-      drying: this.line.drying,
-      variant: this.line.variant,
-      eliminate: this.line.eliminate,
-      traverse: this.line.traverse,
-      highball: this.line.highball,
-      lowball: this.line.lowball,
-      morpho: this.line.morpho,
-      noTopout: this.line.noTopout,
-      badDropzone: this.line.badDropzone,
-      childFriendly: this.line.childFriendly,
-      roof: this.line.roof,
-      slab: this.line.slab,
-      vertical: this.line.vertical,
-      overhang: this.line.overhang,
-      athletic: this.line.athletic,
-      technical: this.line.technical,
-      endurance: this.line.endurance,
-      cruxy: this.line.cruxy,
-      dyno: this.line.dyno,
-      jugs: this.line.jugs,
-      sloper: this.line.sloper,
-      crimps: this.line.crimps,
-      pockets: this.line.pockets,
-      pinches: this.line.pinches,
-      crack: this.line.crack,
-      dihedral: this.line.dihedral,
-      compression: this.line.compression,
-      arete: this.line.arete,
-      mantle: this.line.mantle,
-      secret: this.line.secret,
-      closureSchedules: this.line.closureSchedules ?? [],
+      type: line.type,
+      scale: line.gradeScale,
+      grade: line.authorGradeValue,
+      assumedGradeMin: line.assumedGradeMin,
+      assumedGradeMax: line.assumedGradeMax,
+      color: line.color,
+      rating: line.authorRating,
+      faYear: line.faYear ? new Date(line.faYear, 6, 15) : null,
+      faDate: line.faDate,
+      faName: line.faName,
+      routesetter: line.routesetter,
+      setDate: line.setDate,
+      bolter: line.bolter,
+      boltDate: line.boltDate,
+      startingPosition: line.startingPosition,
+      drying: line.drying,
+      variant: line.variant,
+      eliminate: line.eliminate,
+      traverse: line.traverse,
+      highball: line.highball,
+      lowball: line.lowball,
+      morpho: line.morpho,
+      noTopout: line.noTopout,
+      badDropzone: line.badDropzone,
+      childFriendly: line.childFriendly,
+      roof: line.roof,
+      slab: line.slab,
+      vertical: line.vertical,
+      overhang: line.overhang,
+      athletic: line.athletic,
+      technical: line.technical,
+      endurance: line.endurance,
+      cruxy: line.cruxy,
+      dyno: line.dyno,
+      jugs: line.jugs,
+      sloper: line.sloper,
+      crimps: line.crimps,
+      pockets: line.pockets,
+      pinches: line.pinches,
+      crack: line.crack,
+      dihedral: line.dihedral,
+      compression: line.compression,
+      arete: line.arete,
+      mantle: line.mantle,
+      secret: line.secret,
+      closureSchedules: line.closureSchedules ?? [],
     });
     this.lineForm.enable();
     this.syncAssumedGradeOptions();
@@ -817,13 +828,14 @@ export class LineFormComponent implements OnInit {
    * Cancels the form.
    */
   cancel() {
-    if (this.line) {
+    const line = this.line();
+    if (line) {
       this.router.navigate([
         '/topo',
         this.cragSlug,
         this.sectorSlug,
         this.areaSlug,
-        this.line.slug,
+        line.slug,
       ]);
     } else if (this.drawOnTopoImageId) {
       this.router.navigate(
@@ -846,7 +858,7 @@ export class LineFormComponent implements OnInit {
    */
   public saveLine() {
     if (this.lineForm.valid) {
-      this.loadingState = LoadingState.LOADING;
+      this.loadingState.set(LoadingState.LOADING);
       const line = new Line();
       line.name = this.lineForm.get('name').value;
       line.description = this.lineForm.get('description').value;
@@ -880,12 +892,12 @@ export class LineFormComponent implements OnInit {
       line.gradeScale = this.lineForm.get('scale').value;
       line.authorRating = this.lineForm.get('rating').value;
       line.faYear =
-        this.faFormat === FaDefaultFormat.YEAR &&
+        this.faFormat() === FaDefaultFormat.YEAR &&
         this.lineForm.get('faYear').value
           ? this.lineForm.get('faYear').value.getFullYear()
           : null;
       line.faDate =
-        this.faFormat === FaDefaultFormat.DATE
+        this.faFormat() === FaDefaultFormat.DATE
           ? this.lineForm.get('faDate').value
           : null;
       line.faName = this.lineForm.get('faName').value;
@@ -929,12 +941,13 @@ export class LineFormComponent implements OnInit {
       line.arete = this.lineForm.get('arete').value;
       line.mantle = this.lineForm.get('mantle').value;
       line.secret = this.lineForm.get('secret').value;
-      if (this.viewerIsModerator) {
+      if (this.viewerIsModerator()) {
         line.closureSchedules =
           this.lineForm.get('closureSchedules').value ?? [];
       }
-      if (this.line) {
-        line.slug = this.line.slug;
+      const existing = this.line();
+      if (existing) {
+        line.slug = existing.slug;
         this.linesService.updateLine(line).subscribe((line) => {
           this.store.dispatch(toastNotification('LINE_UPDATED'));
           this.router.navigate([
@@ -944,7 +957,7 @@ export class LineFormComponent implements OnInit {
             this.areaSlug,
             line.slug,
           ]);
-          this.loadingState = LoadingState.DEFAULT;
+          this.loadingState.set(LoadingState.DEFAULT);
         });
       } else {
         this.linesService
@@ -973,7 +986,7 @@ export class LineFormComponent implements OnInit {
                 'lines',
               ]);
             }
-            this.loadingState = LoadingState.DEFAULT;
+            this.loadingState.set(LoadingState.DEFAULT);
           });
       }
     } else {
@@ -1006,7 +1019,11 @@ export class LineFormComponent implements OnInit {
    * Deletes the line and navigates to the line list.
    */
   public deleteLine() {
-    this.linesService.deleteLine(this.line).subscribe(() => {
+    const line = this.line();
+    if (!line) {
+      return;
+    }
+    this.linesService.deleteLine(line).subscribe(() => {
       this.store.dispatch(toastNotification('LINE_DELETED'));
       this.router.navigate([
         '/topo',
@@ -1015,7 +1032,7 @@ export class LineFormComponent implements OnInit {
         this.areaSlug,
         'lines',
       ]);
-      this.loadingState = LoadingState.DEFAULT;
+      this.loadingState.set(LoadingState.DEFAULT);
     });
   }
 
@@ -1090,8 +1107,8 @@ export class LineFormComponent implements OnInit {
       });
     return filterSelectableGrades(grades, {
       noClosedProjects,
-      hideProjects: this.line?.ascentCount > 0,
-      keepGradeValue: this.line?.authorGradeValue,
+      hideProjects: this.line()?.ascentCount > 0,
+      keepGradeValue: this.line()?.authorGradeValue,
     });
   }
 
@@ -1099,34 +1116,37 @@ export class LineFormComponent implements OnInit {
     if (this.faInputsDisabled) {
       return;
     }
-    if (this.faFormat === FaDefaultFormat.YEAR) {
-      this.faFormat = FaDefaultFormat.DATE;
+    if (this.faFormat() === FaDefaultFormat.YEAR) {
+      this.faFormat.set(FaDefaultFormat.DATE);
       this.lineForm.get('faYear').setValue(null);
     } else {
-      this.faFormat = FaDefaultFormat.YEAR;
+      this.faFormat.set(FaDefaultFormat.YEAR);
       this.lineForm.get('faYear').setValue(null);
     }
   }
 
   private buildTypeOptions() {
-    this.typeOptions = Object.entries(this.groupedScales)
-      .filter(([_, v]) => v.length > 0)
-      .map(([k]) => ({
-        label: this.translocoService.translate(k),
-        value: k,
-      }));
+    this.typeOptions.set(
+      Object.entries(this.groupedScales)
+        .filter(([_, v]) => v.length > 0)
+        .map(([k]) => ({
+          label: this.translocoService.translate(k),
+          value: k,
+        })),
+    );
   }
 
   private buildTypeOptionsForLine() {
-    if (!this.line?.type) {
+    const line = this.line();
+    if (!line?.type) {
       return;
     }
-    this.typeOptions = [
+    this.typeOptions.set([
       {
-        label: this.translocoService.translate(this.line.type),
-        value: this.line.type,
+        label: this.translocoService.translate(line.type),
+        value: line.type,
       },
-    ];
+    ]);
   }
 
   protected readonly LineType = LineType;
@@ -1148,9 +1168,9 @@ export class LineFormComponent implements OnInit {
       return '';
     }
     const lists = [
-      this.typeOptions,
-      this.scaleOptions,
-      this.grades,
+      this.typeOptions(),
+      this.scaleOptions(),
+      this.grades(),
       this.assumedGradeMinOptions,
       this.assumedGradeMaxOptions,
     ];
@@ -1159,10 +1179,10 @@ export class LineFormComponent implements OnInit {
       if (!match) {
         continue;
       }
-      if (match.name) {
+      if ('name' in match && match.name) {
         return this.translateSpecialGradesService.translate(match.name);
       }
-      if (match.label) {
+      if ('label' in match && match.label) {
         return match.label;
       }
     }
@@ -1181,7 +1201,12 @@ export class LineFormComponent implements OnInit {
   }
 
   openMoveDialog() {
-    this.moveDialog.open(this.line, this.parentArea.id);
+    const line = this.line();
+    const parentArea = this.parentArea();
+    if (!line || !parentArea) {
+      return;
+    }
+    this.moveDialog.open(line, parentArea.id);
   }
 
   onObjectMoved(obj: Sector | Area | Line | TopoImage) {

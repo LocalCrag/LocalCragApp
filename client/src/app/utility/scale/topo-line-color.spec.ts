@@ -1,4 +1,5 @@
 import type { Mock } from 'vitest';
+import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -100,6 +101,7 @@ describe('TopoLineColorPipe', () => {
         TopoLineColorPipe,
         { provide: ScalesService, useValue: { getScale } },
         { provide: Store, useValue: { select: () => settings$ } },
+        { provide: ChangeDetectorRef, useValue: { markForCheck() {} } },
       ],
     });
     pipe = TestBed.inject(TopoLineColorPipe);
