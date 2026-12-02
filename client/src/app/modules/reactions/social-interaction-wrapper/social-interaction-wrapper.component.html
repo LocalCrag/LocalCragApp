@@ -2,9 +2,10 @@
   class="social-interaction-wrapper"
   [class.reaction-bar-suppressed]="hideReactionBar"
   (touchstart)="onTouchStart()"
-  (touchend)="onTouchEnd()"
+  (touchend)="onTouchEnd($event)"
   (touchcancel)="onTouchEnd()"
-  (touchmove)="onTouchEnd()"
+  (touchmove)="onTouchMove()"
+  (contextmenu)="onContextMenu($event)"
 >
   <ng-content></ng-content>
 
