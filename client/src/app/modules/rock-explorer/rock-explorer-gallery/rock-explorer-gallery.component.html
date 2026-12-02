@@ -48,47 +48,52 @@
 
       @if (galleryVisible() && images()[activeIndex()]; as item) {
         <hlm-dialog state="open" (closed)="galleryVisible.set(false)">
-          <hlm-dialog-content *hlmDialogPortal class="sm:max-w-5xl">
-            <div class="mb-3 flex justify-between">
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                size="sm"
-                (click)="
-                  activeIndex.set(
-                    (activeIndex() + images().length - 1) % images().length
-                  )
-                "
-              >
-                <ng-icon name="lucideChevronLeft" />
-              </button>
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                size="sm"
-                (click)="activeIndex.set((activeIndex() + 1) % images().length)"
-              >
-                <ng-icon name="lucideChevronRight" />
-              </button>
-            </div>
-            <div class="rock-explorer-gallery__galleria-item">
-              <img
-                class="rock-explorer-gallery__galleria-img"
-                [src]="
-                  item.image.thumbnailXL ||
-                  item.image.thumbnailL ||
-                  item.image.path
-                "
-                [srcset]="item.image.srcSet"
-                [alt]="item.description || ''"
-              />
-              @if (item.description) {
-                <div class="rock-explorer-gallery__caption">
-                  {{ item.description }}
-                </div>
-              }
+          <hlm-dialog-content
+            *hlmDialogPortal
+            class="rock-explorer-gallery__dialog max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-5xl"
+          >
+            <div class="rock-explorer-gallery__lightbox">
+              <div class="rock-explorer-gallery__lightbox-frame">
+                <img
+                  class="rock-explorer-gallery__galleria-img"
+                  [src]="
+                    item.image.thumbnailXL ||
+                    item.image.thumbnailL ||
+                    item.image.path
+                  "
+                  [srcset]="item.image.srcSet"
+                  [alt]="item.description || ''"
+                />
+                @if (images().length > 1) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="rock-explorer-gallery__lightbox-nav rock-explorer-gallery__lightbox-nav--prev"
+                    (click)="stepGallery(-1, $event)"
+                    [attr.aria-label]="t('gallery.preview.previousImage')"
+                  >
+                    <ng-icon name="lucideChevronLeft" />
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="rock-explorer-gallery__lightbox-nav rock-explorer-gallery__lightbox-nav--next"
+                    (click)="stepGallery(1, $event)"
+                    [attr.aria-label]="t('gallery.preview.nextImage')"
+                  >
+                    <ng-icon name="lucideChevronRight" />
+                  </button>
+                }
+                @if (item.description) {
+                  <div class="rock-explorer-gallery__caption">
+                    {{ item.description }}
+                  </div>
+                }
+              </div>
             </div>
           </hlm-dialog-content>
         </hlm-dialog>

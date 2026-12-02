@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -64,6 +65,7 @@ export class MapComponent implements AfterViewInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
+  private cdr = inject(ChangeDetectorRef);
 
   addMissingMarkerNames() {
     this.markersSource().features.map((feature) => {
@@ -110,8 +112,11 @@ export class MapComponent implements AfterViewInit, OnDestroy {
         if (this.markersSource()?.features?.length === 0 || !mapStyleUrl) {
           return;
         }
-        // Let the signal refresh unhide the container before MapLibre measures it.
-        queueMicrotask(() => this.createMap(mapStyleUrl));
+        // Unhide the container before MapLibre measures it. A microtask runs
+        // before zoneless change detection, so the element is still [hidden]
+        // and MapLibre falls back to a 400px canvas.
+        this.cdr.detectChanges();
+        this.createMap(mapStyleUrl);
       });
   }
 
