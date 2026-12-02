@@ -531,7 +531,7 @@ def test_deleting_a_topo_image_with_gps_keeps_the_editors_points(client, moderat
     assert _points(user) == before
 
 
-def test_publishing_a_draft_pays_the_author_for_fields_already_filled(client, member_token, moderator_token):
+def test_publishing_a_line_suggestion_pays_nobody(client, member_token, moderator_token):
     author = User.find_by_email("member@localcrag.invalid.org")
     publisher = User.find_by_email("moderator@localcrag.invalid.org")
     author_before = _points(author)
@@ -563,16 +563,14 @@ def test_publishing_a_draft_pays_the_author_for_fields_already_filled(client, me
         json={"message": "Looks good"},
     )
     assert published.status_code == 200, published.text
-    assert _header_points(published) == CREATE_ITEM
+    assert _header_points(published) == 0
     db.session.refresh(author)
     db.session.refresh(publisher)
-    assert _points(publisher) == publisher_before + CREATE_ITEM
-    author_gain = _points(author) - author_before
-    assert author_gain >= LINE_STYLE + LINE_VIDEO + LINE_FA
-    assert author_gain <= LINE_STYLE + LINE_VIDEO + LINE_FA + LINE_DESCRIPTION
+    assert _points(publisher) == publisher_before
+    assert _points(author) == author_before
 
 
-def test_publishing_a_draft_topo_image_pays_its_author_for_gps(client, member_token, moderator_token):
+def test_publishing_a_topo_image_suggestion_pays_nobody(client, member_token, moderator_token):
     author = User.find_by_email("member@localcrag.invalid.org")
     publisher = User.find_by_email("moderator@localcrag.invalid.org")
     author_before = _points(author)
@@ -602,11 +600,11 @@ def test_publishing_a_draft_topo_image_pays_its_author_for_gps(client, member_to
         json={"message": "Looks good"},
     )
     assert published.status_code == 200, published.text
-    assert _header_points(published) == CREATE_ITEM
+    assert _header_points(published) == 0
     db.session.refresh(author)
     db.session.refresh(publisher)
-    assert _points(publisher) == publisher_before + CREATE_ITEM
-    assert _points(author) == author_before + TOPO_GPS
+    assert _points(publisher) == publisher_before
+    assert _points(author) == author_before
 
 
 def test_backfill_credits_creators_without_raising(client):
@@ -658,24 +656,24 @@ def _spot_chain(name, crag_status):
     return crag, sector, area
 
 
-def test_opening_a_description_slot_pays_the_line_author(client, moderator_token):
-    member = User.find_by_email("member@localcrag.invalid.org")
+def test_opening_a_description_slot_pays_the_moderator_who_wrote_it(client, moderator_token):
+    author = User.find_by_email("admin@localcrag.invalid.org")
     moderator = User.find_by_email("moderator@localcrag.invalid.org")
     _crag, _sector, area = _spot_chain("Quota holder", PublicationStatusEnum.PUBLISHED)
     for index in range(3):
         _stored_line(
             area,
             f"Quota described {index}",
-            member.id,
+            author.id,
             datetime(2020, 1, index + 1),
             description="<p>Already written.</p>",
         )
     for index in range(7):
-        _stored_line(area, f"Quota bare {index}", member.id, datetime(2020, 2, index + 1))
+        _stored_line(area, f"Quota bare {index}", author.id, datetime(2020, 2, index + 1))
     db.session.commit()
-    db.session.refresh(member)
+    db.session.refresh(author)
     db.session.refresh(moderator)
-    member_before = _points(member)
+    author_before = _points(author)
     moderator_before = _points(moderator)
 
     _clear_points_header()
@@ -686,9 +684,9 @@ def test_opening_a_description_slot_pays_the_line_author(client, moderator_token
     )
     assert created.status_code == 201, created.text
     assert _header_points(created) == CREATE_ITEM
-    db.session.refresh(member)
+    db.session.refresh(author)
     db.session.refresh(moderator)
-    assert _points(member) == member_before + LINE_DESCRIPTION
+    assert _points(author) == author_before + LINE_DESCRIPTION
     assert _points(moderator) == moderator_before + CREATE_ITEM
 
 
