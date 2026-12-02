@@ -4,7 +4,7 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-pillow = "==11.*"
+pillow = "==12.*"
 flask = "==3.*"
 flask-sqlalchemy = "==3.*"
 python-dateutil = "==2.*"
@@ -41,4 +41,4 @@ isort = "==6.*"
 jsonschema = "==4.*"
 
 [requires]
-python_version = "3.14"
+python_version = "3.15"
