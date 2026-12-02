@@ -86,6 +86,7 @@ import {
   buildLineContextMenuItems,
   LineContextMenuLabels,
 } from '../../../utility/topo/line-context-menu';
+import { isLineHoverPointer } from '../../../utility/topo/line-hover-highlight';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
@@ -1140,7 +1141,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     this.lineMenuTrigger?.open(point);
   }
 
-  onLineEnter(linePath: LinePath, topoImage: TopoImage) {
+  onLineEnter(event: PointerEvent, linePath: LinePath, topoImage: TopoImage) {
+    if (!isLineHoverPointer(event.pointerType)) {
+      return;
+    }
     if (this.hoveredLinePath && this.hoveredLinePath !== linePath) {
       if (this.pinnedHighlight?.linePath !== this.hoveredLinePath) {
         this.unhighlightLinePath(this.hoveredLinePath);
@@ -1153,7 +1157,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     this.highlightLinePath(linePath, topoImage);
   }
 
-  onLineLeave(linePath: LinePath) {
+  onLineLeave(event: PointerEvent, linePath: LinePath) {
+    if (!isLineHoverPointer(event.pointerType)) {
+      return;
+    }
     if (this.hoveredLinePath === linePath) {
       this.hoveredLinePath = null;
     }
