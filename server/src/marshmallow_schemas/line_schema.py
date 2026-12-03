@@ -137,6 +137,7 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     crimps = fields.Boolean()
     pockets = fields.Boolean()
     pinches = fields.Boolean()
+    undercling = fields.Boolean()
 
     crack = fields.Boolean()
     dihedral = fields.Boolean()

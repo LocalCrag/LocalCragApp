@@ -1043,6 +1043,17 @@
                 t("linePinchesLabel")
               }}</label>
             </div>
+            <div class="flex">
+              <hlm-checkbox
+                inputId="undercling"
+                name="undercling"
+                formControlName="undercling"
+                lcFormControl
+              ></hlm-checkbox>
+              <label [for]="'undercling'" class="ml-2">{{
+                t("lineUnderclingLabel")
+              }}</label>
+            </div>
           </div>
         </div>
         @if (viewerIsModerator()) {

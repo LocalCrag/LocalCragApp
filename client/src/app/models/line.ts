@@ -112,6 +112,7 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
   crimps: boolean;
   pockets: boolean;
   pinches: boolean;
+  undercling: boolean;
 
   crack: boolean;
   dihedral: boolean;
@@ -227,6 +228,7 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
     line.crimps = payload.crimps;
     line.pockets = payload.pockets;
     line.pinches = payload.pinches;
+    line.undercling = payload.undercling;
 
     line.crack = payload.crack;
     line.dihedral = payload.dihedral;
@@ -330,6 +332,7 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
         crimps: line.crimps,
         pockets: line.pockets,
         pinches: line.pinches,
+        undercling: line.undercling,
 
         crack: line.crack,
         dihedral: line.dihedral,

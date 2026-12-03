@@ -64,6 +64,7 @@ def test_successful_change_value_history(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
