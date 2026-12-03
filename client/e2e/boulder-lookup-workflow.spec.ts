@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { preparePage } from './helpers/auth';
 
 test.describe('Boulder lookup workflow', () => {
   test('navigates step by step to a boulder detail page', async ({ page }) => {
+    await preparePage(page);
     await page.goto('/');
     await page.locator('[data-cy="main-menu"] .root-child').nth(1).click();
     await page.locator('[data-cy="crag-list-item"]').nth(0).click();
