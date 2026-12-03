@@ -41,6 +41,7 @@ import {
   readClosureScheduleFromDialogForm,
 } from '../../utils/scheduled-closure-form';
 import { LanguageService } from '../../../../services/core/language.service';
+import { appIntlLocale } from '../../../../utility/app-locale';
 
 @Component({
   selector: 'lc-scheduled-closure-config-dialog',
@@ -90,12 +91,12 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
   readonly formatPickerDate = (date: Date): string => {
     const language = this.languageService.calculatedLanguage;
     if (this.scheduleType === ClosureScheduleType.ANNUAL) {
-      return new Intl.DateTimeFormat(language, {
+      return new Intl.DateTimeFormat(appIntlLocale(language), {
         day: '2-digit',
         month: '2-digit',
       }).format(date);
     }
-    return new Intl.DateTimeFormat(language, {
+    return new Intl.DateTimeFormat(appIntlLocale(language), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',

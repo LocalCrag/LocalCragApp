@@ -157,7 +157,7 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
     if (!bar) {
       return '';
     }
-    return `${formatSessionDate(bar.date, true)} · ${sessionBarValue(bar, this.metric)} ${this.metricLabel()}`;
+    return `${formatSessionDate(bar.date, true, this.transloco.getActiveLang())} · ${sessionBarValue(bar, this.metric)} ${this.metricLabel()}`;
   }
 
   private syncScale() {
@@ -262,7 +262,13 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
     const { textColor, gridColor } = getChartThemeColors();
     const showPointLabels = bars.length <= 16;
     this.chartData.set({
-      labels: bars.map((bar) => formatSessionDate(bar.date, includeYear)),
+      labels: bars.map((bar) =>
+        formatSessionDate(
+          bar.date,
+          includeYear,
+          this.transloco.getActiveLang(),
+        ),
+      ),
       datasets: [
         {
           label: this.metricLabel(),
@@ -296,7 +302,13 @@ export class SessionPointsChartComponent implements OnChanges, OnInit {
           callbacks: {
             title: (items: { dataIndex: number }[]) => {
               const bar = bars[items[0]?.dataIndex];
-              return bar ? formatSessionDate(bar.date, true) : '';
+              return bar
+                ? formatSessionDate(
+                    bar.date,
+                    true,
+                    this.transloco.getActiveLang(),
+                  )
+                : '';
             },
             label: (item: { parsed: { y: number } }) =>
               `${this.metricLabel()}: ${item.parsed.y}`,
