@@ -1,14 +1,14 @@
 """Notify a user when they are mentioned in a text.
 
 Revision ID: e8b2c4d91a17
-Revises: c7e1a4b82d09
+Revises: d8a4c1e72b09
 Create Date: 2026-12-03
 """
 
 from alembic import op
 
 revision = "e8b2c4d91a17"
-down_revision = "c7e1a4b82d09"
+down_revision = "d8a4c1e72b09"
 branch_labels = None
 depends_on = None
 
