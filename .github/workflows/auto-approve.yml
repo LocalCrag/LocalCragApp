@@ -25,7 +25,7 @@ jobs:
       - name: Auto-approve
         env:
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-        run: gh pr review "${{ github.event.pull_request.number }}" --approve
+        run: gh pr review "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --approve
 
   skip:
     # Ensure contributor / fork PRs get a green check instead of an empty failed run
