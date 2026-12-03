@@ -461,3 +461,48 @@
     }
   }
 </div>
+@if (mentionOpen()) {
+  <div
+    class="lc-mention-menu"
+    role="listbox"
+    [attr.aria-label]="'wysiwygEditor.mentionHint' | transloco"
+    [style.top.px]="mentionTop()"
+    [style.left.px]="mentionLeft()"
+    (mousedown)="$event.preventDefault()"
+  >
+    @if (!mentionQuery()) {
+      <p class="lc-mention-hint">
+        {{ "wysiwygEditor.mentionHint" | transloco }}
+      </p>
+    } @else if (mentionLoading()) {
+      <p class="lc-mention-hint">
+        {{ "wysiwygEditor.mentionHint" | transloco }}
+      </p>
+    } @else if (mentionSuggestions().length === 0) {
+      <p class="lc-mention-empty">
+        {{ "wysiwygEditor.mentionEmpty" | transloco }}
+      </p>
+    } @else {
+      @for (
+        item of mentionSuggestions();
+        track item.type + item.id;
+        let index = $index
+      ) {
+        <button
+          type="button"
+          role="option"
+          class="lc-mention-option"
+          [class.active]="index === mentionIndex()"
+          [attr.aria-selected]="index === mentionIndex()"
+          (mouseenter)="mentionIndex.set(index)"
+          (click)="insertMention(item)"
+        >
+          <span class="lc-mention-option-name">{{ item.label }}</span>
+          <span class="lc-mention-option-type">{{
+            mentionTypeKey(item.type) | transloco
+          }}</span>
+        </button>
+      }
+    }
+  </div>
+}

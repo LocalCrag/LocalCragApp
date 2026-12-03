@@ -1,5 +1,6 @@
 import { providerForUrl, videoEmbed } from '../../../../utility/video-source';
 import { imageWidth, safeMediaUrl, writeMediaWidth } from './wysiwyg-html';
+import { isMentionId, isMentionType } from './wysiwyg-mention';
 
 /**
  * Markup the toolbar can create. Anything else is dropped or unwrapped on paste.
@@ -182,6 +183,13 @@ function clean(
     return;
   }
   const tag = node.tagName.toLowerCase();
+  if (tag === 'button') {
+    const mention = pastedMention(node);
+    if (mention) {
+      builder.addInline(mention);
+    }
+    return;
+  }
   if (DROP_TAGS.has(tag)) {
     return;
   }
@@ -534,6 +542,24 @@ function allowedAlign(element: HTMLElement): string | null {
 function allowedDirection(element: HTMLElement): string | null {
   const value = (element.getAttribute('dir') || '').toLowerCase();
   return value === 'ltr' || value === 'rtl' ? value : null;
+}
+
+function pastedMention(source: HTMLElement): HTMLButtonElement | null {
+  const mentionType = (source.getAttribute('data-mention-type') ?? '')
+    .trim()
+    .toLowerCase();
+  const mentionId = (source.getAttribute('data-mention-id') ?? '').trim();
+  const label = (source.textContent ?? '').replace(/\s+/g, ' ').trim();
+  if (!isMentionType(mentionType) || !isMentionId(mentionId) || !label) {
+    return null;
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'lc-wysiwyg-link lc-mention';
+  button.setAttribute('data-mention-type', mentionType);
+  button.setAttribute('data-mention-id', mentionId);
+  button.textContent = label;
+  return button;
 }
 
 function allowedHref(value: string | null): string | null {

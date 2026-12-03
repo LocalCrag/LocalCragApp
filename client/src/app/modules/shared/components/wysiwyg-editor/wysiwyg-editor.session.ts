@@ -19,6 +19,7 @@ import {
   stripFontSizeAndHeadings,
 } from './wysiwyg-paste';
 import { WysiwygImageNode } from './wysiwyg-image.node';
+import { WysiwygMentionNode } from './wysiwyg-mention.node';
 import { WysiwygTextStyleNode } from './wysiwyg-text-style.node';
 import { WysiwygVideoNode } from './wysiwyg-video.node';
 
@@ -30,6 +31,7 @@ export function createWysiwygEditor(): LexicalEditor {
       ListNode,
       ListItemNode,
       LinkNode,
+      WysiwygMentionNode,
       WysiwygImageNode,
       WysiwygVideoNode,
       WysiwygTextStyleNode,

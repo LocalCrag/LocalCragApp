@@ -60,6 +60,7 @@ import { FormControlDirective } from '../../forms/form-control.directive';
 import { IfErrorDirective } from '../../forms/if-error.directive';
 import {
   $createNodeSelection,
+  $createTextNode,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getRoot,
@@ -71,12 +72,30 @@ import {
   COMMAND_PRIORITY_HIGH,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
+  KEY_DOWN_COMMAND,
   PASTE_COMMAND,
   PASTE_TAG,
   type ElementFormatType,
   type LexicalEditor,
   type LexicalNode,
+  type TextNode,
 } from 'lexical';
+import { catchError, debounceTime, map, switchMap, take } from 'rxjs/operators';
+import { forkJoin, of, Subject } from 'rxjs';
+import { SearchService } from '../../../../services/crud/search.service';
+import { ScalesService } from '../../../../services/crud/scales.service';
+import { TranslateSpecialGradesService } from '../../../../services/core/translate-special-grades.service';
+import { withAssumedGradeRange } from '../../../../utility/grade/assumed-grade-label';
+import { Line } from '../../../../models/line';
+import { Searchable } from '../../../../models/searchable';
+import {
+  lineMentionLabel,
+  mentionQueryAt,
+  mentionTargetFromSearchable,
+  type MentionTarget,
+  type MentionType,
+} from './wysiwyg-mention';
+import { $createWysiwygMentionNode } from './wysiwyg-mention.node';
 import { selectInstanceSettingsState } from '../../../../ngrx/selectors/instance-settings.selectors';
 import { UploadService } from '../../../../services/crud/upload.service';
 import { providerForUrl } from '../../../../utility/video-source';
@@ -191,6 +210,13 @@ export class WysiwygEditorComponent
   canRemoveLink = false;
   readonly color = signal('');
   readonly chrome = signal<MediaChrome | null>(null);
+  readonly mentionOpen = signal(false);
+  readonly mentionQuery = signal('');
+  readonly mentionLoading = signal(false);
+  readonly mentionSuggestions = signal<MentionTarget[]>([]);
+  readonly mentionIndex = signal(0);
+  readonly mentionTop = signal(0);
+  readonly mentionLeft = signal(0);
   readonly resizeCorners: ResizeCorner[] = ['nw', 'ne', 'sw', 'se'];
 
   private editor: LexicalEditor;
@@ -214,6 +240,12 @@ export class WysiwygEditorComponent
   private uploadService = inject(UploadService);
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
+  private searchService = inject(SearchService);
+  private scalesService = inject(ScalesService);
+  private translateSpecialGrades = inject(TranslateSpecialGradesService);
+  private mentionQueries = new Subject<string>();
+  private mentionTriggerKey = '';
+  private dismissedMention = '';
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -235,6 +267,28 @@ export class WysiwygEditorComponent
       .subscribe((settings) => {
         this.videoUploadsEnabled.set(settings.videoUploadsEnabled === true);
       });
+    this.mentionQueries
+      .pipe(
+        debounceTime(200),
+        switchMap((query) => {
+          const trimmed = query.trim();
+          if (!trimmed) {
+            this.mentionLoading.set(false);
+            return of([] as MentionTarget[]);
+          }
+          this.mentionLoading.set(true);
+          return this.searchService.search(trimmed).pipe(
+            switchMap((results) => this.mentionTargets(results)),
+            catchError(() => of([] as MentionTarget[])),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((suggestions) => {
+        this.mentionLoading.set(false);
+        this.mentionSuggestions.set(suggestions);
+        this.mentionIndex.set(0);
+      });
   }
 
   ngAfterViewInit() {
@@ -245,6 +299,14 @@ export class WysiwygEditorComponent
       this.editor.registerCommand(
         PASTE_COMMAND,
         (event) => this.onPaste(event),
+        COMMAND_PRIORITY_HIGH,
+      ),
+    );
+    this.unregister = chain(
+      this.unregister,
+      this.editor.registerCommand(
+        KEY_DOWN_COMMAND,
+        (event) => this.onMentionKeydown(event),
         COMMAND_PRIORITY_HIGH,
       ),
     );
@@ -798,6 +860,7 @@ export class WysiwygEditorComponent
       }
     });
     this.scheduleChromePosition();
+    this.syncMentionMenu();
   }
 
   scheduleChromePosition() {
@@ -805,7 +868,233 @@ export class WysiwygEditorComponent
     this.positionFrame = requestAnimationFrame(() => this.positionChrome());
   }
 
+  private mentionTargets(results: Searchable[]) {
+    const entries = results
+      .map((item) => ({
+        item,
+        target: mentionTargetFromSearchable(item),
+      }))
+      .filter(
+        (entry): entry is { item: Searchable; target: MentionTarget } =>
+          entry.target !== null,
+      );
+    if (entries.length === 0) {
+      return of([] as MentionTarget[]);
+    }
+    return forkJoin(
+      entries.map(({ item, target }) => {
+        if (target.type !== 'line' || !item.line) {
+          return of(target);
+        }
+        return this.lineGradeLabel(item.line).pipe(
+          map((grade) => ({
+            ...target,
+            label: lineMentionLabel(target.label, grade),
+          })),
+          catchError(() => of(target)),
+        );
+      }),
+    );
+  }
+
+  private lineGradeLabel(line: Line) {
+    return this.store.select(selectInstanceSettingsState).pipe(
+      take(1),
+      switchMap((settings) => {
+        const value = settings.displayUserGrades
+          ? line.userGradeValue
+          : line.authorGradeValue;
+        return this.scalesService
+          .gradeNameByValue(line.type, line.gradeScale, value)
+          .pipe(
+            switchMap((gradeName) =>
+              withAssumedGradeRange(
+                this.scalesService,
+                line,
+                value,
+                this.translateSpecialGrades.translate(gradeName ?? ''),
+              ),
+            ),
+          );
+      }),
+    );
+  }
+
+  mentionTypeKey(type: MentionType): string {
+    switch (type) {
+      case 'line':
+        return 'wysiwygEditor.mentionType.line';
+      case 'area':
+        return 'searchDialog.area';
+      case 'sector':
+        return 'searchDialog.sector';
+      case 'crag':
+        return 'searchDialog.crag';
+      case 'user':
+        return 'searchDialog.user';
+      case 'rock_explorer_feature':
+        return 'searchDialog.rockExplorerFeature';
+    }
+  }
+
+  insertMention(target: MentionTarget) {
+    this.editor.focus();
+    this.editor.update(() => {
+      const trigger = this.readMentionTrigger();
+      if (!trigger) {
+        return;
+      }
+      const text = trigger.node.getTextContent();
+      const before = text.slice(0, trigger.start);
+      const after = text.slice(trigger.offset);
+      const mention = $createWysiwygMentionNode(target);
+      const needsSpace = after.length === 0 || !/^\s/.test(after);
+      const trailing = $createTextNode(`${needsSpace ? ' ' : ''}${after}`);
+      if (before.length === 0) {
+        trigger.node.replace(mention);
+      } else {
+        trigger.node.setTextContent(before);
+        trigger.node.insertAfter(mention);
+      }
+      mention.insertAfter(trailing);
+      const caret = needsSpace ? 1 : 0;
+      trailing.select(caret, caret);
+    });
+    this.mentionOpen.set(false);
+    this.mentionTriggerKey = '';
+  }
+
+  private onMentionKeydown(event: KeyboardEvent): boolean {
+    if (!this.mentionOpen()) {
+      return false;
+    }
+    const suggestions = this.mentionSuggestions();
+    if (event.key === 'ArrowDown' && suggestions.length > 0) {
+      event.preventDefault();
+      this.mentionIndex.update((index) => (index + 1) % suggestions.length);
+      return true;
+    }
+    if (event.key === 'ArrowUp' && suggestions.length > 0) {
+      event.preventDefault();
+      this.mentionIndex.update(
+        (index) => (index - 1 + suggestions.length) % suggestions.length,
+      );
+      return true;
+    }
+    if (
+      (event.key === 'Enter' || event.key === 'Tab') &&
+      suggestions.length > 0
+    ) {
+      event.preventDefault();
+      this.insertMention(suggestions[this.mentionIndex()] ?? suggestions[0]);
+      return true;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.dismissedMention = this.mentionTriggerKey;
+      this.mentionOpen.set(false);
+      return true;
+    }
+    return false;
+  }
+
+  private readMentionTrigger(): {
+    node: TextNode;
+    start: number;
+    offset: number;
+    query: string;
+  } | null {
+    const selection = $getSelection();
+    if (
+      !$isRangeSelection(selection) ||
+      !selection.isCollapsed() ||
+      selection.anchor.type !== 'text'
+    ) {
+      return null;
+    }
+    const node = selection.anchor.getNode();
+    if (!$isTextNode(node)) {
+      return null;
+    }
+    const found = mentionQueryAt(
+      node.getTextContent(),
+      selection.anchor.offset,
+    );
+    if (!found) {
+      return null;
+    }
+    return {
+      node,
+      start: found.start,
+      offset: selection.anchor.offset,
+      query: found.query,
+    };
+  }
+
+  private syncMentionMenu() {
+    if (!this.editor || !this.editable()) {
+      this.mentionOpen.set(false);
+      return;
+    }
+    let trigger: { key: string; query: string } | null = null;
+    this.editor.read(() => {
+      const found = this.readMentionTrigger();
+      if (!found) {
+        return;
+      }
+      trigger = {
+        key: `${found.node.getKey()}:${found.start}`,
+        query: found.query,
+      };
+    });
+    if (!trigger) {
+      this.dismissedMention = '';
+      this.mentionOpen.set(false);
+      this.mentionTriggerKey = '';
+      return;
+    }
+    if (trigger.key === this.dismissedMention) {
+      this.mentionOpen.set(false);
+      return;
+    }
+    const queryChanged =
+      !this.mentionOpen() || trigger.query !== this.mentionQuery();
+    this.mentionTriggerKey = trigger.key;
+    this.mentionQuery.set(trigger.query);
+    this.mentionOpen.set(true);
+    if (queryChanged) {
+      this.mentionSuggestions.set([]);
+      this.mentionLoading.set(trigger.query.trim().length > 0);
+      this.mentionQueries.next(trigger.query);
+    }
+  }
+
+  private positionMentionMenu() {
+    if (!this.mentionOpen()) {
+      return;
+    }
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      return;
+    }
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (rect.top === 0 && rect.bottom === 0) {
+      return;
+    }
+    const menuHeight = 220;
+    const below = rect.bottom + 4;
+    const top =
+      below + menuHeight > window.innerHeight
+        ? Math.max(8, rect.top - menuHeight - 4)
+        : below;
+    this.mentionTop.set(top);
+    this.mentionLeft.set(
+      Math.max(8, Math.min(rect.left, window.innerWidth - 280)),
+    );
+  }
+
   private positionChrome() {
+    this.positionMentionMenu();
     const key = this.selectedMediaKey;
     const surface = this.surface?.nativeElement;
     const dom = key ? this.editor?.getElementByKey(key) : null;
