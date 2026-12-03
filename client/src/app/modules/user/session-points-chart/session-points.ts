@@ -1,3 +1,5 @@
+import { appIntlLocale } from '../../../utility/app-locale';
+
 export type SessionRange = '3m' | '1y' | '5y' | 'all';
 
 export type SessionMetric = 'points' | 'count';
@@ -174,14 +176,21 @@ export function gradeCounts(grades: number[]): GradeCount[] {
     .map(([gradeValue, count]) => ({ gradeValue, count }));
 }
 
-export function formatSessionDate(iso: string, includeYear: boolean): string {
+export function formatSessionDate(
+  iso: string,
+  includeYear: boolean,
+  language?: string | null,
+): string {
   const [year, month, day] = iso.split('-').map((part) => Number(part));
   if (!year || !month || !day) {
     return iso;
   }
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    ...(includeYear ? { year: '2-digit' } : {}),
-  });
+  return new Date(year, month - 1, day).toLocaleDateString(
+    appIntlLocale(language),
+    {
+      day: 'numeric',
+      month: 'short',
+      ...(includeYear ? { year: '2-digit' } : {}),
+    },
+  );
 }

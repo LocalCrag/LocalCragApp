@@ -968,9 +968,11 @@ def test_weekly_summary_and_trends(client, moderator_token, member_token):
     ranked = next(row for row in ranking.json if row["user"]["id"] == str(admin.id))
     assert ranked["points"] == 59
 
+    from util.app_dates import format_iso_date
     from util.notification_digest_builder import build_digest_items
 
-    items = build_digest_items([note], None)
+    items = build_digest_items([note], None, admin.account_settings.language)
     assert "9" in items[0]["html"]
+    assert format_iso_date("2026-10-19", admin.account_settings.language) in items[0]["html"]
     assert should_show_notification_to_user(admin, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
     assert should_send_notification_mail(admin.account_settings, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True

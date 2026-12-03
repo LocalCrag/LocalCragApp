@@ -17,6 +17,7 @@ import {
   CondicasterHour,
   CondicasterService,
 } from '../../../services/crud/condicaster.service';
+import { appIntlLocale } from '../../../utility/app-locale';
 import { CONDI_BAND_COLOR, condiScoreBand } from '../../../utility/condi-score';
 import { CondicasterDayCardsComponent } from './condicaster-day-cards.component';
 import { CondicasterHourlyChartsComponent } from './condicaster-hourly-charts.component';
@@ -176,13 +177,16 @@ export class CondicasterComponent implements OnInit {
     if (!year || !month || !day) {
       return localDate;
     }
-    return new Intl.DateTimeFormat(this.transloco.getActiveLang(), {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
+    return new Intl.DateTimeFormat(
+      appIntlLocale(this.transloco.getActiveLang()),
+      {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      },
+    ).format(new Date(Date.UTC(year, month - 1, day)));
   }
 
   /** Today's reading stays on the current hour. Any other day uses that day's forecast. */

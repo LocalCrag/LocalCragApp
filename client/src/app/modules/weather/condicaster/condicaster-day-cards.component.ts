@@ -26,6 +26,7 @@ import {
   CondicasterDay,
   CondicasterHour,
 } from '../../../services/crud/condicaster.service';
+import { appIntlLocale } from '../../../utility/app-locale';
 import { CONDI_BAND_COLOR, condiScoreBand } from '../../../utility/condi-score';
 import {
   CONDI_SKY_ICON,
@@ -210,9 +211,12 @@ export class CondicasterDayCardsComponent
     if (!year || !month || !day) {
       return localDate;
     }
-    return new Intl.DateTimeFormat(this.transloco.getActiveLang(), {
-      ...options,
-      timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
+    return new Intl.DateTimeFormat(
+      appIntlLocale(this.transloco.getActiveLang()),
+      {
+        ...options,
+        timeZone: 'UTC',
+      },
+    ).format(new Date(Date.UTC(year, month - 1, day)));
   }
 }
