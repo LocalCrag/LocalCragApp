@@ -2,7 +2,8 @@
 # pg_dump comes from the official Postgres image so the client matches
 # helm/localcrag/values.yaml postgres.image.tag. rclone and CA certificates
 # are installed here so the job does not apt-get on every run.
-# .github/workflows/publish-docker.yml passes POSTGRES_TAG from that file.
+# .github/workflows/publish-docker.yml passes POSTGRES_TAG from that file
+# as the base image only. The published tag is the app version, not POSTGRES_TAG.
 
 ARG POSTGRES_TAG=17.7
 FROM postgres:${POSTGRES_TAG}
