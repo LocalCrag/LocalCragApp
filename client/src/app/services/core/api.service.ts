@@ -40,6 +40,8 @@ export class ApiService {
   public account = {
     update: (): string => `${this.apiHost}account`,
     changeEmail: (): string => `${this.apiHost}account/change-email`,
+    cancelEmailChange: (): string =>
+      `${this.apiHost}account/change-email/cancel`,
     removePassword: (): string => `${this.apiHost}account/password`,
     totp: (): string => `${this.apiHost}account/two-factor/totp`,
     totpConfirm: (): string => `${this.apiHost}account/two-factor/totp/confirm`,
@@ -127,8 +129,6 @@ export class ApiService {
     promoteUser: (id: string): string => `${this.apiHost}users/${id}/promote`,
     setSuggestionsEnabled: (id: string): string =>
       `${this.apiHost}users/${id}/suggestion-permission`,
-    getEmailTaken: (email: string): string =>
-      `${this.apiHost}users/email-taken/${email}`,
     getGrades: (slug: string): string => `${this.apiHost}users/${slug}/grades`,
     getStatistics: (slug: string): string =>
       `${this.apiHost}users/${slug}/statistics`,

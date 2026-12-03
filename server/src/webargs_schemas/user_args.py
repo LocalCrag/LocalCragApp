@@ -8,6 +8,9 @@ user_args = {
     "lastname": fields.String(required=True, validate=validate.Length(max=120)),
     "email": fields.String(required=True, validate=validate.Length(max=120)),
     "avatar": fields.String(required=True, allow_none=True),
+    # Present only when the email address is changing.
+    "currentPassword": fields.String(required=False, load_default=None, allow_none=True),
+    "passkey": fields.Dict(required=False, load_default=None, allow_none=True),
 }
 
 user_registration_args = {

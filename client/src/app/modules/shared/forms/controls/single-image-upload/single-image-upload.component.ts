@@ -238,6 +238,8 @@ export class SingleImageUploadComponent
       .transformFile(current.id, request.rotation, request.crop)
       .subscribe({
         next: (file) => {
+          file.exifLat = current.exifLat;
+          file.exifLng = current.exifLng;
           this.file.set(file);
           this.imageLoading = true;
           this.imageLoadingError = false;

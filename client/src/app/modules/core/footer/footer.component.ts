@@ -22,6 +22,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { AsyncPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { take } from 'rxjs/operators';
+import { showCookieAlert } from '../../../ngrx/actions/app-level-alerts.actions';
 
 @Component({
   selector: 'lc-footer',
@@ -139,5 +140,9 @@ export class FooterComponent implements OnInit {
 
   openLink(link: string) {
     window.open(link, '_blank');
+  }
+
+  openCookieSettings() {
+    this.store.dispatch(showCookieAlert());
   }
 }

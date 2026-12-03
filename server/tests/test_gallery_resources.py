@@ -391,8 +391,22 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
     image_id = rv.json["id"]
     assert rv.json["lat"] is None
     assert rv.json["lng"] is None
-    assert "lat" not in rv.json["image"]
+    assert "exifLat" not in rv.json["image"]
     assert "lng" not in rv.json["image"]
+
+    stored_file = File.query.filter_by(id=_file_id()).first()
+    stored_file.exif_lat = 51.5
+    stored_file.exif_lng = 7.4
+    db.session.add(stored_file)
+    db.session.commit()
+    hidden = client.post(
+        "/api/gallery",
+        token=member_token,
+        json={"fileId": _file_id(), "tags": [feature_tag]},
+    )
+    assert hidden.status_code == 201
+    assert hidden.json["lat"] is None
+    assert hidden.json["lng"] is None
 
     rv = client.put(
         f"/api/gallery/{image_id}",
@@ -406,9 +420,9 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
     image = GalleryImage.query.filter_by(id=image_id).first()
     assert image.lat == 50.123456
     assert image.lng == 8.654321
-    # Manual geotag must not overwrite upload EXIF on the file.
-    assert image.file.exif_lat is None
-    assert image.file.exif_lng is None
+    # A published location is the gallery image's coordinates, not camera GPS on the file.
+    assert image.file.exif_lat == 51.5
+    assert image.file.exif_lng == 7.4
 
     rv = client.put(
         f"/api/gallery/{image_id}",

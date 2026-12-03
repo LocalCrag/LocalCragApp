@@ -41,7 +41,7 @@
           />
           <p class="two-factor-secret">
             {{ t("secretLabel") }}
-            <code>{{ totpSecret() }}</code>
+            <code data-cy="account-totp-secret">{{ totpSecret() }}</code>
           </p>
           <div class="two-factor-actions">
             <input
@@ -87,6 +87,7 @@
               variant="destructive"
               (click)="disable('totp')"
               [disabled]="busy()"
+              data-cy="account-totp-disable"
             >
               {{ t("disable") }}
             </button>
@@ -174,6 +175,7 @@
               variant="destructive"
               (click)="disable('email')"
               [disabled]="busy()"
+              data-cy="account-email-disable"
             >
               {{ t("disable") }}
             </button>

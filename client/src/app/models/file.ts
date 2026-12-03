@@ -22,6 +22,9 @@ export class File extends AbstractModel {
   fileSize: number;
   /** User id of the account that uploaded this file. Null on older rows. */
   createdById: string | null;
+  /** Camera GPS from the upload response. Absent on public file payloads. */
+  exifLat: number | null;
+  exifLng: number | null;
   /** Client-only snapshot used to detect focus edits before save. */
   focusYAtLoad: number | null;
 
@@ -57,6 +60,8 @@ export class File extends AbstractModel {
     media.focusY = payload.focusY ?? null;
     media.fileSize = payload.fileSize ?? 0;
     media.createdById = payload.createdById ?? null;
+    media.exifLat = payload.exifLat ?? null;
+    media.exifLng = payload.exifLng ?? null;
     media.snapshotFocusYAtLoad();
 
     // Build srcSet

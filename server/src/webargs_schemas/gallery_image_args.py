@@ -7,6 +7,8 @@ gallery_image_post_args = {
     "fileId": fields.UUID(required=True),
     "description": fields.Str(required=False, load_default=None, allow_none=True),
     "tags": fields.Nested(tag_args, many=True),
+    "lat": fields.Float(required=False, load_default=None, allow_none=True, validate=validate_latitude),
+    "lng": fields.Float(required=False, load_default=None, allow_none=True, validate=validate_longitude),
 }
 
 gallery_image_put_args = {

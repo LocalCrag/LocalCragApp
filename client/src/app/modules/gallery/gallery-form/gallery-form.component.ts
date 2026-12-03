@@ -1,12 +1,15 @@
 import {
   ChangeDetectorRef,
+  AfterViewInit,
   Component,
+  DestroyRef,
   OnInit,
   ViewChild,
   ViewEncapsulation,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -31,14 +34,14 @@ import { SingleImageUploadComponent } from '../../shared/forms/controls/single-i
 import { TagInputComponent } from '../../shared/forms/controls/tag-input/tag-input.component';
 import { ObjectUtilsService } from '../../../services/utils/object-utils.service';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
-import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
-import { NgIcon } from '@ng-icons/core';
-import { provideIcons } from '@ng-icons/core';
-import { lucideInfo } from '@ng-icons/lucide';
+import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
+import { HlmTextarea } from '@spartan-ng/helm/textarea';
+import { Coordinates } from '../../../interfaces/coordinates.interface';
+import { CoordinatesComponent } from '../../shared/forms/controls/coordinates/coordinates.component';
+import { File } from '../../../models/file';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 
 @Component({
-  providers: [provideIcons({ lucideInfo })],
   selector: 'lc-gallery-form',
   imports: [
     LoadingButtonComponent,
@@ -51,15 +54,15 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     IfErrorDirective,
     SingleImageUploadComponent,
     TagInputComponent,
-    HlmAlert,
-    HlmAlertDescription,
-    NgIcon,
+    HlmCheckbox,
+    HlmTextarea,
+    CoordinatesComponent,
   ],
   templateUrl: './gallery-form.component.html',
   styleUrl: './gallery-form.component.scss',
   encapsulation: ViewEncapsulation.None,
 })
-export class GalleryFormComponent implements OnInit {
+export class GalleryFormComponent implements OnInit, AfterViewInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
   public galleryImageForm: FormGroup;
@@ -67,6 +70,9 @@ export class GalleryFormComponent implements OnInit {
   public galleryImage: GalleryImage;
   public readonly loadingState = signal(LoadingState.DEFAULT);
   public loadingStates = LoadingState;
+  /** True after a newly uploaded photo filled the coordinates from its EXIF GPS. */
+  public readonly gpsFromExif = signal(false);
+  private prefilledFileId: string | null = null;
   private context = injectBrnDialogContext<Record<string, any>>();
 
   private fb = inject(FormBuilder);
@@ -75,6 +81,7 @@ export class GalleryFormComponent implements OnInit {
   private galleryService = inject(GalleryService);
   private objectUtilsService = inject(ObjectUtilsService);
   private cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
 
   ngOnInit() {
     this.buildForm();
@@ -106,19 +113,91 @@ export class GalleryFormComponent implements OnInit {
     }
   }
 
+  ngAfterViewInit() {
+    // lc-coordinates installs its own validator during its AfterViewInit,
+    // which runs before this one. Re-apply the publish requirement after that.
+    this.syncGpsInputs();
+  }
+
   private buildForm() {
     this.galleryImageForm = this.fb.group({
       image: [null, [Validators.required]],
+      description: [''],
       searchables: [[], [Validators.required]],
+      publishGps: [false],
+      coordinates: [null as Coordinates | null],
     });
+    this.galleryImageForm
+      .get('publishGps')
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncGpsInputs());
+    this.galleryImageForm
+      .get('image')
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((image: File | null) => this.prefillGps(image));
+  }
+
+  private prefillGps(image: File | null) {
+    if (this.editMode) {
+      return;
+    }
+    if (image?.exifLat == null || image?.exifLng == null) {
+      this.prefilledFileId = null;
+      if (!this.gpsFromExif()) {
+        return;
+      }
+      this.gpsFromExif.set(false);
+      this.galleryImageForm.patchValue({
+        publishGps: false,
+        coordinates: null,
+      });
+      this.syncGpsInputs();
+      return;
+    }
+    if (this.prefilledFileId === image.id) {
+      return;
+    }
+    this.prefilledFileId = image.id;
+    this.gpsFromExif.set(true);
+    this.galleryImageForm.patchValue({
+      publishGps: false,
+      coordinates: { lat: image.exifLat, lng: image.exifLng },
+    });
+    this.syncGpsInputs();
+  }
+
+  private syncGpsInputs() {
+    const coordinates = this.galleryImageForm.get('coordinates');
+    const publishExif =
+      this.gpsFromExif() &&
+      this.galleryImageForm.get('publishGps').value === true;
+    if (publishExif) {
+      coordinates.setValidators([Validators.required]);
+    } else {
+      coordinates.clearValidators();
+    }
+    if (this.gpsFromExif() && !publishExif) {
+      coordinates.disable({ emitEvent: false });
+    } else {
+      coordinates.enable({ emitEvent: false });
+    }
+    coordinates.updateValueAndValidity({ emitEvent: false });
   }
 
   private setFormValue() {
     this.galleryImageForm.enable();
+    const hasGps =
+      this.galleryImage.lat != null && this.galleryImage.lng != null;
     this.galleryImageForm.patchValue({
       image: this.galleryImage.image,
+      description: this.galleryImage.description ?? '',
       searchables: this.galleryImage.tags.map(Tag.toSearchable),
+      publishGps: hasGps,
+      coordinates: hasGps
+        ? { lat: this.galleryImage.lat, lng: this.galleryImage.lng }
+        : null,
     });
+    this.syncGpsInputs();
     this.galleryImageForm.get('image').disable(); // Images cannot be changed, only tags
   }
 
@@ -130,16 +209,25 @@ export class GalleryFormComponent implements OnInit {
     this.loadingState.set(LoadingState.LOADING);
     const galleryImage = new GalleryImage();
     galleryImage.image = this.galleryImageForm.get('image').value;
+    const description = (
+      this.galleryImageForm.get('description').value as string | null
+    )?.trim();
+    galleryImage.description = description ? description : null;
     galleryImage.tags = (
       this.galleryImageForm.get('searchables').value as Searchable[]
     ).map(Tag.fromSearchable);
+    const publishGps =
+      !this.gpsFromExif() ||
+      this.galleryImageForm.get('publishGps').value === true;
+    const coordinates = publishGps
+      ? (this.galleryImageForm.get('coordinates').value as Coordinates | null)
+      : null;
+    galleryImage.lat = coordinates?.lat ?? null;
+    galleryImage.lng = coordinates?.lng ?? null;
     const request = this.editMode
       ? this.galleryService.updateGalleryImage(
           Object.assign(galleryImage, {
             id: this.galleryImage.id,
-            description: this.galleryImage.description,
-            lat: this.galleryImage.lat,
-            lng: this.galleryImage.lng,
           }),
         )
       : this.galleryService.createGalleryImage(galleryImage);

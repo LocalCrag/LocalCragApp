@@ -37,6 +37,7 @@ import {
 } from '@jsverse/transloco';
 import { provideStore, Store } from '@ngrx/store';
 import { InstanceSettingsService } from '../../services/crud/instance-settings.service';
+import { TrackingConsentService } from '../../services/core/tracking-consent.service';
 import { MenuItemsService } from '../../services/crud/menu-items.service';
 import { concatMap } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -44,27 +45,16 @@ import { updateInstanceSettings } from '../../ngrx/actions/instance-settings.act
 import { setRootInjector } from './root-injector';
 import { metaReducers, reducers } from '../../ngrx/reducers';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
-import { Actions, ofType, provideEffects } from '@ngrx/effects';
+import { provideEffects } from '@ngrx/effects';
 import { AuthEffects } from 'src/app/ngrx/effects/auth.effects';
 import { DeviceEffects } from 'src/app/ngrx/effects/device.effects';
 import { AppLevelAlertsEffects } from 'src/app/ngrx/effects/app-level-alerts.effects';
 import { NotificationsEffects } from '../../ngrx/effects/notifications.effects';
-import { MatomoInitializerService, provideMatomo } from 'ngx-matomo-client';
-import { applyMatomoTrackerSettings } from './matomo-tracker';
+import { provideMatomo } from 'ngx-matomo-client';
 import { provideTranslocoMessageformat } from '@jsverse/transloco-messageformat';
 import { provideCalendarI18n } from '../../services/core/calendar-i18n';
 import { LanguageService } from '../../services/core/language.service';
-import { InstanceSettings } from '../../models/instance-settings';
-import {
-  SENTRY_IGNORED_NETWORK_ERROR_PATTERNS,
-  shouldDropSentryEvent,
-} from '../../utility/sentry-network-error';
-import {
-  isLocalStorageAccessDeniedEvent,
-  isLocalStorageAccessError,
-  LOCAL_STORAGE_ACCESS_DENIED_PATTERN,
-  readLocalStorageItem,
-} from '../../utility/local-storage';
+import { readLocalStorageItem } from '../../utility/local-storage';
 
 /**
  * Transloco HTTP loader.
@@ -95,12 +85,13 @@ const initInstanceSettingsAndLanguage = (
   instanceSettingsService: InstanceSettingsService,
   languageService: LanguageService,
   store: Store,
+  tracking: TrackingConsentService,
 ) => {
   return () => {
     return instanceSettingsService.getInstanceSettings().pipe(
       map((instanceSettings) => {
         store.dispatch(updateInstanceSettings({ settings: instanceSettings }));
-        initSentryFromSettings(instanceSettings);
+        tracking.rememberSettings(instanceSettings);
         return instanceSettings.language;
       }),
       concatMap(languageService.initApp.bind(languageService)),
@@ -112,53 +103,6 @@ const preloadMenus = (menuItemsService: MenuItemsService) => {
   return () => {
     return menuItemsService.getMenuItems();
   };
-};
-
-const initMatomo = (
-  actions: Actions,
-  matomoInitializer: MatomoInitializerService,
-) => {
-  return () => {
-    const state = { initialized: false };
-    actions.pipe(ofType(updateInstanceSettings)).subscribe((action) => {
-      applyMatomoTrackerSettings(action.settings, matomoInitializer, state);
-    });
-  };
-};
-
-/**
- * Initializes Sentry from server env-driven settings (SENTRY_ENABLED / SENTRY_DSN).
- */
-const initSentryFromSettings = (settings: InstanceSettings): void => {
-  if (!settings.sentryEnabled || !settings.sentryDsn) {
-    return;
-  }
-  // According to Sentry: DSNs are safe to keep public (public in client-side code anyway)
-  Sentry.init({
-    dsn: settings.sentryDsn,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
-    ],
-    ignoreErrors: [
-      ...SENTRY_IGNORED_NETWORK_ERROR_PATTERNS,
-      LOCAL_STORAGE_ACCESS_DENIED_PATTERN,
-    ],
-    beforeSend(event, hint) {
-      if (
-        shouldDropSentryEvent(event, hint) ||
-        isLocalStorageAccessError(hint?.originalException) ||
-        isLocalStorageAccessDeniedEvent(event)
-      ) {
-        return null;
-      }
-      return event;
-    },
-    tracesSampleRate: 1.0,
-    tracePropagationTargets: ['localhost', '127.0.0.1'],
-    replaysSessionSampleRate: 1.0,
-    replaysOnErrorSampleRate: 1.0,
-  });
 };
 
 export function localeFactory(): string {
@@ -249,6 +193,7 @@ export const appConfig: ApplicationConfig = {
         inject(InstanceSettingsService),
         inject(LanguageService),
         inject(Store),
+        inject(TrackingConsentService),
       );
       return initializerFn();
     }),
@@ -256,9 +201,6 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       const initializerFn = preloadMenus(inject(MenuItemsService));
       return initializerFn();
-    }),
-    provideAppInitializer(() => {
-      return initMatomo(inject(Actions), inject(MatomoInitializerService))();
     }),
     provideStore(reducers, { metaReducers }),
     provideStoreDevtools({

@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'footer'">
-  @if (menuItems().length > 0) {
-    <div class="footer-menu">
+  <div class="footer-menu">
+    @if (menuItems().length > 0) {
       @for (menuItem of menuItems(); track menuItem) {
         @if (menuItem.routerLink) {
           <a hlmBtn variant="ghost" [routerLink]="menuItem.routerLink">
@@ -18,8 +18,11 @@
           </button>
         }
       }
-    </div>
-  }
+    }
+    <button hlmBtn variant="ghost" type="button" (click)="openCookieSettings()">
+      {{ t("cookies") }}
+    </button>
+  </div>
   <div class="footer-notes">
     <div class="footer-note-item">
       {{ t("copyright") }} © {{ currentYear }} {{ copyrightOwner$ | async }}
