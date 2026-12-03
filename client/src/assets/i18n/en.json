@@ -637,6 +637,7 @@
   "instanceSettings.storageUsage.topo": "Topo images",
   "instanceSettings.storageUsage.other": "Other",
   "instanceSettings.storageUsage.summary": "{{free}} of {{total}} free",
+  "instanceSettings.storageUsage.used": "{{total}} used",
   "instanceSettings.storageUsage.unavailable": "Storage usage could not be loaded.",
   "instanceSettings.instanceSettingsForm.commonSettings": "Global Settings",
   "instanceSettings.instanceSettingsForm.imagesSettings": "Images",

@@ -34,6 +34,10 @@
             })
           }}
         </p>
+      } @else {
+        <p class="storage-usage-capacity">
+          {{ t("used", { total: formatBytes(used()) }) }}
+        </p>
       }
     }
   </section>

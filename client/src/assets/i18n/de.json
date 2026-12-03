@@ -637,6 +637,7 @@
   "instanceSettings.storageUsage.topo": "Topobilder",
   "instanceSettings.storageUsage.other": "Sonstiges",
   "instanceSettings.storageUsage.summary": "{{free}} von {{total}} frei",
+  "instanceSettings.storageUsage.used": "{{total}} belegt",
   "instanceSettings.storageUsage.unavailable": "Speichernutzung konnte nicht geladen werden.",
   "instanceSettings.instanceSettingsForm.commonSettings": "Allgemeine Einstellungen",
   "instanceSettings.instanceSettingsForm.imagesSettings": "Bilder",
