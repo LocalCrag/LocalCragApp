@@ -210,8 +210,8 @@ def _user_list_order(args):
         )
     if sort == "role":
         column = _role_rank()
-    elif sort == "lastLogin":
-        column = User.last_login_at
+    elif sort == "lastSeen":
+        column = User.last_seen_at
     elif sort == "ascents":
         column = _activity_count(Ascent)
     elif sort == "comments":
@@ -220,7 +220,7 @@ def _user_list_order(args):
         column = _activity_count(GalleryImage)
     else:
         column = _activity_count(Reaction)
-    if sort == "lastLogin":
+    if sort == "lastSeen":
         ordered = column.desc().nullslast() if descending else column.asc().nullsfirst()
     else:
         ordered = column.desc() if descending else column.asc()

@@ -1,7 +1,7 @@
 from webargs import fields, validate
 
 USER_LIST_ROLES = ("superadmin", "admin", "moderator", "member", "user")
-USER_LIST_SORTS = ("name", "role", "lastLogin", "ascents", "comments", "gallery", "reactions")
+USER_LIST_SORTS = ("name", "role", "lastSeen", "ascents", "comments", "gallery", "reactions")
 
 get_users_args = {
     "page": fields.Int(load_default=1, validate=validate.Range(min=1)),

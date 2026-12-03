@@ -44,6 +44,7 @@ class UserSchema(BaseEntitySchema):
     activated = fields.Boolean()
     activatedAt = fields.DateTime(attribute="activated_at")
     lastLoginAt = fields.DateTime(attribute="last_login_at")
+    lastSeenAt = fields.DateTime(attribute="last_seen_at")
     hasPassword = fields.Method("get_has_password")
     totpEnabled = fields.Method("get_totp_enabled")
     emailTwoFactorEnabled = fields.Method("get_email_two_factor_enabled")

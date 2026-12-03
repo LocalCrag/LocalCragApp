@@ -22,7 +22,7 @@
   "users.list.paginationPages": "Seiten",
   "users.list.paginationPrevious": "Zurück",
   "users.list.paginationNext": "Weiter",
-  "users.list.columnLastLogin": "Letzte Anmeldung",
+  "users.list.columnLastSeen": "Zuletzt gesehen",
   "users.list.columnAscents": "Begehungen",
   "users.list.columnComments": "Kommentare",
   "users.list.columnGallery": "Galerie",

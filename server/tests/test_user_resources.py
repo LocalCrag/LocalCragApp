@@ -23,6 +23,7 @@ _PRIVATE_USER_FIELDS = {
     "activated",
     "activatedAt",
     "lastLoginAt",
+    "lastSeenAt",
     "hasPassword",
     "totpEnabled",
     "emailTwoFactorEnabled",
@@ -85,8 +86,6 @@ def test_get_user_admin_sees_personal_data(client, admin_token):
 def test_successful_get_users(client, admin_token):
     users = User.query.all()
     admin = User.find_by_email("admin@localcrag.invalid.org")
-    admin.last_login_at = datetime.now(pytz.utc)
-    db.session.commit()
 
     rv = client.get("/api/users?perPage=100", token=admin_token)
     assert rv.status_code == 200
@@ -96,9 +95,9 @@ def test_successful_get_users(client, admin_token):
     rows = res["items"]
     assert len(rows) == len(users)
     admin_row = next(user for user in rows if user["email"] == admin.email)
-    assert admin_row["lastLoginAt"] is not None
+    assert admin_row["lastSeenAt"] is not None
     pending = next(user for user in rows if user["email"] != admin.email)
-    assert "lastLoginAt" in pending
+    assert "lastSeenAt" in pending
     assert sum(user["ascentCount"] for user in rows) == Ascent.query.filter(Ascent.created_by_id.isnot(None)).count()
     assert (
         sum(user["commentCount"] for user in rows)
@@ -111,6 +110,20 @@ def test_successful_get_users(client, admin_token):
     assert (
         sum(user["reactionCount"] for user in rows) == Reaction.query.filter(Reaction.created_by_id.isnot(None)).count()
     )
+
+
+def test_get_users_sorts_by_last_seen(client, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    plain = User.find_by_email("user@localcrag.invalid.org")
+    member.last_seen_at = datetime.now(pytz.utc) - timedelta(days=1)
+    plain.last_seen_at = datetime.now(pytz.utc) - timedelta(days=5)
+    db.session.commit()
+
+    rv = client.get("/api/users?perPage=100&sort=lastSeen&order=desc", token=admin_token)
+    assert rv.status_code == 200
+    emails = [row["email"] for row in rv.json["items"]]
+    assert emails[0] == "admin@localcrag.invalid.org"
+    assert emails.index(member.email) < emails.index(plain.email)
 
 
 def test_get_users_page_limits_payload(client, admin_token):

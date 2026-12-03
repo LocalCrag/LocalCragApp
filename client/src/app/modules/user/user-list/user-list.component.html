@@ -131,10 +131,10 @@
                         @case ("role") {
                           <lc-user-role-tag [user]="row.original" />
                         }
-                        @case ("lastLogin") {
-                          @if (row.original.lastLoginAt) {
+                        @case ("lastSeen") {
+                          @if (row.original.lastSeenAt) {
                             <small>{{
-                              row.original.lastLoginAt | date: "datetime"
+                              row.original.lastSeenAt | date: "datetime"
                             }}</small>
                           } @else {
                             <small>{{ t("userNotActivatedYet") }}</small>

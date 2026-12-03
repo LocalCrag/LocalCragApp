@@ -22,7 +22,7 @@
   "users.list.paginationPages": "pagina's",
   "users.list.paginationPrevious": "Vorige",
   "users.list.paginationNext": "Volgende",
-  "users.list.columnLastLogin": "Laatste login",
+  "users.list.columnLastSeen": "Laatst gezien",
   "users.list.columnAscents": "Beklimmingen",
   "users.list.columnComments": "Commentaren",
   "users.list.columnGallery": "Galerij",

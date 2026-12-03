@@ -8,6 +8,7 @@ from messages.messages import ResponseMessage
 from models.enums.map_marker_type_enum import MapMarkerType
 from models.session import Session
 from models.user import User
+from util.instance_timezone import instance_local_date
 
 
 def test_successful_login(client):
@@ -27,7 +28,9 @@ def test_successful_login(client):
     assert res["user"]["avatar"] is None
     user = User.find_by_email(data["email"])
     assert user.last_login_at is not None
+    assert user.last_seen_at is not None
     assert res["user"]["lastLoginAt"] is not None
+    assert res["user"]["lastSeenAt"] is not None
     assert "lc_session=" in rv.headers.get("Set-Cookie", "")
     assert "lc_csrf=" in rv.headers.getlist("Set-Cookie")[0] or any(
         "lc_csrf=" in c for c in rv.headers.getlist("Set-Cookie")
@@ -38,7 +41,9 @@ def test_unsuccessful_login(client):
     data = {"email": "admin@localcrag.invalid.org", "password": "wrongpw"}
     rv_wrong_pw = client.post("/api/login", json=data)
     assert rv_wrong_pw.status_code == 401
-    assert User.find_by_email("admin@localcrag.invalid.org").last_login_at is None
+    untouched = User.find_by_email("admin@localcrag.invalid.org")
+    assert untouched.last_login_at is None
+    assert untouched.last_seen_at is None
     res_wrong_pw = rv_wrong_pw.json
     assert res_wrong_pw["message"] == ResponseMessage.WRONG_CREDENTIALS.value
 
@@ -47,6 +52,39 @@ def test_unsuccessful_login(client):
     assert rv_wrong_email.status_code == 401
     res_wrong_email = rv_wrong_email.json
     assert res_wrong_email["message"] == ResponseMessage.WRONG_CREDENTIALS.value
+
+
+def _as_utc(value):
+    if value.tzinfo is None:
+        return pytz.utc.localize(value)
+    return value.astimezone(pytz.utc)
+
+
+def test_last_seen_advances_on_a_later_day(client, admin_token):
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    admin.last_seen_at = datetime.now(pytz.utc) - timedelta(days=3)
+    db.session.commit()
+
+    rv = client.get("/api/me", token=admin_token)
+    assert rv.status_code == 200
+    db.session.refresh(admin)
+    assert _as_utc(admin.last_seen_at) > datetime.now(pytz.utc) - timedelta(minutes=2)
+
+
+def test_last_seen_stays_put_for_the_rest_of_the_day(client, admin_token):
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    earlier = datetime.now(pytz.utc) - timedelta(hours=1)
+    if instance_local_date(earlier) != instance_local_date():
+        earlier = datetime.now(pytz.utc)
+    admin.last_seen_at = earlier
+    db.session.commit()
+    db.session.refresh(admin)
+    stored = admin.last_seen_at
+
+    rv = client.get("/api/me", token=admin_token)
+    assert rv.status_code == 200
+    db.session.refresh(admin)
+    assert admin.last_seen_at == stored
 
 
 def test_successful_logout(client, admin_token):
