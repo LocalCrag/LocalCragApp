@@ -53,6 +53,7 @@ def _boulder_line_payload(name, author_grade, assumed_min=None, assumed_max=None
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,
@@ -183,6 +184,7 @@ def test_successful_create_line(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -239,6 +241,7 @@ def test_successful_create_line(client, moderator_token):
     assert res["crimps"] is True
     assert res["pockets"] is True
     assert res["pinches"] is True
+    assert res["undercling"] is True
     assert res["crack"] is True
     assert res["dihedral"] is True
     assert res["compression"] is True
@@ -290,6 +293,7 @@ def test_successful_create_and_edit_sport_line_with_bolter(client, moderator_tok
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,
@@ -356,6 +360,7 @@ def test_successful_create_line_with_project_status(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -406,6 +411,7 @@ def test_successful_create_line_with_project_status(client, moderator_token):
     assert res["crimps"] is True
     assert res["pockets"] is True
     assert res["pinches"] is True
+    assert res["undercling"] is True
     assert res["crack"] is True
     assert res["dihedral"] is True
     assert res["compression"] is True
@@ -454,6 +460,7 @@ def test_create_line_invalid_fa_year(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -503,6 +510,7 @@ def test_create_line_invalid_rating(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -552,6 +560,7 @@ def test_create_line_invalid_video_url(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -601,6 +610,7 @@ def test_create_line_invalid_grade_value(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -650,6 +660,7 @@ def test_create_line_invalid_grade_scale_for_line_type(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -699,6 +710,7 @@ def test_create_line_invalid_grade_scale(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -748,6 +760,7 @@ def test_create_line_invalid_line_type(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -797,6 +810,7 @@ def test_create_line_invalid_line_starting_position(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -850,6 +864,7 @@ def test_create_line_invalid_video_payload(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -900,6 +915,7 @@ def test_create_line_invalid_color(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -1153,6 +1169,7 @@ def test_successful_get_line(client):
     assert res["crimps"] is False
     assert res["pockets"] is False
     assert res["pinches"] is False
+    assert res["undercling"] is False
     assert res["crack"] is False
     assert res["dihedral"] is False
     assert res["compression"] is True
@@ -1298,6 +1315,7 @@ def test_successful_edit_line(client, moderator_token):
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -1347,6 +1365,7 @@ def test_successful_edit_line(client, moderator_token):
     assert res["crimps"] is True
     assert res["pockets"] is True
     assert res["pinches"] is True
+    assert res["undercling"] is True
     assert res["crack"] is True
     assert res["dihedral"] is True
     assert res["compression"] is True
@@ -1398,6 +1417,7 @@ def test_edit_line_change_grade_to_project_if_line_has_ascents(client, moderator
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,
@@ -1454,6 +1474,7 @@ def test_create_line_with_fa_date_only(client, moderator_token):
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,
@@ -1505,6 +1526,7 @@ def test_create_line_with_fa_date_and_year_raises_400(client, moderator_token):
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,
@@ -1553,6 +1575,7 @@ def test_create_project_line_with_fa_date_and_year_raises_400(client, moderator_
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,
@@ -1586,6 +1609,24 @@ def test_get_lines_required_bools_highball_filters_lines(client):
     slugs = {item["slug"] for item in rv2.json["items"]}
     assert slugs == {"the-vessel"}
     assert all(item["highball"] is True for item in rv2.json["items"])
+
+
+def test_get_lines_required_bools_undercling_filters_lines(client):
+    """required_bools=undercling keeps lines marked with that hold type."""
+    rv = client.get("/api/lines?required_bools=undercling&per_page=50")
+    assert rv.status_code == 200
+    assert rv.json["items"] == []
+
+    line: Line = Line.find_by_slug("the-vessel")
+    line.undercling = True
+    db.session.add(line)
+    db.session.commit()
+
+    rv2 = client.get("/api/lines?required_bools=undercling&per_page=50")
+    assert rv2.status_code == 200
+    slugs = {item["slug"] for item in rv2.json["items"]}
+    assert slugs == {"the-vessel"}
+    assert all(item["undercling"] is True for item in rv2.json["items"])
 
 
 def test_get_lines_required_bools_variant_filters_lines(client):
@@ -1685,6 +1726,7 @@ def test_create_line_with_drying(client, moderator_token):
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,

@@ -261,6 +261,7 @@ def test_send_project_climbed_message(client, smtp_mock, moderator_token, user_t
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,

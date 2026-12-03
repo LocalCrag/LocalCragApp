@@ -51,6 +51,7 @@ def _secret_line_payload():
         "crimps": True,
         "pockets": True,
         "pinches": True,
+        "undercling": True,
         "crack": True,
         "dihedral": True,
         "compression": True,

@@ -103,6 +103,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
     'crimps',
     'pockets',
     'pinches',
+    'undercling',
   ];
   readonly boolStructureKeys: LineListBoolKey[] = [
     'crack',
