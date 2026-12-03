@@ -119,6 +119,7 @@ export class ApiService {
   public users = {
     register: (): string => `${this.apiHost}users`,
     getList: (): string => `${this.apiHost}users`,
+    getModerators: (): string => `${this.apiHost}users/moderators`,
     getDetail: (slug: string): string => `${this.apiHost}users/${slug}`,
     resendUserCreateMail: (id: string): string =>
       `${this.apiHost}users/${id}/resend-user-create-mail`,

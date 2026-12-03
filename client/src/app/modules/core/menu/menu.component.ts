@@ -341,12 +341,6 @@ export class MenuComponent implements OnInit, AfterViewInit {
                 routerLink: '/menu-items',
               },
               {
-                icon: 'lucideUsers',
-                label: this.translocoService.translate(marker('menu.users')),
-                routerLink: '/users',
-                routerLinkActiveOptions: { exact: true },
-              },
-              {
                 icon: 'lucideFlag',
                 label: this.translocoService.translate(
                   marker('menu.suggestions'),
@@ -368,6 +362,12 @@ export class MenuComponent implements OnInit, AfterViewInit {
             ];
 
             if (authState.user.admin) {
+              systemItems.splice(2, 0, {
+                icon: 'lucideUsers',
+                label: this.translocoService.translate(marker('menu.users')),
+                routerLink: '/users',
+                routerLinkActiveOptions: { exact: true },
+              });
               systemItems.splice(1, 0, {
                 icon: 'lucideTriangleAlert',
                 label: this.translocoService.translate(

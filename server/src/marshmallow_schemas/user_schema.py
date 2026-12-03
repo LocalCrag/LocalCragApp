@@ -32,6 +32,7 @@ class UserSchema(BaseEntitySchema):
     suggestionsEnabled = fields.Method("get_suggestions_enabled")
     activated = fields.Boolean()
     activatedAt = fields.DateTime(attribute="activated_at")
+    lastLoginAt = fields.DateTime(attribute="last_login_at")
     hasPassword = fields.Method("get_has_password")
     totpEnabled = fields.Method("get_totp_enabled")
     emailTwoFactorEnabled = fields.Method("get_email_two_factor_enabled")
@@ -50,6 +51,20 @@ class UserSchema(BaseEntitySchema):
         return bool(obj.email_two_factor_enabled)
 
 
-user_list_schema = UserSchema(many=True)
+class UserListSchema(UserSchema):
+    ascentCount = fields.Integer(attribute="ascent_count")
+    commentCount = fields.Integer(attribute="comment_count")
+    galleryUploadCount = fields.Integer(attribute="gallery_upload_count")
+    reactionCount = fields.Integer(attribute="reaction_count")
+
+
+class PaginatedUsersSchema(ma.Schema):
+    items = fields.List(fields.Nested(UserListSchema()))
+    hasNext = fields.Boolean(attribute="has_next")
+    total = fields.Integer()
+
+
+user_min_schema = UserMinSchema(many=True)
+paginated_users_schema = PaginatedUsersSchema()
 user_schema = UserSchema()
 user_min_with_avatar_schema = UserMinWithAvatarSchema()

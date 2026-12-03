@@ -51,6 +51,7 @@
     "@spartan-ng/brain": "^1.9.0",
     "@tailwindcss/postcss": "^4.3.1",
     "@tanstack/angular-charts": "0.18.0",
+    "@tanstack/angular-table": "9.3.2",
     "@tanstack/charts": "0.18.0",
     "@zxcvbn-ts/core": "^4.2.0",
     "@zxcvbn-ts/language-common": "^4.1.3",

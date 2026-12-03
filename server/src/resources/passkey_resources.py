@@ -10,7 +10,11 @@ from marshmallow_schemas.user_schema import user_schema
 from messages.messages import ResponseMessage
 from models.passkey_credential import PasskeyCredential
 from models.user import User
-from resources.auth_resources import _auth_response, mark_user_activated
+from resources.auth_resources import (
+    _auth_response,
+    mark_user_activated,
+    record_user_login,
+)
 from util.auth_session import (
     create_session_for_user,
     current_user,
@@ -121,6 +125,7 @@ class PasskeyLoginVerify(MethodView):
         data = parser.parse(passkey_authentication_args, request)
         user = authenticate_passkey(data["credential"])
         mark_user_activated(user)
+        record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
         response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)
@@ -148,6 +153,7 @@ class PasskeySignupVerify(MethodView):
         user_count = User.get_user_count()
         for admin in admins:
             send_user_registered_email(user, admin, user_count)
+        record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
         response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)

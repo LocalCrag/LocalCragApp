@@ -207,7 +207,7 @@ class GetInstanceStatistics(MethodView):
             ascent_base.filter(Ascent.ascent_date >= week_ago).with_entities(func.count(Ascent.id)).scalar() or 0
         )
         total_lines = line_base.with_entities(func.count(Line.id)).scalar() or 0
-        total_users = db.session.query(func.count(User.id)).filter(User.activated.is_(True)).scalar() or 0
+        total_users = User.get_user_count()
 
         payload = {
             "totals": {
