@@ -277,8 +277,9 @@ def send_notification_digest_email(receiver: User, notifications: list[Notificat
     msg["To"] = receiver.email
     if receiver.account_settings.notification_digest_frequency == NotificationDigestFrequencyEnum.WEEKLY:
         i18n_keyword_arg_dict["i18n_intro"] = i18n_keyword_arg_dict["i18n_intro_weekly"]
-    digest_i18n = notification_digest_mail[receiver.account_settings.language]
-    digest_items = build_digest_items(notifications, digest_i18n)
+    language = receiver.account_settings.language
+    digest_i18n = notification_digest_mail[language]
+    digest_items = build_digest_items(notifications, digest_i18n, language)
 
     template = render_template(
         "notification-digest-mail.html",
