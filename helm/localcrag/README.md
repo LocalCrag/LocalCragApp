@@ -201,7 +201,7 @@ This chart can create a **CronJob** that backs up both:
 
 The backup job bundles both database and files into a single snapshot per run.
 
-The CronJob uses `backups.image` (default `ghcr.io/localcrag/localcrag-backup`). If you change `postgres.image.tag`, set `backups.image.tag` to an image built from that same Postgres version so `pg_dump` stays compatible.
+The CronJob uses `backups.image` (default `ghcr.io/localcrag/localcrag-backup` at the app version, same as the client and server). The image is built from `postgres:${postgres.image.tag}` so `pg_dump` matches the database shipped with the chart. If you change `postgres.image.tag`, build or supply a backup image from that Postgres version and set `backups.image.tag` to it. The tag is the backup image version, not the Postgres version.
 
 ### Enable backups
 

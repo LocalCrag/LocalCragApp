@@ -185,9 +185,9 @@ backups:
 
   # Published by .github/workflows/publish-docker.yml.
   # Built FROM postgres:${postgres.image.tag} so pg_dump matches the database.
-  # The app version tag is bumped on release. The same image is also published
-  # under the Postgres tag (for example 17.7). If you change postgres.image.tag,
-  # point this tag at an image built from that Postgres version.
+  # Tagged with the app version (and `latest`), same as the client and server.
+  # If you change postgres.image.tag, use a backup image built from that
+  # Postgres version. Do not set this tag to the Postgres version itself.
   image:
     repository: ghcr.io/localcrag/localcrag-backup
     tag: 1.73.2
