@@ -78,6 +78,26 @@
   justify-content: flex-start;
 }
 
+.rock-explorer__overlap-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.35rem 0.4rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--p-content-hover-background, rgba(0, 0, 0, 0.06));
+  }
+}
+
 .rock-explorer__vector-identify-list {
   list-style: none;
   margin: 0;

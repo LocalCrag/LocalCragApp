@@ -258,6 +258,7 @@
   "rockExplorer.syncStatus.synced": "Synced",
   "rockExplorer.syncStatus.error": "Sync failed",
   "rockExplorer.untitledFeature": "Untitled feature",
+  "rockExplorer.overlappingFeatures": "Several areas here",
   "rockExplorer.showOnMap": "Show on map",
   "rockExplorer.share": "Share",
   "rockExplorer.editGeometry": "Edit shape",

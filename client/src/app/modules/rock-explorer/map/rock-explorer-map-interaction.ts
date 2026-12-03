@@ -34,6 +34,11 @@ import {
   polygonRingSelfIntersects,
 } from './polygon-draft';
 import { RockExplorerMapLayers } from './rock-explorer-map-layers';
+import { ROCK_EXPLORER_LAYERS } from './rock-explorer-map.constants';
+import {
+  orderOverlappingCandidates,
+  OverlapCandidate,
+} from './pick-overlapping-feature';
 
 /** When set with point/polygon draw mode, finishing saves onto this feature instead of creating. */
 type GeometryRedrawMode = 'point' | 'polygon' | null;
@@ -82,6 +87,19 @@ export type RockExplorerMapInteractionHost = {
   continueDraft: (localId: string) => void;
   closePanel: () => void;
   syncFeatureUrl: (featureId: string | null) => void;
+  /** Title and source-geometry area for a saved map feature. */
+  featureOverlapMeta: (
+    id: string,
+  ) => { title: string | null; areaSqM: number | null } | null;
+  /** Title and source-geometry area for a local draft polygon. */
+  draftOverlapMeta: (
+    localId: string,
+  ) => { title: string | null; areaSqM: number | null } | null;
+  /** Ask the user which overlapping polygon the click was meant for. */
+  presentOverlapChoices: (
+    choices: OverlapCandidate[],
+    anchor: { x: number; y: number },
+  ) => void;
   /**
    * Persist `geometry` onto `feature` (update request + toasts + feature reload +
    * panel refresh). Resolves true on success so the caller can reset draw state.
@@ -120,6 +138,8 @@ export class RockExplorerMapInteraction {
    */
   private consumingImageMapPick = false;
   private consumingParkingMapPick = false;
+  /** DOM click already resolved, so the other polygon layer handler can skip it. */
+  private handledOverlapEvent: Event | null = null;
 
   constructor(private readonly host: RockExplorerMapInteractionHost) {}
 
@@ -466,11 +486,22 @@ export class RockExplorerMapInteraction {
     if (this.applyMapOverlayPick(event.lngLat.lat, event.lngLat.lng)) {
       return;
     }
-    const id = event.features?.[0]?.properties?.['id'];
-    if (!id || this.host.ui.drawMode() !== 'select') {
+    if (this.host.ui.drawMode() !== 'select') {
       return;
     }
-    this.host.openEditPanel(String(id), { focus: true });
+    const layerId = event.features?.[0]?.layer?.id;
+    if (layerId === ROCK_EXPLORER_LAYERS.points) {
+      if (this.polygonChoicesAt(event, false).length > 0) {
+        return;
+      }
+      const id = event.features?.[0]?.properties?.['id'];
+      if (!id) {
+        return;
+      }
+      this.host.openEditPanel(String(id), { focus: true });
+      return;
+    }
+    this.openPolygonChoices(event);
   }
 
   /** Click a grey local-draft polygon → reopen Record toolbar + show paths. */
@@ -485,11 +516,110 @@ export class RockExplorerMapInteraction {
     if (this.host.ui.drawMode() !== 'select') {
       return;
     }
-    const localId = event.features?.[0]?.properties?.['localId'];
-    if (typeof localId !== 'string' || !localId) {
+    this.openPolygonChoices(event);
+  }
+
+  /**
+   * Open the only polygon under the cursor, or ask when several overlap.
+   * Feature and draft listeners both call this; the first one wins.
+   */
+  private openPolygonChoices(event: MapLayerMouseEvent): void {
+    if (this.handledOverlapEvent === event.originalEvent) {
       return;
     }
-    this.host.continueDraft(localId);
+    this.handledOverlapEvent = event.originalEvent;
+    const includeDrafts =
+      !this.host.ui.isDrawToolActive() && !this.host.ui.recordModeActive();
+    const choices = this.polygonChoicesAt(event, includeDrafts);
+    if (choices.length === 0) {
+      return;
+    }
+    if (choices.length === 1) {
+      this.activateOverlapChoice(choices[0], true);
+      return;
+    }
+    this.host.presentOverlapChoices(choices, clientAnchor(event));
+  }
+
+  private activateOverlapChoice(
+    choice: OverlapCandidate,
+    focus: boolean,
+  ): void {
+    if (choice.kind === 'draft') {
+      this.host.continueDraft(choice.id);
+      return;
+    }
+    this.host.openEditPanel(choice.id, { focus });
+  }
+
+  private polygonChoicesAt(
+    event: MapLayerMouseEvent,
+    includeDrafts: boolean,
+  ): OverlapCandidate[] {
+    const candidates: OverlapCandidate[] = [];
+    for (const feature of this.renderedPolygons(event, includeDrafts)) {
+      const layerId = feature.layer?.id;
+      const props = feature.properties ?? {};
+      if (
+        includeDrafts &&
+        (layerId === ROCK_EXPLORER_LAYERS.localDraftsFill ||
+          (layerId == null && props['localId'] && !props['id']))
+      ) {
+        const localId = props['localId'];
+        if (typeof localId !== 'string' || !localId) {
+          continue;
+        }
+        const meta = this.host.draftOverlapMeta(localId);
+        const title = meta?.title ?? props['title'];
+        candidates.push({
+          id: localId,
+          kind: 'draft',
+          title: typeof title === 'string' ? title : null,
+          areaSqM: meta?.areaSqM ?? null,
+        });
+        continue;
+      }
+      const rawId = props['id'] ?? feature.id;
+      if (rawId == null || rawId === '') {
+        continue;
+      }
+      const meta = this.host.featureOverlapMeta(String(rawId));
+      const title = meta?.title ?? props['title'];
+      candidates.push({
+        id: String(rawId),
+        kind: 'feature',
+        title: typeof title === 'string' ? title : null,
+        areaSqM: meta?.areaSqM ?? null,
+      });
+    }
+    return orderOverlappingCandidates(candidates);
+  }
+
+  private renderedPolygons(
+    event: MapLayerMouseEvent,
+    includeDrafts: boolean,
+  ): NonNullable<MapLayerMouseEvent['features']> {
+    const map = this.host.map;
+    const layerIds: string[] = [ROCK_EXPLORER_LAYERS.polygonsFill];
+    if (includeDrafts) {
+      layerIds.push(ROCK_EXPLORER_LAYERS.localDraftsFill);
+    }
+    const available = map ? layerIds.filter((id) => map.getLayer(id)) : [];
+    if (map && available.length > 0 && event.point) {
+      const queried = map.queryRenderedFeatures(event.point, {
+        layers: available,
+      });
+      if (queried.length > 0) {
+        return queried;
+      }
+    }
+    return (event.features ?? []).filter((feature) => {
+      const layerId = feature.layer?.id;
+      if (layerId === ROCK_EXPLORER_LAYERS.localDraftsFill) {
+        return includeDrafts;
+      }
+      return layerId === ROCK_EXPLORER_LAYERS.polygonsFill || layerId == null;
+    });
   }
 
   private openCreatePanel(geometry: Geometry): void {
@@ -1075,4 +1205,16 @@ export class RockExplorerMapInteraction {
       this.host.ui.listPanelOpen.set(false);
     }
   }
+}
+
+function clientAnchor(event: MapLayerMouseEvent): { x: number; y: number } {
+  const original = event.originalEvent;
+  if (
+    'clientX' in original &&
+    typeof original.clientX === 'number' &&
+    typeof original.clientY === 'number'
+  ) {
+    return { x: original.clientX, y: original.clientY };
+  }
+  return { x: event.point.x, y: event.point.y };
 }
