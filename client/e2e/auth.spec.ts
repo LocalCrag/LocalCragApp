@@ -223,6 +223,48 @@ test.describe('Auth', () => {
     );
   });
 
+  test('cancels an email change from the link sent to the current address', async ({
+    page,
+  }) => {
+    const email = `e2e-mail-cancel-${Date.now()}@example.com`;
+    const nextEmail = `e2e-mail-cancel-next-${Date.now()}@example.com`;
+    const created = mailLogOffset();
+    await register(page, email, 'Mail', 'Cancel');
+    const password = mailPassword(await waitForMailContaining(created, email));
+    await login(page, email, password);
+
+    const offset = mailLogOffset();
+    await page.goto('/account');
+    await page.locator('[data-cy="register-form-email"]').fill(nextEmail);
+    await page
+      .locator('[data-cy="register-form-email-confirm"]')
+      .fill(nextEmail);
+    await fillPassword(page, 'account-email-current-password', password);
+    await page.locator('[data-cy="account-save"]').click();
+    await expect(
+      page.getByText(
+        'Confirm the change with the link we sent to the new email address.',
+      ),
+    ).toBeVisible();
+    const cancelPath = mailPath(
+      await waitForMailContaining(offset, 'Cancel the change'),
+      'change-email/cancel',
+    );
+    await logout(page);
+    await page.goto(cancelPath);
+    await expect(
+      page.getByText(
+        'The email change was cancelled. Your address is unchanged.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('No crag in sight')).toHaveCount(0);
+    await login(page, email, password);
+    await page.goto('/account');
+    await expect(page.locator('[data-cy="register-form-email"]')).toHaveValue(
+      email,
+    );
+  });
+
   test('changing to an address that already exists shows the same confirmation', async ({
     page,
   }) => {
