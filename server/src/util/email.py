@@ -27,6 +27,7 @@ from models.instance_settings import InstanceSettings
 from models.line import Line
 from models.notification import Notification
 from models.user import User
+from util.comment_html import comment_plain_text
 from util.email_helpers import NOTIFICATION_MAIL_SETTINGS_PATH
 from util.email_helpers import build_comment_action_link as _build_comment_action_link
 from util.email_helpers import frontend_url as _frontend_url
@@ -304,7 +305,7 @@ def send_comment_created_email(author: User, receiver: User, comment: Comment):
         "comment-created-mail.html",
         receiver_firstname=receiver.firstname,
         author_name=f"{author.firstname} {author.lastname}".strip(),
-        message=comment.message or "",
+        message=comment_plain_text(comment.message),
         action_link=action_link,
         frontend_host=current_app.config["FRONTEND_HOST"],
         **i18n_keyword_arg_dict,

@@ -85,6 +85,7 @@ class Line(HasSlug, IsSearchable, IsClosable, IsSecret, BaseEntity):
     crimps = db.Column(db.Boolean, nullable=False, default=False)
     pockets = db.Column(db.Boolean, nullable=False, default=False)
     pinches = db.Column(db.Boolean, nullable=False, default=False)
+    undercling = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
 
     crack = db.Column(db.Boolean, nullable=False, default=False)
     dihedral = db.Column(db.Boolean, nullable=False, default=False)

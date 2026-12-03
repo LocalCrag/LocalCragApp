@@ -130,7 +130,14 @@
       }
       @if (!comment.isDeleted) {
         @if (!editModeActive) {
-          {{ comment.message }}
+          @if (messageIsHtml(comment.message)) {
+            <div
+              class="wysiwyg-content comment-message"
+              [innerHTML]="comment.message | sanitizeHtml"
+            ></div>
+          } @else {
+            {{ comment.message }}
+          }
         } @else {
           <lc-comment-editor
             [autoFocus]="true"

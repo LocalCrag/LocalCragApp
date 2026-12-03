@@ -72,6 +72,7 @@ def test_move_topo_image_moves_connected_lines_and_deletes_old_area_paths(client
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,

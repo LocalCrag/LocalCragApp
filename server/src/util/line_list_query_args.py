@@ -39,6 +39,7 @@ _LINE_LIST_BOOL_API_KEYS: FrozenSet[str] = frozenset(
         "crimps",
         "pockets",
         "pinches",
+        "undercling",
         "crack",
         "dihedral",
         "compression",

@@ -22,6 +22,7 @@ from util.moderator_task_links import (
     moderator_task_list_link,
     moderator_task_target_label,
 )
+from util.user_mentions import mention_target
 
 
 def _target_anchor(href: str, label: str, *, quote: bool = False) -> str:
@@ -135,6 +136,15 @@ def _build_digest_item(
         comment_reply_text_key = "comment_reply_text_single" if count == 1 else "comment_reply_text"
         return {
             "html": digest_i18n[comment_reply_text_key].format(count=count, target_link=target_link),
+        }
+    if notification_type == NotificationTypeEnum.USER_MENTION:
+        path, label = mention_target(entity_type, entity_id)
+        href = frontend_url(path) if path else frontend_url("account")
+        target = label or digest_i18n["view_mention_label"]
+        target_link = _target_anchor(href, target, quote=bool(label))
+        mention_text_key = "user_mention_text_single" if count == 1 else "user_mention_text"
+        return {
+            "html": digest_i18n[mention_text_key].format(count=count, target_link=target_link),
         }
     if notification_type in (
         NotificationTypeEnum.MODERATOR_TASK_COMPLETED,

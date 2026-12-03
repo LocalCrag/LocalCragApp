@@ -39,6 +39,7 @@ _BOOL_API_TO_LINE = {
     "crimps": Line.crimps,
     "pockets": Line.pockets,
     "pinches": Line.pinches,
+    "undercling": Line.undercling,
     "crack": Line.crack,
     "dihedral": Line.dihedral,
     "compression": Line.compression,

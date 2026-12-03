@@ -15,6 +15,7 @@ from util.file_links import register_file_listeners
 from util.flask_environment import is_development_mode
 from util.logging_config import configure_app_logging
 from util.topo_contribution import register_topo_contribution_listener
+from util.user_mentions import register_user_mention_listener
 
 
 def register_extensions(application):
@@ -68,6 +69,7 @@ def create_app():
 
     register_file_listeners()
     register_topo_contribution_listener()
+    register_user_mention_listener()
 
     @application.after_request
     def add_topo_points_header(response):

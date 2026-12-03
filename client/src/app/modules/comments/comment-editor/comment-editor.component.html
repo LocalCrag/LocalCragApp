@@ -6,15 +6,13 @@
     class="flex gap-2 flex-col"
   >
     <div lcControlGroup class="flex flex-col gap-2">
-      <textarea
-        hlmTextarea
+      <lc-wysiwyg-editor
         formControlName="message"
         lcFormControl
+        toolbar="mentions"
+        height="auto"
         [placeholder]="t('writeYourComment')"
-        rows="2"
-        autoResize="true"
-        #commentTextarea
-      ></textarea>
+      />
       <small class="lc-error" *lcIfError="'maxlength'">{{
         "validation.maxLength" | transloco: { max: 10000 }
       }}</small>
