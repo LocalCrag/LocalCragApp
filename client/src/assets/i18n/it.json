@@ -258,6 +258,7 @@
   "rockExplorer.syncStatus.synced": "Sincronizzato",
   "rockExplorer.syncStatus.error": "Sincronizzazione non riuscita",
   "rockExplorer.untitledFeature": "Feature senza titolo",
+  "rockExplorer.overlappingFeatures": "Più aree in questo punto",
   "rockExplorer.showOnMap": "Mostra sulla mappa",
   "rockExplorer.share": "Condividi",
   "rockExplorer.editGeometry": "Modifica forma",

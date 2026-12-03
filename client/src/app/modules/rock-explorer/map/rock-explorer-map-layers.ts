@@ -5,6 +5,7 @@ import {
   ensureGeoJsonSource,
   setGeoJsonSourceData,
 } from '../../../utility/map/geojson-source';
+import { geometryAreaSqM } from '../../../utility/geo/polygon-area';
 import { geometryLabelPoint } from '../../../utility/map/geometry-label-point';
 import { loadMapImages } from '../../../utility/map/load-map-images';
 import { buildMatchExpression } from '../../../utility/map/match-expression';
@@ -18,6 +19,9 @@ import {
   ROCK_EXPLORER_LAYERS as L,
   ROCK_EXPLORER_SOURCES as S,
 } from './rock-explorer-map.constants';
+
+/** Higher sort key paints above. Negating area puts the smaller polygon on top. */
+const SMALLER_POLYGON_ON_TOP = ['*', ['coalesce', ['get', 'areaSqM'], 0], -1];
 
 /**
  * Owns rock-explorer MapLibre sources and layers.
@@ -58,7 +62,11 @@ export class RockExplorerMapLayers {
   }
 
   setFeatures(collection: FeatureCollection<Geometry>): void {
-    setGeoJsonSourceData(this.map, S.features, collection);
+    setGeoJsonSourceData(
+      this.map,
+      S.features,
+      this.collectionWithPolygonArea(collection),
+    );
     this.setFeatureLabels(collection);
   }
 
@@ -73,7 +81,11 @@ export class RockExplorerMapLayers {
   setLocalDrafts(collection: FeatureCollection<Geometry>): void {
     ensureGeoJsonSource(this.map, S.localDrafts);
     this.ensureLocalDraftLayers();
-    setGeoJsonSourceData(this.map, S.localDrafts, collection);
+    setGeoJsonSourceData(
+      this.map,
+      S.localDrafts,
+      this.collectionWithPolygonArea(collection),
+    );
     this.setLocalDraftLabels(collection);
   }
 
@@ -264,6 +276,9 @@ export class RockExplorerMapLayers {
       type: 'fill',
       source: S.features,
       filter: ['==', ['geometry-type'], 'Polygon'],
+      layout: {
+        'fill-sort-key': SMALLER_POLYGON_ON_TOP as any,
+      },
       paint: {
         'fill-color': buildMatchExpression(
           'potential',
@@ -277,6 +292,9 @@ export class RockExplorerMapLayers {
       type: 'line',
       source: S.features,
       filter: ['==', ['geometry-type'], 'Polygon'],
+      layout: {
+        'line-sort-key': SMALLER_POLYGON_ON_TOP as any,
+      },
       paint: {
         'line-color': buildMatchExpression(
           'potential',
@@ -309,6 +327,9 @@ export class RockExplorerMapLayers {
         type: 'fill',
         source: S.localDrafts,
         filter: ['==', ['geometry-type'], 'Polygon'],
+        layout: {
+          'fill-sort-key': SMALLER_POLYGON_ON_TOP as any,
+        },
         paint: {
           'fill-color': LOCAL_DRAFT_FILL,
           'fill-opacity': 0.35,
@@ -321,6 +342,9 @@ export class RockExplorerMapLayers {
         type: 'line',
         source: S.localDrafts,
         filter: ['==', ['geometry-type'], 'Polygon'],
+        layout: {
+          'line-sort-key': SMALLER_POLYGON_ON_TOP as any,
+        },
         paint: {
           'line-color': LOCAL_DRAFT_OUTLINE,
           'line-width': 2,
@@ -659,6 +683,37 @@ export class RockExplorerMapLayers {
       type: 'FeatureCollection',
       features,
     });
+  }
+
+  /**
+   * Copy polygon area onto feature properties for fill/line sort keys.
+   * Area comes from the source geometry, which is not split on tile edges.
+   */
+  private collectionWithPolygonArea(
+    collection: FeatureCollection<Geometry>,
+  ): FeatureCollection<Geometry> {
+    if (
+      !collection.features.some(
+        (feature) => feature.geometry?.type === 'Polygon',
+      )
+    ) {
+      return collection;
+    }
+    return {
+      type: 'FeatureCollection',
+      features: collection.features.map((feature) => {
+        if (feature.geometry?.type !== 'Polygon') {
+          return feature;
+        }
+        return {
+          ...feature,
+          properties: {
+            ...feature.properties,
+            areaSqM: geometryAreaSqM(feature.geometry),
+          },
+        };
+      }),
+    };
   }
 
   /** Keep domain overlays above basemap/custom rasters after custom reorder. */
