@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -6,6 +7,7 @@ import {
   ViewChild,
   signal,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import {
   FormBuilder,
   FormGroup,
@@ -35,8 +37,6 @@ import {
   logout,
 } from '../../../ngrx/actions/auth.actions';
 import { emailRegex } from '../../../utility/regex/email-regex';
-import { UserValidatorsService } from '../../../services/core/user-validators.service';
-
 import { emailsValidator } from '../../../utility/validators/emails.validator';
 
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
@@ -57,6 +57,9 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
+import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
+import { PasskeyService } from '../../../services/crud/passkey.service';
+import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 
 @Component({
   selector: 'lc-account-form',
@@ -79,6 +82,7 @@ import { HlmSeparator } from '@spartan-ng/helm/separator';
     AccountPasskeysComponent,
     AccountTwoFactorComponent,
     UserRoleTagComponent,
+    PasswordInputComponent,
   ],
   templateUrl: './account-form.component.html',
   styleUrl: './account-form.component.scss',
@@ -92,6 +96,7 @@ export class AccountFormComponent implements OnInit {
   public loadingState = signal(LoadingState.DEFAULT);
   public emailChangedPreSave = false;
   public emailChangedPostSave = signal(false);
+  public passwordRejected = signal(false);
   public savePressed = false;
   public currentUser = signal<User | undefined>(undefined);
   public deleteLoadingState: LoadingState = LoadingState.DEFAULT;
@@ -100,12 +105,12 @@ export class AccountFormComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
   private usersService = inject(UsersService);
-  private userValidators = inject(UserValidatorsService);
   private store = inject<Store<AppState>>(Store);
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
   private dialogService = inject(HlmDialogService);
+  private passkeys = inject(PasskeyService);
 
   ngOnInit(): void {
     this.buildForm();
@@ -116,27 +121,84 @@ export class AccountFormComponent implements OnInit {
     });
   }
 
-  public save() {
+  public async save() {
     this.savePressed = true;
-    if (this.accountForm.valid) {
-      this.loadingState.set(LoadingState.LOADING);
-      const user = new User();
-      const emailChanged =
-        this.currentUser()?.email !==
-        this.accountForm.get('emails.email').value;
-      user.firstname = this.accountForm.get('firstname').value;
-      user.lastname = this.accountForm.get('lastname').value;
-      user.email = this.accountForm.get('emails.email').value;
-      user.avatar = this.accountForm.get('avatar').value;
-      this.usersService.updateAccount(user).subscribe((updatedUser) => {
+    this.passwordRejected.set(false);
+    if (!this.accountForm.valid) {
+      this.formDirective.markAsTouched();
+      return;
+    }
+    const emailChanged = this.emailIsChanging();
+    if (
+      emailChanged &&
+      this.currentUser()?.hasPassword &&
+      !this.accountForm.get('currentPassword').value
+    ) {
+      this.formDirective.markAsTouched();
+      return;
+    }
+    const user = new User();
+    user.firstname = this.accountForm.get('firstname').value;
+    user.lastname = this.accountForm.get('lastname').value;
+    user.email = this.accountForm.get('emails.email').value;
+    user.avatar = this.accountForm.get('avatar').value;
+    const proof: {
+      currentPassword?: string;
+      passkey?: Record<string, unknown>;
+    } = {};
+    if (emailChanged && this.currentUser()?.hasPassword) {
+      proof.currentPassword = this.accountForm.get('currentPassword').value;
+    }
+    if (emailChanged && !this.currentUser()?.hasPassword) {
+      try {
+        const options = await firstValueFrom(this.passkeys.loginOptions());
+        proof.passkey = await getPasskey(options);
+      } catch (error) {
+        if (!isPasskeyCancellation(error)) {
+          this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+        }
+        return;
+      }
+    }
+    this.loadingState.set(LoadingState.LOADING);
+    this.usersService.updateAccount(user, proof).subscribe({
+      next: (updatedUser) => {
         this.store.dispatch(updateAccountSettings({ user: updatedUser }));
         this.store.dispatch(toastNotification('ACCOUNT_SETTINGS_UPDATED'));
         this.loadingState.set(LoadingState.DEFAULT);
         this.emailChangedPostSave.set(emailChanged);
-      });
-    } else {
-      this.formDirective.markAsTouched();
-    }
+        this.accountForm.get('currentPassword').setValue('');
+        if (emailChanged) {
+          this.restoreCurrentEmailFields();
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loadingState.set(LoadingState.DEFAULT);
+        if (error.status === 401 && this.currentUser()?.hasPassword) {
+          this.passwordRejected.set(true);
+        }
+      },
+    });
+  }
+
+  /**
+   * The pending address is not the account address yet. Put the inputs back
+   * so the confirm field and the password field close again.
+   */
+  private restoreCurrentEmailFields() {
+    const email = this.currentUser()?.email ?? '';
+    const emails = this.accountForm.get('emails');
+    emails.get('email').setValue(email, { emitEvent: false });
+    emails.get('emailConfirm').setValue(email, { emitEvent: false });
+    emails.get('email').markAsPristine();
+    emails.get('emailConfirm').markAsPristine();
+    emails.updateValueAndValidity();
+    this.emailChangedPreSave = false;
+  }
+
+  public emailIsChanging(): boolean {
+    const email = this.accountForm?.get('emails.email')?.value;
+    return !!this.currentUser() && email !== this.currentUser().email;
   }
 
   private buildForm() {
@@ -155,35 +217,24 @@ export class AccountFormComponent implements OnInit {
             currentUser.lastname,
             [Validators.required, Validators.maxLength(120)],
           ],
+          currentPassword: [''],
           emails: this.fb.group(
             {
               email: [
                 currentUser.email,
-                {
-                  validators: [
-                    Validators.required,
-                    Validators.pattern(emailRegex),
-                    Validators.maxLength(120),
-                  ],
-                  asyncValidators: [
-                    this.userValidators.emailValidator([currentUser.email]),
-                  ],
-                  updateOn: 'blur',
-                },
+                [
+                  Validators.required,
+                  Validators.pattern(emailRegex),
+                  Validators.maxLength(120),
+                ],
               ],
               emailConfirm: [
                 currentUser.email,
-                {
-                  validators: [
-                    Validators.required,
-                    Validators.pattern(emailRegex),
-                    Validators.maxLength(120),
-                  ],
-                  asyncValidators: [
-                    this.userValidators.emailValidator([currentUser.email]),
-                  ],
-                  updateOn: 'blur',
-                },
+                [
+                  Validators.required,
+                  Validators.pattern(emailRegex),
+                  Validators.maxLength(120),
+                ],
               ],
             },
             {

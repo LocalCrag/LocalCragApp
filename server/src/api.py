@@ -246,10 +246,10 @@ from resources.two_factor_resources import (
 )
 from resources.upload_resources import UploadFile
 from resources.user_resources import (
+    CancelEmailChange,
     ChangeEmail,
     ChangePassword,
     DeleteUser,
-    GetEmailTaken,
     GetModerators,
     GetUser,
     GetUserGrades,
@@ -451,7 +451,6 @@ def configure_api(app):
     user_bp.add_url_rule(
         "/<string:user_id>/resend-user-create-mail", view_func=ResendUserCreateMail.as_view("resend_user_create_mail")
     )
-    user_bp.add_url_rule("/email-taken/<email>", view_func=GetEmailTaken.as_view("get_email_taken"))
     user_bp.add_url_rule("/<string:user_slug>/grades", view_func=GetUserGrades.as_view("get_user_grades"))
     user_bp.add_url_rule("/<string:user_slug>/statistics", view_func=GetUserStatistics.as_view("get_user_statistics"))
     app.register_blueprint(user_bp, url_prefix="/api/users")
@@ -459,6 +458,7 @@ def configure_api(app):
     # Account API
     account_bp = Blueprint("account", __name__)
     account_bp.add_url_rule("", view_func=UpdateAccount.as_view("update_account"))
+    account_bp.add_url_rule("/change-email/cancel", view_func=CancelEmailChange.as_view("cancel_email_change"))
     account_bp.add_url_rule("/change-email", view_func=ChangeEmail.as_view("change_email"))
     account_bp.add_url_rule("/password", view_func=RemovePassword.as_view("remove_password"))
     account_bp.add_url_rule("/two-factor/totp", view_func=TotpTwoFactor.as_view("totp_two_factor"))

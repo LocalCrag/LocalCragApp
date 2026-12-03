@@ -1,0 +1,146 @@
+<ng-container *transloco="let t; read: 'appLevelAlerts'">
+  @if (showCookieAlert$ | async) {
+    <hlm-dialog [state]="'open'" [disableClose]="true">
+      <ng-template brnDialogContent>
+        <hlm-dialog-content [showCloseButton]="false" class="sm:max-w-3xl">
+          <div class="flex border-b" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              [class.border-primary]="cookieTab === 'consent'"
+              [class.text-primary]="cookieTab === 'consent'"
+              [class.border-transparent]="cookieTab !== 'consent'"
+              [attr.aria-selected]="cookieTab === 'consent'"
+              (click)="cookieTab = 'consent'"
+            >
+              {{ t("cookieConsentTab") }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              [class.border-primary]="cookieTab === 'details'"
+              [class.text-primary]="cookieTab === 'details'"
+              [class.border-transparent]="cookieTab !== 'details'"
+              [attr.aria-selected]="cookieTab === 'details'"
+              (click)="cookieTab = 'details'"
+            >
+              {{ t("cookieDetailsTab") }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              [class.border-primary]="cookieTab === 'about'"
+              [class.text-primary]="cookieTab === 'about'"
+              [class.border-transparent]="cookieTab !== 'about'"
+              [attr.aria-selected]="cookieTab === 'about'"
+              (click)="cookieTab = 'about'"
+            >
+              {{ t("cookieAboutTab") }}
+            </button>
+          </div>
+
+          @if (cookieTab === "consent") {
+            <h2 hlmDialogTitle class="text-xl">{{ t("cookieDialogTitle") }}</h2>
+            <p class="m-0 text-sm leading-relaxed">
+              {{ t("thisWebsiteUsesCookies") }}
+            </p>
+          }
+
+          @if (cookieTab === "details") {
+            <div class="flex flex-col gap-4">
+              <div class="border-b pb-4">
+                <div class="flex items-center justify-between gap-4">
+                  <span class="font-semibold">{{ t("necessaryLabel") }}</span>
+                  <hlm-switch [checked]="true" [disabled]="true" />
+                </div>
+                <p class="m-0 mt-2 text-sm leading-relaxed">
+                  {{ t("essentialCookies") }}
+                </p>
+              </div>
+              <div class="border-b pb-4">
+                <div class="flex items-center justify-between gap-4">
+                  <label class="font-semibold" for="error-tracking">{{
+                    t("errorTrackingLabel")
+                  }}</label>
+                  <hlm-switch
+                    inputId="error-tracking"
+                    [(ngModel)]="errorTracking"
+                  />
+                </div>
+                <p class="m-0 mt-2 text-sm leading-relaxed">
+                  {{ t("errorTrackingDescription") }}
+                </p>
+              </div>
+              <div>
+                <div class="flex items-center justify-between gap-4">
+                  <label class="font-semibold" for="analytics-tracking">{{
+                    t("analyticsLabel")
+                  }}</label>
+                  <hlm-switch
+                    inputId="analytics-tracking"
+                    [(ngModel)]="analytics"
+                  />
+                </div>
+                <p class="m-0 mt-2 text-sm leading-relaxed">
+                  {{ t("analyticsDescription") }}
+                </p>
+              </div>
+            </div>
+          }
+
+          @if (cookieTab === "about") {
+            <p class="m-0 text-sm leading-relaxed">
+              {{ t("cookieAboutText") }}
+            </p>
+          }
+
+          @if (cookieTab === "details") {
+            <div class="flex justify-end">
+              <button
+                hlmBtn
+                type="button"
+                class="w-full sm:w-auto"
+                (click)="allowCookies()"
+              >
+                {{ t("allowSelection") }}
+              </button>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                hlmBtn
+                type="button"
+                class="w-full"
+                (click)="denyCookies()"
+              >
+                {{ t("denyCookies") }}
+              </button>
+              <button
+                hlmBtn
+                variant="secondary"
+                type="button"
+                class="w-full"
+                (click)="showCookieDetails()"
+              >
+                {{ t("customizeCookies") }}
+                <ng-icon name="lucideChevronRight" />
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                class="w-full"
+                (click)="allowAllCookies()"
+                data-cy="accept-cookies"
+              >
+                {{ t("allowAllCookies") }}
+              </button>
+            </div>
+          }
+        </hlm-dialog-content>
+      </ng-template>
+    </hlm-dialog>
+  }
+</ng-container>

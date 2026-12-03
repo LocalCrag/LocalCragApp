@@ -39,7 +39,9 @@ def mark_user_activated(user: User):
 
 def record_user_login(user: User):
     """Stores the time of a completed sign-in."""
-    user.last_login_at = datetime.now(pytz.utc)
+    now = datetime.now(pytz.utc)
+    user.last_login_at = now
+    user.last_seen_at = now
     db.session.add(user)
 
 

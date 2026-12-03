@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from messages.messages import ResponseMessage
 from models.passkey_credential import PasskeyCredential
 from models.session import Session
 from models.user import User
@@ -170,4 +171,5 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
         "/api/passkeys/signup/options",
         json={"firstname": "Ada", "lastname": "Lovelace", "email": "admin@localcrag.invalid.org"},
     )
-    assert duplicate.status_code == 409
+    assert duplicate.status_code == 200
+    assert duplicate.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}

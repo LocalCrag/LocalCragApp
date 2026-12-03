@@ -21,7 +21,7 @@ export class User extends HasSlug(AbstractModel) {
   member: boolean;
   suggestionsEnabled: boolean;
   activatedAt: Date;
-  lastLoginAt: Date | null;
+  lastSeenAt: Date | null;
   ascentCount: number;
   commentCount: number;
   galleryUploadCount: number;
@@ -59,7 +59,7 @@ export class User extends HasSlug(AbstractModel) {
     user.member = payload.member;
     user.suggestionsEnabled = payload.suggestionsEnabled !== false;
     user.activatedAt = parseServerUtcDate(payload.activatedAt);
-    user.lastLoginAt = parseServerUtcDate(payload.lastLoginAt);
+    user.lastSeenAt = parseServerUtcDate(payload.lastSeenAt);
     user.ascentCount = payload.ascentCount ?? 0;
     user.commentCount = payload.commentCount ?? 0;
     user.galleryUploadCount = payload.galleryUploadCount ?? 0;

@@ -17,6 +17,17 @@ class UserMinWithAvatarSchema(UserMinSchema):
     avatar = ma.Nested(FileSchema)
 
 
+class UserPublicSchema(ma.SQLAlchemySchema):
+    """Fields safe to show on a public climber profile."""
+
+    id = fields.String()
+    slug = fields.String()
+    firstname = fields.String()
+    lastname = fields.String()
+    avatar = ma.Nested(FileSchema)
+    todoListPrivate = fields.Boolean(attribute="account_settings.todo_list_private")
+
+
 class UserSchema(BaseEntitySchema):
     email = fields.String()
     firstname = fields.String()
@@ -33,6 +44,7 @@ class UserSchema(BaseEntitySchema):
     activated = fields.Boolean()
     activatedAt = fields.DateTime(attribute="activated_at")
     lastLoginAt = fields.DateTime(attribute="last_login_at")
+    lastSeenAt = fields.DateTime(attribute="last_seen_at")
     hasPassword = fields.Method("get_has_password")
     totpEnabled = fields.Method("get_totp_enabled")
     emailTwoFactorEnabled = fields.Method("get_email_two_factor_enabled")
@@ -67,4 +79,5 @@ class PaginatedUsersSchema(ma.Schema):
 user_min_schema = UserMinSchema(many=True)
 paginated_users_schema = PaginatedUsersSchema()
 user_schema = UserSchema()
+user_public_schema = UserPublicSchema()
 user_min_with_avatar_schema = UserMinWithAvatarSchema()

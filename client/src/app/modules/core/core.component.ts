@@ -37,6 +37,7 @@ import {
 } from '@angular/router';
 import { FooterComponent } from './footer/footer.component';
 import { RefreshLoginModalComponent } from './refresh-login-modal/refresh-login-modal.component';
+import { CookieDialogComponent } from './cookie-dialog/cookie-dialog.component';
 import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { Subscription } from 'rxjs';
 import { ThemeService } from '../../services/core/theme.service';
@@ -63,6 +64,7 @@ import { ThemeService } from '../../services/core/theme.service';
     RouterOutlet,
     FooterComponent,
     RefreshLoginModalComponent,
+    CookieDialogComponent,
     HlmToaster,
   ],
 })

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from functools import wraps
 from typing import TYPE_CHECKING, Optional
 
+import pytz
 from flask import current_app, request
+from sqlalchemy import update
 from werkzeug.local import LocalProxy
 
 from error_handling.http_exceptions.unauthorized import Unauthorized
+from extensions import db
 from messages.messages import ResponseMessage
 from models.session import Session
+from util.instance_timezone import instance_local_date
 
 if TYPE_CHECKING:
     from models.user import User
@@ -78,6 +83,32 @@ _REQUEST_IS_MODERATOR_KEY = "lc.current_user_is_moderator"
 _REQUEST_LOADED_KEY = "lc.auth_loaded"
 
 
+def touch_last_seen(user: User) -> None:
+    """Remember that this user used the app. At most one write per local day.
+
+    A bulk update keeps the user out of the dirty set, so slug and search
+    listeners do not run for a presence stamp. The commit is required because
+    most authenticated traffic is a read and would otherwise roll the change back.
+    It must not run while this session is already flushing or holding other
+    changes: get_current_user is called from before_flush, and committing
+    there would finish that flush before listeners such as topo points run.
+    """
+    from models.user import User
+
+    # scoped_session does not proxy private attributes such as _flushing.
+    session = db.session()
+    if session._flushing or session.new or session.dirty or session.deleted:
+        return
+    now = datetime.now(pytz.utc)
+    if user.last_seen_at is not None and instance_local_date(user.last_seen_at) == instance_local_date(now):
+        return
+    db.session.execute(
+        update(User).where(User.id == user.id).values(last_seen_at=now),
+        execution_options={"synchronize_session": False},
+    )
+    db.session.commit()
+
+
 def load_request_session() -> Optional[Session]:
     """
     Resolve the current browser session from the HttpOnly cookie.
@@ -89,10 +120,13 @@ def load_request_session() -> Optional[Session]:
     raw_id = request.cookies.get(SESSION_COOKIE_NAME)
     session = Session.find_valid(raw_id)
     user = session.user if session is not None else None
+    # Read the role while the user is still attached. A later commit can expire it.
+    is_moderator = bool(user.moderator) if user is not None else False
+    if user is not None:
+        touch_last_seen(user)
     environ[_REQUEST_SESSION_KEY] = session
     environ[_REQUEST_USER_KEY] = user
-    # Read the role while the user is still attached. A later commit can expire it.
-    environ[_REQUEST_IS_MODERATOR_KEY] = bool(user.moderator) if user is not None else False
+    environ[_REQUEST_IS_MODERATOR_KEY] = is_moderator
     environ[_REQUEST_LOADED_KEY] = True
     return session
 

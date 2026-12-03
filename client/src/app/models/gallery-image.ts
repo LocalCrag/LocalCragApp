@@ -28,6 +28,8 @@ export class GalleryImage extends AbstractModel {
       fileId: galleryImage.image.id,
       description: galleryImage.description ?? null,
       tags: galleryImage.tags ? galleryImage.tags.map(Tag.serialize) : null,
+      lat: galleryImage.lat ?? null,
+      lng: galleryImage.lng ?? null,
     };
   }
 

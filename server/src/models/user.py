@@ -38,6 +38,7 @@ class User(HasSlug, IsSearchable, BaseEntity):
     activated = db.Column(db.Boolean, default=False)
     activated_at = db.Column(db.DateTime(), nullable=True)
     last_login_at = db.Column(db.DateTime(), nullable=True)
+    last_seen_at = db.Column(db.DateTime(), nullable=True)
     reset_password_hash = db.Column(db.String(120), nullable=True, default=None)
     reset_password_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     avatar_id = db.Column(UUID(), db.ForeignKey("files.id", name="fk_user_avatar_id"), nullable=True)

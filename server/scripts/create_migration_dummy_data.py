@@ -1304,7 +1304,7 @@ def _upload_demo_image(admin: User, filename: str, _width: int, _height: int) ->
     if image.mode != "RGB":
         image = image.convert("RGB")
     image.format = "JPEG"
-    file = persist_processed_image(image, filename, uuid.uuid4().hex, None, None)
+    file = persist_processed_image(image, filename, uuid.uuid4().hex)
     file.focus_y = 0.4
     file.created_by_id = admin.id
     uploaded = getattr(_upload_demo_image, "count", 0) + 1

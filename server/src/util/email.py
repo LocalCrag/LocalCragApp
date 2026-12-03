@@ -11,9 +11,11 @@ from flask import current_app, render_template
 from i18n.change_email_address_mail import change_email_address_mail
 from i18n.comment_created_mail import comment_created_mail
 from i18n.create_user_mail import create_user_mail
+from i18n.email_change_notice_mail import email_change_notice_mail
 from i18n.mail_common import merge_mail_translations
 from i18n.notification_digest_mail import notification_digest_mail
 from i18n.project_climbed_mail import project_climbed_mail
+from i18n.registration_attempt_mail import registration_attempt_mail
 from i18n.reset_password_mail import reset_password_mail
 from i18n.two_factor_mail import two_factor_mail
 from i18n.user_registered_mail import user_registered_mail
@@ -132,6 +134,27 @@ def prepare_message(user: User, i18n_dict_source):
     return msg, i18n_keyword_arg_dict
 
 
+def send_registration_attempt_email(user: User):
+    """
+    Tells an existing account that someone tried to register with their address.
+    The public registration response stays the same either way.
+    """
+    if user.account_settings is None:
+        return
+    msg, i18n_keyword_arg_dict = prepare_message(user, registration_attempt_mail)
+    msg["To"] = user.email
+    action_link = _frontend_url("forgot-password")
+    template = render_template(
+        "registration-attempt-mail.html",
+        name="{} {}".format(user.firstname, user.lastname),
+        action_link=action_link,
+        frontend_host=current_app.config["FRONTEND_HOST"],
+        **i18n_keyword_arg_dict,
+    )
+    msg.attach(MIMEText(template, "html"))
+    send_generic_mail(msg)
+
+
 def send_forgot_password_email(user: User):
     """
     Sends a reset password mail to the user.
@@ -171,15 +194,36 @@ def send_two_factor_email(user: User, code: str):
 
 def send_change_email_address_email(user: User):
     """
-    Sends a change email address mail to the user.
-    :param user: User to send the change email address mail to.
+    Sends the confirmation link to the new address.
+    The caller only invokes this when that address has no account yet.
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, change_email_address_mail)
-    msg["To"] = user.email
+    msg["To"] = user.new_email
     action_link = _frontend_url(f"change-email/{user.new_email_hash}")
     template = render_template(
         "change-email-address-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
+        action_link=action_link,
+        frontend_host=current_app.config["FRONTEND_HOST"],
+        **i18n_keyword_arg_dict,
+    )
+    msg.attach(MIMEText(template, "html"))
+
+    send_generic_mail(msg)
+
+
+def send_email_change_notice(user: User):
+    """
+    Tells the current inbox that a change was requested.
+    The link cancels the change. It does not confirm it.
+    """
+    msg, i18n_keyword_arg_dict = prepare_message(user, email_change_notice_mail)
+    msg["To"] = user.email
+    action_link = _frontend_url(f"change-email/cancel/{user.new_email_hash}")
+    template = render_template(
+        "email-change-notice-mail.html",
+        name="{} {}".format(user.firstname, user.lastname),
+        new_email=user.new_email,
         action_link=action_link,
         frontend_host=current_app.config["FRONTEND_HOST"],
         **i18n_keyword_arg_dict,

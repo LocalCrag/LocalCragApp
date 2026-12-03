@@ -1,7 +1,12 @@
 <ng-container *transloco="let t">
   <form [formGroup]="coordinatesForm" lcForm>
-    <div class="flex flex-row gap-6">
-      <div class="flex flex-col gap-2 flex-1" lcControlGroup>
+    <div
+      class="flex flex-row"
+      [class.gap-6]="!compact"
+      [class.gap-2]="compact"
+      [class.items-end]="compact"
+    >
+      <div class="flex flex-col gap-2 flex-1 min-w-0" lcControlGroup>
         <label [attr.for]="latInputId">{{ t("latLabel") }}</label>
         <input
           [id]="latInputId"
@@ -17,7 +22,7 @@
         }}</small>
       </div>
 
-      <div class="flex flex-col gap-2 flex-1" lcControlGroup>
+      <div class="flex flex-col gap-2 flex-1 min-w-0" lcControlGroup>
         <label [attr.for]="lngInputId">{{ t("lngLabel") }}</label>
         <input
           type="text"
@@ -33,19 +38,25 @@
         }}</small>
       </div>
 
-      <div class="flex flex-col gap-2">
-        <label [attr.for]="locationButtonId">&nbsp;</label>
+      <div class="flex flex-col gap-2 shrink-0">
+        @if (!compact) {
+          <label [attr.for]="locationButtonId">&nbsp;</label>
+        }
         <button
           lcLoadingButton
           icon="lucideMapPin"
+          [size]="compact ? 'icon' : 'default'"
           [loading]="positionLoading()"
           (click)="getGeoLocation()"
-          [disabled]="positionLoading()"
+          [disabled]="positionLoading() || isDisabled"
           [id]="locationButtonId"
-          class="responsive-button"
+          [class.responsive-button]="!compact"
+          [attr.aria-label]="t('getCoordinatesPosition')"
           type="button"
         >
-          {{ t("getCoordinatesPosition") }}
+          @if (!compact) {
+            {{ t("getCoordinatesPosition") }}
+          }
         </button>
       </div>
     </div>

@@ -64,9 +64,6 @@
           <small class="lc-error" *lcIfError="'pattern'">{{
             t("invalidEmailHint")
           }}</small>
-          <small class="lc-error" *lcIfError="'emailTaken'">{{
-            t("emailTaken")
-          }}</small>
           <small class="lc-error" *lcIfError="'maxlength'">{{
             "validation.maxLength" | transloco: { max: 120 }
           }}</small>
@@ -88,15 +85,36 @@
             <small class="lc-error" *lcIfError="'pattern'">{{
               t("invalidEmailHint")
             }}</small>
-            <small class="lc-error" *lcIfError="'emailTaken'">{{
-              t("emailTaken")
-            }}</small>
             <small class="lc-error" *lcIfError="'maxlength'">{{
               "validation.maxLength" | transloco: { max: 120 }
             }}</small>
           </div>
         }
       </div>
+
+      @if (emailIsChanging() && currentUser()?.hasPassword) {
+        <div class="card-container block" lcControlGroup>
+          <lc-password-input
+            formControlName="currentPassword"
+            [placeholder]="t('currentPasswordPlaceholder')"
+            autocomplete="current-password"
+            data-cy="account-email-current-password"
+          />
+          @if (savePressed && !accountForm.get("currentPassword").value) {
+            <small class="lc-error">{{
+              "validation.required" | transloco
+            }}</small>
+          }
+          @if (passwordRejected()) {
+            <small class="lc-error">{{ t("currentPasswordIncorrect") }}</small>
+          }
+        </div>
+      }
+      @if (emailIsChanging() && !currentUser()?.hasPassword) {
+        <p class="text-sm text-muted-foreground">
+          {{ t("passkeyConfirmHint") }}
+        </p>
+      }
     </form>
 
     @if (savePressed && emailsDontMatch()) {
@@ -111,12 +129,13 @@
       class="mt-6 block"
       (click)="save()"
       [disabled]="loadingState() === loadingStates.LOADING"
+      data-cy="account-save"
     >
       {{ t("saveAccountSettingsButtonLabel") }}
     </button>
 
     @if (emailChangedPostSave()) {
-      <div hlmAlert class="mt-6 w-full max-w-35rem">
+      <div hlmAlert class="mt-6 w-full">
         {{ t("emailAddressChangeInfoText") }}
       </div>
     }

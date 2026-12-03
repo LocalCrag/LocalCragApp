@@ -3,7 +3,7 @@ from flask.views import MethodView
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
-from marshmallow_schemas.file_schema import files_schema
+from marshmallow_schemas.file_schema import uploaded_files_schema
 from messages.messages import ResponseMessage
 from uploader.errors import FilesizeLimitExceeded, InvalidFiletypeUploaded
 from uploader.media_upload_handler import handle_file_upload
@@ -21,13 +21,25 @@ class UploadFile(MethodView):
         """
         try:
             files = []
+            camera_gps = []
             file_payloads = request.files.getlist("upload")
             for file_payload in file_payloads:
                 file = handle_file_upload(file_payload)
+                camera_gps.append(
+                    (
+                        getattr(file, "upload_exif_lat", None),
+                        getattr(file, "upload_exif_lng", None),
+                    )
+                )
                 db.session.add(file)
                 files.append(file)
             db.session.commit()
-            return files_schema.dump(files), 201
+            # Commit expires the rows. Put the camera GPS back on the objects
+            # so the response can carry it without a database column.
+            for file, (lat, lng) in zip(files, camera_gps):
+                file.upload_exif_lat = lat
+                file.upload_exif_lng = lng
+            return uploaded_files_schema.dump(files), 201
         except InvalidFiletypeUploaded:
             raise BadRequest(ResponseMessage.INVALID_FILETYPE_UPLOADED.value)
         except FilesizeLimitExceeded as e:

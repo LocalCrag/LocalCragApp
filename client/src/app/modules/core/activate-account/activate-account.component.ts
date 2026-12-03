@@ -1,8 +1,8 @@
 import { Component, HostBinding, OnInit, inject } from '@angular/core';
-import { select, Store } from '@ngrx/store';
+import { Store } from '@ngrx/store';
 import { Router, RouterLink } from '@angular/router';
-import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
-import { take } from 'rxjs/operators';
+import { AppState } from '../../../ngrx/reducers';
+import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { logout } from 'src/app/ngrx/actions/auth.actions';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -22,20 +22,18 @@ import { TranslocoDirective } from '@jsverse/transloco';
 export class ActivateAccountComponent implements OnInit {
   @HostBinding('class.auth-view') authView: boolean = true;
 
-  private store = inject(Store);
+  private store = inject(Store<AppState>);
   private router = inject(Router);
 
   /**
    * Redirects the user to the login screen if he is not logged in.
    */
   ngOnInit(): void {
-    this.store
-      .pipe(select(selectIsLoggedIn), take(1))
-      .subscribe((isLoggedIn) => {
-        if (!isLoggedIn) {
-          this.router.navigate(['/', 'login']);
-        }
-      });
+    waitForAuthState(this.store).subscribe((authState) => {
+      if (authState.user == null) {
+        this.router.navigate(['/', 'login']);
+      }
+    });
   }
 
   /**

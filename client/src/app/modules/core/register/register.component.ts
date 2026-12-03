@@ -37,7 +37,6 @@ import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.se
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { Title } from '@angular/platform-browser';
 import { emailRegex } from '../../../utility/regex/email-regex';
-import { UserValidatorsService } from '../../../services/core/user-validators.service';
 import { emailsValidator } from '../../../utility/validators/emails.validator';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -84,7 +83,6 @@ export class RegisterComponent implements OnInit {
   private passkeys = inject(PasskeyService);
   private store = inject<Store<AppState>>(Store);
   private title = inject(Title);
-  private userValidators = inject(UserValidatorsService);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
 
@@ -137,6 +135,11 @@ export class RegisterComponent implements OnInit {
           ).toLowerCase(),
         }),
       );
+      if (options['message'] === 'REGISTRATION_NOTICE') {
+        this.store.dispatch(toastNotification('USER_REGISTERED'));
+        await this.router.navigate(['/register-check-mailbox']);
+        return;
+      }
       const credential = await createPasskey(options);
       const loginResponse = await firstValueFrom(
         this.passkeys.signupVerify(
@@ -164,27 +167,19 @@ export class RegisterComponent implements OnInit {
         {
           email: [
             null,
-            {
-              validators: [
-                Validators.required,
-                Validators.pattern(emailRegex),
-                Validators.maxLength(120),
-              ],
-              asyncValidators: [this.userValidators.emailValidator([])],
-              updateOn: 'blur',
-            },
+            [
+              Validators.required,
+              Validators.pattern(emailRegex),
+              Validators.maxLength(120),
+            ],
           ],
           emailConfirm: [
             null,
-            {
-              validators: [
-                Validators.required,
-                Validators.pattern(emailRegex),
-                Validators.maxLength(120),
-              ],
-              asyncValidators: [this.userValidators.emailValidator([])],
-              updateOn: 'blur',
-            },
+            [
+              Validators.required,
+              Validators.pattern(emailRegex),
+              Validators.maxLength(120),
+            ],
           ],
         },
         {

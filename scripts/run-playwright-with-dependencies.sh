@@ -184,6 +184,7 @@ main() {
   (
     cd "${ROOT_DIR}/server/src"
     export PYTHONPATH=".:${ROOT_DIR}/server/src"
+    export PYTHONUNBUFFERED=1
     export LOCALCRAG_CONFIG="${LOCALCRAG_CONFIG_PATH}"
     pipenv run flask run --host="${SERVER_HOST}" --port="${SERVER_PORT}"
   ) >/tmp/localcrag-e2e-server.log 2>&1 &

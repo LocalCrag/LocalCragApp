@@ -1,10 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import {
-  takeUntilDestroyed,
-  toObservable,
-  toSignal,
-} from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { GradeDistributionBarChartComponent } from '../../shared/components/grade-distribution-bar-chart/grade-distribution-bar-chart.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -61,11 +57,6 @@ export class UserChartsComponent implements OnInit {
 
   private route = inject(ActivatedRoute);
   private usersService = inject(UsersService);
-  public readonly user = toSignal(
-    this.usersService.getUser(
-      this.route.snapshot.parent.parent.paramMap.get('user-slug'),
-    ),
-  );
   private transloco = inject(TranslocoService);
   private scalesService = inject(ScalesService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
@@ -164,6 +155,17 @@ export class UserChartsComponent implements OnInit {
   }
 
   shouldShowModerationTiles(): boolean {
-    return !!this.user()?.moderator;
+    const moderation = this.stats()?.moderation;
+    if (!moderation) {
+      return false;
+    }
+    return (
+      moderation.cragsCreated +
+        moderation.sectorsCreated +
+        moderation.areasCreated +
+        moderation.linesCreated +
+        moderation.postsWritten >
+      0
+    );
   }
 }

@@ -152,8 +152,8 @@ const userColumns = columnHelper.columns([
     id: 'role',
     sortFn: sortByNumber,
   }),
-  columnHelper.accessor('lastLoginAt', {
-    id: 'lastLogin',
+  columnHelper.accessor('lastSeenAt', {
+    id: 'lastSeen',
     sortFn: sortByTime,
     sortDescFirst: true,
   }),
@@ -221,7 +221,7 @@ export class UserListComponent implements OnInit {
   readonly columnLabelKey: Record<string, string> = {
     name: 'columnUser',
     role: 'columnRole',
-    lastLogin: 'columnLastLogin',
+    lastSeen: 'columnLastSeen',
     ascents: 'columnAscents',
     comments: 'columnComments',
     gallery: 'columnGallery',

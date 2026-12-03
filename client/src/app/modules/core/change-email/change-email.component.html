@@ -7,16 +7,18 @@
         <hlm-spinner aria-label="loading"></hlm-spinner>
       }
 
-      @if (!loading() && !error()) {
+      @if (!loading() && !error() && !cancelMode()) {
         <div hlmAlert>{{ t("emailChangedSuccessfully") }}</div>
+        <a hlmBtn routerLink="/login">{{ t("signIn") }}</a>
+      }
+
+      @if (!loading() && !error() && cancelMode()) {
+        <div hlmAlert>{{ t("emailChangeCancelled") }}</div>
+        <a hlmBtn routerLink="/topo">{{ t("takeMeToTheRock") }}</a>
       }
 
       @if (!loading() && error()) {
         <div hlmAlert variant="destructive">{{ t("emailChangeError") }}</div>
-      }
-
-      @if (!loading() && !error()) {
-        <a hlmBtn routerLink="/topo">{{ t("takeMeToTheRock") }}</a>
       }
     </div>
   </div>
