@@ -17,15 +17,15 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: tibdex/github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app_id: ${{ secrets.BOT_APP_ID }}
-          private_key: ${{ secrets.BOT_PRIVATE_KEY }}
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
       - name: Auto-approve
-        uses: hmarr/auto-approve-action@v3
-        with:
-          github-token: ${{ steps.generate_token.outputs.token }}
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: gh pr review "${{ github.event.pull_request.number }}" --approve
 
   skip:
     # Ensure contributor / fork PRs get a green check instead of an empty failed run
