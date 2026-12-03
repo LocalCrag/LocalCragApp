@@ -7,6 +7,28 @@ from models.post import Post
 from tests.test_suggestions import _create_draft_line
 
 
+def test_create_comment_strips_formatting_and_keeps_a_mention(client, member_token):
+    line_id = Line.get_id_by_slug("the-vessel")
+    payload = {
+        "message": (
+            '<p>See <strong>this</strong> <button type="button" '
+            'data-mention-type="line" data-mention-id="11111111-1111-4111-8111-111111111111">'
+            "Vessel</button><script>alert(1)</script></p>"
+        ),
+        "objectType": "Line",
+        "objectId": str(line_id),
+        "parentId": None,
+    }
+    rv = client.post("/api/comments", token=member_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    message = rv.json["message"]
+    assert "<strong>" not in message
+    assert "<script>" not in message
+    assert "alert" not in message
+    assert "See this " in message
+    assert 'data-mention-id="11111111-1111-4111-8111-111111111111"' in message
+
+
 def test_create_comment_on_line(client, member_token):
     line_id = Line.get_id_by_slug("the-vessel")
     payload = {

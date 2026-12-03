@@ -1,5 +1,6 @@
 import { providerForUrl, videoEmbed } from '../../../../utility/video-source';
 import { imageWidth, safeMediaUrl, writeMediaWidth } from './wysiwyg-html';
+import { isMentionId, isMentionType } from './wysiwyg-mention';
 
 /**
  * Markup the toolbar can create. Anything else is dropped or unwrapped on paste.
@@ -8,6 +9,8 @@ export interface WysiwygPasteOptions {
   lists: boolean;
   images: boolean;
   videos: boolean;
+  /** Bold, italic, underline, color, alignment, and ordinary links. */
+  formatting?: boolean;
 }
 
 const BLOCK_TAGS = new Set([
@@ -182,6 +185,13 @@ function clean(
     return;
   }
   const tag = node.tagName.toLowerCase();
+  if (tag === 'button') {
+    const mention = pastedMention(node);
+    if (mention) {
+      builder.addInline(mention);
+    }
+    return;
+  }
   if (DROP_TAGS.has(tag)) {
     return;
   }
@@ -237,9 +247,10 @@ function appendBlock(
   for (const child of [...source.childNodes]) {
     clean(inner, child, options);
   }
-  const align = allowedAlign(source);
-  const direction = allowedDirection(source);
-  const bold = /^h[1-6]$/.test(source.tagName.toLowerCase());
+  const formatting = options.formatting !== false;
+  const align = formatting ? allowedAlign(source) : null;
+  const direction = formatting ? allowedDirection(source) : null;
+  const bold = formatting && /^h[1-6]$/.test(source.tagName.toLowerCase());
   for (const block of inner.blocks) {
     if (block.tagName === 'P') {
       if (bold) {
@@ -262,6 +273,10 @@ function appendFormatting(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const weight = source.style.fontWeight.toLowerCase();
   if (
     (tag === 'b' || tag === 'strong') &&
@@ -291,6 +306,10 @@ function appendSpan(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const color = source.style.color || source.getAttribute('color') || '';
   const bold = isBoldWeight(source.style.fontWeight);
   const italic = source.style.fontStyle.toLowerCase() === 'italic';
@@ -338,6 +357,10 @@ function appendLink(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const href = allowedHref(source.getAttribute('href'));
   if (!href) {
     appendChildren(builder, source, options);
@@ -534,6 +557,24 @@ function allowedAlign(element: HTMLElement): string | null {
 function allowedDirection(element: HTMLElement): string | null {
   const value = (element.getAttribute('dir') || '').toLowerCase();
   return value === 'ltr' || value === 'rtl' ? value : null;
+}
+
+function pastedMention(source: HTMLElement): HTMLButtonElement | null {
+  const mentionType = (source.getAttribute('data-mention-type') ?? '')
+    .trim()
+    .toLowerCase();
+  const mentionId = (source.getAttribute('data-mention-id') ?? '').trim();
+  const label = (source.textContent ?? '').replace(/\s+/g, ' ').trim();
+  if (!isMentionType(mentionType) || !isMentionId(mentionId) || !label) {
+    return null;
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'lc-wysiwyg-link lc-mention';
+  button.setAttribute('data-mention-type', mentionType);
+  button.setAttribute('data-mention-id', mentionId);
+  button.textContent = label;
+  return button;
 }
 
 function allowedHref(value: string | null): string | null {

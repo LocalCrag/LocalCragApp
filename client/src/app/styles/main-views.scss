@@ -49,4 +49,16 @@ lc-page-title {
     width: 100%;
     aspect-ratio: 16 / 9;
   }
+
+  button.lc-mention {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--p-primary-color);
+    text-decoration: underline;
+    cursor: pointer;
+    vertical-align: baseline;
+  }
 }

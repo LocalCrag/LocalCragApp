@@ -111,6 +111,7 @@ from resources.line_resources import (
     UpdateLine,
 )
 from resources.map_resources import GetMarkers
+from resources.mention_resources import GetMention
 from resources.menu_item_resources import (
     CreateMenuItem,
     DeleteMenuItem,
@@ -369,6 +370,13 @@ def configure_api(app):
     search_bp = Blueprint("search", __name__)
     search_bp.add_url_rule("/<string:query>", view_func=Search.as_view("search"))
     app.register_blueprint(search_bp, url_prefix="/api/search")
+
+    mentions_bp = Blueprint("mentions", __name__)
+    mentions_bp.add_url_rule(
+        "/<string:mention_type>/<string:mention_id>",
+        view_func=GetMention.as_view("get_mention"),
+    )
+    app.register_blueprint(mentions_bp, url_prefix="/api/mentions")
 
     # History API
     history_bp = Blueprint("history", __name__)

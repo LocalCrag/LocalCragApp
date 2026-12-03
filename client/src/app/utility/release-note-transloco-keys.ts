@@ -12,6 +12,8 @@ export const RELEASE_NOTE_TRANSLOCO_KEYS_FOR_EXTRACT = [
   marker('releaseNotes.notes.frenchLanguage_title'),
   marker('releaseNotes.notes.lineFilters'),
   marker('releaseNotes.notes.lineFilters_title'),
+  marker('releaseNotes.notes.mentions'),
+  marker('releaseNotes.notes.mentions_title'),
   marker('releaseNotes.notes.newOrderOptions'),
   marker('releaseNotes.notes.newOrderOptions_title'),
   marker('releaseNotes.notes.passkeysAndTwoFactor'),

@@ -51,6 +51,7 @@ import { DeviceEffects } from 'src/app/ngrx/effects/device.effects';
 import { AppLevelAlertsEffects } from 'src/app/ngrx/effects/app-level-alerts.effects';
 import { NotificationsEffects } from '../../ngrx/effects/notifications.effects';
 import { provideMatomo } from 'ngx-matomo-client';
+import { MentionResolver } from '../shared/components/wysiwyg-editor/mention-resolver';
 import { provideTranslocoMessageformat } from '@jsverse/transloco-messageformat';
 import { provideCalendarI18n } from '../../services/core/calendar-i18n';
 import { LanguageService } from '../../services/core/language.service';
@@ -201,6 +202,10 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       const initializerFn = preloadMenus(inject(MenuItemsService));
       return initializerFn();
+    }),
+    provideAppInitializer(() => {
+      inject(MentionResolver).start();
+      return Promise.resolve();
     }),
     provideStore(reducers, { metaReducers }),
     provideStoreDevtools({

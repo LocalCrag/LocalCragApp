@@ -82,6 +82,59 @@
   overflow: auto;
 }
 
+.lc-mention-menu {
+  position: fixed;
+  z-index: 40;
+  width: min(18rem, calc(100vw - 1rem));
+  max-height: 16rem;
+  overflow: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius, 6px);
+  background: var(--p-content-background, #fff);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+.lc-mention-hint,
+.lc-mention-empty {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  color: var(--p-text-muted-color, var(--p-text-secondary-color, #6b7280));
+  font-size: 0.85rem;
+}
+
+.lc-mention-option {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-radius: var(--p-content-border-radius, 6px);
+  background: transparent;
+  color: var(--p-text-color);
+  text-align: start;
+  cursor: pointer;
+
+  &.active,
+  &:hover {
+    background: var(--p-content-hover-background);
+  }
+}
+
+.lc-mention-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lc-mention-option-type {
+  flex: none;
+  color: var(--p-text-muted-color, var(--p-text-secondary-color, #6b7280));
+  font-size: 0.75rem;
+}
+
 .ql-editor {
   min-height: 100%;
   padding: 0.75rem;
@@ -125,6 +178,16 @@
   .lc-wysiwyg-link {
     color: var(--p-primary-color);
     text-decoration: underline;
+  }
+
+  button.lc-mention {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    vertical-align: baseline;
   }
 
   .lc-wysiwyg-embed {

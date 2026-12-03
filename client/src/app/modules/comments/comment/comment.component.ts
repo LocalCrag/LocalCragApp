@@ -52,6 +52,7 @@ import {
   lucideTrash,
 } from '@ng-icons/lucide';
 import { lucideNameFromPrimeIcon } from '../../shared/utils/prime-icon';
+import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 
@@ -70,6 +71,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
     HlmButton,
     HlmSpinner,
     NgIcon,
+    SanitizeHtmlPipe,
   ],
   templateUrl: './comment.component.html',
   styleUrl: './comment.component.scss',
@@ -86,6 +88,10 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
   ],
 })
 export class CommentComponent implements OnInit {
+  messageIsHtml(message: string | null | undefined): boolean {
+    return !!message && /<\/?[a-zA-Z]/.test(message);
+  }
+
   readonly menuIcon = lucideNameFromPrimeIcon;
 
   @Input() comment: Comment;

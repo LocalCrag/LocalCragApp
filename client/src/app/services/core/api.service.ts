@@ -84,6 +84,11 @@ export class ApiService {
     search: (query: string): string => `${this.apiHost}search/${query}`,
   };
 
+  public mentions = {
+    get: (type: string, id: string): string =>
+      `${this.apiHost}mentions/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
+  };
+
   public history = {
     getList: (): string => `${this.apiHost}history`,
   };

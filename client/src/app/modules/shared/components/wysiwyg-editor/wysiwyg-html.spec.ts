@@ -114,6 +114,20 @@ describe('wysiwyg paste', () => {
     expect(html).toContain('One');
   });
 
+  it('drops formatting and keeps a mention when formatting is off', () => {
+    const html = sanitizePastedHtml(
+      '<p><strong>Hello</strong> <button type="button" data-mention-type="line" data-mention-id="11111111-1111-4111-8111-111111111111">Vessel</button> <a href="https://example.com">link</a></p>',
+      { lists: false, images: false, videos: false, formatting: false },
+    );
+    expect(html).toContain('Hello');
+    expect(html).toContain('Vessel');
+    expect(html).toContain(
+      'data-mention-id="11111111-1111-4111-8111-111111111111"',
+    );
+    expect(html).toContain('link');
+    expect(html).not.toMatch(/<strong|<a /i);
+  });
+
   it('drops lists and images when the toolbar cannot create them', () => {
     const html = sanitizePastedHtml(
       '<ul><li>One</li></ul><img alt="Topo" src="https://cdn.example.com/a.jpg">',
