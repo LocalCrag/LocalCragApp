@@ -1,4 +1,4 @@
-import { createAction } from '@ngrx/store';
+import { createAction, props } from '@ngrx/store';
 
 export const checkShowCookieAlert = createAction(
   '[Alerts] Check show cookie alert',
@@ -8,6 +8,7 @@ export const showCookieAlert = createAction('[Alerts] Show cookie alert');
 
 export const cookiesAccepted = createAction(
   '[Alerts] Cookies accepted: Hide cookie alert',
+  props<{ errorTracking: boolean; analytics: boolean }>(),
 );
 
 /** Show offline banner after a failed request/chunk load (not from window.offline alone). */

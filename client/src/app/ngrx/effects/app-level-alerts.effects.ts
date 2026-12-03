@@ -9,11 +9,13 @@ import {
   showCookieAlert,
 } from '../actions/app-level-alerts.actions';
 import { toastNotification } from '../actions/notifications.actions';
+import { isLocalStorageAccessDenied } from '../../utility/local-storage';
 import {
-  isLocalStorageAccessDenied,
-  readLocalStorageItem,
-  writeLocalStorageItem,
-} from '../../utility/local-storage';
+  readTrackingConsent,
+  TRACKING_CONSENT_VERSION,
+  TrackingConsentService,
+  writeTrackingConsent,
+} from '../../services/core/tracking-consent.service';
 
 /**
  * Declares effects for the app level alerts.
@@ -22,6 +24,7 @@ import {
 export class AppLevelAlertsEffects {
   private actions$ = inject(Actions);
   private store = inject<Store<AppState>>(Store);
+  private tracking = inject(TrackingConsentService);
 
   /**
    * Checks the local storage for a flag indicating that the cookie alerts was already seen and accepted.
@@ -37,8 +40,7 @@ export class AppLevelAlertsEffects {
           if (isLocalStorageAccessDenied()) {
             return;
           }
-          const accepted = readLocalStorageItem('cookiesAccepted');
-          if (JSON.parse(accepted ?? 'null') !== true) {
+          if (readTrackingConsent() == null) {
             this.store.dispatch(showCookieAlert());
           }
         }),
@@ -53,8 +55,13 @@ export class AppLevelAlertsEffects {
     () =>
       this.actions$.pipe(
         ofType(cookiesAccepted),
-        tap(() => {
-          writeLocalStorageItem('cookiesAccepted', JSON.stringify(true));
+        tap((action) => {
+          writeTrackingConsent({
+            version: TRACKING_CONSENT_VERSION,
+            errorTracking: action.errorTracking,
+            analytics: action.analytics,
+          });
+          this.tracking.apply();
           this.store.dispatch(toastNotification('COOKIES_ALLOWED'));
         }),
       ),

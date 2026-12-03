@@ -1,40 +1,89 @@
 <ng-container *transloco="let t; read: 'gallery.galleryForm'">
-  <div hlmAlert>
-    <ng-icon name="lucideInfo" />
-    <p hlmAlertDescription>
-      @if (!editMode) {
-        <div [innerHTML]="t('addGalleryImageDescription')"></div>
-      }
-      @if (editMode) {
-        <div [innerHTML]="t('editGalleryImageDescription')"></div>
-      }
-    </p>
-  </div>
+  @if (editMode) {
+    <p class="gallery-form__note">{{ t("editGalleryImageDescription") }}</p>
+  } @else {
+    <details class="gallery-form__hint">
+      <summary>{{ t("taggingHint") }}</summary>
+      <div [innerHTML]="t('addGalleryImageDescription')"></div>
+    </details>
+  }
 
-  <form [formGroup]="galleryImageForm" lcForm>
-    <div class="flex flex-col gap-2" lcControlGroup>
-      <label class="form-label" for="image">{{ t("galleryImageLabel") }}</label>
-      <lc-single-image-upload
-        lcFormControl
-        id="image"
-        formControlName="image"
-        data-cy="topo-image-input"
-      ></lc-single-image-upload>
-      <small class="lc-error" *lcIfError="'required'">{{
-        "validation.required" | transloco
-      }}</small>
+  <form class="gallery-form" [formGroup]="galleryImageForm" lcForm>
+    <div class="gallery-form__main">
+      <div class="gallery-form__image flex flex-col gap-1" lcControlGroup>
+        <label class="form-label" for="image">{{
+          t("galleryImageLabel")
+        }}</label>
+        <lc-single-image-upload
+          lcFormControl
+          id="image"
+          formControlName="image"
+          data-cy="topo-image-input"
+        ></lc-single-image-upload>
+        <small class="lc-error" *lcIfError="'required'">{{
+          "validation.required" | transloco
+        }}</small>
+      </div>
+
+      <div class="gallery-form__fields">
+        <div class="flex flex-col gap-1" lcControlGroup>
+          <label class="form-label" for="gallery-image-description">{{
+            t("descriptionLabel")
+          }}</label>
+          <textarea
+            hlmTextarea
+            lcFormControl
+            id="gallery-image-description"
+            rows="2"
+            formControlName="description"
+            class="w-full resize-y"
+            [placeholder]="t('descriptionPlaceholder')"
+            data-cy="gallery-image-description"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-col gap-1" lcControlGroup>
+          <label class="form-label">{{ t("tagsLabel") }}</label>
+          <lc-tag-input
+            lcFormControl
+            formControlName="searchables"
+            [placeholder]="t('tagsPlaceholder')"
+          ></lc-tag-input>
+          <small class="lc-error" *lcIfError="'required'">{{
+            t("min1TagRequired")
+          }}</small>
+        </div>
+      </div>
     </div>
 
-    <div class="flex flex-col gap-2" lcControlGroup>
-      <label class="form-label" for="image">{{ t("tagsLabel") }}</label>
-      <lc-tag-input
+    <div class="gallery-form__location" lcControlGroup>
+      <h3 class="gallery-form__location-title">
+        {{ t("coordinatesHeading") }}
+      </h3>
+      @if (gpsFromExif()) {
+        <div class="gallery-form__publish">
+          <hlm-checkbox
+            inputId="publishGps"
+            formControlName="publishGps"
+            lcFormControl
+          ></hlm-checkbox>
+          <div>
+            <label for="publishGps">{{ t("publishGps") }}</label>
+            <p>{{ t("publishGpsDescription") }}</p>
+          </div>
+        </div>
+      }
+      <lc-coordinates
+        compact
+        idPrefix="gallery-gps-"
+        formControlName="coordinates"
         lcFormControl
-        formControlName="searchables"
-        [placeholder]="t('tagsPlaceholder')"
-      ></lc-tag-input>
-      <small class="lc-error" *lcIfError="'required'">{{
-        t("min1TagRequired")
-      }}</small>
+      ></lc-coordinates>
+      <small
+        class="lc-error"
+        *lcIfError="'required'; controlName: 'coordinates'"
+        >{{ t("gpsRequired") }}</small
+      >
     </div>
   </form>
 
@@ -44,7 +93,6 @@
       [loading]="loadingState() === loadingStates.LOADING"
       (click)="saveGalleryImage()"
       [disabled]="loadingState() === loadingStates.LOADING"
-      class="w-full"
       data-cy="submit"
       type="button"
     >

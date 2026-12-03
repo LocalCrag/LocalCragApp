@@ -18,5 +18,19 @@ class FileSchema(BaseEntityMinSchema):
     createdById = fields.String(attribute="created_by_id", allow_none=True)
 
 
+class UploadedFileSchema(FileSchema):
+    """Upload response only. Camera GPS is not read back from the database."""
+
+    exifLat = fields.Method("get_upload_exif_lat")
+    exifLng = fields.Method("get_upload_exif_lng")
+
+    def get_upload_exif_lat(self, obj):
+        return getattr(obj, "upload_exif_lat", None)
+
+    def get_upload_exif_lng(self, obj):
+        return getattr(obj, "upload_exif_lng", None)
+
+
 file_schema = FileSchema()
 files_schema = FileSchema(many=True)
+uploaded_files_schema = UploadedFileSchema(many=True)

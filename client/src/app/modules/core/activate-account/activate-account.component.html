@@ -5,7 +5,12 @@
 
       {{ t("activateAccountDescription") }}
 
-      <button hlmBtn type="button" (click)="logout()">
+      <button
+        hlmBtn
+        type="button"
+        (click)="logout()"
+        data-cy="activate-account-logout"
+      >
         {{ t("activateNowButtonLabel") }}
       </button>
 

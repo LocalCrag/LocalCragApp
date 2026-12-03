@@ -9,7 +9,7 @@ import { Title } from '@angular/platform-browser';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { newAuthCredentials } from '../../../ngrx/actions/auth.actions';
+import { cleanupCredentials } from '../../../ngrx/actions/auth.actions';
 
 @Component({
   selector: 'lc-change-email',
@@ -22,6 +22,7 @@ export class ChangeEmailComponent implements OnInit {
 
   public readonly loading = signal(true);
   public readonly error = signal(false);
+  public readonly cancelMode = signal(false);
 
   private usersService = inject(UsersService);
   private route = inject(ActivatedRoute);
@@ -36,15 +37,16 @@ export class ChangeEmailComponent implements OnInit {
       );
     });
     const newEmailHash = this.route.snapshot.params['hash'];
-    this.usersService.changeEmail(newEmailHash).subscribe({
-      next: (loginResponse) => {
-        this.store.dispatch(
-          newAuthCredentials({
-            loginResponse: loginResponse,
-            fromAutoLogin: false,
-            initialCredentials: false,
-          }),
-        );
+    const cancel = this.route.snapshot.data['cancelEmailChange'] === true;
+    this.cancelMode.set(cancel);
+    const request = cancel
+      ? this.usersService.cancelEmailChange(newEmailHash)
+      : this.usersService.changeEmail(newEmailHash);
+    request.subscribe({
+      next: () => {
+        if (!cancel) {
+          this.store.dispatch(cleanupCredentials({ navigateToLogin: false }));
+        }
         this.loading.set(false);
       },
       error: () => {

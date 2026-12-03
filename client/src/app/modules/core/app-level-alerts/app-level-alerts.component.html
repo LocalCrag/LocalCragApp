@@ -1,26 +1,4 @@
 <ng-container *transloco="let t; read: 'appLevelAlerts'">
-  @if (showCookieAlert$ | async) {
-    <div class="alert info">
-      <div class="alert-text">
-        {{ t("thisWebsiteUsesCookies") }}
-        <a href="https://www.cookiesandyou.com/" target="_blank">{{
-          t("readMoreAboutCookies")
-        }}</a>
-      </div>
-      <div class="alert-actions">
-        <button
-          hlmBtn
-          variant="ghost"
-          type="button"
-          (click)="allowCookies()"
-          data-cy="accept-cookies"
-        >
-          {{ t("AcceptCookiesButton") }}
-        </button>
-      </div>
-    </div>
-  }
-
   @for (alert of adminAlerts$ | async; track alert.id) {
     <div class="alert" [class]="alert.severity" data-cy="admin-app-alert">
       <div class="alert-text">

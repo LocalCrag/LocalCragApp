@@ -49,6 +49,7 @@ from models.webauthn_challenge import (
     CHALLENGE_KIND_SIGNUP,
     WebAuthnChallenge,
 )
+from util.email import send_registration_attempt_email
 from util.regexes import email_regex
 
 CHALLENGE_TTL = timedelta(minutes=5)
@@ -306,7 +307,8 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
     if not firstname or not lastname or not re.match(email_regex, email):
         raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
     if User.find_by_email(email):
-        raise Conflict(ResponseMessage.USER_ALREADY_EXISTS.value)
+        send_registration_attempt_email(User.find_by_email(email))
+        return {"message": ResponseMessage.REGISTRATION_NOTICE.value}
 
     user_id = uuid.uuid4()
     _origin, rp_id, rp_name = relying_party()
@@ -355,8 +357,10 @@ def signup_with_passkey(credential: dict, name: str | None) -> User:
     except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
 
-    if User.find_by_email(consumed.signup_email):
-        raise Conflict(ResponseMessage.USER_ALREADY_EXISTS.value)
+    existing = User.find_by_email(consumed.signup_email)
+    if existing:
+        send_registration_attempt_email(existing)
+        raise Conflict(ResponseMessage.REGISTRATION_NOTICE.value)
 
     new_user = User()
     new_user.id = consumed.signup_user_id
