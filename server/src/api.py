@@ -250,6 +250,7 @@ from resources.user_resources import (
     ChangePassword,
     DeleteUser,
     GetEmailTaken,
+    GetModerators,
     GetUser,
     GetUserGrades,
     GetUsers,
@@ -438,6 +439,7 @@ def configure_api(app):
     # User API
     user_bp = Blueprint("users", __name__)
     user_bp.add_url_rule("", view_func=GetUsers.as_view("get_user_list"))
+    user_bp.add_url_rule("/moderators", view_func=GetModerators.as_view("get_moderators"))
     user_bp.add_url_rule("", view_func=RegisterUser.as_view("register_user"))
     user_bp.add_url_rule("/<string:user_id>", view_func=DeleteUser.as_view("delete_user"))
     user_bp.add_url_rule("/<string:user_slug>", view_func=GetUser.as_view("get_user"))

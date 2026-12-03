@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { UserDetailComponent } from '../../user/user-detail/user-detail.component';
 import { UserAscentsComponent } from '../../user/user-ascents/user-ascents.component';
-import { isModerator } from '../../../guards/is-moderator';
+import { isAdmin } from '../../../guards/is-admin';
 import { ObjectType } from '../../../models/object';
 import {
   lazyOutletRoute,
@@ -16,7 +16,7 @@ export const userRoutes: Routes = [
       import('../../user/user-list/user-list.component').then(
         (m) => m.UserListComponent,
       ),
-    canActivate: [isModerator],
+    canActivate: [isAdmin],
   },
   {
     path: 'users/:user-slug',

@@ -25,6 +25,9 @@ def test_successful_login(client):
     assert res["user"]["accountLanguage"] == "en"
     assert res["user"]["timeCreated"] is not None
     assert res["user"]["avatar"] is None
+    user = User.find_by_email(data["email"])
+    assert user.last_login_at is not None
+    assert res["user"]["lastLoginAt"] is not None
     assert "lc_session=" in rv.headers.get("Set-Cookie", "")
     assert "lc_csrf=" in rv.headers.getlist("Set-Cookie")[0] or any(
         "lc_csrf=" in c for c in rv.headers.getlist("Set-Cookie")
@@ -35,6 +38,7 @@ def test_unsuccessful_login(client):
     data = {"email": "admin@localcrag.invalid.org", "password": "wrongpw"}
     rv_wrong_pw = client.post("/api/login", json=data)
     assert rv_wrong_pw.status_code == 401
+    assert User.find_by_email("admin@localcrag.invalid.org").last_login_at is None
     res_wrong_pw = rv_wrong_pw.json
     assert res_wrong_pw["message"] == ResponseMessage.WRONG_CREDENTIALS.value
 

@@ -13,6 +13,21 @@ import {
 } from '../../models/user-statistics';
 import { httpGetOptions } from '../../utility/http/query-params';
 
+export interface UserListPageQuery {
+  page: number;
+  perPage: number;
+  q?: string;
+  role?: string;
+  sort?: string;
+  order?: 'asc' | 'desc';
+}
+
+export interface UserPage {
+  items: User[];
+  hasNext: boolean;
+  total: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -50,13 +65,32 @@ export class UsersService {
       .pipe(map(LoginResponse.deserialize));
   }
 
-  public getUsers(options?: { isModerator?: boolean }): Observable<User[]> {
+  public getModerators(): Observable<User[]> {
+    return this.http
+      .get(this.api.users.getModerators())
+      .pipe(map((userListJson: any) => userListJson.map(User.deserialize)));
+  }
+
+  public getUserPage(query: UserListPageQuery): Observable<UserPage> {
     return this.http
       .get(
         this.api.users.getList(),
-        httpGetOptions(options?.isModerator ? { isModerator: '1' } : undefined),
+        httpGetOptions({
+          page: query.page,
+          perPage: query.perPage,
+          q: query.q || undefined,
+          role: query.role && query.role !== 'all' ? query.role : undefined,
+          sort: query.sort,
+          order: query.order,
+        }),
       )
-      .pipe(map((userListJson: any) => userListJson.map(User.deserialize)));
+      .pipe(
+        map((payload: any) => ({
+          items: payload.items.map(User.deserialize),
+          hasNext: payload.hasNext,
+          total: payload.total,
+        })),
+      );
   }
 
   public getUser(slug: string): Observable<User> {

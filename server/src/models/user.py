@@ -37,6 +37,7 @@ class User(HasSlug, IsSearchable, BaseEntity):
     lastname = db.Column(db.String(120), nullable=True)
     activated = db.Column(db.Boolean, default=False)
     activated_at = db.Column(db.DateTime(), nullable=True)
+    last_login_at = db.Column(db.DateTime(), nullable=True)
     reset_password_hash = db.Column(db.String(120), nullable=True, default=None)
     reset_password_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     avatar_id = db.Column(UUID(), db.ForeignKey("files.id", name="fk_user_avatar_id"), nullable=True)
@@ -101,4 +102,5 @@ class User(HasSlug, IsSearchable, BaseEntity):
 
     @classmethod
     def get_user_count(cls):
+        """Every user account, including accounts that have not signed in yet."""
         return cls.query.count()

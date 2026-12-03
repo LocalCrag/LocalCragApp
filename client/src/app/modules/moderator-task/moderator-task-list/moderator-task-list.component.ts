@@ -229,7 +229,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
           this.scope = this.resolveScope(data['scopeType']);
           this.createLink.set(this.buildCreateLink());
           return forkJoin({
-            users: this.usersService.getUsers({ isModerator: true }),
+            users: this.usersService.getModerators(),
             region: this.regionService.getRegion(),
           });
         }),

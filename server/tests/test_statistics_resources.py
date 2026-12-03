@@ -10,6 +10,30 @@ from models.line import Line
 from models.user import User
 
 
+def _add_user(email, activated):
+    user = User()
+    user.email = email
+    user.firstname = "Count"
+    user.lastname = "Check"
+    user.password = User.generate_hash("secret")
+    user.activated = activated
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+def test_sidebar_user_count_includes_unactivated_users(client):
+    rows_before = User.query.count()
+    _add_user("pending-count@localcrag.invalid.org", activated=False)
+    _add_user("activated-count@localcrag.invalid.org", activated=True)
+
+    assert User.get_user_count() == rows_before + 2
+
+    rv = client.get("/api/statistics/instance")
+    assert rv.status_code == 200
+    assert rv.json["totals"]["totalUsers"] == rows_before + 2
+
+
 def test_successful_get_instance_statistics(client):
     rv = client.get("/api/statistics/instance")
     assert rv.status_code == 200
