@@ -1,3 +1,11 @@
+# [1.75.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.74.0...v1.75.0) (2026-12-03)
+
+
+### Features
+
+* **core:** allow mentions in wysiwyg editors ([#1449](https://github.com/LocalCrag/LocalCragApp/issues/1449)) ([49f2554](https://github.com/LocalCrag/LocalCragApp/commit/49f2554fb5ff2a0f2177118742dd12e116d93850)), closes [#1359](https://github.com/LocalCrag/LocalCragApp/issues/1359)
+* **topo:** add underclings as new hold type ([#1448](https://github.com/LocalCrag/LocalCragApp/issues/1448)) ([5ff3e5c](https://github.com/LocalCrag/LocalCragApp/commit/5ff3e5c87f35930edd6b6262be180c6f1d7b3f5e)), closes [#1368](https://github.com/LocalCrag/LocalCragApp/issues/1368)
+
 # [1.74.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.2...v1.74.0) (2026-12-03)
 
 
