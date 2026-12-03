@@ -78,3 +78,9 @@ p-avatar img {
 .mirror-x {
   transform: scale(1, -1);
 }
+
+/* The dialog frame is focused when nothing inside should show a focus ring. */
+.cdk-dialog-container:focus,
+.cdk-dialog-container:focus-visible {
+  outline: none;
+}

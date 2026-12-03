@@ -1,13 +1,13 @@
 <ng-container *transloco="let t; read: 'appLevelAlerts'">
   @if (showCookieAlert$ | async) {
-    <hlm-dialog [state]="'open'" [disableClose]="true">
+    <hlm-dialog [state]="'open'" [disableClose]="true" autoFocus="dialog">
       <ng-template brnDialogContent>
         <hlm-dialog-content [showCloseButton]="false" class="sm:max-w-3xl">
           <div class="flex border-b" role="tablist">
             <button
               type="button"
               role="tab"
-              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold outline-none focus-visible:bg-muted"
               [class.border-primary]="cookieTab === 'consent'"
               [class.text-primary]="cookieTab === 'consent'"
               [class.border-transparent]="cookieTab !== 'consent'"
@@ -19,7 +19,7 @@
             <button
               type="button"
               role="tab"
-              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold outline-none focus-visible:bg-muted"
               [class.border-primary]="cookieTab === 'details'"
               [class.text-primary]="cookieTab === 'details'"
               [class.border-transparent]="cookieTab !== 'details'"
@@ -31,7 +31,7 @@
             <button
               type="button"
               role="tab"
-              class="flex-1 border-b-2 py-3 text-sm font-semibold"
+              class="flex-1 border-b-2 py-3 text-sm font-semibold outline-none focus-visible:bg-muted"
               [class.border-primary]="cookieTab === 'about'"
               [class.text-primary]="cookieTab === 'about'"
               [class.border-transparent]="cookieTab !== 'about'"
