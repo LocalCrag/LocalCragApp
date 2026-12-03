@@ -201,7 +201,7 @@ This chart can create a **CronJob** that backs up both:
 
 The backup job bundles both database and files into a single snapshot per run.
 
-The CronJob uses `backups.image` (default `ghcr.io/localcrag/localcrag-backup`). If you change `postgres.image.tag`, set `backups.image.tag` to an image built from that same Postgres version so `pg_dump` stays compatible.
+The CronJob uses `backups.image` (default `ghcr.io/localcrag/localcrag-backup` at the app version, same as the client and server). The image is built from `postgres:${postgres.image.tag}` so `pg_dump` matches the database shipped with the chart. If you change `postgres.image.tag`, build or supply a backup image from that Postgres version and set `backups.image.tag` to it. The tag is the backup image version, not the Postgres version.
 
 ### Enable backups
 
@@ -263,9 +263,10 @@ Each run creates a timestamped snapshot containing both the Postgres dump and ob
 
 All backups for a single run are stored together in a timestamped snapshot directory:
 
-- `s3://<bucket>/<prefix>/<timestamp>/`
+- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz`
+- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/...`
 
-Retention is applied at the snapshot level.
+Retention is applied at the snapshot level. Snapshots written by earlier chart versions keep the object files under `minio/<app-bucket>/`. New runs write them under `files/<app-bucket>/`. Older snapshots stay restorable until retention deletes the whole timestamp directory.
 
 ## Monitoring backups with Prometheus (recommended)
 

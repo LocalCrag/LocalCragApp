@@ -105,12 +105,10 @@ jobs:
               --build-arg POSTGRES_TAG="$POSTGRES_TAG" \
               -t $IMAGE_NAME:$TAG \
               -t $IMAGE_NAME:latest \
-              -t $IMAGE_NAME:$POSTGRES_TAG \
               -f backup/Dockerfile \
               backup
             docker push $IMAGE_NAME:$TAG
             docker push $IMAGE_NAME:latest
-            docker push $IMAGE_NAME:$POSTGRES_TAG
           else
             TAG=next
             docker build \
