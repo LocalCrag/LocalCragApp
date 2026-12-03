@@ -21,6 +21,11 @@ export class User extends HasSlug(AbstractModel) {
   member: boolean;
   suggestionsEnabled: boolean;
   activatedAt: Date;
+  lastLoginAt: Date | null;
+  ascentCount: number;
+  commentCount: number;
+  galleryUploadCount: number;
+  reactionCount: number;
   avatar: File;
   accountLanguage: LanguageCode;
   accountColorScheme: ColorScheme;
@@ -54,6 +59,11 @@ export class User extends HasSlug(AbstractModel) {
     user.member = payload.member;
     user.suggestionsEnabled = payload.suggestionsEnabled !== false;
     user.activatedAt = parseServerUtcDate(payload.activatedAt);
+    user.lastLoginAt = parseServerUtcDate(payload.lastLoginAt);
+    user.ascentCount = payload.ascentCount ?? 0;
+    user.commentCount = payload.commentCount ?? 0;
+    user.galleryUploadCount = payload.galleryUploadCount ?? 0;
+    user.reactionCount = payload.reactionCount ?? 0;
     user.fullname = `${user.firstname} ${user.lastname}`;
     user.avatar = payload.avatar ? File.deserialize(payload.avatar) : null;
     user.routerLink = `/users/${user.slug}`;

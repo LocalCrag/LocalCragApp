@@ -9,7 +9,7 @@ from marshmallow_schemas.user_schema import user_schema
 from messages.marshalling_objects import SimpleMessage
 from messages.messages import ResponseMessage
 from models.user import User
-from resources.auth_resources import _auth_response
+from resources.auth_resources import _auth_response, record_user_login
 from util.auth_session import (
     create_session_for_user,
     current_user,
@@ -48,6 +48,7 @@ class LoginTwoFactor(MethodView):
         """
         data = parser.parse(two_factor_login_args, request)
         user = verify_login_code(data["challengeToken"], data["code"])
+        record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
         response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)

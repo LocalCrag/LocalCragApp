@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytz
 from flask import jsonify, request
 from flask.views import MethodView
-from sqlalchemy import func
+from sqlalchemy import case, func, or_, select
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -16,7 +16,11 @@ from extensions import db
 from helpers.user_helpers import create_user
 from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
-from marshmallow_schemas.user_schema import user_list_schema, user_schema
+from marshmallow_schemas.user_schema import (
+    paginated_users_schema,
+    user_min_schema,
+    user_schema,
+)
 from messages.marshalling_objects import AuthResponse, SimpleMessage
 from messages.messages import ResponseMessage
 from models.area import Area
@@ -36,6 +40,7 @@ from models.sector import Sector
 from models.user import User
 from util.auth_session import (
     create_session_for_user,
+    current_user,
     get_session_identity,
     session_required,
     set_session_cookies,
@@ -106,18 +111,127 @@ class ChangePassword(MethodView):
         return simple_message_schema.dump(simple_message), 201
 
 
+def _counts_by_creator(model, user_ids, *filters):
+    if not user_ids:
+        return {}
+    query = db.session.query(model.created_by_id, func.count(model.id)).filter(model.created_by_id.in_(user_ids))
+    for criterion in filters:
+        query = query.filter(criterion)
+    return {user_id: count for user_id, count in query.group_by(model.created_by_id)}
+
+
+def _attach_user_activity_counts(users: list[User]):
+    if not users:
+        return
+    user_ids = [user.id for user in users]
+    ascent_counts = _counts_by_creator(Ascent, user_ids)
+    comment_counts = _counts_by_creator(Comment, user_ids, Comment.is_deleted.is_(False))
+    gallery_counts = _counts_by_creator(GalleryImage, user_ids)
+    reaction_counts = _counts_by_creator(Reaction, user_ids)
+    for user in users:
+        user.ascent_count = int(ascent_counts.get(user.id, 0))
+        user.comment_count = int(comment_counts.get(user.id, 0))
+        user.gallery_upload_count = int(gallery_counts.get(user.id, 0))
+        user.reaction_count = int(reaction_counts.get(user.id, 0))
+
+
+def _activity_count(model, *filters):
+    return (
+        select(func.count(model.id)).where(model.created_by_id == User.id, *filters).correlate(User).scalar_subquery()
+    )
+
+
+def _role_rank():
+    return case(
+        (User.superadmin.is_(True), 4),
+        (User.admin.is_(True), 3),
+        (User.moderator.is_(True), 2),
+        (User.member.is_(True), 1),
+        else_=0,
+    )
+
+
+def _apply_user_list_filters(query, args):
+    q = (args.get("q") or "").strip()
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        query = query.filter(
+            or_(
+                User.firstname.ilike(pattern, escape="\\"),
+                User.lastname.ilike(pattern, escape="\\"),
+                User.email.ilike(pattern, escape="\\"),
+                func.concat(User.firstname, " ", User.lastname).ilike(pattern, escape="\\"),
+            )
+        )
+    role = args.get("role") or ""
+    if role == "superadmin":
+        query = query.filter(User.superadmin.is_(True))
+    elif role == "admin":
+        query = query.filter(User.admin.is_(True), User.superadmin.is_(False))
+    elif role == "moderator":
+        query = query.filter(User.moderator.is_(True), User.admin.is_(False))
+    elif role == "member":
+        query = query.filter(User.member.is_(True), User.moderator.is_(False))
+    elif role == "user":
+        query = query.filter(
+            User.superadmin.is_(False),
+            User.admin.is_(False),
+            User.moderator.is_(False),
+            User.member.is_(False),
+        )
+    return query
+
+
+def _user_list_order(args):
+    descending = args.get("order") == "desc"
+    sort = args.get("sort") or "name"
+    if sort == "name":
+        direction = "desc" if descending else "asc"
+        return (
+            getattr(User.firstname, direction)(),
+            getattr(User.lastname, direction)(),
+            User.id.asc(),
+        )
+    if sort == "role":
+        column = _role_rank()
+    elif sort == "lastLogin":
+        column = User.last_login_at
+    elif sort == "ascents":
+        column = _activity_count(Ascent)
+    elif sort == "comments":
+        column = _activity_count(Comment, Comment.is_deleted.is_(False))
+    elif sort == "gallery":
+        column = _activity_count(GalleryImage)
+    else:
+        column = _activity_count(Reaction)
+    if sort == "lastLogin":
+        ordered = column.desc().nullslast() if descending else column.asc().nullsfirst()
+    else:
+        ordered = column.desc() if descending else column.asc()
+    return ordered, User.id.asc()
+
+
+class GetModerators(MethodView):
+    @session_required(moderator=True)
+    def get(self):
+        """Names of moderator accounts, for assigning and filtering tasks."""
+        users = User.query.filter(User.moderator.is_(True)).order_by(User.firstname.asc(), User.lastname.asc()).all()
+        return jsonify(user_min_schema.dump(users)), 200
+
+
 class GetUsers(MethodView):
     @session_required(moderator=True)
     def get(self):
-        """
-        Returns the list of users.
-        """
+        """Returns one page of the user directory. Admins only."""
         args = parser.parse(get_users_args, request, location="query")
-        query = User.query
-        if args["isModerator"]:
-            query = query.filter(User.moderator.is_(True))
-        users = query.order_by(User.firstname.asc(), User.lastname.asc()).all()
-        return jsonify(user_list_schema.dump(users)), 200
+        if not current_user.admin:
+            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        query = _apply_user_list_filters(select(User), args)
+        query = query.order_by(*_user_list_order(args))
+        paginated = db.paginate(query, page=args["page"], per_page=args["perPage"], error_out=False)
+        _attach_user_activity_counts(paginated.items)
+        return jsonify(paginated_users_schema.dump(paginated)), 200
 
 
 class GetEmailTaken(MethodView):
