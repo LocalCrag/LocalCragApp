@@ -4,11 +4,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 # Next images pass a build id (commit hash and time). Release builds omit it.
-# $$ keeps Docker from expanding the variable before the shell and node see it.
+# Read the ARG by its environment name. A `$` in that name is expanded by the
+# Dockerfile parser, so `process.env.$APP_VERSION` was always undefined and the
+# footer fell back to the package.json version.
 ARG APP_VERSION=
-RUN if [ -n "$$APP_VERSION" ]; then \
-      node -e 'const fs=require("fs"); fs.writeFileSync("src/environments/build-info.ts", "export const buildVersion: string | null = " + JSON.stringify(process.env.$$APP_VERSION) + ";\n");'; \
-    fi
+RUN node -e 'const fs=require("fs"); const v=process.env.APP_VERSION; if (v) fs.writeFileSync("src/environments/build-info.ts", "export const buildVersion: string | null = " + JSON.stringify(v) + ";\n");'
 RUN npm run build
 
 FROM nginx:1.31.9-alpine
