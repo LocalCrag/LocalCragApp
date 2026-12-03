@@ -55,6 +55,7 @@ import { SuggestionReviewMessageDialogService } from '../suggestion-review-messa
   encapsulation: ViewEncapsulation.None,
   providers: [
     LineGradePipe,
+    DatePipe,
     NotificationPresentationService,
     provideIcons({
       lucideFlag,

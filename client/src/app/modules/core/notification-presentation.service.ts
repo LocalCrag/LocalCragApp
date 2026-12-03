@@ -51,6 +51,21 @@ export class NotificationPresentationService {
         .trim();
     }
 
+    if (notification.type === 'user_mention') {
+      const actor = notification.actorName || '';
+      if (subject?.topicName) {
+        return this.translocoService
+          .translate('menu.notificationTextUserMention', {
+            actor,
+            label: topicLabel,
+          })
+          .trim();
+      }
+      return this.translocoService
+        .translate('menu.notificationTextUserMentionPlain', { actor })
+        .trim();
+    }
+
     if (notification.type === 'fa_moderation_removed') {
       return this.translocoService
         .translate('menu.notificationTextFaRemoved', {

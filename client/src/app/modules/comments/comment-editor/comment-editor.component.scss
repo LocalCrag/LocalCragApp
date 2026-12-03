@@ -1,3 +1,13 @@
 :host {
   display: block;
 }
+
+:host ::ng-deep lc-wysiwyg-editor .lc-wysiwyg-surface {
+  min-height: 4.5rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius, 6px);
+}
+
+:host ::ng-deep lc-wysiwyg-editor .ql-editor {
+  min-height: 4.5rem;
+}

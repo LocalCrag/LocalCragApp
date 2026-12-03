@@ -9,6 +9,8 @@ export interface WysiwygPasteOptions {
   lists: boolean;
   images: boolean;
   videos: boolean;
+  /** Bold, italic, underline, color, alignment, and ordinary links. */
+  formatting?: boolean;
 }
 
 const BLOCK_TAGS = new Set([
@@ -245,9 +247,10 @@ function appendBlock(
   for (const child of [...source.childNodes]) {
     clean(inner, child, options);
   }
-  const align = allowedAlign(source);
-  const direction = allowedDirection(source);
-  const bold = /^h[1-6]$/.test(source.tagName.toLowerCase());
+  const formatting = options.formatting !== false;
+  const align = formatting ? allowedAlign(source) : null;
+  const direction = formatting ? allowedDirection(source) : null;
+  const bold = formatting && /^h[1-6]$/.test(source.tagName.toLowerCase());
   for (const block of inner.blocks) {
     if (block.tagName === 'P') {
       if (bold) {
@@ -270,6 +273,10 @@ function appendFormatting(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const weight = source.style.fontWeight.toLowerCase();
   if (
     (tag === 'b' || tag === 'strong') &&
@@ -299,6 +306,10 @@ function appendSpan(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const color = source.style.color || source.getAttribute('color') || '';
   const bold = isBoldWeight(source.style.fontWeight);
   const italic = source.style.fontStyle.toLowerCase() === 'italic';
@@ -346,6 +357,10 @@ function appendLink(
   source: HTMLElement,
   options: WysiwygPasteOptions,
 ) {
+  if (options.formatting === false) {
+    appendChildren(builder, source, options);
+    return;
+  }
   const href = allowedHref(source.getAttribute('href'));
   if (!href) {
     appendChildren(builder, source, options);

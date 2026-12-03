@@ -30,6 +30,7 @@ from util.auth_session import (
     session_required,
     verify_session_in_request,
 )
+from util.comment_html import sanitize_comment_message
 from util.email import send_comment_created_email
 from util.notifications import create_notification_for_user
 from util.reactions import get_reactions_by_user
@@ -38,6 +39,13 @@ from util.secret_service import SecretService
 from util.security_util import current_user_is_member
 from util.suggestions import assert_can_view_publication
 from webargs_schemas.comment_args import comment_args, comment_update_args
+
+
+def _comment_message(raw: str) -> str:
+    message = sanitize_comment_message(raw)
+    if not message:
+        raise BadRequest("Message is required.")
+    return message
 
 
 def require_rock_explorer_membership(object_type: str) -> None:
@@ -102,7 +110,7 @@ class CreateComment(MethodView):
                 raise BadRequest("Reply must reference the same target object as its parent comment.")
 
         comment = Comment()
-        comment.message = data["message"].strip()
+        comment.message = _comment_message(data["message"])
         comment.object = target
         if parent:
             comment.root_id = parent.root_id or parent.id
@@ -162,7 +170,7 @@ class UpdateComment(MethodView):
         comment: Comment = Comment.find_by_id(comment_id)
         if comment.created_by_id != user.id:
             raise Unauthorized("Only the creator can edit the comment.")
-        comment.message = data["message"].strip()
+        comment.message = _comment_message(data["message"])
         db.session.add(comment)
         db.session.commit()
         return comment_schema.dump(comment), 200

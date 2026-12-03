@@ -31,6 +31,7 @@ from util.moderator_task_links import (
 )
 from util.moderator_task_notifications import should_show_notification_to_user
 from util.suggestions import published_suggestion_link, suggestion_review_subject
+from util.user_mentions import mention_target
 from webargs_schemas.notification_args import get_notifications_args
 
 
@@ -56,6 +57,9 @@ def _topic_name_from_comment(comment: Comment) -> str | None:
 
 
 def _notification_action_link(notification: Notification) -> str | None:
+    if notification.type == NotificationTypeEnum.USER_MENTION:
+        path, _label = mention_target(notification.entity_type, notification.entity_id)
+        return path
     if notification.entity_type == "comment" and notification.entity_id:
         comment = Comment.query.filter_by(id=notification.entity_id).first()
         if not comment:
@@ -173,6 +177,10 @@ def _serialize_notification(notification: Notification) -> dict:
         review["targetLink"] = published_suggestion_link(notification.entity_type, notification.entity_id)
         review["subject"] = suggestion_review_subject(notification.entity_type, notification.entity_id)
         properties["suggestionReview"] = review
+    if notification.type == NotificationTypeEnum.USER_MENTION:
+        _path, label = mention_target(notification.entity_type, notification.entity_id)
+        if label:
+            properties["subject"] = {"topicName": label}
     if notification.type == NotificationTypeEnum.TOPO_POINTS_WEEKLY and notification.message:
         try:
             properties["topoPointsWeek"] = json.loads(notification.message)

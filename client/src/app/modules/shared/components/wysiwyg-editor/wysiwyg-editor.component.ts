@@ -27,7 +27,7 @@ import {
 } from '@angular/forms';
 import { $insertGeneratedNodes } from '@lexical/clipboard';
 import { $generateNodesFromDOM } from '@lexical/html';
-import { $isLinkNode, $toggleLink } from '@lexical/link';
+import { $isLinkNode, $toggleLink, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -69,6 +69,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
@@ -76,6 +77,7 @@ import {
   PASTE_COMMAND,
   PASTE_TAG,
   type ElementFormatType,
+  type LexicalCommand,
   type LexicalEditor,
   type LexicalNode,
   type TextNode,
@@ -116,7 +118,7 @@ import { videoNodeForUrl } from './wysiwyg-video-url';
 import { $isWysiwygVideoNode } from './wysiwyg-video.node';
 import { LoadingButtonComponent } from '../loading-button/loading-button.component';
 
-export type WysiwygToolbar = 'basic' | 'rich' | 'rich-no-video';
+export type WysiwygToolbar = 'basic' | 'rich' | 'rich-no-video' | 'mentions';
 
 type ResizeCorner = 'nw' | 'ne' | 'sw' | 'se';
 
@@ -310,6 +312,23 @@ export class WysiwygEditorComponent
         COMMAND_PRIORITY_HIGH,
       ),
     );
+    if (!this.formatting) {
+      const blockCommand = <Payload>(command: LexicalCommand<Payload>) => {
+        this.unregister = chain(
+          this.unregister,
+          this.editor.registerCommand(
+            command,
+            () => true,
+            COMMAND_PRIORITY_CRITICAL,
+          ),
+        );
+      };
+      blockCommand(FORMAT_TEXT_COMMAND);
+      blockCommand(FORMAT_ELEMENT_COMMAND);
+      blockCommand(INSERT_ORDERED_LIST_COMMAND);
+      blockCommand(INSERT_UNORDERED_LIST_COMMAND);
+      blockCommand(TOGGLE_LINK_COMMAND);
+    }
     this.editor.setRootElement(this.editorRoot.nativeElement);
     this.mounted = true;
     this.syncEditable();
@@ -388,16 +407,24 @@ export class WysiwygEditorComponent
     this.syncEditable();
   }
 
+  get formatting(): boolean {
+    return this.toolbar !== 'mentions';
+  }
+
   get lists(): boolean {
-    return this.toolbar !== 'basic';
+    return this.formatting && this.toolbar !== 'basic';
   }
 
   get images(): boolean {
-    return this.toolbar !== 'basic';
+    return this.formatting && this.toolbar !== 'basic';
   }
 
   get videos(): boolean {
     return this.toolbar === 'rich';
+  }
+
+  focus() {
+    this.editor?.focus();
   }
 
   markTouched() {
@@ -427,6 +454,7 @@ export class WysiwygEditorComponent
       lists: this.lists,
       images: this.images,
       videos: this.videos,
+      formatting: this.formatting,
     });
     this.editor.update(
       () => {

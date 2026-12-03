@@ -6,7 +6,6 @@ import {
   inject,
   OnInit,
   AfterViewInit,
-  ElementRef,
   ViewChild,
   signal,
 } from '@angular/core';
@@ -25,8 +24,8 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { provideIcons } from '@ng-icons/core';
 import { lucideMessageSquare } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
+import { WysiwygEditorComponent } from '../../shared/components/wysiwyg-editor/wysiwyg-editor.component';
 import { getObjectType } from '../../../models/object';
 import { CommentsContextService } from '../comments-context.service';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
@@ -43,7 +42,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     FormControlDirective,
     IfErrorDirective,
     HlmButton,
-    HlmTextarea,
+    WysiwygEditorComponent,
     TranslocoDirective,
     TranslocoPipe,
   ],
@@ -67,7 +66,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
   private store = inject(Store);
   private commentsService = inject(CommentsService);
   private commentsContextService = inject(CommentsContextService);
-  @ViewChild('commentTextarea') private textareaRef: ElementRef;
+  @ViewChild(WysiwygEditorComponent) private editor?: WysiwygEditorComponent;
 
   ngOnInit(): void {
     if (!this.commentsContextService.object) {
@@ -78,7 +77,7 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
 
   ngAfterViewInit(): void {
     if (this.autoFocus) {
-      this.textareaRef?.nativeElement.focus();
+      this.editor?.focus();
     }
   }
 
