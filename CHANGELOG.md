@@ -1,3 +1,33 @@
+# [1.74.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.2...v1.74.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **auth:** fix email change cancellation route ([#1447](https://github.com/LocalCrag/LocalCragApp/issues/1447)) ([c41701f](https://github.com/LocalCrag/LocalCragApp/commit/c41701f5917fdc4a07c9004bc8dc1efebcddf55b))
+* **backup:** update backup storage paths ([#1442](https://github.com/LocalCrag/LocalCragApp/issues/1442)) ([c87b0f4](https://github.com/LocalCrag/LocalCragApp/commit/c87b0f46f6429f80f0fd55c261be495469538cda)), closes [#1405](https://github.com/LocalCrag/LocalCragApp/issues/1405)
+* **core:** add missing disk usage graph total ([#1432](https://github.com/LocalCrag/LocalCragApp/issues/1432)) ([dbb6fdf](https://github.com/LocalCrag/LocalCragApp/commit/dbb6fdfae061bbd9462c137fa98dc32771c2fcb2)), closes [#1362](https://github.com/LocalCrag/LocalCragApp/issues/1362)
+* **core:** fix error thrown by already initialized matomo trackers ([#1428](https://github.com/LocalCrag/LocalCragApp/issues/1428)) ([75668f5](https://github.com/LocalCrag/LocalCragApp/commit/75668f5a15507c37d64cb9cd854d966140ed82ab)), closes [#1410](https://github.com/LocalCrag/LocalCragApp/issues/1410)
+* **core:** fix privacy issues in api and auth flows ([#1446](https://github.com/LocalCrag/LocalCragApp/issues/1446)) ([4534fc5](https://github.com/LocalCrag/LocalCragApp/commit/4534fc50ae3a71ac6f939a8d30738cf82923ed3f)), closes [#1438](https://github.com/LocalCrag/LocalCragApp/issues/1438)
+* **core:** update Dockerfile to correctly read APP_VERSION ([#1443](https://github.com/LocalCrag/LocalCragApp/issues/1443)) ([219a95c](https://github.com/LocalCrag/LocalCragApp/commit/219a95c92813ce1c88b2b342ca9a24d641aa293a)), closes [#1396](https://github.com/LocalCrag/LocalCragApp/issues/1396)
+* **gallery:** fix gallery lightbox images being too small on mobile ([#1424](https://github.com/LocalCrag/LocalCragApp/issues/1424)) ([6f2da14](https://github.com/LocalCrag/LocalCragApp/commit/6f2da146817808c86717f461d7e6f1735773c26a)), closes [#1415](https://github.com/LocalCrag/LocalCragApp/issues/1415)
+* **notifications:** add missing notifications title for moderator game ([#1436](https://github.com/LocalCrag/LocalCragApp/issues/1436)) ([db062a4](https://github.com/LocalCrag/LocalCragApp/commit/db062a4befbe44739e90b0b7b3feff9474eb5a4a)), closes [#1411](https://github.com/LocalCrag/LocalCragApp/issues/1411)
+* **notifications:** fix broken infinite scroll of notifications list ([#1435](https://github.com/LocalCrag/LocalCragApp/issues/1435)) ([62eb776](https://github.com/LocalCrag/LocalCragApp/commit/62eb77621896bec89194762906b7bede5e5737b3)), closes [#1377](https://github.com/LocalCrag/LocalCragApp/issues/1377)
+* **reactions:** fix reaction panel closing immediately on mobile ([#1433](https://github.com/LocalCrag/LocalCragApp/issues/1433)) ([9e4c86d](https://github.com/LocalCrag/LocalCragApp/commit/9e4c86db0b889151bd0894dbc7f4ff93451a4f50)), closes [#1392](https://github.com/LocalCrag/LocalCragApp/issues/1392)
+* **rock-explorer:** fix broken rock explorer lightbox UI ([#1426](https://github.com/LocalCrag/LocalCragApp/issues/1426)) ([ec93ea0](https://github.com/LocalCrag/LocalCragApp/commit/ec93ea07d27574501a698eee6c5d19c88848030b)), closes [#1414](https://github.com/LocalCrag/LocalCragApp/issues/1414)
+* **rock-explorer:** fix issue with not being able to select a polygon if another one overlaps it ([#1440](https://github.com/LocalCrag/LocalCragApp/issues/1440)) ([0bcc39e](https://github.com/LocalCrag/LocalCragApp/commit/0bcc39e722a4c341054d119e314ea9735be7b23d)), closes [#1374](https://github.com/LocalCrag/LocalCragApp/issues/1374)
+* **rock-explorer:** fix wrong German labels ([#1439](https://github.com/LocalCrag/LocalCragApp/issues/1439)) ([afbd5a4](https://github.com/LocalCrag/LocalCragApp/commit/afbd5a4c86a6c518b0bd25877141fe4108dec2ba)), closes [#1373](https://github.com/LocalCrag/LocalCragApp/issues/1373)
+* **topo-quality:** fix invalid topo point reward for publishing a suggestion ([#1430](https://github.com/LocalCrag/LocalCragApp/issues/1430)) ([81370f7](https://github.com/LocalCrag/LocalCragApp/commit/81370f7a3d4cde06de86a2112281402faf756ad5)), closes [#1363](https://github.com/LocalCrag/LocalCragApp/issues/1363)
+* **topo:** enhance line hover interactions with pointer events ([#1425](https://github.com/LocalCrag/LocalCragApp/issues/1425)) ([4960b0b](https://github.com/LocalCrag/LocalCragApp/commit/4960b0b52befdb0b0e4d0e793de238f12bac7414)), closes [#1412](https://github.com/LocalCrag/LocalCragApp/issues/1412)
+* **topo:** fix ascent list chip spacing ([#1429](https://github.com/LocalCrag/LocalCragApp/issues/1429)) ([ca0aa38](https://github.com/LocalCrag/LocalCragApp/commit/ca0aa38b8ffec07474565b77dfddc313c12ff6c6)), closes [#1390](https://github.com/LocalCrag/LocalCragApp/issues/1390)
+* **topo:** fix display of assumes project grade displays ([#1427](https://github.com/LocalCrag/LocalCragApp/issues/1427)) ([8421464](https://github.com/LocalCrag/LocalCragApp/commit/84214646594777aac6f97758c9c5786269668386)), closes [#1408](https://github.com/LocalCrag/LocalCragApp/issues/1408)
+* **topo:** fix topo image line list context menu ([#1431](https://github.com/LocalCrag/LocalCragApp/issues/1431)) ([a2998c8](https://github.com/LocalCrag/LocalCragApp/commit/a2998c83232092fedc9a77a1a2942ac8e8a88f17)), closes [#1391](https://github.com/LocalCrag/LocalCragApp/issues/1391)
+* **topo:** fix topo image upload button width ([#1437](https://github.com/LocalCrag/LocalCragApp/issues/1437)) ([74453bb](https://github.com/LocalCrag/LocalCragApp/commit/74453bbcffb5e8360575e6464507af3893601f30)), closes [#1398](https://github.com/LocalCrag/LocalCragApp/issues/1398)
+
+
+### Features
+
+* **core:** enhance user table with more information ([#1434](https://github.com/LocalCrag/LocalCragApp/issues/1434)) ([e43f71e](https://github.com/LocalCrag/LocalCragApp/commit/e43f71e6e3260369dac8c4412ca7775821118344)), closes [#1367](https://github.com/LocalCrag/LocalCragApp/issues/1367)
+
 ## [1.73.2](https://github.com/LocalCrag/LocalCragApp/compare/v1.73.1...v1.73.2) (2026-12-02)
 
 
