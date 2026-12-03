@@ -263,9 +263,10 @@ Each run creates a timestamped snapshot containing both the Postgres dump and ob
 
 All backups for a single run are stored together in a timestamped snapshot directory:
 
-- `s3://<bucket>/<prefix>/<timestamp>/`
+- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz`
+- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/...`
 
-Retention is applied at the snapshot level.
+Retention is applied at the snapshot level. Snapshots written by earlier chart versions keep the object files under `minio/<app-bucket>/`. New runs write them under `files/<app-bucket>/`. Older snapshots stay restorable until retention deletes the whole timestamp directory.
 
 ## Monitoring backups with Prometheus (recommended)
 

@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v5
         with:
           node-version: '24'
 
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
         with:
           version: v3.22.1
 
@@ -102,7 +102,12 @@ jobs:
         run: |
           rendered=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml -s templates/backup-cronjob.yaml)
           echo "$rendered" | grep -q 'image: "ghcr.io/localcrag/localcrag-backup:'
+          echo "$rendered" | grep -q '/files/${SRC_BUCKET}'
           if echo "$rendered" | grep -q 'apt-get'; then
             echo "backup CronJob still installs packages at runtime"
+            exit 1
+          fi
+          if echo "$rendered" | grep -q '/minio/${SRC_BUCKET}'; then
+            echo "backup CronJob still stores object files under minio/"
             exit 1
           fi
