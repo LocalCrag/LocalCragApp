@@ -1,8 +1,6 @@
 import {
   Component,
-  ElementRef,
   OnInit,
-  ViewChild,
   ViewEncapsulation,
   inject,
   signal,
@@ -25,7 +23,7 @@ import {
 } from '../../../utility/paginated-list';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { map, switchMap } from 'rxjs/operators';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { TranslateSpecialGradesService } from '../../../services/core/translate-special-grades.service';
 import { withAssumedGradeRange } from '../../../utility/grade/assumed-grade-label';
@@ -70,7 +68,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     TranslocoDirective,
     AsyncPipe,
     RouterLink,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     DatePipe,
     TopoHierarchyBreadcrumbsComponent,
     HlmAlert,
@@ -82,9 +80,6 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   encapsulation: ViewEncapsulation.None,
 })
 export class HistoryListComponent implements OnInit, PaginatedListView {
-  @ViewChild('loadMoreSentinel')
-  private loadMoreSentinel?: ElementRef<HTMLElement>;
-
   public loadingStates = LoadingState;
   public historyItems = signal<HistoryItem[]>([]);
   public historyItemType = HistoryItemType;
@@ -141,23 +136,7 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
     this.historyService.getHistory(params).subscribe((historyItems) => {
       this.historyItems.set([...this.historyItems(), ...historyItems.items]);
       completePaginatedPageLoad(this, historyItems.hasNext);
-      // The first page fits on a tall screen, so the button is already
-      // visible and the scroll listener never runs. Keep fetching while it is.
-      requestAnimationFrame(() => this.autoloadIfButtonVisible());
     });
-  }
-
-  /**
-   * Fetch the next page when the load-more button is already in view.
-   */
-  private autoloadIfButtonVisible(): void {
-    const element = this.loadMoreSentinel?.nativeElement;
-    if (!element) {
-      return;
-    }
-    if (element.getBoundingClientRect().top <= window.innerHeight) {
-      this.loadNextPage();
-    }
   }
 
   ngOnInit() {

@@ -28,7 +28,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ObjectType } from '../../../models/object';
 import { ApiQueryParams } from '../../../utility/http/query-params';
@@ -77,7 +77,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HasPermissionDirective,
     GalleryImageSkeletonComponent,
     ListSkeletonComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     HlmButton,
     HlmAlert,
     HlmAlertDescription,

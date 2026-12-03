@@ -39,7 +39,7 @@ import { todoAdded } from '../../../ngrx/actions/todo.actions';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { LineType } from '../../../enums/line-type';
 import { RegionService } from '../../../services/crud/region.service';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { LineListSkeletonComponent } from '../../line/line-list-skeleton/line-list-skeleton.component';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { TopoHierarchyBreadcrumbsComponent } from '../../shared/components/topo-hierarchy-breadcrumbs/topo-hierarchy-breadcrumbs.component';
@@ -76,7 +76,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     NgClass,
     TodoPriorityButtonComponent,
     TickButtonComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     LineListSkeletonComponent,
     LineGradePipe,
     TopoHierarchyBreadcrumbsComponent,

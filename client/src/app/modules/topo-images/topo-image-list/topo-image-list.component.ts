@@ -60,7 +60,7 @@ import {
   openTickDialog,
   TickButtonComponent,
 } from '../../ascent/tick-button/tick-button.component';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { LineBoolPropListComponent } from '../../line/line-bool-prop-list/line-bool-prop-list.component';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { TopoLineColorPipe } from '../../shared/pipes/topo-line-color.pipe';
@@ -196,7 +196,7 @@ interface TopoSortOption {
     TopoImageViewerComponent,
     LineNumberBadgeComponent,
     DraftTagComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     HlmButton,
     HlmTooltip,
     HlmAlert,

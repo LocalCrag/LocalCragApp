@@ -82,17 +82,14 @@
       loading !== loadingStates.INITIAL_LOADING &&
       !(loading === loadingStates.LOADING && currentPage <= 1)
     ) {
-      <div #loadMoreSentinel class="flex justify-center mt-6">
+      <div class="flex justify-center mt-6">
         <button
           lcLoadingButton
+          lcInfiniteScroll
           [loading]="loading === loadingStates.LOADING && currentPage > 1"
           type="button"
           [disabled]="loading === loadingStates.LOADING && currentPage > 1"
-          (scrolled)="loadNextPage()"
-          (click)="loadNextPage()"
-          infiniteScroll
-          [infiniteScrollDistance]="2"
-          [infiniteScrollThrottle]="50"
+          (loadMore)="loadNextPage()"
         >
           {{ t("loadMore") }}
         </button>

@@ -13,7 +13,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { Store } from '@ngrx/store';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { forkJoin, of } from 'rxjs';
 import { map, switchMap, take } from 'rxjs/operators';
 import { LoadingState } from '../../../enums/loading-state';
@@ -66,7 +66,7 @@ interface ControversyRow extends RatingControversy {
     TranslocoDirective,
     RouterLink,
     FormsModule,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     TopoHierarchyBreadcrumbsComponent,
     HlmButton,
     HlmAlert,
