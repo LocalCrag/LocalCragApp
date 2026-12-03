@@ -461,6 +461,9 @@ async function changePassword(
   await fillPassword(page, 'change-password-new', newPassword);
   await fillPassword(page, 'change-password-confirm', newPassword);
   await page.locator('[data-cy="change-password-submit"]').click();
+  // The form redirects home on success. Leave that navigation finished
+  // before the caller opens the account menu.
+  await expect(page).not.toHaveURL(/\/change-password/);
 }
 
 async function enableEmailTwoFactor(page: Page): Promise<void> {

@@ -46,6 +46,7 @@ def _line_payload(name, videos):
         "crimps": False,
         "pockets": False,
         "pinches": False,
+        "undercling": False,
         "crack": False,
         "dihedral": False,
         "compression": False,

@@ -379,6 +379,7 @@ class CreateLine(MethodView):
         new_line.crimps = line_data["crimps"]
         new_line.pockets = line_data["pockets"]
         new_line.pinches = line_data["pinches"]
+        new_line.undercling = line_data["undercling"]
 
         new_line.crack = line_data["crack"]
         new_line.dihedral = line_data["dihedral"]
@@ -513,6 +514,7 @@ class UpdateLine(MethodView):
         line.crimps = line_data["crimps"]
         line.pockets = line_data["pockets"]
         line.pinches = line_data["pinches"]
+        line.undercling = line_data["undercling"]
 
         line.crack = line_data["crack"]
         line.dihedral = line_data["dihedral"]

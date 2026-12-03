@@ -511,6 +511,7 @@ export class LineFormComponent implements OnInit {
             crimps: [false],
             pockets: [false],
             pinches: [false],
+            undercling: [false],
             crack: [false],
             dihedral: [false],
             compression: [false],
@@ -811,6 +812,7 @@ export class LineFormComponent implements OnInit {
       crimps: line.crimps,
       pockets: line.pockets,
       pinches: line.pinches,
+      undercling: line.undercling,
       crack: line.crack,
       dihedral: line.dihedral,
       compression: line.compression,
@@ -935,6 +937,7 @@ export class LineFormComponent implements OnInit {
       line.crimps = this.lineForm.get('crimps').value;
       line.pockets = this.lineForm.get('pockets').value;
       line.pinches = this.lineForm.get('pinches').value;
+      line.undercling = this.lineForm.get('undercling').value;
       line.crack = this.lineForm.get('crack').value;
       line.dihedral = this.lineForm.get('dihedral').value;
       line.compression = this.lineForm.get('compression').value;
