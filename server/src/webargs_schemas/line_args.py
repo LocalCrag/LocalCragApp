@@ -85,6 +85,7 @@ class LineArgsSchema(BatchLineArgsSchema):
     crimps = fields.Boolean(required=True, allow_none=False)
     pockets = fields.Boolean(required=True, allow_none=False)
     pinches = fields.Boolean(required=True, allow_none=False)
+    undercling = fields.Boolean(required=True, allow_none=False)
     crack = fields.Boolean(required=True, allow_none=False)
     dihedral = fields.Boolean(required=True, allow_none=False)
     compression = fields.Boolean(required=True, allow_none=False)

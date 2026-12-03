@@ -39,6 +39,7 @@ export const LINE_LIST_BOOL_KEYS = [
   'crimps',
   'pockets',
   'pinches',
+  'undercling',
   'crack',
   'dihedral',
   'compression',
