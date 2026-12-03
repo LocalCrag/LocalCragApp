@@ -18,7 +18,7 @@ import {
   Map as MaplibreMap,
   NavigationControl,
 } from 'maplibre-gl';
-import { FeatureCollection, Geometry } from 'geojson';
+import { Feature, FeatureCollection, Geometry } from 'geojson';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -52,6 +52,7 @@ import {
 } from '../rock-explorer-recording.facade';
 import { mockGpsRecording } from '../../../../environments/environment';
 import { RockExplorerPendingImageService } from '../offline/rock-explorer-pending-image.service';
+import { geometryAreaSqM } from '../../../utility/geo/polygon-area';
 import { emptyFeatureCollection } from '../../../utility/map/geojson-source';
 import { fitMapToFeatureCollection } from '../../../utility/map/map-bounds';
 import {
@@ -75,6 +76,8 @@ import {
   resolveVectorLayerFeatureColor,
 } from '../../../models/map-overlay';
 import { ROCK_EXPLORER_LAYERS } from '../map/rock-explorer-map.constants';
+import { OverlapCandidate } from '../map/pick-overlapping-feature';
+import { formatRockExplorerAreaSqM } from '../rock-explorer-list/rock-explorer-list-rows';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -114,6 +117,8 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   @ViewChild('map') private mapContainer?: ElementRef<HTMLElement>;
   @ViewChild('mapContextPopoverPanel')
   private mapContextPopoverPanel?: ElementRef<HTMLElement>;
+  @ViewChild('overlapChoicesPanel')
+  private overlapChoicesPanel?: ElementRef<HTMLElement>;
   @ViewChild(RockExplorerPanelComponent) panel?: RockExplorerPanelComponent;
   @ViewChild('recordImageInput')
   private recordImageInput?: ElementRef<HTMLInputElement>;
@@ -144,8 +149,14 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       legend?: { value: string; color: string }[];
     }[];
   } | null>(null);
-  /** Ignore document click that can follow a contextmenu in the same gesture. */
+  /** Ignore the document click that opened a map popover in the same gesture. */
   private ignoreMapContextPopoverDocumentClick = false;
+  /** Chooser shown when a click hits more than one polygon. */
+  public overlapChoices = signal<{
+    x: number;
+    y: number;
+    choices: (OverlapCandidate & { areaLabel: string | null })[];
+  } | null>(null);
   /** Feature id from the route to open once the map is ready. */
   private pendingDeepLinkFeatureId: string | null = null;
   /** Skip paramMap reactions while we are writing the URL ourselves. */
@@ -267,6 +278,37 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       syncFeatureUrl: (featureId) => c.syncFeatureUrl(featureId),
       persistFeatureGeometry: (feature, geometry) =>
         c.persistFeatureGeometry(feature, geometry),
+      featureOverlapMeta: (id) =>
+        overlapMeta(
+          c
+            .features()
+            .features.find(
+              (feature) =>
+                String(feature.id ?? feature.properties?.['id'] ?? '') === id,
+            ) ?? null,
+        ),
+      draftOverlapMeta: (localId) =>
+        overlapMeta(
+          c.recording.localDraftFeatures.features.find(
+            (feature) => feature.properties?.['localId'] === localId,
+          ) ?? null,
+        ),
+      presentOverlapChoices: (choices, anchor) => {
+        c.ignoreMapContextPopoverDocumentClick = true;
+        c.closeMapContextPopover();
+        c.overlapChoices.set({
+          x: anchor.x,
+          y: anchor.y,
+          choices: choices.map((choice) => ({
+            ...choice,
+            title: overlapChoiceTitle(choice, c.transloco),
+            areaLabel: formatRockExplorerAreaSqM(choice.areaSqM),
+          })),
+        });
+        queueMicrotask(() => {
+          c.ignoreMapContextPopoverDocumentClick = false;
+        });
+      },
     };
   }
 
@@ -525,7 +567,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
             this.noBaseLayer.set(true);
             return;
           }
-          queueMicrotask(() => this.initMap(styleUrl));
+          // The map element is created by @if (loading()). Zoneless change
+          // detection runs on the next frame, after a microtask, so initMap
+          // would see no container and return. Refresh the view first.
+          this.cdr.detectChanges();
+          this.initMap(styleUrl);
         },
         error: () => {
           this.loading.set(false);
@@ -682,6 +728,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       });
     }
     this.ignoreMapContextPopoverDocumentClick = true;
+    this.closeOverlapChoices();
     this.mapContextPopover.set({
       x: original.clientX,
       y: original.clientY,
@@ -714,6 +761,23 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.layers?.clearContextMarker();
   }
 
+  public selectOverlapChoice(
+    choice: OverlapCandidate & { areaLabel: string | null },
+  ): void {
+    this.closeOverlapChoices();
+    if (choice.kind === 'draft') {
+      void this.recording.continueDraft(choice.id);
+      return;
+    }
+    this.openEditPanel(choice.id, { focus: false });
+  }
+
+  private closeOverlapChoices(): void {
+    if (this.overlapChoices()) {
+      this.overlapChoices.set(null);
+    }
+  }
+
   private syncContextMarker(): void {
     if (!this.mapContextPopover()) {
       this.layers?.clearContextMarker();
@@ -735,6 +799,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   @HostListener('document:keydown.escape')
   onEscapeCloseMapContextPopover(): void {
     this.closeMapContextPopover();
+    this.closeOverlapChoices();
   }
 
   @HostListener('document:click', ['$event'])
@@ -745,11 +810,13 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     const target = event.target;
     if (
       target instanceof Node &&
-      this.mapContextPopoverPanel?.nativeElement.contains(target)
+      (this.mapContextPopoverPanel?.nativeElement.contains(target) ||
+        this.overlapChoicesPanel?.nativeElement.contains(target))
     ) {
       return;
     }
     this.closeMapContextPopover();
+    this.closeOverlapChoices();
   }
 
   public onPanelSaveFeature(feature: RockExplorerFeature) {
@@ -1031,6 +1098,9 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
         }
         this.map!.on('click', (event) => {
           this.closeMapContextPopover();
+          if (!this.ignoreMapContextPopoverDocumentClick) {
+            this.closeOverlapChoices();
+          }
           this.clearTransientContextMarker();
           this.mapInteraction.onMapClick(event);
         });
@@ -1311,4 +1381,32 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   openConfirm(options: Parameters<ConfirmDialogService['open']>[0]): void {
     this.confirmDialog.open(options);
   }
+}
+
+function overlapMeta(
+  feature: Feature<Geometry> | null,
+): { title: string | null; areaSqM: number | null } | null {
+  if (!feature) {
+    return null;
+  }
+  const raw = feature.properties?.['title'];
+  return {
+    title: typeof raw === 'string' ? raw : null,
+    areaSqM: geometryAreaSqM(feature.geometry),
+  };
+}
+
+function overlapChoiceTitle(
+  choice: OverlapCandidate,
+  transloco: TranslocoService,
+): string {
+  const trimmed = choice.title?.trim();
+  if (trimmed) {
+    return trimmed;
+  }
+  return transloco.translate(
+    choice.kind === 'draft'
+      ? marker('rockExplorer.untitledDraft')
+      : marker('rockExplorer.untitledFeature'),
+  );
 }

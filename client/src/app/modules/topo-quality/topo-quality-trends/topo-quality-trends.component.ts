@@ -31,6 +31,7 @@ import { NgIcon } from '@ng-icons/core';
 import { ChartJsDirective } from '../../shared/directives/chart-js.directive';
 import { provideIcons } from '@ng-icons/core';
 import { lucideCircleX, lucideInfo } from '@ng-icons/lucide';
+import { appIntlLocale } from '../../../utility/app-locale';
 import {
   getChartThemeColors,
   resolveCssColorVar,
@@ -339,11 +340,14 @@ export class TopoQualityTrendsComponent implements OnInit {
     if (!year || !month || !day) {
       return iso;
     }
-    return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: '2-digit',
-    });
+    return new Date(year, month - 1, day).toLocaleDateString(
+      appIntlLocale(this.transloco.getActiveLang()),
+      {
+        day: 'numeric',
+        month: 'short',
+        year: '2-digit',
+      },
+    );
   }
 
   private lineOptions(

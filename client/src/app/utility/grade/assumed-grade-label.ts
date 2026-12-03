@@ -4,7 +4,7 @@ import { Line } from '../../models/line';
 import { ScalesService } from '../../services/crud/scales.service';
 
 /**
- * Parenthetical range for a project's assumed bounds, or an empty string.
+ * Bracketed range for a project's assumed bounds, or an empty string.
  * A single grade is shown when both bounds match.
  */
 export function formatAssumedGradeRange(
@@ -20,7 +20,7 @@ export function formatAssumedGradeRange(
   if (!lower || !upper) {
     return '';
   }
-  return lower === upper ? ` (~${lower})` : ` (~${lower}–${upper})`;
+  return lower === upper ? ` [${lower}]` : ` [${lower} / ${upper}]`;
 }
 
 /**

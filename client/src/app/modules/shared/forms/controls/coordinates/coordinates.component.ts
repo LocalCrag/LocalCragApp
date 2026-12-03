@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  booleanAttribute,
   Component,
   DestroyRef,
   forwardRef,
@@ -64,6 +65,8 @@ export class CoordinatesComponent
 {
   /** Prefix for input element ids when multiple instances are on one page. */
   @Input() idPrefix = '';
+  /** Icon-only location button, for dialogs where the labeled button wraps. */
+  @Input({ transform: booleanAttribute }) compact = false;
 
   @ViewChild(FormDirective) formDirective: FormDirective;
 
@@ -106,6 +109,7 @@ export class CoordinatesComponent
   ngOnInit() {
     this.formControl = this.inj.get(NgControl);
     this.buildForm();
+    this.applyDisabledState();
     this.coordinatesForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -190,6 +194,18 @@ export class CoordinatesComponent
    */
   setDisabledState(isDisabled: boolean): void {
     this.isDisabled = isDisabled;
+    this.applyDisabledState();
+  }
+
+  private applyDisabledState(): void {
+    if (!this.coordinatesForm || this.positionLoading()) {
+      return;
+    }
+    if (this.isDisabled) {
+      this.coordinatesForm.disable({ emitEvent: false });
+    } else {
+      this.coordinatesForm.enable({ emitEvent: false });
+    }
   }
 
   getGeoLocation() {
@@ -243,7 +259,9 @@ export class CoordinatesComponent
 
   private finishFetchingGeoLocation() {
     this.positionLoading.set(false);
-    this.coordinatesForm.enable();
-    this.onChange();
+    this.applyDisabledState();
+    if (!this.isDisabled) {
+      this.onChange();
+    }
   }
 }

@@ -174,8 +174,8 @@ spec:
                   rm -f "${FILE}"
 
                   # ---- Object storage copy -> same snapshot dir ----
-                  # Keep the historical "minio/" prefix so existing backup layouts still restore.
-                  OBJ_DST="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${TS}/minio/${SRC_BUCKET}"
+                  # Uploaded files
+                  OBJ_DST="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${TS}/files/${SRC_BUCKET}"
                   echo "Copying src:${SRC_BUCKET} -> ${OBJ_DST} ..."
                   rclone_run copy --stats 30s --stats-one-line "src:${SRC_BUCKET}" "${OBJ_DST}"
 

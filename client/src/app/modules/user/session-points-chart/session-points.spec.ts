@@ -1,6 +1,7 @@
 import {
   defaultSessionScale,
   filledSessionRanges,
+  formatSessionDate,
   gradeCounts,
   sessionBars,
 } from './session-points';
@@ -113,5 +114,25 @@ describe('gradeCounts', () => {
       { gradeValue: 12, count: 1 },
       { gradeValue: 10, count: 2 },
     ]);
+  });
+});
+
+describe('formatSessionDate', () => {
+  const day = new Date(2026, 10, 23);
+
+  it('formats with the account language, including a gym catalog', () => {
+    const german = day.toLocaleDateString('de-DE', {
+      day: 'numeric',
+      month: 'short',
+      year: '2-digit',
+    });
+    expect(formatSessionDate('2026-11-23', true, 'de')).toBe(german);
+    expect(formatSessionDate('2026-11-23', true, 'de-gym')).toBe(german);
+  });
+
+  it('uses British English for the app English language', () => {
+    expect(formatSessionDate('2026-11-23', false, 'en')).toBe(
+      day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    );
   });
 });

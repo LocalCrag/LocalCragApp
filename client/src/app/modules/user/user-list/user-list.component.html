@@ -1,116 +1,196 @@
 <ng-container *transloco="let t; read: 'users.list'">
   <div class="content">
-    <div
-      class="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
-    >
+    <div class="user-list-toolbar">
       <input
         type="search"
         hlmInput
         [ngModel]="searchQuery"
         (ngModelChange)="onSearchChange($event)"
         [placeholder]="t('searchPlaceholder')"
-        [disabled]="loading() === loadingStates.LOADING"
         class="user-list-search"
         data-cy="user-list-search"
       />
       <hlm-select
-        class="sm:shrink-0"
-        [(ngModel)]="sortKey"
-        [disabled]="loading() === loadingStates.LOADING"
-        (ngModelChange)="onSortChange({ value: $event })"
-        ><hlm-select-trigger class="w-full sm:w-auto"
-          ><hlm-select-value /></hlm-select-trigger
-        ><hlm-select-content *hlmSelectPortal>
-          @for (option of sortOptions(); track $index) {
-            <hlm-select-item [value]="option"
-              ><div class="flex items-center gap-2">
-                @if (option.icon) {
-                  <ng-icon [name]="option.icon" />
-                }
-                <div>{{ option.label }}</div>
-              </div></hlm-select-item
-            >
-          }
-        </hlm-select-content></hlm-select
+        [ngModel]="roleFilter()"
+        (ngModelChange)="onRoleFilterChange($event)"
+        [itemToString]="roleFilterLabel"
       >
+        <hlm-select-trigger
+          class="user-list-role-filter"
+          data-cy="user-list-role-filter"
+          [attr.aria-label]="t('columnRole')"
+        >
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (option of roleFilterOptions; track option) {
+            <hlm-select-item [value]="option">{{
+              roleFilterLabel(option)
+            }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
     </div>
-    @if (!filteredUsers()?.length && loading() === loadingStates.DEFAULT) {
+    @if (!users().length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>
           {{
-            searchQuery.trim()
+            hasActiveFilter()
               ? t("noUsersMatchSearchEmptyMessage")
               : t("noUsersFoundEmptyMessage")
           }}
         </p>
       </div>
     }
-    @if (loading() === loadingStates.LOADING) {
+    @if (loading() === loadingStates.LOADING && !users().length) {
       <lc-user-list-skeleton></lc-user-list-skeleton>
     }
-    @if (loading() !== loadingStates.LOADING) {
-      <div class="grid grid-cols-12">
-        @for (
-          user of sortClientList(filteredUsers());
-          track user.id;
-          let first = $first
-        ) {
-          <div
-            class="col-span-12 user-list-row"
-            [ngClass]="{ 'border-t border-surface': !first }"
-            data-cy="user-list-item"
-          >
-            <a
-              class="user-list-row__main clickable-data-item"
-              [routerLink]="user.routerLink"
-            >
-              <lc-user-avatar
-                [user]="user"
-                thumbnail="thumbnailS"
-                size="large"
-                styleClass="user-list-row__avatar"
-              />
-              <div class="user-list-row__identity">
-                <span
-                  class="user-list-row__name text-surface-900 dark:text-surface-0"
-                  >{{ user.fullname }}</span
-                >
-                <small class="user-list-row__email">{{ user.email }}</small>
-              </div>
-              <div class="user-list-row__meta">
-                @if (user.activated) {
-                  <small>{{
-                    t("userActivatedAt", {
-                      activationTime: user.activatedAt | date: "datetime",
-                    })
-                  }}</small>
-                } @else {
-                  <small>{{ t("userNotActivatedYet") }}</small>
-                }
-              </div>
-              <div class="user-list-row__role">
-                <lc-user-role-tag [user]="user" />
-              </div>
-            </a>
-            <div class="user-list-row__actions">
-              <button
-                hlmBtn
-                type="button"
-                variant="secondary"
-                size="icon"
-                class="user-actions rounded-full"
-                [hlmDropdownMenuTrigger]="userMenu"
-                (click)="openUserActions($event, user)"
-                [disabled]="!isUserActionsEnabled(user)"
-                [attr.aria-label]="t('userActions')"
-              >
-                <ng-icon name="lucideEllipsisVertical" />
-              </button>
-            </div>
-          </div>
-        }
+    @if (users().length) {
+      <div class="user-list-table">
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead>
+              @for (
+                headerGroup of table.getHeaderGroups();
+                track headerGroup.id
+              ) {
+                <tr hlmTr>
+                  @for (header of headerGroup.headers; track header.id) {
+                    <th
+                      hlmTh
+                      [class.text-end]="isCountColumn(header.column.id)"
+                    >
+                      @if (header.column.getCanSort()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          class="h-8"
+                          [class.-ml-3]="!isCountColumn(header.column.id)"
+                          [class.-mr-3]="isCountColumn(header.column.id)"
+                          [class.ml-auto]="isCountColumn(header.column.id)"
+                          (click)="
+                            header.column.toggleSorting(
+                              header.column.getIsSorted() === 'asc'
+                            )
+                          "
+                        >
+                          {{ t(columnLabelKey[header.column.id]) }}
+                          @switch (header.column.getIsSorted()) {
+                            @case ("asc") {
+                              <ng-icon name="lucideArrowUp" />
+                            }
+                            @case ("desc") {
+                              <ng-icon name="lucideArrowDown" />
+                            }
+                            @default {
+                              <ng-icon name="lucideChevronsUpDown" />
+                            }
+                          }
+                        </button>
+                      } @else {
+                        <span class="sr-only">{{ t("userActions") }}</span>
+                      }
+                    </th>
+                  }
+                </tr>
+              }
+            </thead>
+            <tbody hlmTBody>
+              @for (row of table.getRowModel().rows; track row.id) {
+                <tr hlmTr data-cy="user-list-item">
+                  @for (cell of row.getVisibleCells(); track cell.id) {
+                    <td
+                      hlmTd
+                      [class.text-end]="isCountColumn(cell.column.id)"
+                      [class.user-list-count]="isCountColumn(cell.column.id)"
+                    >
+                      @switch (cell.column.id) {
+                        @case ("name") {
+                          <a
+                            class="user-list-identity clickable-data-item"
+                            [routerLink]="row.original.routerLink"
+                          >
+                            <lc-user-avatar
+                              [user]="row.original"
+                              thumbnail="thumbnailS"
+                            />
+                            <span class="user-list-identity__text">
+                              <span
+                                class="user-list-name text-surface-900 dark:text-surface-0"
+                                >{{ row.original.fullname }}</span
+                              >
+                              <small class="user-list-email">{{
+                                row.original.email
+                              }}</small>
+                            </span>
+                          </a>
+                        }
+                        @case ("role") {
+                          <lc-user-role-tag [user]="row.original" />
+                        }
+                        @case ("lastSeen") {
+                          @if (row.original.lastSeenAt) {
+                            <small>{{
+                              row.original.lastSeenAt | date: "datetime"
+                            }}</small>
+                          } @else {
+                            <small>{{ t("userNotActivatedYet") }}</small>
+                          }
+                        }
+                        @case ("ascents") {
+                          {{ row.original.ascentCount }}
+                        }
+                        @case ("comments") {
+                          {{ row.original.commentCount }}
+                        }
+                        @case ("gallery") {
+                          {{ row.original.galleryUploadCount }}
+                        }
+                        @case ("reactions") {
+                          {{ row.original.reactionCount }}
+                        }
+                        @case ("actions") {
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="secondary"
+                            size="icon"
+                            class="user-actions rounded-full"
+                            [hlmDropdownMenuTrigger]="userMenu"
+                            (click)="openUserActions($event, row.original)"
+                            [disabled]="!isUserActionsEnabled(row.original)"
+                            [attr.aria-label]="t('userActions')"
+                          >
+                            <ng-icon name="lucideEllipsisVertical" />
+                          </button>
+                        }
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
+    }
+    @if (total() > 0) {
+      <hlm-numbered-pagination
+        [currentPage]="currentPage()"
+        (currentPageChange)="onPageChange($event)"
+        [itemsPerPage]="pageSize()"
+        (itemsPerPageChange)="onPageSizeChange($event)"
+        [totalItems]="total()"
+        [totalItemsLabel]="t('paginationUsers')"
+        [pagesLabel]="t('paginationPages')"
+        [previousLabel]="t('paginationPrevious')"
+        [nextLabel]="t('paginationNext')"
+        [previousAriaLabel]="t('paginationPrevious')"
+        [nextAriaLabel]="t('paginationNext')"
+      />
     }
   </div>
 

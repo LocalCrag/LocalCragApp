@@ -88,8 +88,9 @@
         <div class="notifications-page-load-more">
           <button
             hlmBtn
+            lcInfiniteScroll
             type="button"
-            (click)="loadNextPage()"
+            (loadMore)="loadNextPage()"
             [disabled]="loading()"
           >
             {{ t("history.loadMore") }}

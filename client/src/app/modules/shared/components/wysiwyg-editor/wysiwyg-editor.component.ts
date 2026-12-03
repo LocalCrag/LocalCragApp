@@ -38,6 +38,7 @@ import {
 } from '@lexical/selection';
 import { $findMatchingParent } from '@lexical/utils';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
+import { openContextMenuAt } from '../../../../utility/menu/open-context-menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { Store } from '@ngrx/store';
@@ -599,7 +600,7 @@ export class WysiwygEditorComponent
     event.stopPropagation();
     this.sizeTargetKey = key;
     this.selectMedia(key);
-    this.mediaMenu?.open({ x: event.clientX, y: event.clientY });
+    openContextMenuAt(this.mediaMenu, event);
   }
 
   openSizeDialog() {

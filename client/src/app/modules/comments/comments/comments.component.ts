@@ -23,7 +23,7 @@ import {
 } from '../../../utility/paginated-list';
 import { CommentsService } from '../../../services/crud/comments.service';
 import { CommentsSkeletonComponent } from '../comments-skeleton/comments-skeleton.component';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { CommentComponent } from '../comment/comment.component';
 import { CommentsContextService } from '../comments-context.service';
@@ -48,7 +48,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     LoadingButtonComponent,
     CommentEditorComponent,
     CommentsSkeletonComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     TranslocoDirective,
     CommentComponent,
     HlmButton,

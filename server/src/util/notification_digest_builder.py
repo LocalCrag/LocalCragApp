@@ -16,6 +16,7 @@ from models.post import Post
 from models.region import Region
 from models.scale import Scale
 from models.sector import Sector
+from util.app_dates import format_iso_date
 from util.email_helpers import build_comment_action_link, frontend_url
 from util.moderator_task_links import (
     moderator_task_list_link,
@@ -37,6 +38,7 @@ def _target_anchor(href: str, label: str, *, quote: bool = False) -> str:
 def build_digest_items(
     notifications: list[Notification],
     digest_i18n: dict[str, str],
+    language: str | None = None,
 ) -> list[dict]:
     """Turn pending notifications into digest rows: each ``{"html": ...}`` for the email template.
 
@@ -46,6 +48,7 @@ def build_digest_items(
     """
     instance_settings = InstanceSettings.return_it()
     display_user_grades = bool(instance_settings.display_user_grades) if instance_settings else False
+    date_language = language or (instance_settings.language if instance_settings else None) or "en"
     grade_name_cache: dict[tuple[str, str, int], str | None] = {}
     grouped: dict[tuple, int] = {}
     explicit_items: list[dict] = []
@@ -66,6 +69,7 @@ def build_digest_items(
                 digest_i18n=digest_i18n,
                 display_user_grades=display_user_grades,
                 grade_name_cache=grade_name_cache,
+                language=date_language,
             )
             if entry:
                 explicit_items.append(entry)
@@ -87,6 +91,7 @@ def build_digest_items(
             digest_i18n=digest_i18n,
             display_user_grades=display_user_grades,
             grade_name_cache=grade_name_cache,
+            language=date_language,
         )
         if entry:
             items.append(entry)
@@ -102,6 +107,7 @@ def _build_digest_item(
     digest_i18n: dict[str, str] | None = None,
     display_user_grades: bool = False,
     grade_name_cache: dict[tuple[str, str, int], str | None] | None = None,
+    language: str | None = None,
 ):
     """Render one digest item for a notification type."""
     digest_i18n = digest_i18n or notification_digest_mail["en"]
@@ -242,7 +248,7 @@ def _build_digest_item(
         )
         return {"html": body}
     if notification_type == NotificationTypeEnum.TOPO_POINTS_WEEKLY:
-        week, summary = _weekly_points_text(notification)
+        week, summary = _weekly_points_text(notification, language)
         href = frontend_url("topo-quality/trends")
         target_link = _target_anchor(href, digest_i18n["topo_points_weekly_link"], quote=False)
         if summary:
@@ -260,7 +266,7 @@ def _build_digest_item(
     return None
 
 
-def _weekly_points_text(notification: Notification | None) -> tuple[str, str]:
+def _weekly_points_text(notification: Notification | None, language: str | None) -> tuple[str, str]:
     if notification is None or not notification.message:
         return "", ""
     try:
@@ -269,7 +275,7 @@ def _weekly_points_text(notification: Notification | None) -> tuple[str, str]:
         return "", ""
     if not isinstance(payload, dict):
         return "", ""
-    week = str(payload.get("week") or "")
+    week = format_iso_date(str(payload.get("week") or ""), language)
     parts = []
     for row in payload.get("rows") or []:
         if not isinstance(row, dict):

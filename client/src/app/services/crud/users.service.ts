@@ -4,7 +4,6 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { User } from '../../models/user';
-import { LoginResponse } from '../../models/login-response';
 import { UserPromotionTargets } from '../../enums/user-promotion-targets';
 import { deserializeGradeList, GradeDistribution } from '../../models/scale';
 import {
@@ -13,6 +12,21 @@ import {
 } from '../../models/user-statistics';
 import { httpGetOptions } from '../../utility/http/query-params';
 
+export interface UserListPageQuery {
+  page: number;
+  perPage: number;
+  q?: string;
+  role?: string;
+  sort?: string;
+  order?: 'asc' | 'desc';
+}
+
+export interface UserPage {
+  items: User[];
+  hasNext: boolean;
+  total: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -20,15 +34,24 @@ export class UsersService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
 
-  public registerUser(user: User): Observable<User> {
+  public registerUser(user: User): Observable<void> {
     return this.http
       .post(this.api.users.register(), User.serializeNewUser(user))
-      .pipe(map(User.deserialize));
+      .pipe(map(() => undefined));
   }
 
-  public updateAccount(user: User): Observable<User> {
+  public updateAccount(
+    user: User,
+    proof?: { currentPassword?: string; passkey?: Record<string, unknown> },
+  ): Observable<User> {
     return this.http
-      .put(this.api.account.update(), User.serializeAccountInfo(user))
+      .put(this.api.account.update(), {
+        ...User.serializeAccountInfo(user),
+        ...(proof?.currentPassword
+          ? { currentPassword: proof.currentPassword }
+          : {}),
+        ...(proof?.passkey ? { passkey: proof.passkey } : {}),
+      })
       .pipe(map(User.deserialize));
   }
 
@@ -38,25 +61,44 @@ export class UsersService {
       .pipe(map(() => null));
   }
 
-  public getEmailTaken(email: string): Observable<boolean> {
-    return this.http
-      .get(this.api.users.getEmailTaken(email))
-      .pipe(map((response) => response as boolean));
-  }
-
-  public changeEmail(hash: string): Observable<LoginResponse> {
+  public changeEmail(hash: string): Observable<void> {
     return this.http
       .put(this.api.account.changeEmail(), { newEmailHash: hash })
-      .pipe(map(LoginResponse.deserialize));
+      .pipe(map(() => undefined));
   }
 
-  public getUsers(options?: { isModerator?: boolean }): Observable<User[]> {
+  public cancelEmailChange(hash: string): Observable<void> {
+    return this.http
+      .put(this.api.account.cancelEmailChange(), { newEmailHash: hash })
+      .pipe(map(() => undefined));
+  }
+
+  public getModerators(): Observable<User[]> {
+    return this.http
+      .get(this.api.users.getModerators())
+      .pipe(map((userListJson: any) => userListJson.map(User.deserialize)));
+  }
+
+  public getUserPage(query: UserListPageQuery): Observable<UserPage> {
     return this.http
       .get(
         this.api.users.getList(),
-        httpGetOptions(options?.isModerator ? { isModerator: '1' } : undefined),
+        httpGetOptions({
+          page: query.page,
+          perPage: query.perPage,
+          q: query.q || undefined,
+          role: query.role && query.role !== 'all' ? query.role : undefined,
+          sort: query.sort,
+          order: query.order,
+        }),
       )
-      .pipe(map((userListJson: any) => userListJson.map(User.deserialize)));
+      .pipe(
+        map((payload: any) => ({
+          items: payload.items.map(User.deserialize),
+          hasNext: payload.hasNext,
+          total: payload.total,
+        })),
+      );
   }
 
   public getUser(slug: string): Observable<User> {

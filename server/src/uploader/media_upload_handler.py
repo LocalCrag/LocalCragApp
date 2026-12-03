@@ -89,14 +89,18 @@ def handle_image_upload(path: str, file, qquuid):
     """
     img = Image.open(path)
 
-    # GPS is stripped when the image is re-encoded; read it first.
+    # GPS is stripped when the image is re-encoded. The coordinates stay on the
+    # upload response only, and are stored later if the uploader publishes them.
     lat, lng = extract_gps_from_image(img)
 
     ImageOps.exif_transpose(img, in_place=True)
-    return persist_processed_image(img, file.filename, qquuid, lat, lng)
+    file_object = persist_processed_image(img, file.filename, qquuid)
+    file_object.upload_exif_lat = lat
+    file_object.upload_exif_lng = lng
+    return file_object
 
 
-def persist_processed_image(img, original_filename: str, qquuid: str, lat, lng) -> File:
+def persist_processed_image(img, original_filename: str, qquuid: str) -> File:
     """
     Stores an image and its thumbnails. `img.format` selects the file extension.
     Thumbnails are resized from the previous size, matching the original upload path.
@@ -118,8 +122,6 @@ def persist_processed_image(img, original_filename: str, qquuid: str, lat, lng) 
     file_object.thumbnail_m = False
     file_object.thumbnail_l = False
     file_object.thumbnail_xl = False
-    file_object.exif_lat = lat
-    file_object.exif_lng = lng
 
     # Create thumbnails
     for size_key, size in image_sizes.items():
@@ -164,8 +166,6 @@ def transform_stored_image(source: File, rotation: int, crop: dict | None) -> Fi
         img,
         source.original_filename,
         uuid.uuid4().hex,
-        source.exif_lat,
-        source.exif_lng,
     )
 
 

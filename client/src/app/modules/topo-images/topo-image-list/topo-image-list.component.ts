@@ -60,7 +60,7 @@ import {
   openTickDialog,
   TickButtonComponent,
 } from '../../ascent/tick-button/tick-button.component';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { LineBoolPropListComponent } from '../../line/line-bool-prop-list/line-bool-prop-list.component';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { TopoLineColorPipe } from '../../shared/pipes/topo-line-color.pipe';
@@ -86,6 +86,8 @@ import {
   buildLineContextMenuItems,
   LineContextMenuLabels,
 } from '../../../utility/topo/line-context-menu';
+import { openContextMenuAt } from '../../../utility/menu/open-context-menu';
+import { isLineHoverPointer } from '../../../utility/topo/line-hover-highlight';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
@@ -194,7 +196,7 @@ interface TopoSortOption {
     TopoImageViewerComponent,
     LineNumberBadgeComponent,
     DraftTagComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     HlmButton,
     HlmTooltip,
     HlmAlert,
@@ -1136,11 +1138,17 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         toggleHighlight: () => this.togglePinnedHighlight(linePath, topoImage),
       },
     );
-    const point = this.contextMenuPoint(event);
-    this.lineMenuTrigger?.open(point);
+    openContextMenuAt(
+      this.lineMenuTrigger,
+      event,
+      this.contextMenuPoint(event),
+    );
   }
 
-  onLineEnter(linePath: LinePath, topoImage: TopoImage) {
+  onLineEnter(event: PointerEvent, linePath: LinePath, topoImage: TopoImage) {
+    if (!isLineHoverPointer(event.pointerType)) {
+      return;
+    }
     if (this.hoveredLinePath && this.hoveredLinePath !== linePath) {
       if (this.pinnedHighlight?.linePath !== this.hoveredLinePath) {
         this.unhighlightLinePath(this.hoveredLinePath);
@@ -1153,7 +1161,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     this.highlightLinePath(linePath, topoImage);
   }
 
-  onLineLeave(linePath: LinePath) {
+  onLineLeave(event: PointerEvent, linePath: LinePath) {
+    if (!isLineHoverPointer(event.pointerType)) {
+      return;
+    }
     if (this.hoveredLinePath === linePath) {
       this.hoveredLinePath = null;
     }
@@ -1354,8 +1365,8 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   }
 
   /**
-   * PrimeNG positions the menu from page coordinates. A touch context menu
-   * sometimes only has the touch point.
+   * The menu is placed at client coordinates. A touch context menu sometimes
+   * only has the touch point.
    */
   private contextMenuPoint(event: MouseEvent): { x: number; y: number } {
     if (event.clientX || event.clientY) {

@@ -121,6 +121,41 @@
 
     <div #map class="rock-explorer__map"></div>
 
+    @if (overlapChoices(); as picker) {
+      <div
+        #overlapChoicesPanel
+        class="rock-explorer__vector-identify"
+        [style.left.px]="picker.x"
+        [style.top.px]="picker.y"
+        role="dialog"
+        [attr.aria-label]="t('rockExplorer.overlappingFeatures')"
+      >
+        <div class="rock-explorer__vector-identify-title">
+          {{ t("rockExplorer.overlappingFeatures") }}
+        </div>
+        <ul class="rock-explorer__vector-identify-list">
+          @for (choice of picker.choices; track choice.kind + choice.id) {
+            <li>
+              <button
+                type="button"
+                class="rock-explorer__overlap-choice"
+                (click)="selectOverlapChoice(choice)"
+              >
+                <span class="rock-explorer__vector-identify-name">{{
+                  choice.title
+                }}</span>
+                @if (choice.areaLabel) {
+                  <span class="rock-explorer__vector-identify-value">{{
+                    choice.areaLabel
+                  }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
     @if (mapContextPopover(); as ctx) {
       <div
         #mapContextPopoverPanel

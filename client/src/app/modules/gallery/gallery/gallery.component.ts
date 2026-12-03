@@ -28,7 +28,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ObjectType } from '../../../models/object';
 import { ApiQueryParams } from '../../../utility/http/query-params';
@@ -77,7 +77,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HasPermissionDirective,
     GalleryImageSkeletonComponent,
     ListSkeletonComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     HlmButton,
     HlmAlert,
     HlmAlertDescription,
@@ -231,7 +231,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   addImage() {
     this.ref = this.dialogService.open<GalleryImage>(GalleryFormComponent, {
       title: this.translocoService.translate(marker('gallery.addImage')),
-      contentClass: 'sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
+      contentClass: 'sm:max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
       context: {
         defaultSearchableSlug: this.objectSlug,
         defaultSearchableType: this.objectType,
@@ -280,7 +280,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   editImage(image: GalleryImage) {
     this.ref = this.dialogService.open<GalleryImage>(GalleryFormComponent, {
       title: this.translocoService.translate(marker('gallery.editImage')),
-      contentClass: 'sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
+      contentClass: 'sm:max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
       context: {
         galleryImage: image,
       },

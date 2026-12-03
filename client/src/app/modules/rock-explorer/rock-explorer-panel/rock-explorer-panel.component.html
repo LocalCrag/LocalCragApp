@@ -330,9 +330,9 @@
             } @else {
               <button
                 lcLoadingButton
-                [loading]="!!gallery?.saving"
+                [loading]="!!gallery?.saving()"
                 (click)="gallery?.saveAll()"
-                [disabled]="!!gallery?.saving"
+                [disabled]="!!gallery?.saving()"
                 type="button"
               >
                 {{ t("rockExplorer.save") }}
@@ -342,7 +342,7 @@
                 type="button"
                 variant="secondary"
                 (click)="gallery?.cancelEdit()"
-                [disabled]="!!gallery?.saving"
+                [disabled]="!!gallery?.saving()"
               >
                 {{ t("rockExplorer.cancelEdit") }}
               </button>
@@ -355,9 +355,9 @@
             } @else {
               <button
                 lcLoadingButton
-                [loading]="!!misc?.saving"
+                [loading]="!!misc?.saving()"
                 (click)="misc?.saveAll()"
-                [disabled]="!!misc?.saving"
+                [disabled]="!!misc?.saving()"
                 type="button"
               >
                 {{ t("rockExplorer.save") }}
@@ -367,7 +367,7 @@
                 type="button"
                 variant="secondary"
                 (click)="misc?.cancelEdit()"
-                [disabled]="!!misc?.saving"
+                [disabled]="!!misc?.saving()"
               >
                 {{ t("rockExplorer.cancelEdit") }}
               </button>

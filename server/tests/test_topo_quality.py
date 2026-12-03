@@ -38,6 +38,7 @@ from util.topo_quality_score import (
     LineRecord,
     SpotRecord,
     TopoRecord,
+    build_checks,
     creator_points,
     description_slots,
     score_scope,
@@ -531,7 +532,7 @@ def test_deleting_a_topo_image_with_gps_keeps_the_editors_points(client, moderat
     assert _points(user) == before
 
 
-def test_publishing_a_draft_pays_the_author_for_fields_already_filled(client, member_token, moderator_token):
+def test_publishing_a_line_suggestion_pays_nobody(client, member_token, moderator_token):
     author = User.find_by_email("member@localcrag.invalid.org")
     publisher = User.find_by_email("moderator@localcrag.invalid.org")
     author_before = _points(author)
@@ -563,16 +564,14 @@ def test_publishing_a_draft_pays_the_author_for_fields_already_filled(client, me
         json={"message": "Looks good"},
     )
     assert published.status_code == 200, published.text
-    assert _header_points(published) == CREATE_ITEM
+    assert _header_points(published) == 0
     db.session.refresh(author)
     db.session.refresh(publisher)
-    assert _points(publisher) == publisher_before + CREATE_ITEM
-    author_gain = _points(author) - author_before
-    assert author_gain >= LINE_STYLE + LINE_VIDEO + LINE_FA
-    assert author_gain <= LINE_STYLE + LINE_VIDEO + LINE_FA + LINE_DESCRIPTION
+    assert _points(publisher) == publisher_before
+    assert _points(author) == author_before
 
 
-def test_publishing_a_draft_topo_image_pays_its_author_for_gps(client, member_token, moderator_token):
+def test_publishing_a_topo_image_suggestion_pays_nobody(client, member_token, moderator_token):
     author = User.find_by_email("member@localcrag.invalid.org")
     publisher = User.find_by_email("moderator@localcrag.invalid.org")
     author_before = _points(author)
@@ -602,11 +601,11 @@ def test_publishing_a_draft_topo_image_pays_its_author_for_gps(client, member_to
         json={"message": "Looks good"},
     )
     assert published.status_code == 200, published.text
-    assert _header_points(published) == CREATE_ITEM
+    assert _header_points(published) == 0
     db.session.refresh(author)
     db.session.refresh(publisher)
-    assert _points(publisher) == publisher_before + CREATE_ITEM
-    assert _points(author) == author_before + TOPO_GPS
+    assert _points(publisher) == publisher_before
+    assert _points(author) == author_before
 
 
 def test_backfill_credits_creators_without_raising(client):
@@ -658,24 +657,24 @@ def _spot_chain(name, crag_status):
     return crag, sector, area
 
 
-def test_opening_a_description_slot_pays_the_line_author(client, moderator_token):
-    member = User.find_by_email("member@localcrag.invalid.org")
+def test_opening_a_description_slot_pays_the_moderator_who_wrote_it(client, moderator_token):
+    author = User.find_by_email("admin@localcrag.invalid.org")
     moderator = User.find_by_email("moderator@localcrag.invalid.org")
     _crag, _sector, area = _spot_chain("Quota holder", PublicationStatusEnum.PUBLISHED)
     for index in range(3):
         _stored_line(
             area,
             f"Quota described {index}",
-            member.id,
+            author.id,
             datetime(2020, 1, index + 1),
             description="<p>Already written.</p>",
         )
     for index in range(7):
-        _stored_line(area, f"Quota bare {index}", member.id, datetime(2020, 2, index + 1))
+        _stored_line(area, f"Quota bare {index}", author.id, datetime(2020, 2, index + 1))
     db.session.commit()
-    db.session.refresh(member)
+    db.session.refresh(author)
     db.session.refresh(moderator)
-    member_before = _points(member)
+    author_before = _points(author)
     moderator_before = _points(moderator)
 
     _clear_points_header()
@@ -686,9 +685,9 @@ def test_opening_a_description_slot_pays_the_line_author(client, moderator_token
     )
     assert created.status_code == 201, created.text
     assert _header_points(created) == CREATE_ITEM
-    db.session.refresh(member)
+    db.session.refresh(author)
     db.session.refresh(moderator)
-    assert _points(member) == member_before + LINE_DESCRIPTION
+    assert _points(author) == author_before + LINE_DESCRIPTION
     assert _points(moderator) == moderator_before + CREATE_ITEM
 
 
@@ -762,6 +761,74 @@ def test_project_style_stays_out_of_the_percent_and_still_pays():
         gym=False,
     )
     assert points["user-1"] == CREATE_ITEM + LINE_DRAWN + LINE_STYLE
+
+
+def test_project_missing_video_and_fa_is_not_a_quality_malus():
+    """Projects cannot store a video or a first ascent, so a gap there is not a failing check."""
+    spot = _spot(has_gps=True, has_parking=True, has_description=True, has_image=True)
+    route = _line(id="route", name="Route", slug="route", has_description=True)
+    projects = [
+        _line(
+            id="open-project",
+            name="Open project",
+            slug="open-project",
+            is_project=True,
+            has_video=False,
+            fa_complete=False,
+            has_description=True,
+        ),
+        _line(
+            id="closed-project",
+            name="Closed project",
+            slug="closed-project",
+            is_project=True,
+            has_video=False,
+            fa_complete=False,
+            has_description=True,
+        ),
+    ]
+    without = score_scope([spot], [route], [], gym=False)
+    with_projects = score_scope([spot], [route, *projects], [], gym=False)
+    assert with_projects["percent"] == without["percent"]
+    assert with_projects["bonus"] == without["bonus"] == 0
+    assert with_projects["max"] == without["max"] + len(projects) * LINE_DRAWN
+
+    for gym in (False, True):
+        checks = {check["key"]: check for check in build_checks([spot], [route, *projects], [], gym)}
+        for key, points in (("lineVideo", LINE_VIDEO), ("lineFa", LINE_FA)):
+            assert checks[key]["bonus"] is True
+            assert checks[key]["max"] == points
+            assert {item["lineSlug"] for item in checks[key]["items"]} == {"route"}
+
+
+def test_turning_a_line_into_a_project_drops_video_and_fa_from_the_report(client, member_token):
+    line = Line.find_by_slug("super-spreader")
+    area = line.area
+    sector = area.sector
+    crag = sector.crag
+    url = f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}"
+    before = client.get(url, token=member_token)
+    assert before.status_code == 200, before.text
+    before_checks = {check["key"]: check for check in before.json["checks"]}
+
+    line.author_grade_value = -1
+    line.user_grade_value = -1
+    line.fa_name = None
+    line.fa_date = None
+    line.fa_year = None
+    line.videos = []
+    db.session.commit()
+
+    after = client.get(url, token=member_token)
+    assert after.status_code == 200, after.text
+    after_checks = {check["key"]: check for check in after.json["checks"]}
+    for key, points in (("lineVideo", LINE_VIDEO), ("lineFa", LINE_FA)):
+        listed = {item["lineSlug"] for item in after_checks.get(key, {}).get("items", [])}
+        assert line.slug not in listed
+        if key in after_checks:
+            assert after_checks[key]["max"] == before_checks[key]["max"] - points
+        else:
+            assert before_checks[key]["max"] == points
 
 
 def test_parent_parking_covers_children_without_dropping_the_points():
@@ -901,9 +968,11 @@ def test_weekly_summary_and_trends(client, moderator_token, member_token):
     ranked = next(row for row in ranking.json if row["user"]["id"] == str(admin.id))
     assert ranked["points"] == 59
 
+    from util.app_dates import format_iso_date
     from util.notification_digest_builder import build_digest_items
 
-    items = build_digest_items([note], None)
+    items = build_digest_items([note], None, admin.account_settings.language)
     assert "9" in items[0]["html"]
+    assert format_iso_date("2026-10-19", admin.account_settings.language) in items[0]["html"]
     assert should_show_notification_to_user(admin, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
     assert should_send_notification_mail(admin.account_settings, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True

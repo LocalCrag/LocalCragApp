@@ -82,6 +82,20 @@
     }
   }
 
+  // No hover on a phone, so the empty comment control would stay unreachable.
+  @media (hover: none), (pointer: coarse) {
+    &:not(.has-comments).logged-in,
+    &:not(.has-comments).promptable {
+      opacity: 1;
+      pointer-events: auto;
+
+      .comment-hover-hint {
+        opacity: 1;
+        visibility: visible;
+      }
+    }
+  }
+
   .pi-comment {
     font-size: 0.85rem;
     color: var(--p-primary-color);

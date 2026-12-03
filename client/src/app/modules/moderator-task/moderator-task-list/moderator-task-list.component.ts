@@ -7,7 +7,7 @@ import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { FormsModule } from '@angular/forms';
 import { NgClass } from '@angular/common';
 import { Store } from '@ngrx/store';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 
 import { LoadingState } from '../../../enums/loading-state';
 import {
@@ -81,7 +81,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     SanitizeHtmlPipe,
     DatePipe,
     UserAvatarComponent,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     ModeratorTaskListSkeletonComponent,
     HlmButton,
     HlmAlert,
@@ -229,7 +229,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
           this.scope = this.resolveScope(data['scopeType']);
           this.createLink.set(this.buildCreateLink());
           return forkJoin({
-            users: this.usersService.getUsers({ isModerator: true }),
+            users: this.usersService.getModerators(),
             region: this.regionService.getRegion(),
           });
         }),

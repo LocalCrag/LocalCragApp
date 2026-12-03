@@ -9,16 +9,9 @@ import {
   injectBrnCalendarI18n,
   provideBrnCalendarI18n,
 } from '@spartan-ng/brain/calendar';
+import { appIntlLocale } from '../../utility/app-locale';
 import { LanguageCode } from '../../utility/types/language';
 import { LanguageService } from './language.service';
-
-const LOCALES: Record<LanguageCode, string> = {
-  de: 'de-DE',
-  en: 'en-GB',
-  fr: 'fr-FR',
-  it: 'it-IT',
-  nl: 'nl-NL',
-};
 
 const MONTH_NAVIGATION: Record<
   LanguageCode,
@@ -42,7 +35,7 @@ export function calendarI18nFor(
 ): Partial<BrnCalendarI18n> {
   const code = ((language ?? 'en').replace(/-gym$/, '') ||
     'en') as LanguageCode;
-  const locale = LOCALES[code] ?? LOCALES.en;
+  const locale = appIntlLocale(code);
   const navigation = MONTH_NAVIGATION[code] ?? MONTH_NAVIGATION.en;
   const weekday = (index: number) => new Date(2024, 0, 7 + index);
 

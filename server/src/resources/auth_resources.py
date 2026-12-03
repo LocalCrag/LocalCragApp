@@ -37,6 +37,14 @@ def mark_user_activated(user: User):
         db.session.add(user)
 
 
+def record_user_login(user: User):
+    """Stores the time of a completed sign-in."""
+    now = datetime.now(pytz.utc)
+    user.last_login_at = now
+    user.last_seen_at = now
+    db.session.add(user)
+
+
 def _auth_response(message: str, user: User, status: int = 200):
     body = auth_response_schema.dump(AuthResponse(message, user))
     response = jsonify(body)
@@ -63,6 +71,7 @@ class UserLogin(MethodView):
                 db.session.commit()
                 return jsonify(begin_password_two_factor(current_user)), 202
 
+            record_user_login(current_user)
             session = create_session_for_user(current_user)
             db.session.commit()
             response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, current_user, status=202)
@@ -152,6 +161,7 @@ class ResetPassword(MethodView):
         db.session.commit()
         if user_has_two_factor(user):
             return jsonify(begin_password_two_factor(user)), 202
+        record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
         response = _auth_response(ResponseMessage.PASSWORD_RESET.value, user, status=202)

@@ -4,9 +4,9 @@ from datetime import datetime
 from uuid import uuid4
 
 import pytz
-from flask import jsonify, request
+from flask import current_app, jsonify, make_response, request
 from flask.views import MethodView
-from sqlalchemy import func
+from sqlalchemy import case, func, or_, select
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -14,10 +14,14 @@ from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from helpers.user_helpers import create_user
-from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
-from marshmallow_schemas.user_schema import user_list_schema, user_schema
-from messages.marshalling_objects import AuthResponse, SimpleMessage
+from marshmallow_schemas.user_schema import (
+    paginated_users_schema,
+    user_min_schema,
+    user_public_schema,
+    user_schema,
+)
+from messages.marshalling_objects import SimpleMessage
 from messages.messages import ResponseMessage
 from models.area import Area
 from models.ascent import Ascent
@@ -33,21 +37,26 @@ from models.post import Post
 from models.ranking import Ranking
 from models.reaction import Reaction
 from models.sector import Sector
+from models.session import Session
 from models.user import User
 from util.auth_session import (
-    create_session_for_user,
+    clear_session_cookies,
+    current_user,
+    get_current_user,
     get_session_identity,
     session_required,
-    set_session_cookies,
 )
 from util.email import (
     send_change_email_address_email,
     send_create_user_email,
+    send_email_change_notice,
+    send_registration_attempt_email,
     send_user_registered_email,
 )
 from util.password_util import generate_password
 from util.regexes import email_regex
 from util.secret_service import SecretService
+from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.change_password_args import change_password_args
 from webargs_schemas.get_users_args import get_users_args
 from webargs_schemas.new_email_args import new_email_args
@@ -76,9 +85,20 @@ def _hardest_grades_to_list(hardest: dict) -> list:
     return [{"lineType": lt, "gradeScale": scale, "gradeValue": val} for (lt, scale), val in sorted(hardest.items())]
 
 
+def _viewer_may_see_private_user(user: User) -> bool:
+    """Own account and admins may see email, roles, and security flags."""
+    viewer = get_current_user()
+    if viewer is None:
+        return False
+    return viewer.id == user.id or bool(viewer.admin)
+
+
 class GetUser(MethodView):
     def get(self, user_slug):
-        return jsonify(user_schema.dump(User.find_by_slug(user_slug))), 200
+        """Public profile. Email, roles, and 2FA status stay off this response."""
+        user = User.find_by_slug(user_slug)
+        schema = user_schema if _viewer_may_see_private_user(user) else user_public_schema
+        return jsonify(schema.dump(user)), 200
 
 
 class ChangePassword(MethodView):
@@ -106,28 +126,152 @@ class ChangePassword(MethodView):
         return simple_message_schema.dump(simple_message), 201
 
 
+def _counts_by_creator(model, user_ids, *filters):
+    if not user_ids:
+        return {}
+    query = db.session.query(model.created_by_id, func.count(model.id)).filter(model.created_by_id.in_(user_ids))
+    for criterion in filters:
+        query = query.filter(criterion)
+    return {user_id: count for user_id, count in query.group_by(model.created_by_id)}
+
+
+def _attach_user_activity_counts(users: list[User]):
+    if not users:
+        return
+    user_ids = [user.id for user in users]
+    ascent_counts = _counts_by_creator(Ascent, user_ids)
+    comment_counts = _counts_by_creator(Comment, user_ids, Comment.is_deleted.is_(False))
+    gallery_counts = _counts_by_creator(GalleryImage, user_ids)
+    reaction_counts = _counts_by_creator(Reaction, user_ids)
+    for user in users:
+        user.ascent_count = int(ascent_counts.get(user.id, 0))
+        user.comment_count = int(comment_counts.get(user.id, 0))
+        user.gallery_upload_count = int(gallery_counts.get(user.id, 0))
+        user.reaction_count = int(reaction_counts.get(user.id, 0))
+
+
+def _activity_count(model, *filters):
+    return (
+        select(func.count(model.id)).where(model.created_by_id == User.id, *filters).correlate(User).scalar_subquery()
+    )
+
+
+def _role_rank():
+    return case(
+        (User.superadmin.is_(True), 4),
+        (User.admin.is_(True), 3),
+        (User.moderator.is_(True), 2),
+        (User.member.is_(True), 1),
+        else_=0,
+    )
+
+
+def _apply_user_list_filters(query, args):
+    q = (args.get("q") or "").strip()
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        query = query.filter(
+            or_(
+                User.firstname.ilike(pattern, escape="\\"),
+                User.lastname.ilike(pattern, escape="\\"),
+                User.email.ilike(pattern, escape="\\"),
+                func.concat(User.firstname, " ", User.lastname).ilike(pattern, escape="\\"),
+            )
+        )
+    role = args.get("role") or ""
+    if role == "superadmin":
+        query = query.filter(User.superadmin.is_(True))
+    elif role == "admin":
+        query = query.filter(User.admin.is_(True), User.superadmin.is_(False))
+    elif role == "moderator":
+        query = query.filter(User.moderator.is_(True), User.admin.is_(False))
+    elif role == "member":
+        query = query.filter(User.member.is_(True), User.moderator.is_(False))
+    elif role == "user":
+        query = query.filter(
+            User.superadmin.is_(False),
+            User.admin.is_(False),
+            User.moderator.is_(False),
+            User.member.is_(False),
+        )
+    return query
+
+
+def _user_list_order(args):
+    descending = args.get("order") == "desc"
+    sort = args.get("sort") or "name"
+    if sort == "name":
+        direction = "desc" if descending else "asc"
+        return (
+            getattr(User.firstname, direction)(),
+            getattr(User.lastname, direction)(),
+            User.id.asc(),
+        )
+    if sort == "role":
+        column = _role_rank()
+    elif sort == "lastSeen":
+        column = User.last_seen_at
+    elif sort == "ascents":
+        column = _activity_count(Ascent)
+    elif sort == "comments":
+        column = _activity_count(Comment, Comment.is_deleted.is_(False))
+    elif sort == "gallery":
+        column = _activity_count(GalleryImage)
+    else:
+        column = _activity_count(Reaction)
+    if sort == "lastSeen":
+        ordered = column.desc().nullslast() if descending else column.asc().nullsfirst()
+    else:
+        ordered = column.desc() if descending else column.asc()
+    return ordered, User.id.asc()
+
+
+class GetModerators(MethodView):
+    @session_required(moderator=True)
+    def get(self):
+        """Names of moderator accounts, for assigning and filtering tasks."""
+        users = User.query.filter(User.moderator.is_(True)).order_by(User.firstname.asc(), User.lastname.asc()).all()
+        return jsonify(user_min_schema.dump(users)), 200
+
+
 class GetUsers(MethodView):
     @session_required(moderator=True)
     def get(self):
-        """
-        Returns the list of users.
-        """
+        """Returns one page of the user directory. Admins only."""
         args = parser.parse(get_users_args, request, location="query")
-        query = User.query
-        if args["isModerator"]:
-            query = query.filter(User.moderator.is_(True))
-        users = query.order_by(User.firstname.asc(), User.lastname.asc()).all()
-        return jsonify(user_list_schema.dump(users)), 200
+        if not current_user.admin:
+            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        query = _apply_user_list_filters(select(User), args)
+        query = query.order_by(*_user_list_order(args))
+        paginated = db.paginate(query, page=args["page"], per_page=args["perPage"], error_out=False)
+        _attach_user_activity_counts(paginated.items)
+        return jsonify(paginated_users_schema.dump(paginated)), 200
 
 
-class GetEmailTaken(MethodView):
-    def get(self, email):
-        """
-        Checks if the given email is already taken.
-        :param email: Email of the user to check.
-        """
-        user = User.find_by_email(email.lower())
-        return jsonify(user is not None), 200
+def _registration_notice():
+    """Same body for a new registration and an address that already has an account."""
+    return simple_message_schema.dump(SimpleMessage(ResponseMessage.REGISTRATION_NOTICE.value)), 200
+
+
+def _notify_admins_of_registration(app, user_id, user_count):
+    """Sends the new-user notices after the registrant already has a response.
+
+    A failure here is logged. The registration result depends only on the mail
+    to the person who signed up.
+    """
+    with app.app_context():
+        try:
+            user = db.session.get(User, user_id)
+            if user is None:
+                return
+            for admin in User.get_admins():
+                try:
+                    send_user_registered_email(user, admin, user_count)
+                except Exception:
+                    app.logger.exception("Failed to send a new-user notice to admin %s", admin.id)
+        except Exception:
+            app.logger.exception("Failed to send new-user notices")
 
 
 class ResendUserCreateMail(MethodView):
@@ -176,6 +320,14 @@ class DeleteUser(MethodView):  # pragma: no cover
         return jsonify(None), 204
 
 
+def _email_belongs_to_someone_else(email, user) -> bool:
+    """True when another account already uses this address."""
+    if not email:
+        return False
+    owner = User.find_by_email(email.lower())
+    return owner is not None and owner.id != user.id
+
+
 class UpdateAccount(MethodView):
 
     @session_required()
@@ -184,11 +336,6 @@ class UpdateAccount(MethodView):
         user = User.find_by_email(get_session_identity())  # You can only edit your own user!
 
         email_canonical = user_data["email"].lower()
-        user_by_email = User.find_by_email(email_canonical)
-        if user_by_email and user_by_email.id != user.id:
-            # => The email exists for a user that is not the edited user
-            raise Conflict(ResponseMessage.USER_ALREADY_EXISTS.value)
-
         if not re.match(email_regex, email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
@@ -197,39 +344,88 @@ class UpdateAccount(MethodView):
         user.lastname = user_data["lastname"]
 
         if user.email != email_canonical:
-            user.new_email = email_canonical
-            user.new_email_hash = uuid4()
-            user.new_email_hash_created = datetime.now()
-            send_change_email_address_email(user)
+            # Same response either way, and only after the account holder proves
+            # they still have the password or passkey. A session cookie is not enough.
+            _require_email_change_proof(user, user_data)
+            if _email_belongs_to_someone_else(email_canonical, user):
+                _clear_pending_email(user)
+            else:
+                user.new_email = email_canonical
+                user.new_email_hash = uuid4()
+                user.new_email_hash_created = datetime.now()
+                send_change_email_address_email(user)
+                send_email_change_notice(user)
 
         db.session.add(user)
         db.session.commit()
         return user_schema.dump(user), 200
 
 
-class ChangeEmail(MethodView):
-    def put(self):
-        data = parser.parse(new_email_args, request)
-        user = User.find_by_new_email_hash(data["newEmailHash"])
-        if not user:
-            raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
-        if not user.activated:
-            raise Unauthorized(ResponseMessage.USER_NOT_ACTIVATED.value)
-        now = datetime.now(pytz.utc)
-        hash_age = now - user.new_email_hash_created
-        # Hash must be younger than 24 hours
-        if divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] > 0.0:
-            raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
-        user.email = user.new_email
-        user.new_email_hash = None
-        user.new_email_hash_created = None
+def _clear_pending_email(user: User):
+    user.new_email = None
+    user.new_email_hash = None
+    user.new_email_hash_created = None
+
+
+def _require_email_change_proof(user: User, user_data: dict):
+    """Password, or a passkey when the account has no password."""
+    if user.password is not None:
+        password = user_data.get("currentPassword") or ""
+        if not password or not User.verify_hash(password, user.password):
+            raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
+        return
+    credential = user_data.get("passkey")
+    if not credential:
+        raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+    authenticated = authenticate_passkey(credential)
+    if authenticated.id != user.id:
+        db.session.rollback()
+        raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+
+
+def _user_for_email_hash(new_email_hash: str) -> User:
+    user = User.find_by_new_email_hash(new_email_hash)
+    if not user:
+        raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
+    if not user.activated:
+        raise Unauthorized(ResponseMessage.USER_NOT_ACTIVATED.value)
+    if _email_belongs_to_someone_else(user.new_email, user):
+        _clear_pending_email(user)
         db.session.add(user)
         db.session.commit()
-        session = create_session_for_user(user)
+        raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
+    now = datetime.now(pytz.utc)
+    hash_age = now - user.new_email_hash_created
+    # Hash must be younger than 24 hours
+    if divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] > 0.0:
+        raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
+    return user
+
+
+class ChangeEmail(MethodView):
+    def put(self):
+        """Applies a pending email change. Does not sign anyone in."""
+        data = parser.parse(new_email_args, request)
+        user = _user_for_email_hash(data["newEmailHash"])
+        user.email = user.new_email
+        _clear_pending_email(user)
+        Session.revoke_all_for_user(user.id)
+        db.session.add(user)
         db.session.commit()
-        response = jsonify(auth_response_schema.dump(AuthResponse(ResponseMessage.EMAIL_CHANGED.value, user)))
-        set_session_cookies(response, session)
+        response = jsonify(simple_message_schema.dump(SimpleMessage(ResponseMessage.EMAIL_CHANGED.value)))
+        clear_session_cookies(response)
         return response, 200
+
+
+class CancelEmailChange(MethodView):
+    def put(self):
+        """Drops a pending email change. Does not sign anyone in."""
+        data = parser.parse(new_email_args, request)
+        user = _user_for_email_hash(data["newEmailHash"])
+        _clear_pending_email(user)
+        db.session.add(user)
+        db.session.commit()
+        return simple_message_schema.dump(SimpleMessage(ResponseMessage.EMAIL_CHANGE_CANCELLED.value)), 200
 
 
 class RegisterUser(MethodView):
@@ -238,19 +434,23 @@ class RegisterUser(MethodView):
         user_data = parser.parse(user_registration_args, request)
         email_canonical = user_data["email"].lower()
 
-        if User.find_by_email(email_canonical):
-            raise Conflict(ResponseMessage.USER_ALREADY_EXISTS.value)
-
         if not re.match(email_regex, email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
-        created_user = create_user(user_data)
-        admins = User.get_admins()
-        user_count = User.get_user_count()
-        for admin in admins:
-            send_user_registered_email(created_user, admin, user_count)
+        existing_user = User.find_by_email(email_canonical)
+        if existing_user:
+            # Same password-hash cost as creating an account.
+            User.generate_hash(generate_password())
+            send_registration_attempt_email(existing_user)
+            return _registration_notice()
 
-        return user_schema.dump(created_user), 201
+        created_user = create_user(user_data)
+        app = current_app._get_current_object()
+        user_id = created_user.id
+        user_count = User.get_user_count()
+        response = make_response(_registration_notice())
+        response.call_on_close(lambda: _notify_admins_of_registration(app, user_id, user_count))
+        return response
 
 
 class PromoteUser(MethodView):

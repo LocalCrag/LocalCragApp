@@ -14,7 +14,6 @@ from marshmallow_schemas.gallery_image_schema import (
 from messages.messages import ResponseMessage
 from models.area import Area
 from models.crag import Crag
-from models.file import File
 from models.gallery_image import GalleryImage
 from models.line import Line
 from models.rock_explorer_feature import RockExplorerFeature
@@ -139,11 +138,12 @@ class CreateGalleryImage(MethodView):
         image = GalleryImage()
         image.file_id = gallery_image_data["fileId"]
         image.description = gallery_image_data.get("description") or None
-        # Seed editable GPS from upload EXIF when present.
-        file_row = File.find_by_id(gallery_image_data["fileId"])
-        if file_row is not None:
-            image.lat = file_row.exif_lat
-            image.lng = file_row.exif_lng
+        lat = gallery_image_data.get("lat")
+        lng = gallery_image_data.get("lng")
+        if (lat is None) != (lng is None):
+            raise BadRequest("lat and lng must both be set or both be null.")
+        image.lat = lat
+        image.lng = lng
         set_image_tags(image, gallery_image_data["tags"])
 
         db.session.add(image)

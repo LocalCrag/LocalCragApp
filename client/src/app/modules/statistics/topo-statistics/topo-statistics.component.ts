@@ -23,6 +23,7 @@ import {
   selectBarChartColor,
   selectDarkBarChartColor,
 } from '../../../ngrx/selectors/instance-settings.selectors';
+import { appIntlLocale } from '../../../utility/app-locale';
 import {
   getChartThemeColors,
   resolveBarChartColor,
@@ -212,11 +213,13 @@ export class TopoStatisticsComponent implements OnInit {
   }
 
   private weekdayLabel(weekday: number): string {
-    const lang = this.transloco.getActiveLang().split('-')[0];
     // 1 January 2024 is a Monday, so ISO weekday 1..7 maps onto that week.
-    return new Date(2024, 0, weekday).toLocaleString(lang, {
-      weekday: 'short',
-    });
+    return new Date(2024, 0, weekday).toLocaleString(
+      appIntlLocale(this.transloco.getActiveLang()),
+      {
+        weekday: 'short',
+      },
+    );
   }
 
   private cellColor(count: number): string {

@@ -17,6 +17,17 @@ class UserMinWithAvatarSchema(UserMinSchema):
     avatar = ma.Nested(FileSchema)
 
 
+class UserPublicSchema(ma.SQLAlchemySchema):
+    """Fields safe to show on a public climber profile."""
+
+    id = fields.String()
+    slug = fields.String()
+    firstname = fields.String()
+    lastname = fields.String()
+    avatar = ma.Nested(FileSchema)
+    todoListPrivate = fields.Boolean(attribute="account_settings.todo_list_private")
+
+
 class UserSchema(BaseEntitySchema):
     email = fields.String()
     firstname = fields.String()
@@ -32,6 +43,8 @@ class UserSchema(BaseEntitySchema):
     suggestionsEnabled = fields.Method("get_suggestions_enabled")
     activated = fields.Boolean()
     activatedAt = fields.DateTime(attribute="activated_at")
+    lastLoginAt = fields.DateTime(attribute="last_login_at")
+    lastSeenAt = fields.DateTime(attribute="last_seen_at")
     hasPassword = fields.Method("get_has_password")
     totpEnabled = fields.Method("get_totp_enabled")
     emailTwoFactorEnabled = fields.Method("get_email_two_factor_enabled")
@@ -50,6 +63,21 @@ class UserSchema(BaseEntitySchema):
         return bool(obj.email_two_factor_enabled)
 
 
-user_list_schema = UserSchema(many=True)
+class UserListSchema(UserSchema):
+    ascentCount = fields.Integer(attribute="ascent_count")
+    commentCount = fields.Integer(attribute="comment_count")
+    galleryUploadCount = fields.Integer(attribute="gallery_upload_count")
+    reactionCount = fields.Integer(attribute="reaction_count")
+
+
+class PaginatedUsersSchema(ma.Schema):
+    items = fields.List(fields.Nested(UserListSchema()))
+    hasNext = fields.Boolean(attribute="has_next")
+    total = fields.Integer()
+
+
+user_min_schema = UserMinSchema(many=True)
+paginated_users_schema = PaginatedUsersSchema()
 user_schema = UserSchema()
+user_public_schema = UserPublicSchema()
 user_min_with_avatar_schema = UserMinWithAvatarSchema()

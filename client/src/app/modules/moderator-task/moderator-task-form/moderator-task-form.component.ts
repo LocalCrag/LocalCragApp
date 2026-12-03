@@ -112,7 +112,7 @@ export class ModeratorTaskFormComponent implements OnInit {
             return throwError(() => e);
           }),
         ),
-        this.usersService.getUsers({ isModerator: true }),
+        this.usersService.getModerators(),
       ]).subscribe({
         next: ([task, users]) => {
           this.usersLoading.set(false);
@@ -140,7 +140,7 @@ export class ModeratorTaskFormComponent implements OnInit {
 
     forkJoin([
       this.resolveTargetObjectId(),
-      this.usersService.getUsers({ isModerator: true }),
+      this.usersService.getModerators(),
     ]).subscribe({
       next: ([objectId, users]) => {
         this.objectId = objectId;

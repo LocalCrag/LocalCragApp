@@ -7,10 +7,32 @@ import pytz
 from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from messages.messages import ResponseMessage
+from models.ascent import Ascent
+from models.comment import Comment
+from models.gallery_image import GalleryImage
+from models.reaction import Reaction
 from models.user import User
 
+_PRIVATE_USER_FIELDS = {
+    "email",
+    "superadmin",
+    "admin",
+    "moderator",
+    "member",
+    "suggestionsEnabled",
+    "activated",
+    "activatedAt",
+    "lastLoginAt",
+    "lastSeenAt",
+    "hasPassword",
+    "totpEnabled",
+    "emailTwoFactorEnabled",
+    "accountLanguage",
+    "accountColorScheme",
+}
 
-def test_successful_get_user(client, member_token):
+
+def test_successful_get_own_user(client, member_token):
     member = User.find_by_slug("member-member")
 
     rv = client.get("/api/users/member-member", token=member_token)
@@ -29,34 +51,116 @@ def test_successful_get_user(client, member_token):
     assert res["avatar"] == member.avatar
 
 
+def test_get_user_hides_personal_data_from_anonymous(client):
+    member = User.find_by_slug("member-member")
+
+    rv = client.get("/api/users/member-member")
+    assert rv.status_code == 200
+    res = rv.json
+    assert res["id"] == str(member.id)
+    assert res["slug"] == member.slug
+    assert res["firstname"] == member.firstname
+    assert res["lastname"] == member.lastname
+    assert res["todoListPrivate"] == member.account_settings.todo_list_private
+    assert _PRIVATE_USER_FIELDS.isdisjoint(res)
+
+
+def test_get_user_hides_personal_data_from_other_users(client, user_token, moderator_token):
+    for token in (user_token, moderator_token):
+        rv = client.get("/api/users/member-member", token=token)
+        assert rv.status_code == 200
+        assert rv.json["firstname"] == "member"
+        assert _PRIVATE_USER_FIELDS.isdisjoint(rv.json)
+
+
+def test_get_user_admin_sees_personal_data(client, admin_token):
+    member = User.find_by_slug("member-member")
+
+    rv = client.get("/api/users/member-member", token=admin_token)
+    assert rv.status_code == 200
+    assert rv.json["email"] == member.email
+    assert rv.json["totpEnabled"] is False
+    assert rv.json["emailTwoFactorEnabled"] is False
+
+
 def test_successful_get_users(client, admin_token):
     users = User.query.all()
+    admin = User.find_by_email("admin@localcrag.invalid.org")
 
-    rv = client.get("/api/users", token=admin_token)
+    rv = client.get("/api/users?perPage=100", token=admin_token)
     assert rv.status_code == 200
     res = rv.json
-    assert len(res) == len(users)
+    assert res["total"] == len(users)
+    assert res["hasNext"] is False
+    rows = res["items"]
+    assert len(rows) == len(users)
+    admin_row = next(user for user in rows if user["email"] == admin.email)
+    assert admin_row["lastSeenAt"] is not None
+    pending = next(user for user in rows if user["email"] != admin.email)
+    assert "lastSeenAt" in pending
+    assert sum(user["ascentCount"] for user in rows) == Ascent.query.filter(Ascent.created_by_id.isnot(None)).count()
+    assert (
+        sum(user["commentCount"] for user in rows)
+        == Comment.query.filter(Comment.is_deleted.is_(False), Comment.created_by_id.isnot(None)).count()
+    )
+    assert (
+        sum(user["galleryUploadCount"] for user in rows)
+        == GalleryImage.query.filter(GalleryImage.created_by_id.isnot(None)).count()
+    )
+    assert (
+        sum(user["reactionCount"] for user in rows) == Reaction.query.filter(Reaction.created_by_id.isnot(None)).count()
+    )
 
 
-def test_get_users_is_moderator_filter(client, admin_token):
-    rv = client.get("/api/users?isModerator=1", token=admin_token)
+def test_get_users_sorts_by_last_seen(client, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    plain = User.find_by_email("user@localcrag.invalid.org")
+    member.last_seen_at = datetime.now(pytz.utc) - timedelta(days=1)
+    plain.last_seen_at = datetime.now(pytz.utc) - timedelta(days=5)
+    db.session.commit()
+
+    rv = client.get("/api/users?perPage=100&sort=lastSeen&order=desc", token=admin_token)
     assert rv.status_code == 200
-    res = rv.json
-    assert len(res) >= 1
-    assert all(user["moderator"] for user in res)
-    assert all(not user["email"].startswith("member@") for user in res)
-    for user in res:
-        assert isinstance(user["id"], str)
-        assert isinstance(user["firstname"], str)
-        assert isinstance(user["lastname"], str)
-        assert isinstance(user["email"], str)
-        assert isinstance(user["accountLanguage"], str)
-        assert isinstance(user["activated"], bool)
-        assert isinstance(user["admin"], bool)
-        assert isinstance(user["moderator"], bool)
-        assert isinstance(user["member"], bool)
-        assert isinstance(user["activatedAt"], str) or user["activatedAt"] is None
-        assert isinstance(user["avatar"], dict) or user["avatar"] is None
+    emails = [row["email"] for row in rv.json["items"]]
+    assert emails[0] == "admin@localcrag.invalid.org"
+    assert emails.index(member.email) < emails.index(plain.email)
+
+
+def test_get_users_page_limits_payload(client, admin_token):
+    total = User.query.count()
+    rv = client.get("/api/users?page=1&perPage=1&sort=name&order=desc", token=admin_token)
+    assert rv.status_code == 200
+    assert len(rv.json["items"]) == 1
+    assert rv.json["total"] == total
+    assert rv.json["hasNext"] is (total > 1)
+    names = sorted(((user.firstname or "", user.lastname or "") for user in User.query.all()), reverse=True)
+    assert (rv.json["items"][0]["firstname"], rv.json["items"][0]["lastname"]) == names[0]
+
+
+def test_get_users_search_and_role_filter(client, admin_token):
+    rv = client.get("/api/users?q=member&role=member", token=admin_token)
+    assert rv.status_code == 200
+    assert rv.json["total"] >= 1
+    assert all(user["member"] and not user["moderator"] for user in rv.json["items"])
+    assert all("member" in user["email"] or "member" in user["firstname"].lower() for user in rv.json["items"])
+
+
+def test_get_users_full_list_requires_admin(client, moderator_token):
+    rv = client.get("/api/users", token=moderator_token)
+    assert rv.status_code == 401
+
+
+def test_get_moderators(client, moderator_token):
+    expected = User.query.filter(User.moderator.is_(True)).order_by(User.firstname.asc(), User.lastname.asc()).all()
+    rv = client.get("/api/users/moderators", token=moderator_token)
+    assert rv.status_code == 200
+    assert [user["id"] for user in rv.json] == [str(user.id) for user in expected]
+    assert all(set(user) == {"id", "slug", "firstname", "lastname"} for user in rv.json)
+
+
+def test_get_moderators_requires_moderator(client, member_token):
+    rv = client.get("/api/users/moderators", token=member_token)
+    assert rv.status_code == 401
 
 
 def test_successful_resend_invite_mail_role(client, admin_token, smtp_mock):
@@ -80,6 +184,38 @@ def test_unsuccessful_resend_invite_mail_role(client, admin_token):
     assert rv.status_code == 400
 
 
+def test_register_user_mail_count_matches_sidebar(client, smtp_mock, mocker):
+    pending = User()
+    pending.email = "never-activated@localcrag.invalid.org"
+    pending.firstname = "Never"
+    pending.lastname = "Activated"
+    pending.password = User.generate_hash("secret")
+    pending.activated = False
+    db.session.add(pending)
+    db.session.commit()
+
+    sidebar_before = client.get("/api/statistics/instance").json["totals"]["totalUsers"]
+    assert sidebar_before == User.query.count()
+
+    sent = mocker.patch("resources.user_resources.send_user_registered_email")
+    rv = client.post(
+        "/api/users",
+        json={"firstname": "Thorsten", "lastname": "Test", "email": "new.count@example.com"},
+    )
+    assert rv.status_code == 200
+    assert rv.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    rv.close()
+    created = User.find_by_email("new.count@example.com")
+    assert created is not None
+    assert created.activated is False
+    assert sent.call_count >= 1
+
+    after = client.get("/api/statistics/instance").json["totals"]["totalUsers"]
+    assert after == sidebar_before + 1
+    for call in sent.call_args_list:
+        assert call.args[2] == after
+
+
 def test_successful_register_user(client, member_token, smtp_mock):
     user_data = {
         "firstname": "Thorsten",
@@ -87,40 +223,63 @@ def test_successful_register_user(client, member_token, smtp_mock):
         "email": "feliX.engelmann@fengelmann.de",
     }
     rv = client.post("/api/users", token=member_token, json=user_data)
-    assert rv.status_code == 201
-    res = rv.json
-    assert isinstance(res["id"], str)
-    assert res["firstname"] == "Thorsten"
-    assert res["lastname"] == "Test"
-    assert res["email"] == "felix.engelmann@fengelmann.de"  # expect it to be changed to lowercase
-    assert not res["activated"]
-    assert res["accountLanguage"] == "en"
-    assert res["avatar"] is None
+    assert rv.status_code == 200
+    assert rv.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    created = User.find_by_email("felix.engelmann@fengelmann.de")
+    assert created.firstname == "Thorsten"
+    assert created.lastname == "Test"
+    assert created.activated is False
+    assert created.account_settings.language == "en"
+    assert created.avatar is None
+    rv.close()
     assert smtp_mock.return_value.__enter__.return_value.login.call_count == 3
     assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 3
     assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 3
 
 
-def test_unsuccessful_create_user_email_taken(client, member_token):
+def test_register_existing_email_matches_free_email_response(client, mocker, smtp_mock):
     user_data = {
         "firstname": "Thorsten",
         "lastname": "Test",
         "email": "admin@localcrag.invalid.org",
     }
-    rv = client.post("/api/users", token=member_token, json=user_data)
-    assert rv.status_code == 409
-
-
-def test_email_taken(client, member_token):
-    # Test a taken email
-    rv = client.get("/api/users/email-taken/admin@localcrag.invalid.org", token=member_token, json=None)
+    notice = mocker.patch("resources.user_resources.send_registration_attempt_email")
+    hashed = mocker.spy(User, "generate_hash")
+    before = User.query.count()
+    rv = client.post("/api/users", json=user_data)
+    free = client.post(
+        "/api/users",
+        json={"firstname": "Thorsten", "lastname": "Test", "email": "brand-new-climber@example.com"},
+    )
     assert rv.status_code == 200
-    assert rv.json is True
+    assert free.status_code == 200
+    assert rv.json == free.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    assert User.query.filter_by(email="admin@localcrag.invalid.org").count() == 1
+    assert User.query.count() == before + 1
+    notice.assert_called_once()
+    # One hash for the existing address, one for the new account.
+    assert hashed.call_count == 2
 
-    # Test a free email
-    rv = client.get("/api/users/email-taken/free-admin@localcrag.invalid.org", token=member_token, json=None)
+
+def test_register_reports_failure_when_the_activation_mail_fails(client, mocker):
+    mocker.patch("helpers.user_helpers.send_create_user_email", side_effect=OSError("smtp down"))
+    rv = client.post(
+        "/api/users",
+        json={"firstname": "Thorsten", "lastname": "Test", "email": "mail-fails@example.com"},
+    )
+    assert rv.status_code == 500
+
+
+def test_register_succeeds_when_an_admin_notice_fails(client, mocker):
+    mocker.patch("resources.user_resources.send_user_registered_email", side_effect=OSError("smtp down"))
+    rv = client.post(
+        "/api/users",
+        json={"firstname": "Thorsten", "lastname": "Test", "email": "admin-mail-fails@example.com"},
+    )
+    rv.close()
     assert rv.status_code == 200
-    assert rv.json is False
+    assert rv.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    assert User.find_by_email("admin-mail-fails@example.com") is not None
 
 
 def test_delete_own_user(client, admin_token):
@@ -230,6 +389,7 @@ def test_update_user_different_email(client, mocker, member_token):
         "lastname": "Test",
         "email": "horstpopelfritze@fengelmann.de",
         "avatar": None,
+        "currentPassword": "member",
     }
     rv = client.put("/api/account", token=member_token, json=data)
     assert rv.status_code == 200
@@ -239,9 +399,16 @@ def test_update_user_different_email(client, mocker, member_token):
     assert res["lastname"] == "Test"
     assert res["avatar"] is None
     assert res["email"] == "member@localcrag.invalid.org"  # Mail only updated in a separate step
-    assert mock_SMTP_SSL.return_value.__enter__.return_value.login.call_count == 1
-    assert mock_SMTP_SSL.return_value.__enter__.return_value.sendmail.call_count == 1
-    assert mock_SMTP_SSL.return_value.__enter__.return_value.quit.call_count == 1
+    sendmail = mock_SMTP_SSL.return_value.__enter__.return_value.sendmail
+    assert mock_SMTP_SSL.return_value.__enter__.return_value.login.call_count == 2
+    assert sendmail.call_count == 2
+    assert {call.args[1] for call in sendmail.call_args_list} == {
+        "horstpopelfritze@fengelmann.de",
+        "member@localcrag.invalid.org",
+    }
+    assert mock_SMTP_SSL.return_value.__enter__.return_value.quit.call_count == 2
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.new_email == "horstpopelfritze@fengelmann.de"
 
 
 def test_change_email(client):
@@ -260,14 +427,42 @@ def test_change_email(client):
     assert rv.status_code == 200
     res = rv.json
     assert res["message"] == ResponseMessage.EMAIL_CHANGED.value
-    assert "accessToken" not in res
-    assert "refreshToken" not in res
-    assert res["user"]["email"] == "masteradmin@localcrag.invalid.org"
-    assert isinstance(res["user"]["id"], str)
-    assert res["user"]["accountLanguage"] == "en"
-    assert res["user"]["timeCreated"] is not None
-    assert res["user"]["timeUpdated"] is not None
-    assert res["user"]["avatar"] is None
+    assert "user" not in res
+    stored = User.find_by_email("masteradmin@localcrag.invalid.org")
+    assert stored.email == "masteradmin@localcrag.invalid.org"
+    assert stored.new_email is None
+    assert "Max-Age=0" in rv.headers.get("Set-Cookie", "")
+
+
+def test_change_email_requires_the_current_password(client, member_token):
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Test",
+        "email": "horstpopelfritze@fengelmann.de",
+        "avatar": None,
+    }
+    rv = client.put("/api/account", token=member_token, json=data)
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.OLD_PASSWORD_INCORRECT.value
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.new_email is None
+
+
+def test_cancel_email_change(client):
+    user: User = User.find_by_email("admin@localcrag.invalid.org")
+    reset_hash = uuid4()
+    user.new_email = "masteradmin@localcrag.invalid.org"
+    user.new_email_hash = reset_hash
+    user.new_email_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.put("/api/account/change-email/cancel", json={"newEmailHash": str(reset_hash)})
+    assert rv.status_code == 200
+    assert rv.json["message"] == ResponseMessage.EMAIL_CHANGE_CANCELLED.value
+    stored = User.find_by_email("admin@localcrag.invalid.org")
+    assert stored.email == "admin@localcrag.invalid.org"
+    assert stored.new_email is None
 
 
 def test_change_email_invalid_token(client):
@@ -302,17 +497,25 @@ def test_change_email_expired_token(client):
     assert rv.status_code == 401
 
 
-def test_update_user_taken_email(client, member_token):
+def test_update_user_taken_email_matches_a_free_address(client, mocker, member_token):
+    """A taken address gets the same response and no confirmation mail."""
+    send_mail = mocker.patch("resources.user_resources.send_change_email_address_email")
     data = {
         "firstname": "Thorsten",
         "lastname": "Test",
         "email": "user@localcrag.invalid.org",
         "avatar": None,
+        "currentPassword": "member",
     }
     rv = client.put("/api/account", token=member_token, json=data)
-    assert rv.status_code == 409
-    res = rv.json
-    assert res["message"] == ResponseMessage.USER_ALREADY_EXISTS.value
+    assert rv.status_code == 200
+    assert rv.json["email"] == "member@localcrag.invalid.org"
+    assert rv.json["firstname"] == "Thorsten"
+    send_mail.assert_not_called()
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.new_email is None
+    assert stored.new_email_hash is None
 
 
 def test_update_user_invalid_email(client, member_token):

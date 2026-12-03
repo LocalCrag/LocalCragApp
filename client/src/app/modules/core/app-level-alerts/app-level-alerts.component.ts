@@ -10,8 +10,6 @@ import {
 import { select, Store } from '@ngrx/store';
 import { AppState } from '../../../ngrx/reducers';
 
-import { selectShowCookieAlert } from '../../../ngrx/selectors/app-level-alerts.selectors';
-import { cookiesAccepted } from '../../../ngrx/actions/app-level-alerts.actions';
 import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { AsyncPipe } from '@angular/common';
@@ -25,13 +23,12 @@ import { AppAlert } from '../../../models/app-alert';
 @Component({
   selector: 'lc-app-level-alerts',
   templateUrl: './app-level-alerts.component.html',
-  styleUrls: ['./app-level-alerts.component.scss'],
+  styleUrl: './app-level-alerts.component.scss',
   encapsulation: ViewEncapsulation.None,
   imports: [TranslocoDirective, AsyncPipe, HlmButton, NgIcon],
   providers: [provideIcons({ lucideX })],
 })
 export class AppLevelAlertsComponent implements OnInit {
-  public showCookieAlert$: Observable<boolean>;
   public adminAlerts$: Observable<AppAlert[]>;
 
   private store = inject<Store<AppState>>(Store);
@@ -39,7 +36,6 @@ export class AppLevelAlertsComponent implements OnInit {
   private appAlertDismissalService = inject(AppAlertDismissalService);
 
   ngOnInit(): void {
-    this.showCookieAlert$ = this.store.pipe(select(selectShowCookieAlert));
     this.adminAlerts$ = combineLatest([
       merge(of(undefined), this.appAlertsService.alertsChanged$),
       this.store.pipe(select(selectIsLoggedIn), distinctUntilChanged()),
@@ -49,10 +45,6 @@ export class AppLevelAlertsComponent implements OnInit {
         this.appAlertDismissalService.filterVisibleAlerts(alerts),
       ),
     );
-  }
-
-  public allowCookies() {
-    this.store.dispatch(cookiesAccepted());
   }
 
   public dismissAdminAlert(alert: AppAlert) {

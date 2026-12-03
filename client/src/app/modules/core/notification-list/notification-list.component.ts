@@ -28,6 +28,7 @@ import { NotificationItem } from '../../../models/notification-item';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { finalize } from 'rxjs/operators';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { NotificationPresentationService } from '../notification-presentation.service';
 import { AppNotificationsService } from '../../../services/core/app-notifications.service';
 import { loadUnreadNotificationCount } from '../../../ngrx/actions/notifications.actions';
@@ -47,6 +48,7 @@ import { SuggestionReviewMessageDialogService } from '../suggestion-review-messa
     HlmButton,
     DatePipe,
     ListSkeletonComponent,
+    LcInfiniteScrollDirective,
   ],
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',

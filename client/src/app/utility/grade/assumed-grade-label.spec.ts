@@ -16,8 +16,8 @@ describe('assumed grade label', () => {
   } as Line;
 
   it('formats a range, a single grade, and missing bounds', () => {
-    expect(formatAssumedGradeRange(names, 10, 16)).toBe(' (~6A–7A)');
-    expect(formatAssumedGradeRange(names, 16, 16)).toBe(' (~7A)');
+    expect(formatAssumedGradeRange(names, 10, 16)).toBe(' [6A / 7A]');
+    expect(formatAssumedGradeRange(names, 16, 16)).toBe(' [7A]');
     expect(formatAssumedGradeRange(names, null, 16)).toBe('');
     expect(formatAssumedGradeRange(names, 10, 99)).toBe('');
   });
@@ -28,7 +28,7 @@ describe('assumed grade label', () => {
     } as unknown as ScalesService;
 
     withAssumedGradeRange(scales, line, -1, 'Project').subscribe((label) => {
-      expect(label).toBe('Project (~6A–7A)');
+      expect(label).toBe('Project [6A / 7A]');
     });
   });
 
