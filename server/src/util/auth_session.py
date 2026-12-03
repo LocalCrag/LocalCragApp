@@ -89,9 +89,16 @@ def touch_last_seen(user: User) -> None:
     A bulk update keeps the user out of the dirty set, so slug and search
     listeners do not run for a presence stamp. The commit is required because
     most authenticated traffic is a read and would otherwise roll the change back.
+    It must not run while this session is already flushing or holding other
+    changes: get_current_user is called from before_flush, and committing
+    there would finish that flush before listeners such as topo points run.
     """
     from models.user import User
 
+    # scoped_session does not proxy private attributes such as _flushing.
+    session = db.session()
+    if session._flushing or session.new or session.dirty or session.deleted:
+        return
     now = datetime.now(pytz.utc)
     if user.last_seen_at is not None and instance_local_date(user.last_seen_at) == instance_local_date(now):
         return
