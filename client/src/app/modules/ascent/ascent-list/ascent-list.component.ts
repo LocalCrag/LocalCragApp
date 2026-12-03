@@ -44,7 +44,7 @@ import { ScalesService } from '../../../services/crud/scales.service';
 import { LineType } from '../../../enums/line-type';
 import { RegionService } from '../../../services/crud/region.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { AscentListSkeletonComponent } from '../ascent-list-skeleton/ascent-list-skeleton.component';
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
@@ -108,7 +108,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     ConsensusGradePipe,
     GradeRangeSliderComponent,
     RouterLink,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     AscentListSkeletonComponent,
     DatePipe,
     TranslateSpecialGradesPipe,

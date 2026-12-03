@@ -316,12 +316,9 @@
           <button
             lcLoadingButton
             [loading]="loading === loadingStates.LOADING"
-            (click)="loadNextPage()"
-            (scrolled)="loadNextPage()"
+            lcInfiniteScroll
+            (loadMore)="loadNextPage()"
             [disabled]="loading === loadingStates.LOADING"
-            [infiniteScrollDistance]="2"
-            [infiniteScrollThrottle]="50"
-            infiniteScroll
             type="button"
           >
             {{ t("loadMore") }}

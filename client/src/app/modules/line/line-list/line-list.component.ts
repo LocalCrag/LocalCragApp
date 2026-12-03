@@ -49,7 +49,7 @@ import { SectorsService } from '../../../services/crud/sectors.service';
 import { CragsService } from '../../../services/crud/crags.service';
 import { RegionService } from '../../../services/crud/region.service';
 import { GradeDistribution } from '../../../models/scale';
-import { InfiniteScrollDirective } from 'ngx-infinite-scroll';
+import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { LineListSkeletonComponent } from '../line-list-skeleton/line-list-skeleton.component';
 import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 import { LineBoolPropListComponent } from '../line-bool-prop-list/line-bool-prop-list.component';
@@ -117,7 +117,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     ClosedSpotTagComponent,
     ArchiveButtonComponent,
     GymModeDirective,
-    InfiniteScrollDirective,
+    LcInfiniteScrollDirective,
     LineListSkeletonComponent,
     SanitizeHtmlPipe,
     LineBoolPropListComponent,
