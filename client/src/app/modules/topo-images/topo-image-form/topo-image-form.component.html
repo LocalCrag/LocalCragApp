@@ -94,7 +94,12 @@
             (change)="onTopoFilesSelected($event)"
           />
           @if (!showProgressBar() && loadingState() !== loadingStates.LOADING) {
-            <button hlmBtn type="button" (click)="topoFileInput.click()">
+            <button
+              hlmBtn
+              type="button"
+              class="w-fit"
+              (click)="topoFileInput.click()"
+            >
               <ng-icon name="lucideUpload" />
               {{ "singleImageUploader.browseFilesButtonLabel" | transloco }}
             </button>

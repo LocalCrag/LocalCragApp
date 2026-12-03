@@ -26,6 +26,7 @@ import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { NotificationsService } from '../../../services/crud/notifications.service';
 import { NotificationItem } from '../../../models/notification-item';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
+import { DatePipe } from '../../shared/pipes/date.pipe';
 import { MOBILE_BREAKPOINT_HEADER_MENU } from '../../../utility/misc/breakpoints';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
@@ -51,6 +52,7 @@ import { ModerationMessageDialogService } from '../moderation-message-dialog/mod
   ],
   providers: [
     LineGradePipe,
+    DatePipe,
     NotificationPresentationService,
     ModerationMessageDialogService,
     provideIcons({

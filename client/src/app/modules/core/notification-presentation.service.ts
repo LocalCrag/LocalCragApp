@@ -3,11 +3,14 @@ import { TranslocoService } from '@jsverse/transloco';
 import { NotificationItem } from '../../models/notification-item';
 import { Line } from '../../models/line';
 import { LineGradePipe } from '../shared/pipes/line-grade.pipe';
+import { DatePipe } from '../shared/pipes/date.pipe';
+import { parseLocalCalendarDate } from '../../utility/local-calendar-date';
 
 @Injectable()
 export class NotificationPresentationService {
   private translocoService = inject(TranslocoService);
   private lineGradePipe = inject(LineGradePipe);
+  private datePipe = inject(DatePipe);
 
   public isReaction(notification: NotificationItem): boolean {
     return notification.type === 'reaction';
@@ -176,11 +179,8 @@ export class NotificationPresentationService {
     if (!week) {
       return '';
     }
-    const [year, month, day] = week.split('-').map((part) => Number(part));
-    if (!year || !month || !day) {
-      return week;
-    }
-    return new Date(year, month - 1, day).toLocaleDateString();
+    const formatted = this.datePipe.transform(parseLocalCalendarDate(week));
+    return formatted || week;
   }
 
   private formatLineLabel(line: Line | null): string {
