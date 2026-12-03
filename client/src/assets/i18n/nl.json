@@ -258,6 +258,7 @@
   "rockExplorer.syncStatus.synced": "Gesynchroniseerd",
   "rockExplorer.syncStatus.error": "Synchronisatie mislukt",
   "rockExplorer.untitledFeature": "Object zonder titel",
+  "rockExplorer.overlappingFeatures": "Meerdere gebieden hier",
   "rockExplorer.showOnMap": "Toon op kaart",
   "rockExplorer.share": "Delen",
   "rockExplorer.editGeometry": "Vorm bewerken",
