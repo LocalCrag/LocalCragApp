@@ -1,5 +1,5 @@
 <ng-container *transloco="let t; read: 'comments'">
-  <div [class.p-6]="!compact">
+  <div class="comments-body" [class.comments-body--compact]="compact">
     @if (commentsContextService.object) {
       <div class="block mb-4">
         @if (loggedIn()) {
@@ -7,7 +7,12 @@
             (created)="onCommentCreated($event)"
           ></lc-comment-editor>
         } @else if (softGating()) {
-          <button hlmBtn type="button" (click)="promptForAccount()">
+          <button
+            hlmBtn
+            type="button"
+            class="comments-add"
+            (click)="promptForAccount()"
+          >
             <ng-icon name="lucideMessageSquare" />
             {{ t("editor.postComment") }}
           </button>

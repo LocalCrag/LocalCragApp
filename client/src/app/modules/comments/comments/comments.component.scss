@@ -1,3 +1,21 @@
+@use "../../../styles/media-queries" as m;
+
 :host {
   display: block;
+}
+
+// Page comments sit in the main column. Match other mobile content (1rem)
+// so the composer is not squeezed by the desktop card padding.
+.comments-body:not(.comments-body--compact) {
+  padding: 1.5rem;
+
+  @include m.on-mobile {
+    padding: var(--lc-card-padding-inline);
+  }
+}
+
+.comments-add {
+  @include m.on-mobile {
+    width: 100%;
+  }
 }
