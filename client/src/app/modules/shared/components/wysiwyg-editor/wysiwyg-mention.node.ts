@@ -1,11 +1,11 @@
 import {
   $applyNodeReplacement,
+  DecoratorNode,
   type DOMConversionOutput,
   type DOMExportOutput,
-  ElementNode,
   type LexicalNode,
   type NodeKey,
-  type SerializedElementNode,
+  type SerializedLexicalNode,
 } from 'lexical';
 import {
   isMentionId,
@@ -14,7 +14,12 @@ import {
   type MentionType,
 } from './wysiwyg-mention';
 
-export class WysiwygMentionNode extends ElementNode {
+/**
+ * Atomic chip. Lexical deletes a decorator when backspace or delete is pressed
+ * beside it. An inline element is left in place, so a mention could not be
+ * removed from the keyboard.
+ */
+export class WysiwygMentionNode extends DecoratorNode<null> {
   __label: string;
   __mentionType: string;
   __mentionId: string;
@@ -28,7 +33,7 @@ export class WysiwygMentionNode extends ElementNode {
 
   override $config() {
     return this.config('wysiwyg-mention', {
-      extends: ElementNode,
+      extends: DecoratorNode,
       inline: true,
       importDOM: {
         button: (domNode: HTMLElement) => {
@@ -52,7 +57,14 @@ export class WysiwygMentionNode extends ElementNode {
   }
 
   override createDOM(): HTMLElement {
-    return mentionButton(this.__label, this.__mentionType, this.__mentionId);
+    const button = mentionButton(
+      this.__label,
+      this.__mentionType,
+      this.__mentionId,
+    );
+    // A focused button swallows backspace. The chip stays clickable.
+    button.tabIndex = -1;
+    return button;
   }
 
   override updateDOM(prevNode: this, dom: HTMLElement): boolean {
@@ -82,9 +94,9 @@ export class WysiwygMentionNode extends ElementNode {
   }
 
   static override importJSON(
-    serialized: SerializedElementNode,
+    serialized: SerializedLexicalNode,
   ): WysiwygMentionNode {
-    const data = serialized as SerializedElementNode & {
+    const data = serialized as SerializedLexicalNode & {
       mentionId?: string;
       mentionLabel?: string;
       mentionType?: string;
