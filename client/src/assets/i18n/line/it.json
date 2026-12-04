@@ -53,6 +53,7 @@
   "line.userRatingsCount": "{count, plural, =1{1 valutazione} other{# valutazioni}}",
   "line.ratingRow": "{stars, plural, =1{1 stella} other{# stelle}}, {count, plural, =1{1 persona} other{# persone}}",
   "line.FA": "FA",
+  "line.videoCount": "{count, plural, =1{1 video} other{# video}}",
   "line.routesetter": "Tracciatore",
   "line.bolter": "Chiodatore",
   "lineForm.createLineDescription": "Crea qui un nuovo Problema. Più informazioni ci sono, meglio è!",

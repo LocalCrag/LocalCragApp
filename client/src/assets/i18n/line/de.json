@@ -53,6 +53,7 @@
   "line.userRatingsCount": "{count, plural, =1{1 Bewertung} other{# Bewertungen}}",
   "line.ratingRow": "{stars, plural, =1{1 Stern} other{# Sterne}}, {count, plural, =1{1 Person} other{# Personen}}",
   "line.FA": "FA",
+  "line.videoCount": "{count, plural, =1{1 Video} other{# Videos}}",
   "line.routesetter": "Schrauber",
   "line.bolter": "Einrichter",
   "lineForm.createLineDescription": "Erstelle hier eine neue Linie. Je mehr Infos, desto besser.",
