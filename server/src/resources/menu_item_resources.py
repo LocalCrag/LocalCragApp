@@ -11,11 +11,19 @@ from models.enums.menu_item_position_enum import MenuItemPositionEnum
 from models.enums.menu_item_type_enum import MenuItemTypeEnum
 from models.menu_item import MenuItem
 from util.auth_session import (
+    request_user_is_moderator,
     session_required,
 )
 from util.secret_service import SecretService
 from util.validators import validate_order_payload
 from webargs_schemas.menu_item_args import menu_item_args
+
+# These tools are moderator-only. Their menu links stay out of the public header and footer.
+MODERATOR_ONLY_MENU_ITEM_TYPES = {
+    MenuItemTypeEnum.ROCK_EXPLORER,
+    MenuItemTypeEnum.TOPO_QUALITY,
+    MenuItemTypeEnum.RATING_CONTROVERSIES,
+}
 
 
 class GetMenuItems(MethodView):
@@ -28,6 +36,8 @@ class GetMenuItems(MethodView):
             order_by=lambda: MenuItem.order_index.asc(),
             options=joinedload(MenuItem.menu_page),
         )
+        if not request_user_is_moderator():
+            menu_items = [item for item in menu_items if item.type not in MODERATOR_ONLY_MENU_ITEM_TYPES]
         return jsonify(menu_items_schema.dump(menu_items)), 200
 
 

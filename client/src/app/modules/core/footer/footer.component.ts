@@ -12,11 +12,17 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
 import { reloadMenus } from '../../../ngrx/actions/core.actions';
+import {
+  cleanupCredentials,
+  newAuthCredentials,
+} from '../../../ngrx/actions/auth.actions';
 import { forkJoin, Observable } from 'rxjs';
 import {
   selectCopyrightOwner,
   selectSkippedHierarchyLayers,
 } from '../../../ngrx/selectors/instance-settings.selectors';
+import { selectIsModerator } from '../../../ngrx/selectors/auth.selectors';
+import { isModeratorOnlyMenuItem } from '../../../utility/menu-item-visibility';
 import { environment } from '../../../../environments/environment';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { AsyncPipe } from '@angular/common';
@@ -54,9 +60,17 @@ export class FooterComponent implements OnInit {
       selectSkippedHierarchyLayers,
     );
     this.buildMenu();
-    this.actions.pipe(ofType(reloadMenus)).subscribe(() => {
-      this.buildMenu();
-    });
+    this.actions
+      .pipe(ofType(reloadMenus, newAuthCredentials, cleanupCredentials))
+      .subscribe((action) => {
+        if (
+          action.type === newAuthCredentials.type &&
+          !action.initialCredentials
+        ) {
+          return;
+        }
+        this.buildMenu();
+      });
   }
 
   buildMenu() {
@@ -64,12 +78,15 @@ export class FooterComponent implements OnInit {
     forkJoin([
       this.menuItemsService.getMenuItems(),
       this.skippedHierarchyLayers$.pipe(take(1)),
-    ]).subscribe(([menuItems, skippedHierarchyLayers]) => {
+      this.store.select(selectIsModerator).pipe(take(1)),
+    ]).subscribe(([menuItems, skippedHierarchyLayers, isModerator]) => {
       const skippedHierarchyLayersSlug = `${environment.skippedSlug}/`.repeat(
         skippedHierarchyLayers,
       );
       const menuItemsBottom = menuItems.filter(
-        (menuItem) => menuItem.position === MenuItemPosition.BOTTOM,
+        (menuItem) =>
+          menuItem.position === MenuItemPosition.BOTTOM &&
+          (isModerator || !isModeratorOnlyMenuItem(menuItem.type)),
       );
       const built: { title: string; routerLink: string; link: string }[] = [];
       menuItemsBottom.map((menuItem) => {

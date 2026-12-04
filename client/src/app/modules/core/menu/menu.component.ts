@@ -15,6 +15,7 @@ import { combineLatest, forkJoin, Observable } from 'rxjs';
 import {
   selectAuthState,
   selectCurrentUser,
+  selectIsModerator,
 } from '../../../ngrx/selectors/auth.selectors';
 import {
   cleanupCredentials,
@@ -33,6 +34,7 @@ import { MenuItem as NavMenuItem } from '../../../models/menu-item';
 import { MenuItemPosition } from '../../../enums/menu-item-position';
 import { MenuItemType } from '../../../enums/menu-item-type';
 import { nestHeaderMenuItems } from '../../../utility/menu-item-tree';
+import { isModeratorOnlyMenuItem } from '../../../utility/menu-item-visibility';
 import { MenuItem } from '../../shared/models/menu-item';
 import { Crag } from '../../../models/crag';
 import {
@@ -494,12 +496,15 @@ export class MenuComponent implements OnInit, AfterViewInit {
       this.menuItemsService.getMenuItems(),
       this.menuItemsService.getCragMenuStructure(),
       this.skippedHierarchyLayers$.pipe(take(1)),
-    ]).subscribe(([menuItems, crags, skippedHierarchyLayers]) => {
+      this.store.select(selectIsModerator).pipe(take(1)),
+    ]).subscribe(([menuItems, crags, skippedHierarchyLayers, isModerator]) => {
       const skippedHierarchyLayersSlug = `${environment.skippedSlug}/`.repeat(
         skippedHierarchyLayers,
       );
       const menuItemsTop = menuItems.filter(
-        (menuItem) => menuItem.position === MenuItemPosition.TOP,
+        (menuItem) =>
+          menuItem.position === MenuItemPosition.TOP &&
+          (isModerator || !isModeratorOnlyMenuItem(menuItem.type)),
       );
       this.items.set(
         nestHeaderMenuItems(
