@@ -35,6 +35,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { ImageEditDialogComponent } from '../image-edit-dialog/image-edit-dialog.component';
+import { FileDropZoneComponent } from '../file-drop-zone/file-drop-zone.component';
 import { splitFilesByMaxSize, uploadFormFiles } from '../upload-form-files';
 import { toastNotification } from '../../../../../ngrx/actions/notifications.actions';
 import { sharedLucideIcons } from '../../../utils/prime-icon';
@@ -71,6 +72,7 @@ import {
     ...HlmProgressImports,
     ...HlmDialogImports,
     ImageEditDialogComponent,
+    FileDropZoneComponent,
   ],
 })
 export class SingleImageUploadComponent
@@ -258,7 +260,11 @@ export class SingleImageUploadComponent
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) {
+    this.uploadFiles(files);
+  }
+
+  uploadFiles(files: globalThis.File[]): void {
+    if (!files.length || this.isDisabled()) {
       return;
     }
     const { accepted, oversized } = splitFilesByMaxSize(

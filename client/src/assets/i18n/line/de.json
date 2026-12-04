@@ -101,6 +101,7 @@
   "lineForm.lineVideoStartHint": "YouTube, Vimeo und hochgeladene Dateien starten hier.",
   "lineForm.invalidStartSeconds": "Bitte eine Sekundenzahl eingeben.",
   "lineForm.uploadVideoButtonLabel": "Videodatei wählen",
+  "lineForm.dropVideoHint": "Video hier ablegen",
   "lineForm.uploadingVideo": "Wird hochgeladen…",
   "lineForm.lineFANameLabel": "Erstbegeher / Erstbegeherin",
   "lineForm.lineFANamePlaceholder": "z.B. Wolfgang Güllich",

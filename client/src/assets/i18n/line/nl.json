@@ -101,6 +101,7 @@
   "lineForm.lineVideoStartHint": "YouTube, Vimeo en geüploade bestanden starten hier.",
   "lineForm.invalidStartSeconds": "Vul een aantal seconden in.",
   "lineForm.uploadVideoButtonLabel": "Videobestand kiezen",
+  "lineForm.dropVideoHint": "Sleep een video hierheen",
   "lineForm.uploadingVideo": "Uploaden…",
   "lineForm.lineFANameLabel": "Eerste beklimming door",
   "lineForm.lineFANamePlaceholder": "bijv. Wolfgang Güllich",

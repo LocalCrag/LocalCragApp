@@ -45,6 +45,8 @@ import {
 } from '../../../ngrx/selectors/instance-settings.selectors';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { PageTitleService } from '../../../services/core/page-title.service';
+import { filesMatchingAccept } from '../../shared/forms/controls/file-drop-zone/file-drop';
+import { FileDropZoneComponent } from '../../shared/forms/controls/file-drop-zone/file-drop-zone.component';
 import { SingleImageUploadComponent } from '../../shared/forms/controls/single-image-upload/single-image-upload.component';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -81,6 +83,7 @@ import {
     TranslocoPipe,
     ReactiveFormsModule,
     SingleImageUploadComponent,
+    FileDropZoneComponent,
     FormDirective,
     ControlGroupDirective,
     FormControlDirective,
@@ -280,18 +283,21 @@ export class TopoImageFormComponent implements OnInit {
    */
   onTopoFilesSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []).filter(
-      (file) =>
-        file.size <= this.maxImageSize &&
-        ['image/jpeg', 'image/png', 'image/gif', 'image/bmp'].includes(
-          file.type,
-        ),
-    );
+    const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) {
+    this.addTopoFiles(files);
+  }
+
+  addTopoFiles(files: globalThis.File[]) {
+    const accepted = filesMatchingAccept(
+      files,
+      'image/jpeg,image/png,image/gif,image/bmp',
+      true,
+    ).filter((file) => file.size <= this.maxImageSize);
+    if (!accepted.length) {
       return;
     }
-    this.uploadSequentially(files, 0);
+    this.uploadSequentially(accepted, 0);
   }
 
   private uploadSequentially(files: globalThis.File[], index: number) {

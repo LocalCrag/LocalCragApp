@@ -101,6 +101,7 @@
   "lineForm.lineVideoStartHint": "YouTube, Vimeo et les fichiers téléversés commencent ici.",
   "lineForm.invalidStartSeconds": "Indiquez un nombre de secondes.",
   "lineForm.uploadVideoButtonLabel": "Choisir un fichier vidéo",
+  "lineForm.dropVideoHint": "Déposez une vidéo ici",
   "lineForm.uploadingVideo": "Téléversement…",
   "lineForm.lineFANameLabel": "Premier grimpeur",
   "lineForm.lineFANamePlaceholder": "par ex. Wolfgang Güllich",

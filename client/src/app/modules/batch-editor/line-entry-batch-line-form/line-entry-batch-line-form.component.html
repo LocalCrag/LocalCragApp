@@ -44,7 +44,7 @@
               ><hlm-select-value
                 [placeholder]="t('gradePlaceholder')" /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (option of grades; track option.value) {
+              @for (option of grades ?? []; track option.value) {
                 <hlm-select-item
                   [value]="option.value"
                   data-cy="grade-dropdown-item"

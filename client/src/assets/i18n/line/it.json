@@ -101,6 +101,7 @@
   "lineForm.lineVideoStartHint": "YouTube, Vimeo e i file caricati partono da qui.",
   "lineForm.invalidStartSeconds": "Inserisci un numero di secondi.",
   "lineForm.uploadVideoButtonLabel": "Scegli un file video",
+  "lineForm.dropVideoHint": "Trascina un video qui",
   "lineForm.uploadingVideo": "Caricamento…",
   "lineForm.lineFANameLabel": "Aperto da",
   "lineForm.lineFANamePlaceholder": "ad es. Wolfgang Güllich",
