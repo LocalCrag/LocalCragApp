@@ -13,6 +13,7 @@
   "linePathForm.noTabuAreasYet": "Nessuna area tabù ancora. Disegnane una sull'immagine.",
   "linePathForm.tabuRequiresLinePath": "Traccia prima la linea sull'immagine per assegnare le aree tabù.",
   "linePathForm.drawALineWithAtLeastTwoAnchorPoints": "Traccia una linea con almeno due punti di ancoraggio.",
+  "linePathForm.drawALineWithAtLeastOneAnchorPoint": "Traccia una linea.",
   "linePathForm.saveAllLinePathsButtonLabel": "Salva",
   "linePathForm.leaveEditorButtonLabel": "Esci dall'editor",
   "linePathForm.noLinesToDraw": "Non ci sono ancora problemi da tracciare.",

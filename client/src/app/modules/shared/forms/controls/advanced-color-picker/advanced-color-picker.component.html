@@ -3,7 +3,7 @@
     <form
       [formGroup]="colorForm"
       lcForm
-      class="flex flex-row"
+      class="flex flex-row items-center"
       [class]="{ 'gap-2': colorForm?.get('customColor').value }"
     >
       <hlm-select
@@ -27,7 +27,7 @@
       @if (colorForm?.get("customColor").value) {
         <ngx-colors
           ngx-colors-trigger
-          class="flex justify-center items-center"
+          class="flex shrink-0 items-center justify-center self-center"
           [acceptLabel]="t('accept')"
           [cancelLabel]="t('cancel')"
           formControlName="color"

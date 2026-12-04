@@ -25,6 +25,7 @@ import { BrnOverlay, BrnOverlayContent } from '@spartan-ng/brain/overlay';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmPopoverContent } from '@spartan-ng/helm/popover';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 @Component({
   selector: 'lc-sidebar',
@@ -44,6 +45,7 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
     LineGradePipe,
     DatePipe,
     TopoHierarchyBreadcrumbsComponent,
+    OutdoorModeDirective,
   ],
 })
 export class SidebarComponent implements OnInit, OnDestroy {

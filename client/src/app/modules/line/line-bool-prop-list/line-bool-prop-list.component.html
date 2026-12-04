@@ -6,9 +6,11 @@
     [tooltipDisabled]="clip.scrollWidth <= clip.clientWidth"
     position="top"
   >
-    <span
-      ><strong>{{ line.startingPosition | transloco }}</strong></span
-    >
+    <ng-container *isOutdoorMode="true">
+      <span
+        ><strong>{{ line.startingPosition | transloco }}</strong></span
+      >
+    </ng-container>
     @if (line.variant) {
       <span>{{ t("variant") }}</span>
     }
@@ -18,21 +20,25 @@
     @if (line.traverse) {
       <span>{{ t("traverse") }}</span>
     }
-    @if (line.highball) {
-      <span>{{ t("highball") }}</span>
-    }
-    @if (line.lowball) {
-      <span>{{ t("lowball") }}</span>
-    }
+    <ng-container *isOutdoorMode="true">
+      @if (line.highball) {
+        <span>{{ t("highball") }}</span>
+      }
+      @if (line.lowball) {
+        <span>{{ t("lowball") }}</span>
+      }
+    </ng-container>
     @if (line.morpho) {
       <span>{{ t("morpho") }}</span>
     }
-    @if (line.noTopout) {
-      <span>{{ t("noTopout") }}</span>
-    }
-    @if (line.badDropzone) {
-      <span>{{ t("badDropzone") }}</span>
-    }
+    <ng-container *isOutdoorMode="true">
+      @if (line.noTopout) {
+        <span>{{ t("noTopout") }}</span>
+      }
+      @if (line.badDropzone) {
+        <span>{{ t("badDropzone") }}</span>
+      }
+    </ng-container>
     @if (line.childFriendly) {
       <span>{{ t("childFriendly") }}</span>
     }
@@ -100,8 +106,10 @@
     @if (line.undercling) {
       <span>{{ t("undercling") }}</span>
     }
-    @if (line.drying) {
-      <span>{{ line.drying | transloco }}</span>
-    }
+    <ng-container *isOutdoorMode="true">
+      @if (line.drying) {
+        <span>{{ line.drying | transloco }}</span>
+      }
+    </ng-container>
   </span>
 </ng-container>

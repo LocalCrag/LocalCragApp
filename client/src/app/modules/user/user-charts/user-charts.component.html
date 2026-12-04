@@ -36,7 +36,7 @@
           }
         </div>
         @if (stats.ascentTotals.faCount > 0) {
-          <div class="stat-card">
+          <div class="stat-card" *isOutdoorMode="true">
             <div class="stat-label">{{ t("firstAscents") }}</div>
             <div class="stat-value">{{ stats.ascentTotals.faCount }}</div>
             @if (stats.ascentTotals.hardestFaGrades.length > 0) {

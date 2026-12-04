@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   Input,
   OnChanges,
   OnInit,
@@ -18,6 +19,7 @@ import {
 } from '@angular/forms';
 import { LoadingState } from '../../../enums/loading-state';
 import { select, Store } from '@ngrx/store';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { LinePath } from '../../../models/line-path';
@@ -36,7 +38,10 @@ import {
   TranslocoService,
 } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
+import {
+  selectInstanceName,
+  selectGymMode,
+} from '../../../ngrx/selectors/instance-settings.selectors';
 import { selectIsMobile } from '../../../ngrx/selectors/device.selectors';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
@@ -47,6 +52,11 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { TopoImage } from '../../../models/topo-image';
 import { LineNumberBadgeComponent } from '../../shared/components/line-number-badge/line-number-badge.component';
 import { sortLinePathsByOrderIndex } from '../../../utility/topo/line-path-numbering';
+import {
+  isPersistedLinePath,
+  isSingleAnchorLinePath,
+  minLinePathCoordinates,
+} from '../../../utility/topo/line-path-anchors';
 import { DrawMode } from '../../../utility/topo/line-path-draw-mode';
 import { AsyncPipe, NgClass } from '@angular/common';
 import { ItemOrder } from '../../../interfaces/item-order.interface';
@@ -149,6 +159,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   public editorDrawMode: DrawMode = 'line';
   public readonly editorTabuInProgress = signal<number[]>([]);
   public readonly canOnlyDrawOwnDrafts = signal(false);
+  public gymMode = false;
   public tabuAreaIdsOnSkippedPaths = new Set<string>();
 
   private cragSlug: string;
@@ -170,10 +181,26 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   private linesService = inject(LinesService);
   private topoImagesService = inject(TopoImagesService);
   private linePathsService = inject(LinePathsService);
+  private destroyRef = inject(DestroyRef);
 
   protected scalesService = inject(ScalesService);
 
   ngOnInit() {
+    this.store
+      .select(selectGymMode)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((gymMode) => {
+        this.gymMode = gymMode;
+        const pathControl = this.linePathForm?.get('path');
+        if (!pathControl) {
+          return;
+        }
+        pathControl.setValidators([
+          Validators.minLength(minLinePathCoordinates(gymMode)),
+        ]);
+        pathControl.updateValueAndValidity({ emitEvent: false });
+        this.refreshOrderedDrafts();
+      });
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
@@ -317,7 +344,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   private buildForm() {
     this.linePathForm = this.fb.group({
       line: [null, [Validators.required]],
-      path: [[], [Validators.minLength(4)]],
+      path: [[], [Validators.minLength(minLinePathCoordinates(this.gymMode))]],
       tabuAreaIds: [[]],
     });
     this.linePathForm.get('path').valueChanges.subscribe(() => {
@@ -513,7 +540,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   isSelectedLineDrawn(): boolean {
     const path = this.linePathForm?.get('path')?.value;
-    return Array.isArray(path) && path.length >= 4;
+    return isPersistedLinePath(path, this.gymMode);
   }
 
   private ensureDraftForLine(line: Line) {
@@ -534,7 +561,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
           ? Math.max(...this.orderedDrafts().map((d) => d.orderIndex)) + 1
           : 0,
     };
-    if (path.length >= 4) {
+    if (isPersistedLinePath(path, this.gymMode)) {
       this.refreshOrderedDrafts();
     }
   }
@@ -570,7 +597,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     }
     const line = this.lines().find((l) => l.id === selectedLineId);
     const path: number[] = this.linePathForm.get('path').value ?? [];
-    if (path.length === 2) {
+    if (!this.gymMode && isSingleAnchorLinePath(path)) {
       if (!silent) {
         this.store.dispatch(toastNotification('LINE_PATH_SINGLE_ANCHOR'));
       }
@@ -612,7 +639,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   private refreshOrderedDrafts() {
     this.orderedDrafts.set(
       Object.values(this.draftPaths)
-        .filter((draft) => draft.path.length >= 4)
+        .filter((draft) => isPersistedLinePath(draft.path, this.gymMode))
         .sort((a, b) => a.orderIndex - b.orderIndex),
     );
     this.rebuildLinePathNumbers();
@@ -674,9 +701,11 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.allTabuAreas.set(this.withSkippedTabuAreas(this.allTabuAreas()));
     this.refreshOrderedDrafts();
 
-    const singleAnchorDraft = Object.values(this.draftPaths).some(
-      (draft) => draft.path.length === 2,
-    );
+    const singleAnchorDraft =
+      !this.gymMode &&
+      Object.values(this.draftPaths).some((draft) =>
+        isSingleAnchorLinePath(draft.path),
+      );
     if (singleAnchorDraft) {
       this.store.dispatch(toastNotification('LINE_PATH_SINGLE_ANCHOR'));
       return;
@@ -715,7 +744,10 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         });
         Object.keys(this.draftPaths).forEach((lineId) => {
           const draft = this.draftPaths[lineId];
-          if (draft.linePathId && draft.path.length < 4) {
+          if (
+            draft.linePathId &&
+            !isPersistedLinePath(draft.path, this.gymMode)
+          ) {
             delete this.draftPaths[lineId];
           }
         });
@@ -727,7 +759,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   private hasLinePathChanges(): boolean {
     const clearedExistingLine = Object.values(this.draftPaths).some(
-      (draft) => draft.linePathId && draft.path.length < 4,
+      (draft) =>
+        draft.linePathId && !isPersistedLinePath(draft.path, this.gymMode),
     );
     if (clearedExistingLine) {
       return true;

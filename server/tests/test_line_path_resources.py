@@ -150,6 +150,35 @@ def test_sync_line_paths_path_too_short(client, moderator_token):
     assert rv.status_code == 400
 
 
+def test_sync_line_paths_single_anchor_in_gym_mode(client, moderator_token, gym_mode):
+    stairs = Line.find_by_slug("the-vessel")
+    topo_image = TopoImage.query.filter_by(area_id=stairs.area_id).order_by(TopoImage.order_index.desc()).first()
+    single_anchor = [12.0, 34.0]
+    rv = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=moderator_token,
+        json={"linePaths": [{"line": str(stairs.id), "path": single_anchor}]},
+    )
+    assert rv.status_code == 200, rv.text
+    assert len(rv.json) == 1
+    assert rv.json[0]["path"] == single_anchor
+
+    rv = client.get(f"/api/topo-images/{topo_image.id}")
+    assert rv.status_code == 200
+    assert rv.json["linePaths"][0]["path"] == single_anchor
+
+
+def test_sync_line_paths_empty_path_rejected_in_gym_mode(client, moderator_token, gym_mode):
+    stairs = Line.find_by_slug("the-vessel")
+    topo_image = TopoImage.query.filter_by(area_id=stairs.area_id).order_by(TopoImage.order_index.desc()).first()
+    rv = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=moderator_token,
+        json={"linePaths": [{"line": str(stairs.id), "path": []}]},
+    )
+    assert rv.status_code == 400
+
+
 def test_sync_line_paths_path_out_of_bounds(client, moderator_token):
     stairs = Line.find_by_slug("the-vessel")
     topo_image = TopoImage.query.filter_by(area_id=stairs.area_id).order_by(TopoImage.order_index.desc()).first()
