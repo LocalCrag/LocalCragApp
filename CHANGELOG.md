@@ -1,3 +1,21 @@
+# [1.76.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.75.0...v1.76.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **comments:** fix comment UI on mobile devices ([#1453](https://github.com/LocalCrag/LocalCragApp/issues/1453)) ([000f472](https://github.com/LocalCrag/LocalCragApp/commit/000f4724f7b506a2e7892ee0410ac4d1f02b6b24)), closes [#1451](https://github.com/LocalCrag/LocalCragApp/issues/1451)
+* **core:** fix issue where mentions in the WYSIWYG editor could not be deleted ([#1457](https://github.com/LocalCrag/LocalCragApp/issues/1457)) ([5c29e30](https://github.com/LocalCrag/LocalCragApp/commit/5c29e30fa40ff556762327840ab39020dba62f8c)), closes [#1454](https://github.com/LocalCrag/LocalCragApp/issues/1454)
+
+
+### Features
+
+* **core:** add file dropzones ([#1458](https://github.com/LocalCrag/LocalCragApp/issues/1458)) ([91ab109](https://github.com/LocalCrag/LocalCragApp/commit/91ab1099804775351fbd193f06d4117fbfa7e6f1)), closes [#1407](https://github.com/LocalCrag/LocalCragApp/issues/1407)
+* **core:** add option to add rock explorer, topo quality and controversies as menu items ([#1456](https://github.com/LocalCrag/LocalCragApp/issues/1456)) ([60c4235](https://github.com/LocalCrag/LocalCragApp/commit/60c42357f8391c223492c4e14b5f9e5660a0ecc7)), closes [#1406](https://github.com/LocalCrag/LocalCragApp/issues/1406)
+* **core:** optimize registration ceremony ([#1452](https://github.com/LocalCrag/LocalCragApp/issues/1452)) ([45ba3c5](https://github.com/LocalCrag/LocalCragApp/commit/45ba3c599ae235838591d5954c40979752b4e0f9)), closes [#1375](https://github.com/LocalCrag/LocalCragApp/issues/1375)
+* **gym:** allow line paths with only one anchor for birds perspective topo images in gyms ([#1455](https://github.com/LocalCrag/LocalCragApp/issues/1455)) ([6454c93](https://github.com/LocalCrag/LocalCragApp/commit/6454c93e1410d2317c38242e02d5721fae0fb8d8)), closes [#1371](https://github.com/LocalCrag/LocalCragApp/issues/1371)
+* **topo:** add a video link with count in the line detail card ([#1459](https://github.com/LocalCrag/LocalCragApp/issues/1459)) ([fe6ba20](https://github.com/LocalCrag/LocalCragApp/commit/fe6ba2055f5bb1a2b39ae3b516bb478aa8594f5b)), closes [#1400](https://github.com/LocalCrag/LocalCragApp/issues/1400)
+* **topo:** enhance video handling ([#1450](https://github.com/LocalCrag/LocalCragApp/issues/1450)) ([55bd8c8](https://github.com/LocalCrag/LocalCragApp/commit/55bd8c8338b2784f144c600b6de2dfb75fa6842e)), closes [#1397](https://github.com/LocalCrag/LocalCragApp/issues/1397)
+
 # [1.75.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.74.0...v1.75.0) (2026-12-03)
 
 
