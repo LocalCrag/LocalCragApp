@@ -48,16 +48,18 @@
           />
         </div>
         <ng-container *isGymMode="true">
-          <div class="flex flex-col gap-2" lcControlGroup>
-            <label class="form-label" for="color">
-              {{ t("colorLabel") }}
-            </label>
-            <lc-advanced-color-picker
-              id="color"
-              formControlName="color"
-              lcFormControl
-            />
-          </div>
+          @if (!colorLinesByScale()) {
+            <div class="flex flex-col gap-2" lcControlGroup>
+              <label class="form-label" for="color">
+                {{ t("colorLabel") }}
+              </label>
+              <lc-advanced-color-picker
+                id="color"
+                formControlName="color"
+                lcFormControl
+              />
+            </div>
+          }
         </ng-container>
         @if (!editMode() || line()?.ascentCount === 0) {
           <div class="flex flex-col gap-2" lcControlGroup>

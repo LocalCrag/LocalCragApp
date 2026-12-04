@@ -34,6 +34,10 @@ import {
   TabuArea,
 } from '../../../../utility/topo/tabu-holds';
 import { menuMouseEventFrom } from '../../../../utility/menu/open-context-menu';
+import {
+  linePathShowsCanvasPath,
+  minLinePathCoordinates,
+} from '../../../../utility/topo/line-path-anchors';
 
 /**
  * Interactive topo image canvas for drawing and editing line paths.
@@ -141,7 +145,10 @@ export class TopoImageEditorComponent
         labels.push(
           this.getLineLabel(
             linePath,
-            getLinePathDisplayNumber(linePath, index),
+            this.canvasLabelText(
+              linePath,
+              getLinePathDisplayNumber(linePath, index),
+            ),
           ),
         );
       });
@@ -167,7 +174,7 @@ export class TopoImageEditorComponent
         : undefined;
       if (
         this.linePathInProgress &&
-        this.linePathInProgress.path.length >= 4 &&
+        this.linePathInProgress.path.length >= 2 &&
         inProgressPaint
       ) {
         this.drawLine(
@@ -180,7 +187,10 @@ export class TopoImageEditorComponent
         if (this.linePathInProgressNumber != null) {
           const inProgressLabel = this.getLineLabel(
             this.linePathInProgress,
-            String(this.linePathInProgressNumber),
+            this.canvasLabelText(
+              this.linePathInProgress,
+              String(this.linePathInProgressNumber),
+            ),
           );
           this.placeLineLabel(
             this.linePathInProgress,
@@ -195,7 +205,9 @@ export class TopoImageEditorComponent
 
       if (this.drawMode === 'line') {
         orderedLinePaths.forEach((linePath, index) => {
-          this.drawAnchors(linePath, paints[index]);
+          if (linePathShowsCanvasPath(linePath.path)) {
+            this.drawAnchors(linePath, paints[index]);
+          }
         });
       }
       if (
@@ -269,6 +281,14 @@ export class TopoImageEditorComponent
     targetLayer: Konva.Layer | undefined,
     paint: TopoLinePaint,
   ) {
+    linePath.konvaFocusLayer = this.focusLayer;
+    linePath.konvaNumberLayer = this.numberLayer;
+    linePath.konvaLineLayer = this.lineLayer;
+    // One anchor positions the number and does not draw a line.
+    if (!linePathShowsCanvasPath(linePath.path)) {
+      linePath.konvaLine = null;
+      return;
+    }
     const strokeColor = highlighted ? paint.editingHighlight : paint.color;
     const layer = targetLayer ?? this.lineLayer;
     const isActiveEditableLine = highlighted;
@@ -323,9 +343,6 @@ export class TopoImageEditorComponent
     }
     layer.add(line);
     linePath.konvaLine = line;
-    linePath.konvaFocusLayer = this.focusLayer;
-    linePath.konvaNumberLayer = this.numberLayer;
-    linePath.konvaLineLayer = this.lineLayer;
   }
 
   /**
@@ -344,13 +361,15 @@ export class TopoImageEditorComponent
       closeOnFirstAnchorClick?: boolean;
     } = {},
   ) {
-    const minValues = options.minValues ?? 4;
     const magnetic = options.magnetic ?? true;
     const closeOnFirstAnchorClick = options.closeOnFirstAnchorClick ?? false;
     this.store
       .select(selectInstanceSettingsState)
       .pipe(take(1))
       .subscribe((instanceSettingsState) => {
+        const minValues =
+          options.minValues ??
+          minLinePathCoordinates(Boolean(instanceSettingsState.gymMode));
         const absoluteCoordinates = getAbsoluteCoordinates(
           linePath.path,
           this.width,
@@ -811,6 +830,10 @@ export class TopoImageEditorComponent
         linePath.konvaLine.destroy();
         linePath.konvaLine = null;
       }
+      linePath.konvaNumberGroup?.destroy();
+      linePath.konvaNumberGroup = null;
+      linePath.konvaRect = null;
+      linePath.konvaText = null;
       this.destroyEditableAnchors();
       this.destroyTabuInProgress();
       this.drawUnassignedTabuHolds();
@@ -819,8 +842,22 @@ export class TopoImageEditorComponent
         targetLayer: this.focusLayer,
       });
       const editingLine = this.drawMode === 'line';
-      if (linePath.path.length >= 4) {
+      if (linePath.path.length >= 2) {
         this.drawLine(linePath, 1, editingLine, this.focusLayer, paint);
+        if (this.linePathInProgressNumber != null) {
+          this.placeLineLabel(
+            linePath,
+            this.getLineLabel(
+              linePath,
+              this.canvasLabelText(
+                linePath,
+                String(this.linePathInProgressNumber),
+              ),
+            ),
+            true,
+            paint,
+          );
+        }
       }
       this.drawTabuInProgress();
       if (editingLine && linePath.path.length >= 2) {

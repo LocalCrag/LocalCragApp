@@ -196,6 +196,8 @@ export class LineFormComponent implements OnInit {
   public readonly parentArea = signal<Area | null>(null);
   public readonly parentClosureState = signal<ClosureState | null>(null);
   public readonly faFormat = signal(FaDefaultFormat.YEAR);
+  /** Line color is unused while topo lines are colored by grade. */
+  public readonly colorLinesByScale = signal(false);
   public faFormats = FaDefaultFormat;
   public groupedScales: Record<LineType, Scale[]> = null;
 
@@ -242,6 +244,12 @@ export class LineFormComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.store
+      .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => {
+        this.colorLinesByScale.set(settings.colorLinesByScale);
+      });
     waitForAuthState(this.store)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((auth) => {

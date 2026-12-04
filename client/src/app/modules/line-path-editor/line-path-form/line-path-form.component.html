@@ -231,7 +231,9 @@
           linePathForm.get("path").hasError("minlength")
         ) {
           <small class="lc-error">{{
-            t("drawALineWithAtLeastTwoAnchorPoints")
+            gymMode
+              ? t("drawALineWithAtLeastOneAnchorPoint")
+              : t("drawALineWithAtLeastTwoAnchorPoints")
           }}</small>
         }
       </div>

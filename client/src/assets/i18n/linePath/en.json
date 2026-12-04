@@ -13,6 +13,7 @@
   "linePathForm.noTabuAreasYet": "No tabu areas yet. Draw one on the image.",
   "linePathForm.tabuRequiresLinePath": "Draw the line on the image first to assign tabu areas.",
   "linePathForm.drawALineWithAtLeastTwoAnchorPoints": "Draw a line with at least two anchor points.",
+  "linePathForm.drawALineWithAtLeastOneAnchorPoint": "Draw a line.",
   "linePathForm.saveAllLinePathsButtonLabel": "Save",
   "linePathForm.leaveEditorButtonLabel": "Exit Editor",
   "linePathForm.noLinesToDraw": "There are no lines to draw yet.",

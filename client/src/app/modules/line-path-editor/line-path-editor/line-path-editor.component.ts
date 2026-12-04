@@ -13,6 +13,7 @@ import {
   SimpleChanges,
   ViewChild,
   ViewEncapsulation,
+  DestroyRef,
   inject,
 } from '@angular/core';
 import { TopoImage } from '../../../models/topo-image';
@@ -22,9 +23,12 @@ import { TopoImageEditorComponent } from '../../shared/components/topo-image/top
 import { TranslocoDirective } from '@jsverse/transloco';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
+import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 import { getAbsoluteCoordinates } from '../../shared/components/topo-image/topo-image-canvas.utils';
 import { DrawMode } from '../../../utility/topo/line-path-draw-mode';
+import { minLinePathCoordinates } from '../../../utility/topo/line-path-anchors';
 import { linePathEditorCanvasWidth } from './line-path-editor-canvas-size';
 import {
   cloneTabuAreaIds,
@@ -89,10 +93,12 @@ export class LinePathEditorComponent
   public linePath: LinePath;
   public drawMode: DrawMode = 'line';
   public inProgressVertices: number[] = [];
+  public gymMode = false;
 
   private cdr = inject(ChangeDetectorRef);
   private host = inject(ElementRef<HTMLElement>);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private pendingAnchorIndex: number;
   private rowResizeObserver: ResizeObserver | null = null;
   private appliedCanvasWidth: number | null = null;
@@ -101,6 +107,12 @@ export class LinePathEditorComponent
    * Initializes the anchor context menu and local editor state.
    */
   ngOnInit() {
+    this.store
+      .select(selectGymMode)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((gymMode) => {
+        this.gymMode = gymMode;
+      });
     this.refreshData();
   }
 
@@ -243,7 +255,10 @@ export class LinePathEditorComponent
       this.setTabuInProgress(next);
       return;
     }
-    if (event.mergeWithIndex != null && this.linePath.path.length > 4) {
+    if (
+      event.mergeWithIndex != null &&
+      this.linePath.path.length > minLinePathCoordinates(this.gymMode)
+    ) {
       // Merge into the other same-line anchor by removing the dragged one.
       this.linePath.path.splice(event.index * 2, 2);
     } else {
@@ -257,11 +272,13 @@ export class LinePathEditorComponent
   }
 
   /**
-   * Opens the anchor delete context menu when the path has more than two anchors.
+   * Opens the anchor delete menu when the path still has more anchors than the minimum.
+   * Gym mode can delete down to one anchor. Outdoor mode keeps two.
    * @param event Anchor index and originating pointer event.
    */
   handleAnchorContextMenu(event: { index: number; originalEvent: MouseEvent }) {
-    const minValues = this.drawMode === 'tabu' ? 6 : 4;
+    const minValues =
+      this.drawMode === 'tabu' ? 6 : minLinePathCoordinates(this.gymMode);
     const values =
       this.drawMode === 'tabu' ? this.inProgressVertices : this.linePath.path;
     if (this.isDisabled || values.length <= minValues) {
@@ -287,7 +304,7 @@ export class LinePathEditorComponent
       }
       return;
     }
-    if (this.linePath.path.length > 4) {
+    if (this.linePath.path.length > minLinePathCoordinates(this.gymMode)) {
       this.linePath.path.splice(index * 2, 2);
       this.topoImageComponent.redrawLinePathInProgress();
       this.emitPath();
@@ -306,7 +323,7 @@ export class LinePathEditorComponent
     const nextAreas = [...cloneTabuAreas(this.allTabuAreas), area];
     this.setTabuInProgress([]);
     this.allTabuAreasChange.emit(nextAreas);
-    if ((this.path?.length ?? 0) >= 4) {
+    if ((this.path?.length ?? 0) >= minLinePathCoordinates(this.gymMode)) {
       const nextIds = [...cloneTabuAreaIds(this.linePath.tabuAreaIds), area.id];
       this.linePath.tabuAreaIds = nextIds;
       this.tabuAreaIdsChange.emit(nextIds);

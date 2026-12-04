@@ -47,6 +47,7 @@ import {
   stageScaleToFit,
   topoPreviewMaxSize,
 } from '../../../../utility/topo/topo-image-preview';
+import { isSingleAnchorLinePath } from '../../../../utility/topo/line-path-anchors';
 
 /**
  * Shared Konva canvas lifecycle and drawing helpers for topo image components.
@@ -243,6 +244,11 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
     );
   }
 
+  /** A single anchor keeps the color badge and leaves the number off. */
+  protected canvasLabelText(linePath: LinePath, numberText: string): string {
+    return isSingleAnchorLinePath(linePath.path) ? '' : numberText;
+  }
+
   /**
    * Resolves one paint per line. Empty input completes with an empty list.
    * Callers must ignore the result when the stage has been replaced.
@@ -303,6 +309,13 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
       preventDefault: editorMode,
     });
     rectangleGroup.add(rectangle);
+    linePath.konvaRect = rectangle;
+    linePath.konvaNumberGroup = rectangleGroup;
+    if (!label.text) {
+      linePath.konvaText = null;
+      this.numberLayer.add(rectangleGroup);
+      return;
+    }
     const konvaText = new Konva.Text({
       text: label.text,
       fontSize: label.height / 1.2,
@@ -316,9 +329,7 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
     });
     rectangleGroup.add(konvaText);
     this.numberLayer.add(rectangleGroup);
-    linePath.konvaRect = rectangle;
     linePath.konvaText = konvaText;
-    linePath.konvaNumberGroup = rectangleGroup;
   }
 
   protected fitStage() {
