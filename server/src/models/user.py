@@ -37,6 +37,8 @@ class User(HasSlug, IsSearchable, BaseEntity):
     lastname = db.Column(db.String(120), nullable=True)
     activated = db.Column(db.Boolean, default=False)
     activated_at = db.Column(db.DateTime(), nullable=True)
+    activation_hash = db.Column(db.String(120), nullable=True, default=None)
+    activation_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     last_login_at = db.Column(db.DateTime(), nullable=True)
     last_seen_at = db.Column(db.DateTime(), nullable=True)
     reset_password_hash = db.Column(db.String(120), nullable=True, default=None)
@@ -87,6 +89,10 @@ class User(HasSlug, IsSearchable, BaseEntity):
     @classmethod
     def find_by_reset_password_hash(cls, password_hash) -> Optional[Self]:
         return cls.query.filter_by(reset_password_hash=password_hash).first()
+
+    @classmethod
+    def find_by_activation_hash(cls, activation_hash) -> Optional[Self]:
+        return cls.query.filter_by(activation_hash=str(activation_hash)).first()
 
     @classmethod
     def find_by_new_email_hash(cls, new_email_hash) -> Optional[Self]:
