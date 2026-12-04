@@ -87,6 +87,7 @@ export class User extends HasSlug(AbstractModel) {
       firstname: user.firstname,
       lastname: user.lastname,
       email: user.email,
+      password: user.password,
     };
   }
 

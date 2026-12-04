@@ -6,7 +6,6 @@ from flask import jsonify, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
-from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.auth_response_schema import auth_response_schema
@@ -23,18 +22,18 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.email import send_forgot_password_email
+from util.password_policy import validate_new_password
 from util.two_factor import begin_password_two_factor, user_has_two_factor
+from webargs_schemas.activate_account_args import activate_account_args
 from webargs_schemas.forgot_password_args import forgot_password_args
 from webargs_schemas.login_args import login_args
 from webargs_schemas.reset_password_args import reset_password_args
 
 
-def mark_user_activated(user: User):
-    """A user becomes activated after the first successful sign-in."""
+def _reject_if_not_activated(user: User):
+    """Sign-in waits until the person has opened the link in the activation mail."""
     if not user.activated:
-        user.activated = True
-        user.activated_at = datetime.now(pytz.utc)
-        db.session.add(user)
+        raise Unauthorized(ResponseMessage.USER_NOT_ACTIVATED.value)
 
 
 def record_user_login(user: User):
@@ -66,7 +65,7 @@ class UserLogin(MethodView):
             raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
 
         if current_user.password and User.verify_hash(data["password"], current_user.password):
-            mark_user_activated(current_user)
+            _reject_if_not_activated(current_user)
             if user_has_two_factor(current_user):
                 db.session.commit()
                 return jsonify(begin_password_two_factor(current_user)), 202
@@ -120,7 +119,7 @@ class ForgotPassword(MethodView):
         data = parser.parse(forgot_password_args, request)
         email_canonical = data["email"].lower()
         user = User.find_by_email(email_canonical)
-        if user:
+        if user and user.activated:
             user.reset_password_hash = uuid4()
             user.reset_password_hash_created = datetime.now()
             db.session.add(user)
@@ -145,17 +144,11 @@ class ResetPassword(MethodView):
         # Hash must be younger than 24 hours
         if divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] > 0.0:
             raise Unauthorized(ResponseMessage.RESET_PASSWORD_HASH_INVALID.value)
-        if len(data["newPassword"]) < 8:
-            raise BadRequest(ResponseMessage.PASSWORD_TOO_SHORT.value)
+        _reject_if_not_activated(user)
+        validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
         user.reset_password_hash = None
         user.reset_password_hash_created = None
-
-        # If the user is not yet activated, we may need to activate him
-        # (could be that he used forgot password before first regular login)
-        user.activated = True
-        if not user.activated_at:
-            user.activated_at = datetime.now(pytz.utc)
 
         db.session.add(user)
         db.session.commit()
@@ -165,5 +158,51 @@ class ResetPassword(MethodView):
         session = create_session_for_user(user)
         db.session.commit()
         response = _auth_response(ResponseMessage.PASSWORD_RESET.value, user, status=202)
+        set_session_cookies(response, session)
+        return response
+
+
+def _user_for_activation(activation_hash):
+    """The account this unused mail link belongs to."""
+    user = User.find_by_activation_hash(activation_hash)
+    if not user or user.activated:
+        raise Unauthorized(ResponseMessage.ACTIVATION_HASH_INVALID.value)
+    return user
+
+
+class ActivateAccount(MethodView):
+    def get(self, activation_hash):
+        """
+        Returns the address for this link so the form can be filled in.
+        Does not activate the account.
+        """
+        user = _user_for_activation(activation_hash)
+        return {"email": user.email}, 200
+
+    def post(self, activation_hash):
+        """
+        Activates the account and signs in when the password matches.
+        A wrong password leaves the account unchanged.
+        """
+        data = parser.parse(activate_account_args, request)
+        user = _user_for_activation(activation_hash)
+        email = data["email"].lower()
+        password_matches = user.email == email and user.password and User.verify_hash(data["password"], user.password)
+        if not password_matches:
+            raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+
+        user.activated = True
+        user.activated_at = datetime.now(pytz.utc)
+        user.activation_hash = None
+        user.activation_hash_created = None
+        db.session.add(user)
+        if user_has_two_factor(user):
+            db.session.commit()
+            return jsonify(begin_password_two_factor(user)), 202
+
+        record_user_login(user)
+        session = create_session_for_user(user)
+        db.session.commit()
+        response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)
         set_session_cookies(response, session)
         return response

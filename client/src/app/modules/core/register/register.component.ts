@@ -1,11 +1,13 @@
 import {
   Component,
+  DestroyRef,
   HostBinding,
   OnInit,
   signal,
   ViewChild,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -26,7 +28,7 @@ import { Router, RouterLink } from '@angular/router';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { LoadingState } from '../../../enums/loading-state';
 import { Store } from '@ngrx/store';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, merge } from 'rxjs';
 import { AppState } from '../../../ngrx/reducers';
 import { User } from '../../../models/user';
 import { loginSuccess } from '../../../ngrx/actions/auth.actions';
@@ -39,6 +41,7 @@ import { Title } from '@angular/platform-browser';
 import { emailRegex } from '../../../utility/regex/email-regex';
 import { emailsValidator } from '../../../utility/validators/emails.validator';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
+import { PasswordGroupComponent } from '../../shared/forms/controls/password-group/password-group.component';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import {
@@ -62,6 +65,7 @@ import {
     ControlGroupDirective,
     FormControlDirective,
     IfErrorDirective,
+    PasswordGroupComponent,
   ],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
@@ -74,6 +78,7 @@ export class RegisterComponent implements OnInit {
   public registrationForm: FormGroup;
   public loadingStates = LoadingState;
   public readonly loadingState = signal<LoadingState>(LoadingState.DEFAULT);
+  public readonly passwordUserInputs = signal<string[]>([]);
   public registerPressed = false;
   public passkeySupported = isPasskeySupported();
   public readonly passkeyLoading = signal(false);
@@ -85,9 +90,19 @@ export class RegisterComponent implements OnInit {
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
+  private destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
     this.buildForm();
+    merge(
+      this.registrationForm.get('firstname').valueChanges,
+      this.registrationForm.get('lastname').valueChanges,
+      this.registrationForm.get('emails.email').valueChanges,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.passwordUserInputs.set(this.currentPasswordUserInputs()),
+      );
     this.store.select(selectInstanceName).subscribe((instanceName) => {
       this.title.setTitle(
         `${this.translocoService.translate(marker('registerFormTabTitle'))} - ${instanceName}`,
@@ -105,10 +120,14 @@ export class RegisterComponent implements OnInit {
       user.email = (
         this.registrationForm.get('emails.email').value as string
       ).toLowerCase();
-      this.usersService.registerUser(user).subscribe(() => {
-        this.store.dispatch(toastNotification('USER_REGISTERED'));
-        this.router.navigate(['/register-check-mailbox']);
-        this.loadingState.set(LoadingState.DEFAULT);
+      user.password = this.registrationForm.get('passwords').value.password;
+      this.usersService.registerUser(user).subscribe({
+        next: () => {
+          this.store.dispatch(toastNotification('USER_REGISTERED'));
+          this.router.navigate(['/register-check-mailbox']);
+          this.loadingState.set(LoadingState.DEFAULT);
+        },
+        error: () => this.loadingState.set(LoadingState.DEFAULT),
       });
     } else {
       this.formDirective.markAsTouched();
@@ -120,8 +139,8 @@ export class RegisterComponent implements OnInit {
    */
   public async registerWithPasskey() {
     this.registerPressed = true;
-    if (!this.registrationForm.valid) {
-      this.formDirective.markAsTouched();
+    if (!this.profileValid()) {
+      this.markProfileTouched();
       return;
     }
     this.passkeyLoading.set(true);
@@ -186,7 +205,33 @@ export class RegisterComponent implements OnInit {
           validators: emailsValidator(),
         },
       ),
+      passwords: [null],
     });
+  }
+
+  private markProfileTouched(): void {
+    this.registrationForm.get('firstname').markAsTouched();
+    this.registrationForm.get('lastname').markAsTouched();
+    this.registrationForm.get('emails').markAllAsTouched();
+  }
+
+  private currentPasswordUserInputs(): string[] {
+    return [
+      this.registrationForm?.get('firstname')?.value,
+      this.registrationForm?.get('lastname')?.value,
+      this.registrationForm?.get('emails.email')?.value,
+    ].filter((value): value is string => !!value);
+  }
+
+  /**
+   * Name and email only. A passkey account has no password.
+   */
+  private profileValid(): boolean {
+    return (
+      this.registrationForm.get('firstname').valid &&
+      this.registrationForm.get('lastname').valid &&
+      this.registrationForm.get('emails').valid
+    );
   }
 
   public emailsDontMatch(): boolean {

@@ -22,13 +22,16 @@ export function mailLogOffset(): number {
 export async function waitForMailContaining(
   after: number,
   marker: string,
+  also?: string,
 ): Promise<string> {
   const path = mailLogPath();
   const started = Date.now();
   while (Date.now() - started < 20_000) {
     const chunk = fs.readFileSync(path, 'utf8').slice(after);
     const parts = chunk.split('--- Mail (with markup) ---');
-    const hit = [...parts].reverse().find((part) => part.includes(marker));
+    const hit = [...parts]
+      .reverse()
+      .find((part) => part.includes(marker) && (!also || part.includes(also)));
     if (hit) {
       return hit;
     }

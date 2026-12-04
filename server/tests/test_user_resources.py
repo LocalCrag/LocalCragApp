@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from email import message_from_string
 from uuid import uuid4
 
 import pytest
@@ -175,6 +176,7 @@ def test_successful_resend_invite_mail_role(client, admin_token, smtp_mock):
     assert smtp_mock.return_value.__enter__.return_value.login.call_count == 1
     assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 1
     assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 1
+    assert User.find_by_slug("user-user").activation_hash is not None
 
 
 def test_unsuccessful_resend_invite_mail_role(client, admin_token):
@@ -200,7 +202,12 @@ def test_register_user_mail_count_matches_sidebar(client, smtp_mock, mocker):
     sent = mocker.patch("resources.user_resources.send_user_registered_email")
     rv = client.post(
         "/api/users",
-        json={"firstname": "Thorsten", "lastname": "Test", "email": "new.count@example.com"},
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": "new.count@example.com",
+            "password": "chosen-password-1",
+        },
     )
     assert rv.status_code == 200
     assert rv.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
@@ -216,11 +223,24 @@ def test_register_user_mail_count_matches_sidebar(client, smtp_mock, mocker):
         assert call.args[2] == after
 
 
+def _html_mail(raw: str) -> str:
+    message = message_from_string(raw)
+    chunks = []
+    for part in message.walk():
+        if part.get_content_type() != "text/html":
+            continue
+        payload = part.get_payload(decode=True)
+        if payload:
+            chunks.append(payload.decode())
+    return "\n".join(chunks)
+
+
 def test_successful_register_user(client, member_token, smtp_mock):
     user_data = {
         "firstname": "Thorsten",
         "lastname": "Test",
         "email": "feliX.engelmann@fengelmann.de",
+        "password": "chosen-password-1",
     }
     rv = client.post("/api/users", token=member_token, json=user_data)
     assert rv.status_code == 200
@@ -231,10 +251,92 @@ def test_successful_register_user(client, member_token, smtp_mock):
     assert created.activated is False
     assert created.account_settings.language == "en"
     assert created.avatar is None
+    assert User.verify_hash("chosen-password-1", created.password)
     rv.close()
     assert smtp_mock.return_value.__enter__.return_value.login.call_count == 3
     assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 3
     assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 3
+    sent = [call.args[2] for call in smtp_mock.return_value.__enter__.return_value.sendmail.call_args_list]
+    activation = next(_html_mail(raw) for raw in sent if "To: felix.engelmann@fengelmann.de" in raw)
+    assert "chosen-password-1" not in activation
+    assert f"activate-account/{created.activation_hash}" in activation
+    assert "You have created a" in activation
+    assert "background-color: #eee" not in activation
+
+
+def test_login_requires_the_activation_link(client):
+    email = "activate-me@example.com"
+    password = "chosen-password-1"
+    registered = client.post(
+        "/api/users",
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": email,
+            "password": password,
+        },
+    )
+    assert registered.status_code == 200
+    user = User.find_by_email(email)
+    activation_hash = str(user.activation_hash)
+    assert user.activated is False
+
+    denied = client.post("/api/login", json={"email": email, "password": password})
+    assert denied.status_code == 401
+    assert denied.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
+    assert User.find_by_email(email).activated is False
+
+    missing = client.get("/api/activate-account/not-a-hash")
+    assert missing.status_code == 401
+    assert missing.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
+
+    details = client.get(f"/api/activate-account/{activation_hash}")
+    assert details.status_code == 200
+    assert details.json["email"] == email
+    assert User.find_by_email(email).activated is False
+
+    wrong_password = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={"email": email, "password": "not-the-password"},
+    )
+    assert wrong_password.status_code == 401
+    assert wrong_password.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
+    assert User.find_by_email(email).activated is False
+
+    activated = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={"email": email, "password": password},
+    )
+    assert activated.status_code == 202
+    assert activated.json["message"] == ResponseMessage.LOGIN_SUCCESS.value
+    user = User.find_by_email(email)
+    assert user.activated is True
+    assert user.activated_at is not None
+    assert user.activation_hash is None
+
+    reused = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={"email": email, "password": password},
+    )
+    assert reused.status_code == 401
+    assert reused.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
+
+
+def test_register_rejects_a_short_password(client):
+    before = User.query.count()
+    rv = client.post(
+        "/api/users",
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": "short-password@example.com",
+            "password": "short",
+        },
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == ResponseMessage.PASSWORD_TOO_SHORT.value
+    assert User.find_by_email("short-password@example.com") is None
+    assert User.query.count() == before
 
 
 def test_register_existing_email_matches_free_email_response(client, mocker, smtp_mock):
@@ -242,6 +344,7 @@ def test_register_existing_email_matches_free_email_response(client, mocker, smt
         "firstname": "Thorsten",
         "lastname": "Test",
         "email": "admin@localcrag.invalid.org",
+        "password": "chosen-password-1",
     }
     notice = mocker.patch("resources.user_resources.send_registration_attempt_email")
     hashed = mocker.spy(User, "generate_hash")
@@ -249,7 +352,12 @@ def test_register_existing_email_matches_free_email_response(client, mocker, smt
     rv = client.post("/api/users", json=user_data)
     free = client.post(
         "/api/users",
-        json={"firstname": "Thorsten", "lastname": "Test", "email": "brand-new-climber@example.com"},
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": "brand-new-climber@example.com",
+            "password": "chosen-password-1",
+        },
     )
     assert rv.status_code == 200
     assert free.status_code == 200
@@ -265,7 +373,12 @@ def test_register_reports_failure_when_the_activation_mail_fails(client, mocker)
     mocker.patch("helpers.user_helpers.send_create_user_email", side_effect=OSError("smtp down"))
     rv = client.post(
         "/api/users",
-        json={"firstname": "Thorsten", "lastname": "Test", "email": "mail-fails@example.com"},
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": "mail-fails@example.com",
+            "password": "chosen-password-1",
+        },
     )
     assert rv.status_code == 500
 
@@ -274,7 +387,12 @@ def test_register_succeeds_when_an_admin_notice_fails(client, mocker):
     mocker.patch("resources.user_resources.send_user_registered_email", side_effect=OSError("smtp down"))
     rv = client.post(
         "/api/users",
-        json={"firstname": "Thorsten", "lastname": "Test", "email": "admin-mail-fails@example.com"},
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": "admin-mail-fails@example.com",
+            "password": "chosen-password-1",
+        },
     )
     rv.close()
     assert rv.status_code == 200
