@@ -139,9 +139,13 @@ export class LineEntryBatchEditorComponent implements OnInit {
   public gymMode$ = this.store
     .select(selectGymMode)
     .pipe(takeUntilDestroyed(this.destroyRef));
+  private gymMode = false;
 
   /** t(topoImage.batchUploadForm.batchImageUploadTitle) */
   ngOnInit() {
+    this.gymMode$.subscribe((gymMode) => {
+      this.gymMode = gymMode;
+    });
     this.pageTitleService.setTitle(
       this.translocoService.translate(
         'topoImage.batchUploadForm.batchImageUploadTitle',
@@ -302,16 +306,24 @@ export class LineEntryBatchEditorComponent implements OnInit {
             ),
             gradeScale: this.topoImageBatchUploadForm.value.lines.scale,
             type: this.topoImageBatchUploadForm.value.lines.type,
-            faDate: this.topoImageBatchUploadForm.value.lines.faDate
-              ? this.topoImageBatchUploadForm.value.lines.faDate
-                  .toISOString()
-                  .split('T')[0]
-              : null,
+            faDate:
+              this.gymMode || !this.topoImageBatchUploadForm.value.lines.faDate
+                ? null
+                : this.topoImageBatchUploadForm.value.lines.faDate
+                    .toISOString()
+                    .split('T')[0],
+            setDate:
+              this.gymMode && this.topoImageBatchUploadForm.value.lines.faDate
+                ? this.topoImageBatchUploadForm.value.lines.faDate
+                    .toISOString()
+                    .split('T')[0]
+                : null,
             lines: this.lines.value.map((lineData) => ({
               name: lineData.name,
               authorGradeValue: lineData.grade,
               color: lineData.color,
-              faName: lineData.faName,
+              faName: this.gymMode ? null : lineData.faName,
+              routesetter: this.gymMode ? lineData.faName : null,
               startingPosition: lineData.startingPosition,
             })),
           },

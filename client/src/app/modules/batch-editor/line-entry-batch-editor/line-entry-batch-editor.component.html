@@ -91,7 +91,7 @@
                   >
                 </div>
               }
-              @if (faFormat() === faFormats.DATE && (gymMode$ | async)) {
+              @if (gymMode$ | async) {
                 <div class="flex flex-col gap-2 max-w-80" lcControlGroup>
                   <label class="form-label" for="fa-year">{{
                     t("lineFADateLabel")

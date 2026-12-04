@@ -229,56 +229,60 @@
             }
           </div>
         }
-        <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="starting-position">{{
-            t("startingPositionLabel")
-          }}</label>
-          <hlm-select
-            id="starting-position"
-            formControlName="startingPosition"
-            lcFormControl
-            data-cy="starting-position-dropdown"
-            ><hlm-select-trigger class="w-full"
-              ><ng-template hlmSelectValueTemplate let-value>{{
-                value | transloco
-              }}</ng-template></hlm-select-trigger
-            ><hlm-select-content *hlmSelectPortal>
-              @for (option of startingPositions; track $index) {
-                <hlm-select-item
-                  [value]="option"
-                  data-cy="starting-position-dropdown-item"
-                  >{{ option | transloco }}</hlm-select-item
-                >
-              }
-            </hlm-select-content></hlm-select
-          >
-          <small class="lc-error" *lcIfError="'required'">{{
-            "validation.required" | transloco
-          }}</small>
-        </div>
-        <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="drying">{{ t("dryingLabel") }}</label>
-          <hlm-select
-            id="drying"
-            formControlName="drying"
-            lcFormControl
-            data-cy="drying-dropdown"
-            ><hlm-select-trigger class="w-full"
-              ><span hlmSelectPlaceholder>{{ t("dryingPlaceholder") }}</span
-              ><ng-template hlmSelectValueTemplate let-value>{{
-                value | transloco
-              }}</ng-template></hlm-select-trigger
-            ><hlm-select-content *hlmSelectPortal>
-              @for (option of dryingOptions; track $index) {
-                <hlm-select-item
-                  [value]="option"
-                  data-cy="drying-dropdown-item"
-                  >{{ option | transloco }}</hlm-select-item
-                >
-              }
-            </hlm-select-content></hlm-select
-          >
-        </div>
+        <ng-container *isOutdoorMode="true">
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="starting-position">{{
+              t("startingPositionLabel")
+            }}</label>
+            <hlm-select
+              id="starting-position"
+              formControlName="startingPosition"
+              lcFormControl
+              data-cy="starting-position-dropdown"
+              ><hlm-select-trigger class="w-full"
+                ><ng-template hlmSelectValueTemplate let-value>{{
+                  value | transloco
+                }}</ng-template></hlm-select-trigger
+              ><hlm-select-content *hlmSelectPortal>
+                @for (option of startingPositions; track $index) {
+                  <hlm-select-item
+                    [value]="option"
+                    data-cy="starting-position-dropdown-item"
+                    >{{ option | transloco }}</hlm-select-item
+                  >
+                }
+              </hlm-select-content></hlm-select
+            >
+            <small class="lc-error" *lcIfError="'required'">{{
+              "validation.required" | transloco
+            }}</small>
+          </div>
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="drying">{{
+              t("dryingLabel")
+            }}</label>
+            <hlm-select
+              id="drying"
+              formControlName="drying"
+              lcFormControl
+              data-cy="drying-dropdown"
+              ><hlm-select-trigger class="w-full"
+                ><span hlmSelectPlaceholder>{{ t("dryingPlaceholder") }}</span
+                ><ng-template hlmSelectValueTemplate let-value>{{
+                  value | transloco
+                }}</ng-template></hlm-select-trigger
+              ><hlm-select-content *hlmSelectPortal>
+                @for (option of dryingOptions; track $index) {
+                  <hlm-select-item
+                    [value]="option"
+                    data-cy="drying-dropdown-item"
+                    >{{ option | transloco }}</hlm-select-item
+                  >
+                }
+              </hlm-select-content></hlm-select
+            >
+          </div>
+        </ng-container>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="rating">{{
             t("lineRatingLabel")
@@ -519,29 +523,31 @@
                 t("lineEliminateLabel")
               }}</label>
             </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="highball"
-                name="highball"
-                formControlName="highball"
-                lcFormControl
-                data-cy="line-form-highball"
-              ></hlm-checkbox>
-              <label [for]="'highball'" class="ml-2">{{
-                t("lineHighballLabel")
-              }}</label>
-            </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="lowball"
-                name="lowball"
-                formControlName="lowball"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'lowball'" class="ml-2">{{
-                t("lineLowballLabel")
-              }}</label>
-            </div>
+            <ng-container *isOutdoorMode="true">
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="highball"
+                  name="highball"
+                  formControlName="highball"
+                  lcFormControl
+                  data-cy="line-form-highball"
+                ></hlm-checkbox>
+                <label [for]="'highball'" class="ml-2">{{
+                  t("lineHighballLabel")
+                }}</label>
+              </div>
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="lowball"
+                  name="lowball"
+                  formControlName="lowball"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'lowball'" class="ml-2">{{
+                  t("lineLowballLabel")
+                }}</label>
+              </div>
+            </ng-container>
             <div class="flex">
               <hlm-checkbox
                 inputId="morpho"
@@ -553,28 +559,30 @@
                 t("lineMorphoLabel")
               }}</label>
             </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="noTopout"
-                name="noTopout"
-                formControlName="noTopout"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'noTopout'" class="ml-2">{{
-                t("lineNoTopoutLabel")
-              }}</label>
-            </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="badDropzone"
-                name="badDropzone"
-                formControlName="badDropzone"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'badDropzone'" class="ml-2">{{
-                t("lineBadDropzoneLabel")
-              }}</label>
-            </div>
+            <ng-container *isOutdoorMode="true">
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="noTopout"
+                  name="noTopout"
+                  formControlName="noTopout"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'noTopout'" class="ml-2">{{
+                  t("lineNoTopoutLabel")
+                }}</label>
+              </div>
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="badDropzone"
+                  name="badDropzone"
+                  formControlName="badDropzone"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'badDropzone'" class="ml-2">{{
+                  t("lineBadDropzoneLabel")
+                }}</label>
+              </div>
+            </ng-container>
             <div class="flex">
               <hlm-checkbox
                 inputId="childFriendly"
@@ -847,7 +855,7 @@
           </div>
         }
         @if (viewerIsModerator()) {
-          <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
             <label class="form-label">{{ t("lineOptionsLabel") }}</label>
             <div class="flex flex-col gap-2">
               <div class="flex">
@@ -865,7 +873,7 @@
           </div>
         }
         @if (parentArea()?.secret && !lineForm.get("secret").value) {
-          <div hlmAlert variant="warning">
+          <div hlmAlert variant="warning" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicLineWillSetParentsToPublic") }}

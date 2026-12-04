@@ -10,6 +10,7 @@ import {
 import { Line } from '../../../models/line';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 /**
  * Component that lists boolean properties of lines in text form.
@@ -20,7 +21,12 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
   selector: 'lc-line-bool-prop-list',
   templateUrl: './line-bool-prop-list.component.html',
   styleUrls: ['./line-bool-prop-list.component.scss'],
-  imports: [TranslocoDirective, TranslocoPipe, HlmTooltip],
+  imports: [
+    TranslocoDirective,
+    TranslocoPipe,
+    HlmTooltip,
+    OutdoorModeDirective,
+  ],
 })
 export class LineBoolPropListComponent implements AfterViewInit, OnDestroy {
   @Input() line: Line;

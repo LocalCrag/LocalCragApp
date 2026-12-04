@@ -51,6 +51,7 @@ import { topoLinePaint$ } from '../../../utility/scale/topo-line-color';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { FormsModule } from '@angular/forms';
 import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { TopoImageListSkeletonComponent } from '../topo-image-list-skeleton/topo-image-list-skeleton.component';
 import { TopoImageDetailsComponent } from '../topo-image-details/topo-image-details.component';
@@ -183,6 +184,7 @@ interface TopoSortOption {
     TranslocoPipe,
     FormsModule,
     GymModeDirective,
+    OutdoorModeDirective,
     HasPermissionDirective,
     RouterLink,
     TopoImageListSkeletonComponent,

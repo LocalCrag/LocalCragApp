@@ -23,6 +23,7 @@ import { todoAdded } from '../../../ngrx/actions/todo.actions';
 import { UpcomingClosureAlertComponent } from '../../shared/components/upcoming-closure-alert/upcoming-closure-alert.component';
 import { TopoImageDetailsComponent } from '../../topo-images/topo-image-details/topo-image-details.component';
 import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { ArchiveButtonComponent } from '../../archive/archive-button/archive-button.component';
 import { TodoButtonComponent } from '../../todo/todo-button/todo-button.component';
@@ -68,6 +69,7 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
     TopoImageDetailsComponent,
     HasPermissionDirective,
     GymModeDirective,
+    OutdoorModeDirective,
     ArchiveButtonComponent,
     TodoButtonComponent,
     TickButtonComponent,

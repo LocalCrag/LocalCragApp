@@ -87,16 +87,18 @@
         >
           {{ t("withKneepad") }}
         </button>
-        <button
-          hlmToggle
-          variant="outline"
-          type="button"
-          data-cy="filterFa"
-          [state]="filterFa ? 'on' : 'off'"
-          (stateChange)="filterFa = $event === 'on'; loadFirstPage()"
-        >
-          {{ t("fa") }}
-        </button>
+        @if (!gymMode()) {
+          <button
+            hlmToggle
+            variant="outline"
+            type="button"
+            data-cy="filterFa"
+            [state]="filterFa ? 'on' : 'off'"
+            (stateChange)="filterFa = $event === 'on'; loadFirstPage()"
+          >
+            {{ t("fa") }}
+          </button>
+        }
       </div>
     </div>
 
@@ -243,7 +245,7 @@
                   </div>
                 </div>
                 <div class="ascent-table-properties">
-                  @if (ascent.fa) {
+                  @if (ascent.fa && !gymMode()) {
                     <span hlmBadge>{{ t("fa") }}</span>
                   }
                   @if (ascent.flash) {
@@ -377,7 +379,7 @@
                   </div>
                 </div>
                 <div class="ascent-table-properties">
-                  @if (ascent.fa) {
+                  @if (ascent.fa && !gymMode()) {
                     <span hlmBadge>{{ t("fa") }}</span>
                   }
                   @if (ascent.flash) {
@@ -473,7 +475,7 @@
                   {{ ascent.comment }}
                 </div>
                 <div class="property-row-very-small">
-                  @if (ascent.fa) {
+                  @if (ascent.fa && !gymMode()) {
                     <span hlmBadge>{{ t("fa") }}</span>
                   }
                   @if (ascent.flash) {
@@ -526,7 +528,7 @@
                         }
                       </div>
                     </div>
-                    @if (ascent.fa) {
+                    @if (ascent.fa && !gymMode()) {
                       <span hlmBadge class="property-small">{{ t("fa") }}</span>
                     }
                     @if (ascent.flash) {

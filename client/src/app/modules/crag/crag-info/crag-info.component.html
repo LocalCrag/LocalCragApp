@@ -27,13 +27,15 @@
         ></lc-coordinates-button>
       }
       <lc-map [target]="crag"></lc-map>
-      <h4>{{ t("season") }}:</h4>
-      @if (season(); as season) {
-        <lc-season-chart
-          [season]="season"
-          [ascentCount]="crag.ascentCount"
-        ></lc-season-chart>
-      }
+      <ng-container *isOutdoorMode="true">
+        <h4>{{ t("season") }}:</h4>
+        @if (season(); as season) {
+          <lc-season-chart
+            [season]="season"
+            [ascentCount]="crag.ascentCount"
+          ></lc-season-chart>
+        }
+      </ng-container>
       @if (!crag && !season) {
         <div hlmSkeleton class="h-4 w-full mb-2"></div>
         <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
