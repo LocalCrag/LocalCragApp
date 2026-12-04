@@ -13,7 +13,6 @@ import {
 import {
   mailCode,
   mailLogOffset,
-  mailPassword,
   mailPath,
   waitForMailContaining,
 } from './helpers/mail';
@@ -60,13 +59,14 @@ test.describe('Auth', () => {
     }
     await page.goto('/activate-account');
     await expect(
-      page.locator('[data-cy="activate-account-logout"]'),
+      page.getByText('This activation link is invalid.'),
     ).toBeVisible();
+    await expectSession(page);
   });
 
   test('sends a signed-out visitor to login', async ({ page }) => {
     await preparePage(page);
-    for (const path of ['/account', '/change-password', '/activate-account']) {
+    for (const path of ['/account', '/change-password']) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login/);
       await expectNoSession(page);
@@ -84,23 +84,58 @@ test.describe('Auth', () => {
       lastname: 'Lovelace',
       email: 'ada@example.com',
       emailConfirm: 'ada-other@example.com',
+      password: 'register-e2e-1',
+      passwordConfirm: 'register-e2e-2',
     });
     await page.locator('[data-cy="register-form-submit"]').click();
     await expect(page.getByText("Email addresses don't match.")).toBeVisible();
+    await expect(page.getByText("Passwords don't match.")).toBeVisible();
     await expect(page).toHaveURL(/\/register$/);
   });
 
-  test('registers a new account and signs in with the mailed password', async ({
+  test('registers a new account and signs in with the chosen password', async ({
     page,
   }) => {
     const email = `e2e-register-${Date.now()}@example.com`;
     const offset = mailLogOffset();
-    await register(page, email);
+    const password = await register(page, email);
     await expect(page).toHaveURL(/\/register-check-mailbox$/);
     await expectNoSession(page);
 
-    const password = mailPassword(await waitForMailContaining(offset, email));
-    await login(page, email, password);
+    const body = await waitForMailContaining(offset, email);
+    expect(body).not.toContain(password);
+    expect(body).not.toContain('background-color: #eee');
+    const activatePath = mailPath(body, 'activate-account');
+
+    const tooEarly = await submitLogin(page, email, password);
+    expect(tooEarly.status).toBe(401);
+    await expect(
+      page.getByText(
+        'Activate your account from the link in the email before you sign in.',
+      ),
+    ).toBeVisible();
+    await expectNoSession(page);
+
+    await page.goto(activatePath);
+    await expect(
+      page.getByText(
+        'Enter your password to activate your account and sign in.',
+      ),
+    ).toBeVisible();
+    await expect(page.locator('[data-cy="login-form-email"]')).toHaveValue(
+      email,
+    );
+    await expectNoSession(page);
+    await fillPassword(page, 'login-form-password', password);
+    const loginResponsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/activate-account/') &&
+        response.request().method() === 'POST',
+    );
+    await page.locator('[data-cy="login-form-submit"]').click();
+    const loginResponse = await loginResponsePromise;
+    expect(loginResponse.status()).toBe(202);
+    await expectSession(page);
     await expect(page.locator('[data-cy="auth-menu-button"]')).toBeVisible();
   });
 
@@ -136,20 +171,20 @@ test.describe('Auth', () => {
 
     await preparePage(page);
     await page.goto(resetPath);
-    await fillPassword(page, 'reset-password-new', 'reset-e2e-1');
+    await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
     await fillPassword(page, 'reset-password-confirm', 'reset-e2e-2');
     await page.locator('[data-cy="reset-password-submit"]').click();
     await expect(page.getByText("Passwords don't match.")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${resetPath}$`));
 
-    await fillPassword(page, 'reset-password-new', 'reset-e2e-1');
-    await fillPassword(page, 'reset-password-confirm', 'reset-e2e-1');
+    await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
+    await fillPassword(page, 'reset-password-confirm', 'reset-e2e-11');
     await page.locator('[data-cy="reset-password-submit"]').click();
     await expect(page.getByText('Password reset')).toBeVisible();
     await expectSession(page);
     await logout(page);
 
-    await login(page, 'user@localcrag.invalid.org', 'reset-e2e-1');
+    await login(page, 'user@localcrag.invalid.org', 'reset-e2e-11');
     await logout(page);
     const rejected = await submitLogin(
       page,
@@ -162,8 +197,8 @@ test.describe('Auth', () => {
   test('an invalid reset link does not sign in', async ({ page }) => {
     await preparePage(page);
     await page.goto('/reset-password/00000000-0000-0000-0000-000000000000');
-    await fillPassword(page, 'reset-password-new', 'reset-e2e-1');
-    await fillPassword(page, 'reset-password-confirm', 'reset-e2e-1');
+    await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
+    await fillPassword(page, 'reset-password-confirm', 'reset-e2e-11');
     await page.locator('[data-cy="reset-password-submit"]').click();
     await expect(page).toHaveURL(/00000000-0000-0000-0000-000000000000/);
     await expectNoSession(page);
@@ -190,9 +225,7 @@ test.describe('Auth', () => {
   }) => {
     const email = `e2e-mail-${Date.now()}@example.com`;
     const nextEmail = `e2e-mail-next-${Date.now()}@example.com`;
-    const created = mailLogOffset();
-    await register(page, email, 'Mail', 'Change');
-    const password = mailPassword(await waitForMailContaining(created, email));
+    const password = await register(page, email, 'Mail', 'Change');
     await login(page, email, password);
 
     const offset = mailLogOffset();
@@ -228,9 +261,7 @@ test.describe('Auth', () => {
   }) => {
     const email = `e2e-mail-cancel-${Date.now()}@example.com`;
     const nextEmail = `e2e-mail-cancel-next-${Date.now()}@example.com`;
-    const created = mailLogOffset();
-    await register(page, email, 'Mail', 'Cancel');
-    const password = mailPassword(await waitForMailContaining(created, email));
+    const password = await register(page, email, 'Mail', 'Cancel');
     await login(page, email, password);
 
     const offset = mailLogOffset();
@@ -369,9 +400,7 @@ test.describe('Auth', () => {
     test.setTimeout(120_000);
     const authenticator = await installVirtualAuthenticator(page);
     const email = `e2e-passkey-password-${Date.now()}@example.com`;
-    const offset = mailLogOffset();
-    await register(page, email, 'Pass', 'Replace');
-    const password = mailPassword(await waitForMailContaining(offset, email));
+    const password = await register(page, email, 'Pass', 'Replace');
     await login(page, email, password);
 
     await page.goto('/account');
@@ -403,6 +432,8 @@ async function fillRegister(
     lastname: string;
     email: string;
     emailConfirm: string;
+    password?: string;
+    passwordConfirm?: string;
   },
 ): Promise<void> {
   await page
@@ -415,14 +446,26 @@ async function fillRegister(
   await page
     .locator('[data-cy="register-form-email-confirm"]')
     .fill(values.emailConfirm);
+  if (values.password !== undefined) {
+    await fillPassword(page, 'register-form-password', values.password);
+  }
+  if (values.passwordConfirm !== undefined) {
+    await fillPassword(
+      page,
+      'register-form-password-confirm',
+      values.passwordConfirm,
+    );
+  }
 }
+
+const registerPassword = 'register-e2e-1';
 
 async function register(
   page: Page,
   email: string,
   firstname = 'New',
   lastname = 'Climber',
-): Promise<void> {
+): Promise<string> {
   await preparePage(page);
   await page.goto('/register');
   await fillRegister(page, {
@@ -430,10 +473,13 @@ async function register(
     lastname,
     email,
     emailConfirm: email,
+    password: registerPassword,
+    passwordConfirm: registerPassword,
   });
   const responsePromise = waitForRegister(page);
   await page.locator('[data-cy="register-form-submit"]').click();
   expect((await responsePromise).status()).toBe(200);
+  return registerPassword;
 }
 
 function waitForRegister(page: Page) {

@@ -234,13 +234,14 @@ def send_email_change_notice(user: User):
     send_generic_mail(msg)
 
 
-def send_create_user_email(password: str, created_user: User):
+def send_create_user_email(password: str | None, created_user: User):
     """
-    Sends a reset password mail to the user.
+    Sends the activation mail. password is included only when the account was created
+    with a generated password. A password the person chose is never written into the mail.
     """
     msg, i18n_keyword_arg_dict = prepare_message(created_user, create_user_mail)
     msg["To"] = created_user.email
-    action_link = _frontend_url("activate-account")
+    action_link = _frontend_url(f"activate-account/{created_user.activation_hash}")
     template = render_template(
         "create-user-mail.html",
         firstname=created_user.firstname,

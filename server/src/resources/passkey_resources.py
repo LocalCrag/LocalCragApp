@@ -12,7 +12,7 @@ from models.passkey_credential import PasskeyCredential
 from models.user import User
 from resources.auth_resources import (
     _auth_response,
-    mark_user_activated,
+    _reject_if_not_activated,
     record_user_login,
 )
 from util.auth_session import (
@@ -124,7 +124,7 @@ class PasskeyLoginVerify(MethodView):
         """
         data = parser.parse(passkey_authentication_args, request)
         user = authenticate_passkey(data["credential"])
-        mark_user_activated(user)
+        _reject_if_not_activated(user)
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()

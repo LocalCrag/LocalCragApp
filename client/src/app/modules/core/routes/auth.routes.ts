@@ -56,6 +56,14 @@ export const authRoutes: Routes = [
     data: hidePageTitle,
   },
   {
+    path: 'activate-account/:hash',
+    loadComponent: () =>
+      import('../activate-account/activate-account.component').then(
+        (m) => m.ActivateAccountComponent,
+      ),
+    data: hidePageTitle,
+  },
+  {
     path: 'forgot-password',
     loadComponent: () =>
       import('../forgot-password/forgot-password.component').then(

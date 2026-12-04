@@ -1,21 +1,13 @@
 import {
   Component,
-  DestroyRef,
   HostBinding,
   OnDestroy,
   OnInit,
   ViewChild,
   inject,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
-import {
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, Subscription, of } from 'rxjs';
 import { LoadingState } from '../../../enums/loading-state';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -31,22 +23,12 @@ import { TwoFactorChallenge } from '../../../models/two-factor-challenge';
 import { take } from 'rxjs/operators';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { resetPassword } from 'src/app/ngrx/actions/auth.actions';
-import { passwordsValidator } from '../../../utility/validators/passwords.validator';
 import { Title } from '@angular/platform-browser';
-import {
-  TranslocoDirective,
-  TranslocoPipe,
-  TranslocoService,
-} from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
-import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
-import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
-import { FormControlDirective } from '../../shared/forms/form-control.directive';
-import { IfErrorDirective } from '../../shared/forms/if-error.directive';
-import { PasswordStrengthComponent } from '../../shared/components/password-strength/password-strength.component';
+import { PasswordGroupComponent } from '../../shared/forms/controls/password-group/password-group.component';
 import { AsyncPipe } from '@angular/common';
 
 @Component({
@@ -55,16 +37,10 @@ import { AsyncPipe } from '@angular/common';
   styleUrls: ['./reset-password.component.scss'],
   imports: [
     TranslocoDirective,
-    TranslocoPipe,
     ReactiveFormsModule,
     FormDirective,
-    ControlGroupDirective,
     HlmButton,
-    HlmAlert,
-    FormControlDirective,
-    IfErrorDirective,
-    PasswordInputComponent,
-    PasswordStrengthComponent,
+    PasswordGroupComponent,
     AsyncPipe,
     TwoFactorPromptComponent,
   ],
@@ -79,7 +55,6 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   public loadingStates = LoadingState;
   public challenge$: Observable<TwoFactorChallenge | null> = of(null);
   public resetPasswordPressed = false;
-  public readonly newPassword = signal('');
   public routeParamSubscription: Subscription;
 
   private resetPasswordHash: string;
@@ -89,7 +64,6 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
 
   /**
    * Builds the form on component initialization.
@@ -108,10 +82,6 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
         }
       });
     this.buildForm();
-    this.resetPasswordForm
-      .get('newPasswords.password')
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value: string) => this.newPassword.set(value ?? ''));
     this.routeParamSubscription = this.route.params
       .pipe(take(1))
       .subscribe((params) => {
@@ -142,7 +112,7 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
     if (this.resetPasswordForm.valid) {
       this.store.dispatch(
         resetPassword({
-          password: this.resetPasswordForm.get('newPasswords.password').value,
+          password: this.resetPasswordForm.get('newPasswords').value.password,
           resetPasswordHash: this.resetPasswordHash,
         }),
       );
@@ -152,51 +122,11 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Check if the passwords don't match.
-   *
-   * @return Returns true if the passwords don't match.
-   */
-  public passwordsDontMatch(): boolean {
-    if (
-      this.resetPasswordForm.get('newPasswords.password').pristine ||
-      this.resetPasswordForm.get('newPasswords.passwordConfirm').pristine
-    ) {
-      return false;
-    }
-    return (
-      this.resetPasswordForm.get('newPasswords').errors &&
-      this.resetPasswordForm.get('newPasswords').errors['passwordsMatch']
-    );
-  }
-
-  /**
    * Builds the reset password form.
    */
   private buildForm() {
     this.resetPasswordForm = this.fb.group({
-      newPasswords: this.fb.group(
-        {
-          password: [
-            '',
-            [
-              Validators.required,
-              Validators.minLength(8),
-              Validators.maxLength(120),
-            ],
-          ],
-          passwordConfirm: [
-            '',
-            [
-              Validators.required,
-              Validators.minLength(8),
-              Validators.maxLength(120),
-            ],
-          ],
-        },
-        {
-          validators: passwordsValidator(),
-        },
-      ),
+      newPasswords: [null],
     });
   }
 }

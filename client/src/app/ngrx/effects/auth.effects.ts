@@ -126,7 +126,13 @@ export class AuthEffects {
               ? AuthActions.loginTwoFactorRequired({ challenge: loginResponse })
               : AuthActions.loginSuccess({ loginResponse }),
           ),
-          catchError(() => of(AuthActions.loginError())),
+          catchError((err) =>
+            of(
+              AuthActions.loginError({
+                silent: err?.error?.message === 'USER_NOT_ACTIVATED',
+              }),
+            ),
+          ),
         ),
       ),
     ),
@@ -139,8 +145,10 @@ export class AuthEffects {
     () =>
       this.actions$.pipe(
         ofType(AuthActions.loginError),
-        map(() => {
-          this.store.dispatch(toastNotification('LOGIN_ERROR'));
+        tap((action) => {
+          if (!action.silent) {
+            this.store.dispatch(toastNotification('LOGIN_ERROR'));
+          }
         }),
       ),
     { dispatch: false },

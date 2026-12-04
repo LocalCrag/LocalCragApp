@@ -17,6 +17,8 @@ user_registration_args = {
     "firstname": fields.String(required=True, validate=validate.Length(max=120)),
     "lastname": fields.String(required=True, validate=validate.Length(max=120)),
     "email": fields.String(required=True, validate=validate.Length(max=120)),
+    # Set on password signup. Passkey signup omits it.
+    "password": fields.String(required=False, load_default=None, allow_none=True, validate=validate.Length(max=120)),
 }
 
 

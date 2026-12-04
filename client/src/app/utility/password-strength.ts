@@ -1,4 +1,9 @@
+import { AbstractControl, AsyncValidatorFn } from '@angular/forms';
 import type { Score, TranslationKeys, ZxcvbnFactory } from '@zxcvbn-ts/core';
+
+export const MIN_PASSWORD_LENGTH = 12;
+/** Scores below this are the meter's Very weak, Weak, and Fair labels. */
+export const MIN_PASSWORD_SCORE = 3;
 
 type LanguagePack = {
   dictionary: Record<string, string[]>;
@@ -58,5 +63,30 @@ export function scorePassword(
   return {
     score: result.score,
     warning: result.feedback.warning ?? '',
+  };
+}
+
+/**
+ * Rejects a password the strength meter rates below Strong.
+ * Length is checked separately. Until the dictionaries load, this stays quiet.
+ */
+export function passwordStrengthValidator(
+  language: () => string,
+  userInputs: () => string[] = () => [],
+): AsyncValidatorFn {
+  return async (control: AbstractControl) => {
+    const value = String(control.value ?? '');
+    if (value.length < MIN_PASSWORD_LENGTH) {
+      return null;
+    }
+    await configurePasswordStrength(language());
+    const score = scorePassword(
+      value,
+      userInputs().filter((item) => !!item),
+    );
+    if (score && score.score < MIN_PASSWORD_SCORE) {
+      return { weakPassword: true };
+    }
+    return null;
   };
 }

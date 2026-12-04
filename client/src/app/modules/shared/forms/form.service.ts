@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { ControlGroupService } from './control-group.service';
 
 /**
  * Service that manages a complete form. Provides functionality that is affecting the complete form.
@@ -8,14 +7,16 @@ import { ControlGroupService } from './control-group.service';
   providedIn: 'root',
 })
 export class FormService {
-  private controlGroupServices: ControlGroupService[] = [];
+  private controlGroupServices: { markAsTouched(): void }[] = [];
 
   /**
    * Adds a new ControlGroupService to the service's collection.
    *
    * @param controlGroupService
    */
-  public addControlGroupService(controlGroupService: ControlGroupService) {
+  public addControlGroupService(controlGroupService: {
+    markAsTouched(): void;
+  }) {
     this.controlGroupServices.push(controlGroupService);
   }
 

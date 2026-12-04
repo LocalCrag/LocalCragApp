@@ -8,6 +8,7 @@
 {% block content %}
 <h1 style="box-sizing: border-box; color: #2F3133; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; font-size: 19px; font-weight: bold; margin-top: 0;"
     align="left">{{ i18n_hello }} {{ firstname }} {{ lastname }},</h1>
+{% if password %}
 <p style="box-sizing: border-box; color: #74787E; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; font-size: 16px; line-height: 1.5em; margin-top: 0;"
    align="left">{{ i18n_text_1 }} <strong
         style="box-sizing: border-box; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;">{{ i18n_text_2 }}</strong>
@@ -19,6 +20,10 @@
     <strong style="box-sizing: border-box; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;">{{ i18n_password_title }}</strong>
     <span style="font-family: Consolas, 'Liberation Mono', 'Courier New', monospace; background-color: #eee; padding: 0 .3em">{{ password }}</span><br>
 </p>
+{% else %}
+<p style="box-sizing: border-box; color: #74787E; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; font-size: 16px; line-height: 1.5em; margin-top: 0;"
+   align="left">{{ i18n_text_1_own_password }}</p>
+{% endif %}
 
 <table class="body-action" align="center" width="100%" cellpadding="0"
        cellspacing="0"
