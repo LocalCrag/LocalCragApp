@@ -490,7 +490,10 @@ export class AscentListComponent
       title: this.translocoService.translate(
         marker('comments.ascentDialogTitle'),
       ),
-      contentClass: 'sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
+      // max-w-none drops the shell's percentage cap, which otherwise stacks
+      // with w-[calc(100vw-2rem)] and shrinks the composer on a phone.
+      contentClass:
+        'max-w-none sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
       context: {
         object: ascent,
         commentCount: ascent.commentCount,

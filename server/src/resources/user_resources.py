@@ -53,6 +53,7 @@ from util.email import (
     send_registration_attempt_email,
     send_user_registered_email,
 )
+from util.password_policy import validate_new_password
 from util.password_util import generate_password
 from util.regexes import email_regex
 from util.secret_service import SecretService
@@ -117,8 +118,7 @@ class ChangePassword(MethodView):
                 raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
         elif not User.verify_hash(old_password, user.password):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
-        if len(data["newPassword"]) < 8:
-            raise BadRequest(ResponseMessage.PASSWORD_TOO_SHORT.value)
+        validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
         db.session.add(user)
         db.session.commit()
@@ -289,6 +289,8 @@ class ResendUserCreateMail(MethodView):
 
         password = generate_password()
         user.password = User.generate_hash(password)
+        user.activation_hash = uuid4()
+        user.activation_hash_created = datetime.now()
         db.session.add(user)
         db.session.commit()
         send_create_user_email(password, user)
@@ -437,10 +439,13 @@ class RegisterUser(MethodView):
         if not re.match(email_regex, email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
+        password = user_data.get("password") or ""
+        validate_new_password(password)
+
         existing_user = User.find_by_email(email_canonical)
         if existing_user:
             # Same password-hash cost as creating an account.
-            User.generate_hash(generate_password())
+            User.generate_hash(password)
             send_registration_attempt_email(existing_user)
             return _registration_notice()
 

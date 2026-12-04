@@ -69,6 +69,30 @@ export class AuthCrudService {
   }
 
   /**
+   * The address on this unused activation link. Does not activate the account.
+   */
+  public activationDetails(
+    activationHash: string,
+  ): Observable<{ email: string }> {
+    return this.http.get<{ email: string }>(
+      this.api.auth.activateAccount(activationHash),
+    );
+  }
+
+  /**
+   * Activates the account and signs in when the password matches.
+   */
+  public activateAccount(
+    activationHash: string,
+    email: string,
+    password: string,
+  ): Observable<PasswordAuthResult> {
+    return this.http
+      .post(this.api.auth.activateAccount(activationHash), { email, password })
+      .pipe(map((res) => deserializePasswordAuth(res)));
+  }
+
+  /**
    * Ends the current session.
    *
    * @return Observable that resolves to a message response.

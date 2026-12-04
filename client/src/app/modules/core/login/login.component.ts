@@ -149,7 +149,11 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this.store.dispatch(loginSuccess({ loginResponse }));
     } catch (error) {
-      if (requestId === this.passkeyRequest && !isPasskeyCancellation(error)) {
+      if (
+        requestId === this.passkeyRequest &&
+        !isPasskeyCancellation(error) &&
+        !isAccountNotActivated(error)
+      ) {
         this.store.dispatch(toastNotification('PASSKEY_LOGIN_ERROR'));
       }
     } finally {
@@ -187,7 +191,11 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this.store.dispatch(loginSuccess({ loginResponse }));
     } catch (error) {
-      if (requestId !== this.passkeyRequest || isPasskeyCancellation(error)) {
+      if (
+        requestId !== this.passkeyRequest ||
+        isPasskeyCancellation(error) ||
+        isAccountNotActivated(error)
+      ) {
         return;
       }
       this.store.dispatch(toastNotification('PASSKEY_LOGIN_ERROR'));
@@ -208,4 +216,15 @@ export class LoginComponent implements OnInit, AfterViewInit, OnDestroy {
       password: ['', [Validators.required, Validators.maxLength(120)]],
     });
   }
+}
+
+/** The interceptor already shows the activation message. */
+function isAccountNotActivated(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    (error as { error?: { message?: string } }).error?.message ===
+      'USER_NOT_ACTIVATED'
+  );
 }

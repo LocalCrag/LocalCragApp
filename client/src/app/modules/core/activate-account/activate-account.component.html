@@ -3,20 +3,69 @@
     <div class="card login-card">
       <h3>{{ t("activateAccountTitle") }}</h3>
 
-      {{ t("activateAccountDescription") }}
+      @if (loading()) {
+        <hlm-spinner aria-label="loading"></hlm-spinner>
+      }
 
-      <button
-        hlmBtn
-        type="button"
-        (click)="logout()"
-        data-cy="activate-account-logout"
-      >
-        {{ t("activateNowButtonLabel") }}
-      </button>
+      @if (!loading() && error()) {
+        <div hlmAlert variant="destructive" data-cy="activate-account-error">
+          {{ t("invalidLink") }}
+        </div>
+      }
 
-      <a hlmBtn variant="ghost" class="link-button" routerLink="/">
-        {{ t("cancelButtonLabel") }}
-      </a>
+      @if (!loading() && !error()) {
+        <p data-cy="activate-account-prompt">{{ t("description") }}</p>
+
+        @if (challenge()) {
+          <lc-two-factor-prompt></lc-two-factor-prompt>
+        } @else {
+          <form [formGroup]="loginForm" lcForm>
+            <div class="card-container block" lcControlGroup>
+              <input
+                type="text"
+                hlmInput
+                formControlName="email"
+                placeholder="{{ 'login.emailPlaceholder' | transloco }}"
+                autocomplete="username"
+                lcFormControl
+                data-cy="login-form-email"
+              />
+              <small class="lc-error" *lcIfError="'required'">{{
+                "validation.required" | transloco
+              }}</small>
+              <small class="lc-error" *lcIfError="'maxlength'">{{
+                "validation.maxLength" | transloco: { max: 120 }
+              }}</small>
+            </div>
+
+            <div class="card-container block" lcControlGroup>
+              <lc-password-input
+                formControlName="password"
+                autocomplete="current-password"
+                lcFormControl
+                placeholder="{{ 'login.passwordPlaceholder' | transloco }}"
+                data-cy="login-form-password"
+              />
+              <small class="lc-error" *lcIfError="'required'">{{
+                "validation.required" | transloco
+              }}</small>
+              <small class="lc-error" *lcIfError="'maxlength'">{{
+                "validation.maxLength" | transloco: { max: 120 }
+              }}</small>
+            </div>
+          </form>
+
+          <button
+            hlmBtn
+            type="button"
+            (click)="login()"
+            data-cy="login-form-submit"
+            [disabled]="submitting()"
+          >
+            {{ t("signIn") }}
+          </button>
+        }
+      }
     </div>
   </div>
 </ng-container>

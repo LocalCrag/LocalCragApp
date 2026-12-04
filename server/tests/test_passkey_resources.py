@@ -25,8 +25,6 @@ def test_register_passkey_requires_session(client):
 
 def test_register_list_login_and_delete_passkey(client, admin_token, user_token):
     user = User.find_by_email("admin@localcrag.invalid.org")
-    user.activated = False
-    user.activated_at = None
 
     options = client.post("/api/passkeys/register/options", json={}, token=admin_token)
     assert options.status_code == 200
@@ -145,10 +143,10 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     assert blocked.status_code == 400
     assert blocked.json["message"] == "CANNOT_REMOVE_LAST_PASSKEY"
 
-    changed = client.put("/api/change-password", json={"newPassword": "new-password"}, token=auth)
+    changed = client.put("/api/change-password", json={"newPassword": "Harbor-Lantern-47"}, token=auth)
     assert changed.status_code == 201
     assert User.find_by_email(email).password is not None
-    with_password = client.post("/api/login", json={"email": email, "password": "new-password"})
+    with_password = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
     assert with_password.status_code == 202
     assert with_password.json["user"]["hasPassword"] is True
 
@@ -156,7 +154,7 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     assert removed.status_code == 200
     assert removed.json["hasPassword"] is False
     assert User.find_by_email(email).password is None
-    denied_again = client.post("/api/login", json={"email": email, "password": "new-password"})
+    denied_again = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
     assert denied_again.status_code == 401
 
     restored = client.put("/api/change-password", json={"newPassword": "another-password"}, token=auth)
