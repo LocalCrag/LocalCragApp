@@ -53,6 +53,7 @@
   "line.userRatingsCount": "{count, plural, =1{1 beoordeling} other{# beoordelingen}}",
   "line.ratingRow": "{stars, plural, =1{1 ster} other{# sterren}}, {count, plural, =1{1 persoon} other{# personen}}",
   "line.FA": "EA",
+  "line.videoCount": "{count, plural, =1{1 video} other{# video's}}",
   "line.routesetter": "Routebouwer",
   "line.bolter": "Bouter",
   "lineForm.createLineDescription": "Maak hier een nieuwe route aan. Hoe meer informatie, hoe beter.",

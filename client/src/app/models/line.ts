@@ -149,6 +149,17 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
   }
 
   /**
+   * Videos shown on the videos tab: line videos plus ascent videos that have a video.
+   */
+  playableVideoCount(): number {
+    const lineVideos = this.videos?.length ?? 0;
+    const ascentVideos = (this.ascentVideos ?? []).filter(
+      (group) => group.video,
+    ).length;
+    return lineVideos + ascentVideos;
+  }
+
+  /**
    * Parses a line.
    *
    * @param payload Line json payload.
