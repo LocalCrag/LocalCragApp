@@ -24,6 +24,7 @@ import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { LandingPage } from '../../../enums/landing-page';
 import { StartingPosition } from '../../../enums/starting-position';
 import { getInstanceTimezoneOptions } from '../../../utility/constants/instance-timezones';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
@@ -46,6 +47,7 @@ import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
     FormControlDirective,
     IfErrorDirective,
     LanguageSelectComponent,
+    OutdoorModeDirective,
   ],
   templateUrl: './instance-settings-general-tab.component.html',
   providers: [provideIcons({ lucideCircleHelp, lucideSave })],

@@ -13,6 +13,7 @@
   "linePathForm.noTabuAreasYet": "Noch keine Tabu-Bereiche. Zeichne einen auf dem Bild.",
   "linePathForm.tabuRequiresLinePath": "Zeichne zuerst den Linienverlauf auf dem Bild, um Tabu-Bereiche zuzuweisen.",
   "linePathForm.drawALineWithAtLeastTwoAnchorPoints": "Zeichne eine Linie mit mindestens zwei Ankerpunkten ein.",
+  "linePathForm.drawALineWithAtLeastOneAnchorPoint": "Zeichne eine Linie ein.",
   "linePathForm.saveAllLinePathsButtonLabel": "Speichern",
   "linePathForm.leaveEditorButtonLabel": "Editor verlassen",
   "linePathForm.noLinesToDraw": "Es gibt noch keine Linien zum Einzeichnen.",

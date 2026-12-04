@@ -24,7 +24,7 @@
             "validation.maxLength" | transloco: { max: 120 }
           }}</small>
         </div>
-        @if (gymMode$ | async) {
+        @if (showLineColor$ | async) {
           <div class="flex min-w-0 flex-1 flex-col" lcControlGroup>
             <lc-advanced-color-picker
               id="color"

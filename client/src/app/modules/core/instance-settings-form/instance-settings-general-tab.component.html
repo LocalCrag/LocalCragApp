@@ -409,7 +409,7 @@
       </hlm-select>
     </div>
 
-    <div class="flex flex-col gap-2" lcControlGroup>
+    <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
       <div class="form-label flex items-center">
         <label for="faDefaultFormat">{{ t("faDefaultFormat") }}</label>
         <ng-icon
@@ -449,7 +449,7 @@
       </hlm-select>
     </div>
 
-    <div class="flex flex-col gap-2" lcControlGroup>
+    <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
       <div class="form-label flex items-center">
         <label for="defaultStartingPosition">{{
           t("defaultStartingPosition")

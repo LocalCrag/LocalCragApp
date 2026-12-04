@@ -1,7 +1,7 @@
 <ng-container *transloco="let t; read: 'topoQuality.ui'">
   <div class="content flex flex-col gap-6 p-6">
     @if (catalogActive()) {
-      <label class="flex items-center gap-2 self-end">
+      <label class="flex items-center gap-2 self-end" *isOutdoorMode="true">
         <hlm-switch
           [ngModel]="excludeSecret()"
           (ngModelChange)="onExcludeSecret($event)"

@@ -161,7 +161,7 @@
           </div>
         }
         @if (parentCrag()?.secret && !sectorForm.get("secret").value) {
-          <div hlmAlert variant="warning">
+          <div hlmAlert variant="warning" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicSectorWillSetParentsToPublic") }}
@@ -169,7 +169,7 @@
           </div>
         }
         @if (sector()?.slug !== environment.skippedSlug) {
-          <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
             <label class="form-label">{{ t("sectorOptionsLabel") }}</label>
             <div class="flex flex-col gap-2">
               <div class="flex">

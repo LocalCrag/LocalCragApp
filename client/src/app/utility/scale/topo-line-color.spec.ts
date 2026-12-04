@@ -72,6 +72,17 @@ describe('topoLinePaintFrom', () => {
     expect(paint.highlight).not.toBe('#FF0000');
     expect(paint.editingHighlight).toBe('#FF0000');
   });
+
+  it('ignores a line color while lines are colored by grade', () => {
+    const paint = topoLinePaintFrom(
+      { ...settings, colorLinesByScale: true },
+      line,
+      null,
+      '#abcdef',
+    );
+    expect(paint.color).toBe('#FFE016');
+    expect(paint.highlight).toBe('#FF0000');
+  });
 });
 
 describe('TopoLineColorPipe', () => {
@@ -136,9 +147,20 @@ describe('TopoLineColorPipe', () => {
     expect(getScale).not.toHaveBeenCalled();
   });
 
-  it('keeps the line color when the scale cannot be loaded', () => {
+  it('uses the arrow color when the scale cannot be loaded', () => {
     getScale.mockReturnValue(throwError(() => new Error('missing')));
     settings$.next({ ...settings, colorLinesByScale: true });
-    expect(pipe.transform(line)).toBe('#112233');
+    expect(pipe.transform(line)).toBe('#FFE016');
+  });
+
+  it('ignores a line color when the line has no grade', () => {
+    const ungraded = {
+      ...line,
+      authorGradeValue: null,
+      userGradeValue: null,
+    } as unknown as Line;
+    settings$.next({ ...settings, colorLinesByScale: true });
+    expect(pipe.transform(ungraded)).toBe('#FFE016');
+    expect(getScale).not.toHaveBeenCalled();
   });
 });

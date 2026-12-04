@@ -13,6 +13,7 @@
   "linePathForm.noTabuAreasYet": "Aucune zone tabou pour le moment. Tracez-en une sur l'image.",
   "linePathForm.tabuRequiresLinePath": "Tracez d'abord la ligne sur l'image pour attribuer des zones tabou.",
   "linePathForm.drawALineWithAtLeastTwoAnchorPoints": "Tracez une ligne avec au moins deux points d'ancrage.",
+  "linePathForm.drawALineWithAtLeastOneAnchorPoint": "Tracez une ligne.",
   "linePathForm.saveAllLinePathsButtonLabel": "Enregistrer",
   "linePathForm.leaveEditorButtonLabel": "Quitter l'éditeur",
   "linePathForm.noLinesToDraw": "Il n'y a pas encore de voies à tracer.",

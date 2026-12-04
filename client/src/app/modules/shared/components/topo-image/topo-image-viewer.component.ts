@@ -18,6 +18,10 @@ import {
 } from '../../../../utility/topo/line-path-variants';
 import { getAbsoluteCoordinates } from './topo-image-canvas.utils';
 import { TopoImageCanvasBase } from './topo-image-canvas.base';
+import {
+  isSingleAnchorLinePath,
+  linePathShowsCanvasPath,
+} from '../../../../utility/topo/line-path-anchors';
 
 /**
  * Read-only topo image with drawn line paths and optional number labels.
@@ -103,20 +107,27 @@ export class TopoImageViewerComponent
           return;
         }
         const labels: Label[] = [];
+        const labeledPaths: LinePath[] = [];
+        const labelPaints: TopoLinePaint[] = [];
         orderedLinePaths.forEach((linePath, index) => {
           this.drawTabuHolds(linePath, {
             visible: this.tabuHoldsVisibility === 'always',
           });
           this.drawLine(linePath, 1, paints[index]);
-          if (this.showLineNumbers) {
-            labels.push(
-              this.getLineLabel(linePath, displayNumbers.get(linePath) ?? '1'),
+          // A single anchor is a blank color badge. Other paths show numbers when asked.
+          if (this.showLineNumbers || isSingleAnchorLinePath(linePath.path)) {
+            labeledPaths.push(linePath);
+            labelPaints.push(paints[index]);
+            const labelText = this.canvasLabelText(
+              linePath,
+              displayNumbers.get(linePath) ?? '1',
             );
+            labels.push(this.getLineLabel(linePath, labelText));
           }
         });
 
-        if (this.showLineNumbers) {
-          this.placeLineLabels(orderedLinePaths, labels, false, paints);
+        if (labels.length > 0) {
+          this.placeLineLabels(labeledPaths, labels, false, labelPaints);
         }
       },
     );
@@ -150,6 +161,14 @@ export class TopoImageViewerComponent
   }
 
   private drawLine(linePath: LinePath, opacity: number, paint: TopoLinePaint) {
+    linePath.konvaFocusLayer = this.focusLayer;
+    linePath.konvaNumberLayer = this.numberLayer;
+    linePath.konvaLineLayer = this.lineLayer;
+    // One anchor positions the number and does not draw a line.
+    if (!linePathShowsCanvasPath(linePath.path)) {
+      linePath.konvaLine = null;
+      return;
+    }
     const line = new Konva.Arrow({
       points: getAbsoluteCoordinates(linePath.path, this.width, this.height),
       stroke: paint.color,
@@ -164,8 +183,5 @@ export class TopoImageViewerComponent
     });
     this.lineLayer.add(line);
     linePath.konvaLine = line;
-    linePath.konvaFocusLayer = this.focusLayer;
-    linePath.konvaNumberLayer = this.numberLayer;
-    linePath.konvaLineLayer = this.lineLayer;
   }
 }

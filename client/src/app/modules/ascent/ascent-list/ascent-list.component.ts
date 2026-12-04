@@ -32,6 +32,7 @@ import { ConsensusGradePipe } from '../pipes/consensus-grade.pipe';
 import { Store } from '@ngrx/store';
 import { scaleChoiceLabel } from '../../../utility/grade/scale-choice-label';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
+import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 import { AscentFormComponent } from '../ascent-form/ascent-form.component';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
@@ -49,7 +50,7 @@ import { AscentListSkeletonComponent } from '../ascent-list-skeleton/ascent-list
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { take } from 'rxjs/operators';
 import { LanguageService } from '../../../services/core/language.service';
 import { SocialInteractionWrapperComponent } from '../../reactions/social-interaction-wrapper/social-interaction-wrapper.component';
@@ -187,6 +188,9 @@ export class AscentListComponent
   public orderKey: SelectItem;
   public readonly orderDirectionOptions = signal<SelectItem[]>([]);
   public orderDirectionKey: SelectItem;
+  public readonly gymMode = toSignal(inject(Store).select(selectGymMode), {
+    initialValue: false,
+  });
   public filterFlash = false;
   public filterFa = false;
   public filterWithKneepad = false;
@@ -443,7 +447,7 @@ export class AscentListComponent
     if (this.filterFlash) {
       params.flash = true;
     }
-    if (this.filterFa) {
+    if (this.filterFa && !this.gymMode()) {
       params.fa = true;
     }
     if (this.filterWithKneepad) {
@@ -593,7 +597,7 @@ export class AscentListComponent
     if (currentUser.moderator && ascent.video) {
       return true;
     }
-    return !!(currentUser.moderator && ascent.fa);
+    return !!(currentUser.moderator && ascent.fa && !this.gymMode());
   }
 
   public openAscentActionsMenu(event: Event, ascent: Ascent): void {
@@ -692,6 +696,7 @@ export class AscentListComponent
     if (
       currentUser?.moderator &&
       ascent.fa &&
+      !this.gymMode() &&
       ascent.createdBy?.id !== currentUser.id
     ) {
       items.push({

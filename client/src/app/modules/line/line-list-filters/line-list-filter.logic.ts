@@ -71,6 +71,29 @@ export interface LineListFiltersPersisted {
   };
 }
 
+const GYM_HIDDEN_LINE_BOOLS = new Set<LineListBoolKey>([
+  'highball',
+  'lowball',
+  'noTopout',
+  'badDropzone',
+]);
+
+/** Drops start position, rain behaviour, first-ascent year, and outdoor character. */
+export function omitGymHiddenLineFilters(
+  filters: LineListAdvancedFilters,
+): LineListAdvancedFilters {
+  return {
+    ...filters,
+    startingPosition: null,
+    drying: null,
+    faYearFrom: null,
+    faYearTo: null,
+    requiredBoolKeys: filters.requiredBoolKeys.filter(
+      (key) => !GYM_HIDDEN_LINE_BOOLS.has(key),
+    ),
+  };
+}
+
 /** Advanced filter state with every option unset (no narrowing). */
 export function defaultLineListAdvancedFilters(): LineListAdvancedFilters {
   return {

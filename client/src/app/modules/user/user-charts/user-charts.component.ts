@@ -12,6 +12,7 @@ import { CompletionComponent } from '../completion/completion.component';
 import { AscentsPerYearChartComponent } from '../ascents-per-year-chart/ascents-per-year-chart.component';
 import { SessionPointsChartComponent } from '../session-points-chart/session-points-chart.component';
 import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { GradeDistribution } from '../../../models/scale';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import {
@@ -38,6 +39,7 @@ import { ThemeService } from '../../../services/core/theme.service';
     AscentsPerYearChartComponent,
     SessionPointsChartComponent,
     GymModeDirective,
+    OutdoorModeDirective,
     TranslocoDirective,
     HlmSkeleton,
     CompletionComponent,
