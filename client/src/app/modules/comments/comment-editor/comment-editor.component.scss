@@ -1,5 +1,13 @@
+@use "../../../styles/media-queries" as m;
+
 :host {
   display: block;
+}
+
+.comments-submit {
+  @include m.on-mobile {
+    width: 100%;
+  }
 }
 
 :host ::ng-deep lc-wysiwyg-editor .lc-wysiwyg-surface {
