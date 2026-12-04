@@ -18,6 +18,7 @@ import { RouterLink } from '@angular/router';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { FormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { RankingListSkeletonComponent } from '../ranking-list-skeleton/ranking-list-skeleton.component';
 import { CragsService } from '../../../services/crud/crags.service';
 import { SectorsService } from '../../../services/crud/sectors.service';
@@ -63,6 +64,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
     RouterLink,
     FormsModule,
     HasPermissionDirective,
+    OutdoorModeDirective,
     RankingListSkeletonComponent,
     AsyncPipe,
     HlmAlert,

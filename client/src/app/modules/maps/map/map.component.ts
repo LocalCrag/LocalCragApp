@@ -108,7 +108,14 @@ export class MapComponent implements AfterViewInit, OnDestroy {
         );
         const mapStyleUrl = styleUrlForTopoBaseLayer(baseLayers);
         this.hasMapStyle.set(!!mapStyleUrl);
-        this.markersSource.set(markersSource);
+        const features = instanceSettingsState.gymMode
+          ? markersSource.features.filter(
+              (feature) =>
+                feature.properties.type !== MapMarkerType.PARKING &&
+                feature.properties.type !== MapMarkerType.ACCESS_POINT,
+            )
+          : markersSource.features;
+        this.markersSource.set({ ...markersSource, features });
         if (this.markersSource()?.features?.length === 0 || !mapStyleUrl) {
           return;
         }

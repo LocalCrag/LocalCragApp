@@ -43,6 +43,7 @@ class BatchLineArgsSchema(Schema):
     startingPosition = fields.Enum(StartingPositionEnum, required=True, allow_none=False)
     authorGradeValue = fields.Integer(required=True, allow_none=False, validate=validate.Range(min=-2))
     faName = fields.Str(required=False, allow_none=True, load_default=None, validate=validate.Length(max=120))
+    routesetter = fields.Str(required=False, allow_none=True, load_default=None, validate=validate.Length(max=120))
 
 
 class LineArgsSchema(BatchLineArgsSchema):

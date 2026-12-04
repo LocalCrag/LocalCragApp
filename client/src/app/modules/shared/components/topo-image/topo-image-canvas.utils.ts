@@ -163,8 +163,10 @@ export function createLineLabel(
   );
   const mobileSizeFactor = getMobileSizeFactor(isMobile);
   const rectSize = 11 * lineSizeMultiplicator * mobileSizeFactor;
-  const rectWidth =
-    rectSize * text.length - ((text.length - 1) * 2 * rectSize) / 8;
+  // A blank badge is the same square as a one-character number.
+  const rectWidth = text
+    ? rectSize * text.length - ((text.length - 1) * 2 * rectSize) / 8
+    : rectSize;
   return {
     position: {
       x: absoluteCoordinates[0],

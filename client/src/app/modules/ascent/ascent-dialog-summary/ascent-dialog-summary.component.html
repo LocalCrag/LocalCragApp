@@ -63,12 +63,14 @@
         </span>
       </div>
       <div class="ascent-dialog-summary-tags">
-        @if (ascent.fa) {
-          <span hlmBadge>
-            <ng-icon name="lucideStar" />
-            {{ t("fa") }}
-          </span>
-        }
+        <ng-container *isOutdoorMode="true">
+          @if (ascent.fa) {
+            <span hlmBadge>
+              <ng-icon name="lucideStar" />
+              {{ t("fa") }}
+            </span>
+          }
+        </ng-container>
         @if (ascent.flash) {
           <span hlmBadge>
             <ng-icon name="lucideZap" />

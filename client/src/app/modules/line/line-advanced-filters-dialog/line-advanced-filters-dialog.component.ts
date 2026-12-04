@@ -31,6 +31,7 @@ import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideRefreshCw, lucideX } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 export interface LineAdvancedFiltersDialogData {
   initial: LineListAdvancedFilters;
@@ -54,6 +55,7 @@ export interface LineAdvancedFiltersDialogData {
     ...HlmSelectImports,
     ...HlmDatePickerImports,
     NgIcon,
+    OutdoorModeDirective,
   ],
   providers: [provideIcons({ lucideCheck, lucideRefreshCw, lucideX })],
 })
@@ -77,12 +79,14 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
     'variant',
     'eliminate',
     'traverse',
+    'morpho',
+    'childFriendly',
+  ];
+  readonly boolOutdoorKeys: LineListBoolKey[] = [
     'highball',
     'lowball',
-    'morpho',
     'noTopout',
     'badDropzone',
-    'childFriendly',
   ];
   readonly boolAngleKeys: LineListBoolKey[] = [
     'roof',

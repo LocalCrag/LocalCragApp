@@ -51,6 +51,7 @@ import { topoLinePaint$ } from '../../../utility/scale/topo-line-color';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { FormsModule } from '@angular/forms';
 import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { TopoImageListSkeletonComponent } from '../topo-image-list-skeleton/topo-image-list-skeleton.component';
 import { TopoImageDetailsComponent } from '../topo-image-details/topo-image-details.component';
@@ -183,6 +184,7 @@ interface TopoSortOption {
     TranslocoPipe,
     FormsModule,
     GymModeDirective,
+    OutdoorModeDirective,
     HasPermissionDirective,
     RouterLink,
     TopoImageListSkeletonComponent,
@@ -1014,10 +1016,11 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
       this.store.dispatch(toastNotification('LINE_PATH_DELETED'));
       topoImage.linePaths.splice(topoImage.linePaths.indexOf(linePath), 1);
       this.topoImages.set([...this.topoImages()]);
-      linePath.konvaLine.destroy();
+      linePath.konvaLine?.destroy();
       linePath.konvaTabuShapes?.forEach((shape) => shape.destroy());
-      linePath.konvaRect.destroy();
-      linePath.konvaText.destroy();
+      linePath.konvaRect?.destroy();
+      linePath.konvaText?.destroy();
+      linePath.konvaNumberGroup?.destroy();
       linePath.loadingState = LoadingState.DEFAULT;
     });
   }
@@ -1192,24 +1195,33 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    * @param topoImage Topo image that the path is a part of. Needed for getting the correct z-index.
    */
   highlightLinePath(linePath: LinePath, topoImage: TopoImage) {
-    if (linePath.konvaLine) {
-      topoLinePaint$(this.store, this.scalesService, linePath.line)
-        .pipe(take(1))
-        .subscribe((paint) => {
+    if (
+      !linePath.konvaLine &&
+      !linePath.konvaNumberGroup &&
+      !linePath.konvaTabuShapes?.length
+    ) {
+      return;
+    }
+    topoLinePaint$(this.store, this.scalesService, linePath.line)
+      .pipe(take(1))
+      .subscribe((paint) => {
+        if (linePath.konvaLine) {
           linePath.konvaLine.fill(paint.highlight);
           linePath.konvaLine.stroke(paint.highlight);
           linePath.konvaLine.zIndex(topoImage.linePaths.length);
-          linePath.konvaRect.fill(paint.highlight);
-          linePath.konvaText.fill(paint.highlightText);
           linePath.konvaFocusLayer.add(linePath.konvaLine);
+        }
+        linePath.konvaRect?.fill(paint.highlight);
+        linePath.konvaText?.fill(paint.highlightText);
+        if (linePath.konvaNumberGroup) {
           linePath.konvaFocusLayer.add(linePath.konvaNumberGroup);
-          linePath.konvaTabuShapes?.forEach((shape) => {
-            shape.visible(true);
-            linePath.konvaFocusLayer.add(shape);
-            shape.moveToBottom();
-          });
+        }
+        linePath.konvaTabuShapes?.forEach((shape) => {
+          shape.visible(true);
+          linePath.konvaFocusLayer.add(shape);
+          shape.moveToBottom();
         });
-    }
+      });
   }
 
   /**
@@ -1217,27 +1229,36 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    * @param linePath Line path to un-highlight.
    */
   unhighlightLinePath(linePath: LinePath) {
-    if (linePath.konvaLine) {
-      topoLinePaint$(this.store, this.scalesService, linePath.line)
-        .pipe(take(1))
-        .subscribe((paint) => {
+    if (
+      !linePath.konvaLine &&
+      !linePath.konvaNumberGroup &&
+      !linePath.konvaTabuShapes?.length
+    ) {
+      return;
+    }
+    topoLinePaint$(this.store, this.scalesService, linePath.line)
+      .pipe(take(1))
+      .subscribe((paint) => {
+        if (linePath.konvaLine) {
           linePath.konvaLine.fill(paint.color);
           linePath.konvaLine.stroke(paint.color);
           linePath.konvaLine.zIndex(1); // 0 is the BG image
-          linePath.konvaRect.fill(paint.color);
-          linePath.konvaText.fill(paint.text);
           linePath.konvaLineLayer.add(linePath.konvaLine);
+        }
+        linePath.konvaRect?.fill(paint.color);
+        linePath.konvaText?.fill(paint.text);
+        if (linePath.konvaNumberGroup) {
           linePath.konvaNumberLayer.add(linePath.konvaNumberGroup);
-          linePath.konvaTabuShapes?.forEach((shape) => {
-            linePath.konvaLineLayer.add(shape);
-            shape.moveToBottom();
-            shape.moveUp();
-            if (linePath.tabuHoldsHiddenUntilHover) {
-              shape.visible(false);
-            }
-          });
+        }
+        linePath.konvaTabuShapes?.forEach((shape) => {
+          linePath.konvaLineLayer.add(shape);
+          shape.moveToBottom();
+          shape.moveUp();
+          if (linePath.tabuHoldsHiddenUntilHover) {
+            shape.visible(false);
+          }
         });
-    }
+      });
   }
 
   /**

@@ -3,13 +3,20 @@ from typing import List
 from marshmallow import ValidationError
 from webargs import fields
 
+from models.instance_settings import InstanceSettings
+
 
 def validate_path(path: List[float]) -> bool:
     """
-    Checks the requirements for a line path (at least 2 points (length 4), even and in an interval of 0-100).
+    Checks a line path: even length, values in 0-100, and enough points.
+    Outdoor paths need two anchors (4 values). Gym paths may be one anchor (2 values),
+    which is stored only as a label position.
     Type is already checked by webargs.
     """
-    if len(path) < 4:
+    minimum = 2 if InstanceSettings.return_it().gym_mode else 4
+    if len(path) < minimum:
+        if minimum == 2:
+            raise ValidationError("Path must contain at least one point (2 values).")
         raise ValidationError("Path must contain at least two points (4 values).")
     if len(path) % 2 != 0:
         raise ValidationError("Path must contain an even number of values.")

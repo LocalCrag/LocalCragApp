@@ -37,14 +37,14 @@ export class TopoLineColorPipe implements PipeTransform, OnDestroy {
       this.cached = undefined;
       this.subscription?.unsubscribe();
       this.subscription = topoLinePaint$(this.store, this.scales, line)
-        .pipe(map((paint) => paint.scaleColor ?? line?.color))
+        .pipe(map((paint) => paint.color))
         .subscribe((color) => {
           this.cached = color;
           this.loaded = true;
           this.cdr.markForCheck();
         });
     }
-    return this.loaded ? this.cached : line?.color;
+    return this.loaded ? this.cached : undefined;
   }
 
   ngOnDestroy(): void {

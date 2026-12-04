@@ -18,10 +18,17 @@ import { selectIsModerator } from '../../../ngrx/selectors/auth.selectors';
 import { selectInstanceSettingsState } from '../../../ngrx/selectors/instance-settings.selectors';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 @Component({
   selector: 'lc-topo-quality-page',
-  imports: [RouterOutlet, TranslocoDirective, HlmSwitch, FormsModule],
+  imports: [
+    RouterOutlet,
+    TranslocoDirective,
+    HlmSwitch,
+    FormsModule,
+    OutdoorModeDirective,
+  ],
   templateUrl: './topo-quality-page.component.html',
   styleUrl: './topo-quality-page.component.scss',
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'topoQuality' }],

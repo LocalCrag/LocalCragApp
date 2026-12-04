@@ -1,6 +1,6 @@
 <ng-container *transloco="let t; read: 'maps.markerList'">
   <div class="mb-2 flex flex-col gap-2">
-    @for (marker of markers(); track marker) {
+    @for (marker of visibleMarkers(); track marker) {
       <div class="marker-row">
         <ng-icon name="lucideMapPin" />
         <span class="marker-label">

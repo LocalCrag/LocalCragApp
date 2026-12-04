@@ -23,6 +23,7 @@ import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { UpgradePipe } from '../pipes/upgrade.pipe';
 import { DowngradePipe } from '../pipes/downgrade.pipe';
 import { ConsensusGradePipe } from '../pipes/consensus-grade.pipe';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 @Component({
   selector: 'lc-ascent-dialog-summary',
@@ -40,6 +41,7 @@ import { ConsensusGradePipe } from '../pipes/consensus-grade.pipe';
     UpgradePipe,
     DowngradePipe,
     ConsensusGradePipe,
+    OutdoorModeDirective,
   ],
   templateUrl: './ascent-dialog-summary.component.html',
   styleUrl: './ascent-dialog-summary.component.scss',

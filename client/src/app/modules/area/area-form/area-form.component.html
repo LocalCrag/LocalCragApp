@@ -119,14 +119,14 @@
           </div>
         }
         @if (parentSector()?.secret && !areaForm.get("secret").value) {
-          <div hlmAlert variant="warning">
+          <div hlmAlert variant="warning" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicAreaWillSetParentsToPublic") }}
             </p>
           </div>
         }
-        <div class="flex flex-col gap-2" lcControlGroup>
+        <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
           <label class="form-label">{{ t("secretOptionsLabel") }}</label>
           <div class="flex flex-col gap-2">
             <div class="flex">
