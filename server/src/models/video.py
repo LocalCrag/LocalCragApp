@@ -1,5 +1,3 @@
-import uuid
-
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.schema import CheckConstraint, UniqueConstraint
 
@@ -48,7 +46,16 @@ class Video(BaseEntity):
         video.source = data.get("source")
         start = data.get("startSeconds")
         video.start_seconds = start if isinstance(start, int) and not isinstance(start, bool) else None
-        file_id = data.get("fileId")
-        if file_id:
-            video.file_id = file_id if isinstance(file_id, uuid.UUID) else uuid.UUID(str(file_id))
+        if data.get("fileId"):
+            video.file_id = data["fileId"]
+        if data.get("id"):
+            video.id = data["id"]
         return video
+
+    def copy_content_from(self, other: "Video") -> None:
+        """Copy the playable fields. The row id stays."""
+        self.url = other.url
+        self.title = other.title
+        self.source = other.source
+        self.start_seconds = other.start_seconds
+        self.file_id = other.file_id

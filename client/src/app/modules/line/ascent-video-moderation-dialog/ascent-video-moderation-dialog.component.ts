@@ -20,6 +20,7 @@ const MAX_MESSAGE_LENGTH = 2000;
 export interface AscentVideoModerationData {
   ascentId: string;
   video: Video | null;
+  removing?: boolean;
 }
 
 export function openAscentVideoModerationDialog(
@@ -27,12 +28,36 @@ export function openAscentVideoModerationDialog(
   transloco: TranslocoService,
   data: AscentVideoModerationData,
 ): BrnDialogRef<Video | null> {
+  return openAscentVideoDialog(dialogService, transloco, data, false);
+}
+
+export function openAscentVideoRemovalDialog(
+  dialogService: HlmDialogService,
+  transloco: TranslocoService,
+  data: AscentVideoModerationData,
+): BrnDialogRef<Video | null> {
+  return openAscentVideoDialog(dialogService, transloco, data, true);
+}
+
+function openAscentVideoDialog(
+  dialogService: HlmDialogService,
+  transloco: TranslocoService,
+  data: AscentVideoModerationData,
+  removing: boolean,
+): BrnDialogRef<Video | null> {
   return dialogService.open(AscentVideoModerationDialogComponent, {
-    title: transloco.translate(marker('line.line.editAscentVideos')),
+    title: transloco.translate(
+      marker(
+        removing
+          ? 'line.line.removeAscentVideoConfirm'
+          : 'line.line.editAscentVideos',
+      ),
+    ),
     contentClass: 'sm:max-w-lg',
     context: {
       ascentId: data.ascentId,
       video: data.video ? { ...data.video } : null,
+      removing,
     },
   });
 }
@@ -66,6 +91,7 @@ export class AscentVideoModerationDialogComponent {
   constructor() {
     const data = this.dialogContext;
     this.draft = data.video ? { ...data.video } : null;
+    this.removing = !!data.removing;
   }
 
   public allowsStart(video: Video): boolean {
@@ -76,18 +102,7 @@ export class AscentVideoModerationDialogComponent {
     return provider !== 'instagram';
   }
 
-  public startRemove(): void {
-    this.removing = true;
-    this.startInvalid = false;
-    this.message = '';
-  }
-
   public cancel(): void {
-    if (this.removing) {
-      this.removing = false;
-      this.message = '';
-      return;
-    }
     this.ref.close();
   }
 

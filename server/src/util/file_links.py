@@ -209,6 +209,14 @@ def _collect_file_link_sync(session: Session, _flush_context, _instances) -> Non
     pending = session.info.setdefault(_PENDING_LINK_SYNC, [])
     fields_by_model = embedded_file_fields()
     deleted = {id(obj) for obj in session.deleted}
+    queued_lines: set[int] = set()
+
+    def queue_line(line) -> None:
+        if line is None or id(line) in deleted or id(line) in queued_lines:
+            return
+        queued_lines.add(id(line))
+        pending.append(("videos", line, None))
+
     for obj in list(session.new) + list(session.dirty):
         if id(obj) in deleted:
             continue
@@ -216,11 +224,12 @@ def _collect_file_link_sync(session: Session, _flush_context, _instances) -> Non
         if fields:
             pending.append(("html", obj, fields))
         if _line_videos_changed(obj, is_new=obj in session.new):
-            pending.append(("videos", obj, None))
+            queue_line(obj)
+        queue_line(_line_for_video_file_change(session, obj, is_new=obj in session.new, is_deleted=False))
     for obj in session.deleted:
-        if type(obj) not in fields_by_model or getattr(obj, "id", None) is None:
-            continue
-        pending.append(("html", obj, None))
+        if type(obj) in fields_by_model and getattr(obj, "id", None) is not None:
+            pending.append(("html", obj, None))
+        queue_line(_line_for_video_file_change(session, obj, is_new=False, is_deleted=True))
 
 
 def _apply_file_link_sync(session: Session, _flush_context) -> None:
@@ -290,6 +299,34 @@ def _line_videos_changed(obj, is_new: bool) -> bool:
     if "videos" not in state.attrs:
         return False
     return state.attrs.videos.history.has_changes()
+
+
+def _line_for_video_file_change(session: Session, obj, *, is_new: bool, is_deleted: bool):
+    """The line to sync when an uploaded video changes without touching the collection.
+
+    Replacing one video writes the new file id onto the existing row. The line's
+    video list looks unchanged, so the collection check above does not see it.
+    """
+    if type(obj).__name__ != "Video" or getattr(obj, "line_id", None) is None:
+        return None
+    if not _video_file_id_changed(obj, is_new=is_new, is_deleted=is_deleted):
+        return None
+    return _line_of_video(session, obj)
+
+
+def _video_file_id_changed(obj, *, is_new: bool, is_deleted: bool) -> bool:
+    if is_new or is_deleted:
+        return obj.file_id is not None
+    return inspect(obj).attrs.file_id.history.has_changes()
+
+
+def _line_of_video(session: Session, video):
+    line = video.__dict__.get("line")
+    if line is not None:
+        return line
+    from models.line import Line
+
+    return session.get(Line, video.line_id)
 
 
 def _sync_line_video_links(session: Session, line) -> None:

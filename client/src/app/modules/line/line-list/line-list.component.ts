@@ -11,7 +11,7 @@ import { LinesService } from '../../../services/crud/lines.service';
 import { select, Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
 import { TicksService } from '../../../services/crud/ticks.service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { AscentCountComponent } from '../../ascent/ascent-count/ascent-count.component';
 import { CommentCountComponent } from '../../comments/comment-count/comment-count.component';
@@ -216,6 +216,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
   private ticksService = inject(TicksService);
   private isTodoService = inject(IsTodoService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private actions$ = inject(Actions);
   private translocoService = inject(TranslocoService);
   private languageService = inject(LanguageService);
@@ -445,9 +446,22 @@ export class LineListComponent implements OnInit, PaginatedListView {
   openVideo(event: MouseEvent, line: Line) {
     event.preventDefault();
     event.stopPropagation();
-    if (line.videos.length > 0) {
-      window.open(line.videos[0].url);
+    if (
+      !line.videos?.length ||
+      !line.cragSlug ||
+      !line.sectorSlug ||
+      !line.areaSlug
+    ) {
+      return;
     }
+    void this.router.navigate([
+      '/topo',
+      line.cragSlug,
+      line.sectorSlug,
+      line.areaSlug,
+      line.slug,
+      'videos',
+    ]);
   }
 
   private buildAvailableScales(gradeDistribution: GradeDistribution) {

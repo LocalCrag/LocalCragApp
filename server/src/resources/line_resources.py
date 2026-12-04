@@ -5,6 +5,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.line_schema import (
@@ -64,14 +65,30 @@ from util.validators import cross_validate_grade
 from util.videos import VideoValidationError, normalize_line_videos
 from webargs_schemas.line_args import cross_validate_line_args, line_args
 from webargs_schemas.move_args import move_line_args
+from webargs_schemas.video_args import VideosArgsSchema
 
 
 def _apply_line_videos(line: Line, normalized) -> None:
-    """Replace the line's videos when the validated list actually changed."""
+    """Update a video row when the client sends its id. Anything else is a new row."""
     incoming = [Video.from_dict(item, index) for index, item in enumerate(normalized or [])]
     if video_schema.dump(line.videos, many=True) == video_schema.dump(incoming, many=True):
         return
-    line.videos = incoming
+    existing = {video.id: video for video in line.videos}
+    seen = set()
+    kept = []
+    for index, fresh in enumerate(incoming):
+        match = existing.get(fresh.id) if fresh.id and fresh.id not in seen else None
+        if match is None:
+            # An id that is not already on this line would collide or attach another row.
+            fresh.id = None
+            fresh.order_index = index
+            kept.append(fresh)
+            continue
+        seen.add(match.id)
+        match.order_index = index
+        match.copy_content_from(fresh)
+        kept.append(match)
+    line.videos = kept
 
 
 class MoveLine(MethodView):
@@ -527,6 +544,74 @@ class UpdateLine(MethodView):
         if actor.moderator:
             finalize_closable_save(line)
 
+        return line_schema.dump(line), 200
+
+
+def _editable_line(line_slug) -> Line:
+    line: Line = Line.find_by_slug(line_slug)
+    check_secret_spot_permission(line)
+    if not can_edit_publication(get_current_user(), line):
+        raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+    return line
+
+
+def _line_video(line: Line, video_id: str) -> Video:
+    video = next((item for item in line.videos if str(item.id) == video_id), None)
+    if video is None:
+        raise NotFound()
+    return video
+
+
+def _normalized_line_video(line: Line, payload: dict) -> dict:
+    existing = video_schema.dump(line.videos, many=True)
+    try:
+        return normalize_line_videos([payload], existing=existing)[0]
+    except VideoValidationError as error:
+        raise BadRequest(str(error)) from error
+
+
+def _copy_video_fields(video: Video, data: dict) -> None:
+    """Write a normalized video onto the existing row so its id stays put."""
+    video.copy_content_from(Video.from_dict(data, video.order_index or 0))
+
+
+class AddLineVideo(MethodView):
+    @session_required()
+    def post(self, line_slug):
+        """Append one line video. The rest of the line is left as it is."""
+        line = _editable_line(line_slug)
+        payload = parser.parse(VideosArgsSchema(), request)
+        normalized = _normalized_line_video(line, payload)
+        normalized.pop("id", None)
+        # Assign the collection so file-link sync sees the change, and keep the
+        # existing Video rows instead of rebuilding them.
+        next_index = max((video.order_index or 0 for video in line.videos), default=-1) + 1
+        line.videos = [*line.videos, Video.from_dict(normalized, next_index)]
+        db.session.add(line)
+        db.session.commit()
+        return line_schema.dump(line), 201
+
+
+class LineVideoDetail(MethodView):
+    @session_required()
+    def put(self, line_slug, video_id):
+        """Replace one line video. The other videos and the rest of the line stay."""
+        line = _editable_line(line_slug)
+        video = _line_video(line, video_id)
+        payload = parser.parse(VideosArgsSchema(), request)
+        _copy_video_fields(video, _normalized_line_video(line, payload))
+        db.session.add(line)
+        db.session.commit()
+        return line_schema.dump(line), 200
+
+    @session_required()
+    def delete(self, line_slug, video_id):
+        """Remove one line video. The other videos and the rest of the line stay."""
+        line = _editable_line(line_slug)
+        video = _line_video(line, video_id)
+        line.videos = [item for item in line.videos if item.id != video.id]
+        db.session.add(line)
+        db.session.commit()
         return line_schema.dump(line), 200
 
 

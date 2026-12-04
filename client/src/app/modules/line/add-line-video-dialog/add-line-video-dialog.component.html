@@ -1,0 +1,32 @@
+<ng-container *transloco="let t; read: 'line.lineForm'">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <lc-line-video-form
+      #videoForm
+      formControlName="video"
+      [bordered]="false"
+    ></lc-line-video-form>
+  </form>
+  <div class="actions">
+    <button
+      hlmBtn
+      type="button"
+      variant="secondary"
+      (click)="cancel()"
+      [disabled]="saving()"
+    >
+      <ng-icon name="lucideBan" />
+      {{ t("cancelButtonLabel") }}
+    </button>
+    <button
+      lcLoadingButton
+      [icon]="editing ? 'lucideSave' : 'lucidePlus'"
+      [loading]="saving()"
+      [disabled]="saving() || videoForm?.uploading()"
+      (click)="save()"
+      type="button"
+      data-cy="add-line-video-submit"
+    >
+      {{ editing ? t("saveVideoButtonLabel") : t("addVideoButtonLabel") }}
+    </button>
+  </div>
+</ng-container>

@@ -231,6 +231,12 @@ def test_successful_get_topo_images(client):
     assert res[0]["description"] is None
     assert res[1]["orderIndex"] == 1
     assert len(res[0]["linePaths"][0]["path"]) == 8
+    nested_line = res[0]["linePaths"][0]["line"]
+    assert "videos" in nested_line
+    assert "ascentVideos" not in nested_line
+    assert "faUsers" not in nested_line
+    assert "gradeVotes" not in nested_line
+    assert "ratingDistribution" not in nested_line
 
 
 def test_successful_get_topo_image(client):

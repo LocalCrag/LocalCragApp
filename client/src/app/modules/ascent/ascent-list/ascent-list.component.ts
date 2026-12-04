@@ -55,7 +55,10 @@ import { LanguageService } from '../../../services/core/language.service';
 import { SocialInteractionWrapperComponent } from '../../reactions/social-interaction-wrapper/social-interaction-wrapper.component';
 import { CommentsDialogComponent } from '../../comments/comments-dialog/comments-dialog.component';
 import { AscentVideoMarksComponent } from './ascent-video-marks/ascent-video-marks.component';
-import { openAscentVideoModerationDialog } from '../../line/ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
+import {
+  openAscentVideoModerationDialog,
+  openAscentVideoRemovalDialog,
+} from '../../line/ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
 import { RemoveFaDialogComponent } from '../remove-fa-dialog/remove-fa-dialog.component';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -597,14 +600,21 @@ export class AscentListComponent
   }
 
   public openAscentVideoDialog(ascent: Ascent): void {
-    const ref = openAscentVideoModerationDialog(
-      this.dialogService,
-      this.translocoService,
-      {
-        ascentId: ascent.id,
-        video: ascent.video,
-      },
-    );
+    this.openAscentVideoChange(ascent, openAscentVideoModerationDialog);
+  }
+
+  public openRemoveAscentVideoDialog(ascent: Ascent): void {
+    this.openAscentVideoChange(ascent, openAscentVideoRemovalDialog);
+  }
+
+  private openAscentVideoChange(
+    ascent: Ascent,
+    open: typeof openAscentVideoModerationDialog,
+  ): void {
+    const ref = open(this.dialogService, this.translocoService, {
+      ascentId: ascent.id,
+      video: ascent.video,
+    });
     ref?.closed$.pipe(take(1)).subscribe((video: Video | null | undefined) => {
       if (video === undefined) {
         return;
@@ -653,16 +663,28 @@ export class AscentListComponent
       ascent.video &&
       ascent.createdBy?.id !== currentUser.id
     ) {
-      items.push({
-        label: this.translocoService.translate(
-          marker('line.line.editAscentVideos'),
-        ),
-        icon: 'pi pi-video',
-        id: 'edit-ascent-video',
-        command: () => {
-          this.openAscentVideoDialog(this.clickedAscentForAction);
+      items.push(
+        {
+          label: this.translocoService.translate(
+            marker('line.line.editAscentVideos'),
+          ),
+          icon: 'pi pi-video',
+          id: 'edit-ascent-video',
+          command: () => {
+            this.openAscentVideoDialog(this.clickedAscentForAction);
+          },
         },
-      });
+        {
+          label: this.translocoService.translate(
+            marker('line.line.removeAscentVideo'),
+          ),
+          icon: 'pi pi-trash',
+          id: 'remove-ascent-video',
+          command: () => {
+            this.openRemoveAscentVideoDialog(this.clickedAscentForAction);
+          },
+        },
+      );
     }
     if (
       currentUser?.moderator &&

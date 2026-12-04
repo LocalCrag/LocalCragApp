@@ -65,7 +65,7 @@ def test_storage_usage_groups_files_once(client, admin_token, monkeypatch):
     line = Line.query.first()
     line.videos = [
         Video.from_dict(
-            {"url": "https://example.com/climb.mp4", "title": "Climb", "source": "upload", "fileId": str(video.id)},
+            {"url": "https://example.com/climb.mp4", "title": "Climb", "source": "upload", "fileId": video.id},
             0,
         )
     ]

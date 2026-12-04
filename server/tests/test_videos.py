@@ -1,10 +1,12 @@
 from extensions import db
 from models.enums.notification_type_enum import NotificationTypeEnum
+from models.enums.publication_status_enum import PublicationStatusEnum
 from models.file import File
 from models.file_link import FileLink
 from models.instance_settings import InstanceSettings
 from models.line import Line
 from models.notification import Notification
+from models.user import User
 from models.video import Video
 from util.notification_digest_builder import build_digest_items
 from util.videos import provider_for_url
@@ -155,6 +157,37 @@ def test_line_keeps_a_legacy_video_url(client, moderator_token):
     assert replaced.status_code == 400
 
 
+def test_line_update_keeps_a_video_when_the_client_sends_its_id(client, moderator_token):
+    created = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_line_payload(
+            "Stable video",
+            [{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Beta"}],
+        ),
+    )
+    assert created.status_code == 201
+    video = created.json["videos"][0]
+
+    renamed = client.put(
+        f"/api/lines/{created.json['slug']}",
+        token=moderator_token,
+        json=_line_payload("Stable video renamed", [video]),
+    )
+    assert renamed.status_code == 200
+    assert renamed.json["name"] == "Stable video renamed"
+    assert renamed.json["videos"] == [video]
+
+    edited = client.put(
+        f"/api/lines/{renamed.json['slug']}",
+        token=moderator_token,
+        json=_line_payload("Stable video renamed", [{**video, "title": "Updated beta"}]),
+    )
+    assert edited.status_code == 200
+    assert edited.json["videos"][0]["id"] == video["id"]
+    assert edited.json["videos"][0]["title"] == "Updated beta"
+
+
 def test_line_video_upload_respects_the_instance_setting(client, moderator_token):
     upload = File()
     upload.filename = "send.mp4"
@@ -198,6 +231,220 @@ def test_line_video_upload_respects_the_instance_setting(client, moderator_token
     assert removed.status_code == 200
     assert FileLink.query.filter_by(object_type="Line", object_id=line.id, field_name="videos").count() == 0
     assert db.session.get(File, upload.id) is None
+
+
+def test_add_line_video_appends_without_rewriting_the_line(client, moderator_token, member_token):
+    line = Line.find_by_slug("super-spreader")
+    original_name = line.name
+    original_grade = line.author_grade_value
+    before = client.get(f"/api/lines/{line.slug}").json["videos"]
+
+    denied = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=member_token,
+        json={"url": "https://vimeo.com/123456789", "title": "Member send"},
+    )
+    assert denied.status_code == 401
+
+    added = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "Beta",
+            "startSeconds": 12,
+        },
+    )
+    assert added.status_code == 201
+    assert added.json["name"] == original_name
+    assert added.json["authorGradeValue"] == original_grade
+    assert added.json["videos"][:-1] == before
+    video = added.json["videos"][-1]
+    assert video["title"] == "Beta"
+    assert video["source"] == "youtube"
+    assert video["startSeconds"] == 12
+
+    instagram = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={
+            "url": "https://www.instagram.com/reel/Abcde12345/",
+            "title": "Reel",
+            "startSeconds": 8,
+        },
+    )
+    assert instagram.status_code == 201
+    assert instagram.json["videos"][-2]["title"] == "Beta"
+    assert instagram.json["videos"][-1]["source"] == "instagram"
+    assert instagram.json["videos"][-1]["startSeconds"] is None
+
+    rejected = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={"url": "https://example.com/watch", "title": "Nope"},
+    )
+    assert rejected.status_code == 400
+
+
+def test_add_line_video_on_a_draft_is_limited_to_its_author(client, moderator_token, member_token):
+    line = Line.find_by_slug("the-vessel")
+    member = User.find_by_email("member@localcrag.invalid.org")
+    line.publication_status = PublicationStatusEnum.DRAFT
+    line.created_by_id = member.id
+    db.session.commit()
+
+    denied = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={"url": "https://vimeo.com/123456789", "title": "Moderator"},
+    )
+    assert denied.status_code == 401
+
+    added = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=member_token,
+        json={"url": "https://vimeo.com/123456789", "title": "Draft beta"},
+    )
+    assert added.status_code == 201
+    assert added.json["videos"][-1]["title"] == "Draft beta"
+    assert added.json["videos"][-1]["source"] == "vimeo"
+
+
+def test_edit_and_delete_one_line_video(client, moderator_token, member_token):
+    line = Line.find_by_slug("super-spreader")
+    original_name = line.name
+    before = client.get(f"/api/lines/{line.slug}").json["videos"]
+    added = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "Beta",
+            "startSeconds": 12,
+        },
+    )
+    assert added.status_code == 201
+    video_id = added.json["videos"][-1]["id"]
+
+    denied = client.put(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=member_token,
+        json={"url": "https://vimeo.com/123456789", "title": "Member"},
+    )
+    assert denied.status_code == 401
+
+    edited = client.put(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=moderator_token,
+        json={
+            "url": "https://vimeo.com/123456789",
+            "title": "Updated beta",
+            "startSeconds": 4,
+        },
+    )
+    assert edited.status_code == 200
+    assert edited.json["name"] == original_name
+    assert edited.json["videos"][:-1] == before
+    updated = edited.json["videos"][-1]
+    assert updated["id"] == video_id
+    assert updated["title"] == "Updated beta"
+    assert updated["source"] == "vimeo"
+    assert updated["startSeconds"] == 4
+
+    missing = client.delete(
+        f"/api/lines/{line.slug}/videos/00000000-0000-0000-0000-000000000000",
+        token=moderator_token,
+    )
+    assert missing.status_code == 404
+
+    denied_delete = client.delete(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=member_token,
+    )
+    assert denied_delete.status_code == 401
+
+    removed = client.delete(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=moderator_token,
+    )
+    assert removed.status_code == 200
+    assert removed.json["videos"] == before
+    assert removed.json["name"] == original_name
+
+
+def test_edit_line_video_upload_replaces_the_file_link(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    first = File()
+    first.filename = "beta.mp4"
+    first.original_filename = "beta.mp4"
+    second = File()
+    second.filename = "send.mp4"
+    second.original_filename = "send.mp4"
+    db.session.add_all([first, second])
+    db.session.commit()
+    settings = InstanceSettings.return_it()
+    settings.video_uploads_enabled = True
+    db.session.commit()
+
+    added = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={"title": "Send", "source": "upload", "fileId": str(first.id)},
+    )
+    assert added.status_code == 201
+    video_id = added.json["videos"][-1]["id"]
+
+    edited = client.put(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=moderator_token,
+        json={"title": "Send", "source": "upload", "fileId": str(second.id)},
+    )
+    assert edited.status_code == 200
+    assert edited.json["videos"][-1]["id"] == video_id
+    assert edited.json["videos"][-1]["fileId"] == str(second.id)
+    links = FileLink.query.filter_by(object_type="Line", object_id=line.id, field_name="videos").all()
+    assert [link.file_id for link in links] == [second.id]
+    assert db.session.get(File, first.id) is None
+
+    removed = client.delete(
+        f"/api/lines/{line.slug}/videos/{video_id}",
+        token=moderator_token,
+    )
+    assert removed.status_code == 200
+    assert removed.json["videos"] == []
+    assert FileLink.query.filter_by(object_type="Line", object_id=line.id, field_name="videos").count() == 0
+    assert db.session.get(File, second.id) is None
+
+
+def test_add_line_video_upload_respects_the_instance_setting(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    upload = File()
+    upload.filename = "beta.mp4"
+    upload.original_filename = "beta.mp4"
+    db.session.add(upload)
+    db.session.commit()
+
+    disabled = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={"title": "Send", "source": "upload", "fileId": str(upload.id)},
+    )
+    assert disabled.status_code == 400
+
+    settings = InstanceSettings.return_it()
+    settings.video_uploads_enabled = True
+    db.session.commit()
+
+    enabled = client.post(
+        f"/api/lines/{line.slug}/videos",
+        token=moderator_token,
+        json={"title": "Send", "source": "upload", "fileId": str(upload.id)},
+    )
+    assert enabled.status_code == 201
+    video = enabled.json["videos"][-1]
+    assert video["source"] == "upload"
+    assert video["fileId"] == str(upload.id)
+    assert FileLink.query.filter_by(object_type="Line", object_id=line.id, field_name="videos").count() == 1
 
 
 def test_ascent_video_links_and_moderation(client, member_token, user_token, moderator_token):

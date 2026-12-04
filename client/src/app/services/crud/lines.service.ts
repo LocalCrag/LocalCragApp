@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Line } from '../../models/line';
+import { Video } from '../../models/video';
 import { Paginated } from '../../models/paginated';
 import {
   ApiQueryParams,
@@ -94,6 +95,37 @@ export class LinesService {
   public updateLine(line: Line): Observable<Line> {
     return this.http
       .put(this.api.lines.update(line.slug), Line.serialize(line))
+      .pipe(map(Line.deserialize));
+  }
+
+  /**
+   * Appends one line video and returns the line.
+   */
+  public addLineVideo(lineSlug: string, video: Video): Observable<Line> {
+    return this.http
+      .post(this.api.lines.addVideo(lineSlug), Video.serialize(video))
+      .pipe(map(Line.deserialize));
+  }
+
+  /**
+   * Replaces one line video and returns the line.
+   */
+  public updateLineVideo(
+    lineSlug: string,
+    videoId: string,
+    video: Video,
+  ): Observable<Line> {
+    return this.http
+      .put(this.api.lines.video(lineSlug, videoId), Video.serialize(video))
+      .pipe(map(Line.deserialize));
+  }
+
+  /**
+   * Removes one line video and returns the line.
+   */
+  public deleteLineVideo(lineSlug: string, videoId: string): Observable<Line> {
+    return this.http
+      .delete(this.api.lines.video(lineSlug, videoId))
       .pipe(map(Line.deserialize));
   }
 

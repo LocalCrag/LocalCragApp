@@ -6,19 +6,23 @@ import { select, Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { catchError, switchMap, take } from 'rxjs/operators';
-import { EMPTY, forkJoin, throwError } from 'rxjs';
+import { forkJoin, of, throwError } from 'rxjs';
 import { AscentVideoGroup, Line } from '../../../models/line';
+import { User } from '../../../models/user';
 import { Video } from '../../../models/video';
 import { LinesService } from '../../../services/crud/lines.service';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { TranslateSpecialGradesService } from '../../../services/core/translate-special-grades.service';
+import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import {
   selectInstanceName,
   selectInstanceSettingsState,
 } from '../../../ngrx/selectors/instance-settings.selectors';
-import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { VideoPlayerComponent } from '../../shared/components/video-player/video-player.component';
-import { openAscentVideoModerationDialog } from '../ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
+import {
+  openAscentVideoModerationDialog,
+  openAscentVideoRemovalDialog,
+} from '../ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
 import { withAssumedGradeRange } from '../../../utility/grade/assumed-grade-label';
 import {
   formatVideoStart,
@@ -31,9 +35,18 @@ import {
   lucideInstagram,
   lucideLink,
   lucidePencil,
+  lucidePlus,
+  lucideTrash2,
   lucideVideo,
   lucideYoutube,
 } from '@ng-icons/lucide';
+import { waitForAuthState } from '../../../guards/wait-for-auth';
+import { PageTitleService } from '../../../services/core/page-title.service';
+import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import {
+  openAddLineVideoDialog,
+  openEditLineVideoDialog,
+} from '../add-line-video-dialog/add-line-video-dialog.component';
 
 interface PlayableVideo {
   key: string;
@@ -44,10 +57,12 @@ interface PlayableVideo {
   fileId: string | null;
   startSeconds: number | null;
   badge: string;
+  climberId: string | null;
   climberName: string | null;
   climberLink: string | null;
   ascentId: string | null;
   indexInAscent: number | null;
+  videoId: string | null;
 }
 
 @Component({
@@ -60,20 +75,18 @@ interface PlayableVideo {
       lucideInstagram,
       lucideLink,
       lucidePencil,
+      lucidePlus,
+      lucideTrash2,
       lucideVideo,
       lucideYoutube,
     }),
   ],
-  imports: [
-    TranslocoDirective,
-    VideoPlayerComponent,
-    HasPermissionDirective,
-    RouterLink,
-    NgIcon,
-  ],
+  imports: [TranslocoDirective, VideoPlayerComponent, RouterLink, NgIcon],
 })
 export class LineVideosComponent implements OnInit {
   readonly line = signal<Line | null>(null);
+  readonly canManageLineVideos = signal(false);
+  private readonly currentUser = signal<User | null>(null);
 
   readonly selectedKey = signal<string | null>(null);
   private requestedAscentId: string | null = null;
@@ -87,6 +100,8 @@ export class LineVideosComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private scalesService = inject(ScalesService);
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
+  private pageTitleService = inject(PageTitleService);
+  private confirmDialog = inject(ConfirmDialogService);
   private destroyRef = inject(DestroyRef);
 
   ngOnInit() {
@@ -101,25 +116,32 @@ export class LineVideosComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.line.set(null);
+        this.canManageLineVideos.set(false);
+        this.currentUser.set(null);
         this.selectedKey.set(null);
         const lineSlug =
           this.route.parent.parent.snapshot.paramMap.get('line-slug');
-        this.linesService
-          .getLine(lineSlug)
-          .pipe(
+        forkJoin({
+          line: this.linesService.getLine(lineSlug).pipe(
             catchError((e) => {
               if (e.status === 404) {
                 this.router.navigate(['/not-found']);
-                return EMPTY;
+                return of(null);
               }
               return throwError(() => e);
             }),
-          )
-          .subscribe((line) => {
-            this.line.set(line);
-            this.selectRequestedAscent();
-            this.setPageTitle(line);
-          });
+          ),
+          auth: waitForAuthState(this.store),
+        }).subscribe(({ line, auth }) => {
+          if (!line) {
+            return;
+          }
+          this.line.set(line);
+          this.currentUser.set(auth.user);
+          this.canManageLineVideos.set(this.mayAddLineVideo(line, auth.user));
+          this.selectRequestedAscent();
+          this.setPageTitle(line);
+        });
       });
   }
 
@@ -175,6 +197,30 @@ export class LineVideosComponent implements OnInit {
     this.selectedKey.set(item.key);
   }
 
+  addVideo() {
+    const line = this.line();
+    if (!line || !this.canManageLineVideos()) {
+      return;
+    }
+    const ref = openAddLineVideoDialog(
+      this.dialogService,
+      this.translocoService,
+      line.slug,
+    );
+    ref.closed$.pipe(take(1)).subscribe((updated: Line | undefined) => {
+      if (!updated) {
+        return;
+      }
+      this.line.set(updated);
+      const videos = updated.videos ?? [];
+      const added = videos[videos.length - 1];
+      if (added?.id) {
+        this.selectedKey.set(`line-${added.id}`);
+      }
+      this.syncVideosTab(updated);
+    });
+  }
+
   private selectRequestedAscent() {
     if (!this.line() || !this.requestedAscentId) {
       return;
@@ -187,18 +233,84 @@ export class LineVideosComponent implements OnInit {
     }
   }
 
+  editVideo(item: PlayableVideo) {
+    const line = this.line();
+    const video = line?.videos?.find((entry) => entry.id === item.videoId);
+    if (!line || !video?.id || !this.canManageLineVideos()) {
+      return;
+    }
+    const ref = openEditLineVideoDialog(
+      this.dialogService,
+      this.translocoService,
+      line.slug,
+      video,
+    );
+    ref.closed$.pipe(take(1)).subscribe((updated: Line | undefined) => {
+      if (!updated) {
+        return;
+      }
+      this.line.set(updated);
+      this.selectedKey.set(`line-${video.id}`);
+      this.syncVideosTab(updated);
+    });
+  }
+
+  deleteVideo(item: PlayableVideo) {
+    const line = this.line();
+    const videoId = item.videoId;
+    if (!line || !videoId || !this.canManageLineVideos()) {
+      return;
+    }
+    this.confirmDialog.open({
+      message: this.translocoService.translate(
+        marker('line.line.deleteVideoMessage'),
+      ),
+      destructive: true,
+      accept: () => {
+        this.linesService.deleteLineVideo(line.slug, videoId).subscribe({
+          next: (updated) => {
+            this.line.set(updated);
+            if (this.selectedKey() === item.key) {
+              this.selectedKey.set(null);
+            }
+            this.syncVideosTab(updated);
+          },
+          error: () => this.store.dispatch(toastNotification('UNKNOWN_ERROR')),
+        });
+      },
+    });
+  }
+
+  canModerateAscentVideo(video: PlayableVideo): boolean {
+    const user = this.currentUser();
+    return !!user?.moderator && !!video.ascentId && video.climberId !== user.id;
+  }
+
   openModeration(video: PlayableVideo) {
+    if (!this.canModerateAscentVideo(video)) {
+      return;
+    }
+    this.openAscentVideoDialog(video, openAscentVideoModerationDialog);
+  }
+
+  deleteAscentVideo(video: PlayableVideo) {
+    if (!this.canModerateAscentVideo(video)) {
+      return;
+    }
+    this.openAscentVideoDialog(video, openAscentVideoRemovalDialog);
+  }
+
+  private openAscentVideoDialog(
+    video: PlayableVideo,
+    open: typeof openAscentVideoModerationDialog,
+  ) {
     if (!video.ascentId) {
       return;
     }
-    const ref = openAscentVideoModerationDialog(
-      this.dialogService,
-      this.translocoService,
-      {
-        ascentId: video.ascentId,
-        video: this.videoForAscent(video.ascentId),
-      },
-    );
+    const ref = open(this.dialogService, this.translocoService, {
+      ascentId: video.ascentId,
+      video: this.videoForAscent(video.ascentId),
+    });
     ref?.closed$.pipe(take(1)).subscribe((next: Video | null | undefined) => {
       if (next === undefined || !video.ascentId) {
         return;
@@ -207,6 +319,10 @@ export class LineVideosComponent implements OnInit {
       this.replaceAscentVideo(video.ascentId, next);
       if (removed) {
         this.selectedKey.set(null);
+      }
+      const line = this.line();
+      if (line) {
+        this.syncVideosTab(line);
       }
     });
   }
@@ -236,9 +352,38 @@ export class LineVideosComponent implements OnInit {
     }
   }
 
+  private mayAddLineVideo(line: Line, user: User | null): boolean {
+    if (!user) {
+      return false;
+    }
+    if (line.publicationStatus === 'draft') {
+      return line.createdById === user.id;
+    }
+    return !!user.moderator;
+  }
+
+  private syncVideosTab(line: Line) {
+    const count =
+      (line.videos?.length ?? 0) +
+      (line.ascentVideos ?? []).filter((group) => group.video).length;
+    this.pageTitleService.state$.pipe(take(1)).subscribe((state) => {
+      if (!state.tabs) {
+        return;
+      }
+      this.pageTitleService.setTabs(
+        state.tabs.map((tab) => {
+          const link = String(tab.routerLink ?? '');
+          return link.endsWith('/videos')
+            ? { ...tab, badge: String(count) }
+            : tab;
+        }),
+      );
+    });
+  }
+
   private lineVideo(video: Video, index: number): PlayableVideo {
     return {
-      key: `line-${index}-${video.url}`,
+      key: video.id ? `line-${video.id}` : `line-${index}-${video.url}`,
       kind: 'line',
       title: video.title,
       url: video.url,
@@ -246,10 +391,12 @@ export class LineVideosComponent implements OnInit {
       fileId: video.fileId ?? null,
       startSeconds: video.startSeconds ?? null,
       badge: 'line',
+      climberId: null,
       climberName: null,
       climberLink: null,
       ascentId: null,
       indexInAscent: null,
+      videoId: video.id,
     };
   }
 
@@ -270,10 +417,12 @@ export class LineVideosComponent implements OnInit {
       fileId: null,
       startSeconds: video.startSeconds ?? null,
       badge: 'ascent',
+      climberId: group.user?.id ?? null,
       climberName: climberName || null,
       climberLink: group.user?.slug ? `/users/${group.user.slug}` : null,
       ascentId: group.ascentId,
       indexInAscent: null,
+      videoId: null,
     };
   }
 

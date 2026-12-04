@@ -1,5 +1,3 @@
-import uuid
-
 import validators
 from marshmallow import Schema, ValidationError, validate, validates_schema
 from webargs import fields
@@ -10,10 +8,11 @@ from util.videos import MAX_START_SECONDS, provider_for_url
 class VideosArgsSchema(Schema):
     """One line video: a provider link, or an uploaded file id."""
 
+    id = fields.UUID(required=False, allow_none=True)
     url = fields.Str(required=False, allow_none=True)
     title = fields.Str(required=True, allow_none=False, validate=validate.Length(max=120))
     source = fields.Str(required=False, allow_none=True)
-    fileId = fields.Str(required=False, allow_none=True)
+    fileId = fields.UUID(required=False, allow_none=True)
     startSeconds = fields.Integer(
         required=False,
         allow_none=True,
@@ -23,11 +22,8 @@ class VideosArgsSchema(Schema):
     @validates_schema
     def validate_video(self, data, **_kwargs):
         if data.get("fileId") or data.get("source") == "upload":
-            file_id = data.get("fileId")
-            try:
-                uuid.UUID(str(file_id))
-            except (TypeError, ValueError) as error:
-                raise ValidationError("Uploaded video is missing its file.", "fileId") from error
+            if not data.get("fileId"):
+                raise ValidationError("Uploaded video is missing its file.", "fileId")
             return
         url = (data.get("url") or "").strip()
         if not url or not validators.url(url):

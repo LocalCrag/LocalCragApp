@@ -25,14 +25,7 @@ import {
   TranslocoPipe,
   TranslocoService,
 } from '@jsverse/transloco';
-import {
-  catchError,
-  filter,
-  map,
-  pairwise,
-  startWith,
-  take,
-} from 'rxjs/operators';
+import { catchError, map, take } from 'rxjs/operators';
 import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -40,10 +33,6 @@ import { Line } from '../../../models/line';
 import { Video } from '../../../models/video';
 import { LinesService } from '../../../services/crud/lines.service';
 import { yearOfDateNotInFutureValidator } from '../../../utility/validators/year-not-in-future.validator';
-import { externalVideoUrlValidator } from '../../../utility/validators/external-video-url.validator';
-import { startSecondsValidator } from '../../../utility/validators/start-seconds.validator';
-import { providerForUrl } from '../../../utility/video-source';
-import { UploadService } from '../../../services/crud/upload.service';
 import { StartingPosition } from '../../../enums/starting-position';
 import { Drying } from '../../../enums/drying';
 import { Title } from '@angular/platform-browser';
@@ -69,12 +58,11 @@ import { AdvancedColorPickerComponent } from '../../shared/forms/controls/advanc
 import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
 import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
-import { AsFormArrayPipe } from '../../shared/pipes/as-form-array.pipe';
-import { AsFormGroupPipe } from '../../shared/pipes/as-form-group.pipe';
+import { LineVideoFormComponent } from '../line-video-form/line-video-form.component';
 import { FormSkeletonComponent } from '../../shared/components/form-skeleton/form-skeleton.component';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { MoveObjectDialogComponent } from '../../shared/components/move-object-dialog/move-object-dialog.component';
@@ -92,13 +80,11 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
-import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowLeftRight,
   lucideBan,
   lucideCircleQuestionMark,
-  lucideClock,
   lucideInfo,
   lucidePlus,
   lucideSave,
@@ -106,7 +92,6 @@ import {
   lucideTrash2,
   lucideTriangleAlert,
   lucideUndo2,
-  lucideX,
 } from '@ng-icons/lucide';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
@@ -134,13 +119,11 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
 @Component({
   selector: 'lc-line-form',
   templateUrl: './line-form.component.html',
-  styleUrls: ['./line-form.component.scss'],
   providers: [
     provideIcons({
       lucideArrowLeftRight,
       lucideBan,
       lucideCircleQuestionMark,
-      lucideClock,
       lucideInfo,
       lucidePlus,
       lucideSave,
@@ -148,7 +131,6 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
       lucideTrash2,
       lucideTriangleAlert,
       lucideUndo2,
-      lucideX,
     }),
   ],
   imports: [
@@ -165,8 +147,7 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
     OutdoorModeDirective,
     TranslateSpecialGradesPipe,
     TranslocoPipe,
-    AsFormArrayPipe,
-    AsFormGroupPipe,
+    LineVideoFormComponent,
     FormSkeletonComponent,
     AsyncPipe,
     FormsModule,
@@ -181,8 +162,6 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
     ...HlmSelectImports,
     ...HlmDatePickerImports,
     HlmTooltip,
-    HlmProgress,
-    HlmProgressIndicator,
     NgIcon,
   ],
 })
@@ -232,17 +211,6 @@ export class LineFormComponent implements OnInit {
   public readonly scaleOptions = signal<
     { label: string; value: string }[] | null
   >(null);
-  public readonly videoUploadsEnabled = toSignal(
-    inject(Store)
-      .select(selectInstanceSettingsState)
-      .pipe(map((settings) => settings.videoUploadsEnabled === true)),
-    { initialValue: false },
-  );
-  public readonly uploadingVideoIndex = signal<number | null>(null);
-  public readonly videoUploadProgress = signal<number | null>(null);
-  public readonly videoUploadIndeterminate = signal(false);
-
-  private uploadService = inject(UploadService);
   private cragSlug: string;
   private sectorSlug: string;
   private areaSlug: string;
@@ -611,134 +579,15 @@ export class LineFormComponent implements OnInit {
   /**
    * Adds a new line video control to the videos form array.
    */
-  public addLineVideoFormControl(video?: {
-    url?: string;
-    title?: string;
-    source?: string | null;
-    fileId?: string | null;
-    startSeconds?: number | null;
-  }) {
-    const source =
-      video?.fileId || video?.source === 'upload' ? 'upload' : 'link';
-    const instagram =
-      source !== 'upload' && providerForUrl(video?.url) === 'instagram';
-    const legacyUrl =
-      source === 'link' && video?.url && !providerForUrl(video.url)
-        ? video.url
-        : null;
-    const group = this.fb.group({
-      source: [source],
-      url: [video?.url ?? null],
-      title: [
-        video?.title ?? this.translocoService.translate(marker('videoTitle')),
-        [Validators.required, Validators.maxLength(120)],
-      ],
-      fileId: [video?.fileId ?? null],
-      startSeconds: [
-        instagram ? null : (video?.startSeconds ?? null),
-        [startSecondsValidator()],
-      ],
-      showStart: [!instagram && (video?.startSeconds ?? 0) > 0],
-      legacyUrl: [legacyUrl],
-      fileLabel: [source === 'upload' ? video?.title || video?.url || '' : ''],
-    });
-    this.applyVideoValidators(group);
-    const sourceControl = group.get('source');
-    sourceControl.valueChanges
-      .pipe(
-        startWith(sourceControl.value),
-        pairwise(),
-        filter(([previous, next]) => previous !== next),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(([, source]) => {
-        if (source === 'link') {
-          group.patchValue(
-            {
-              fileId: null,
-              fileLabel: '',
-              url: group.get('legacyUrl').value,
-            },
-            { emitEvent: false },
-          );
-        } else {
-          group.patchValue(
-            { url: null, fileId: null, fileLabel: '' },
-            { emitEvent: false },
-          );
-          group.get('fileId').markAsUntouched();
-        }
-        this.applyVideoValidators(group);
-      });
-    group
-      .get('url')
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((url) => {
-        if (providerForUrl(url) === 'instagram') {
-          group.patchValue(
-            { showStart: false, startSeconds: null },
-            { emitEvent: false },
-          );
-        }
-      });
-    (this.lineForm.get('videos') as FormArray).push(group);
-  }
-
-  public uploadLineVideo(index: number, event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (
-      !file ||
-      !this.videoUploadsEnabled() ||
-      this.uploadingVideoIndex() !== null
-    ) {
-      return;
-    }
-    const group = (this.lineForm.get('videos') as FormArray).at(
-      index,
-    ) as FormGroup;
-    this.uploadingVideoIndex.set(index);
-    this.videoUploadProgress.set(0);
-    this.videoUploadIndeterminate.set(false);
-    group.patchValue({ fileLabel: file.name });
-    this.uploadService
-      .uploadFileWithProgress(file)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (update) => {
-          if (update.file) {
-            group.patchValue({
-              source: 'upload',
-              fileId: update.file.id,
-              url: update.file.path,
-              fileLabel: update.file.originalFilename || file.name,
-            });
-            this.applyVideoValidators(group);
-            this.clearVideoUploadProgress();
-            return;
-          }
-          if (!update.total || update.loaded >= update.total) {
-            this.videoUploadIndeterminate.set(true);
-            this.videoUploadProgress.set(null);
-            return;
-          }
-          this.videoUploadIndeterminate.set(false);
-          this.videoUploadProgress.set(
-            Math.round((100 * update.loaded) / update.total),
-          );
-        },
-        error: () => {
-          this.clearVideoUploadProgress();
-          this.store.dispatch(toastNotification('UNKNOWN_ERROR'));
-        },
-      });
-  }
-
-  private clearVideoUploadProgress() {
-    this.uploadingVideoIndex.set(null);
-    this.videoUploadProgress.set(null);
-    this.videoUploadIndeterminate.set(false);
+  public addLineVideoFormControl(video?: Video) {
+    (this.lineForm.get('videos') as FormArray).push(
+      this.fb.control(
+        Video.forLineForm(
+          video ?? null,
+          this.translocoService.translate(marker('videoTitle')),
+        ),
+      ),
+    );
   }
 
   /**
@@ -761,18 +610,6 @@ export class LineFormComponent implements OnInit {
     this.lineForm.patchValue({
       name: line.name,
       description: line.description,
-      videos: (line.videos ?? []).map((video) => ({
-        url: video.url,
-        title: video.title,
-        source: video.fileId || video.source === 'upload' ? 'upload' : 'link',
-        fileId: video.fileId ?? null,
-        startSeconds:
-          video.fileId ||
-          video.source === 'upload' ||
-          providerForUrl(video.url) !== 'instagram'
-            ? (video.startSeconds ?? null)
-            : null,
-      })),
       type: line.type,
       scale: line.gradeScale,
       grade: line.authorGradeValue,
@@ -865,22 +702,7 @@ export class LineFormComponent implements OnInit {
       line.name = this.lineForm.get('name').value;
       line.description = this.lineForm.get('description').value;
       line.color = this.lineForm.get('color').value;
-      line.videos = this.lineForm.get('videos').value.map((video) =>
-        Video.deserialize({
-          url: video.source === 'upload' ? video.url : (video.url || '').trim(),
-          title: (video.title || '').trim(),
-          source: video.source,
-          fileId: video.source === 'upload' ? video.fileId : null,
-          startSeconds:
-            (video.source !== 'upload' &&
-              providerForUrl(video.url) === 'instagram') ||
-            !video.showStart ||
-            video.startSeconds === null ||
-            video.startSeconds === ''
-              ? null
-              : Number(video.startSeconds),
-        }),
-      );
+      line.videos = this.lineForm.get('videos').value;
       line.type = this.lineForm.get('type').value;
       line.authorGradeValue = this.lineForm.get('grade').value;
       line.assumedGradeMin =
@@ -994,9 +816,7 @@ export class LineFormComponent implements OnInit {
       }
     } else {
       this.formDirective.markAsTouched();
-      for (const video of (this.lineForm.get('videos') as FormArray).controls) {
-        video.get('fileId').markAsTouched();
-      }
+      (this.lineForm.get('videos') as FormArray).markAllAsTouched();
     }
   }
 
@@ -1043,45 +863,12 @@ export class LineFormComponent implements OnInit {
    * Deletes the line video form control at the given index from the videos form array.
    * @param index Index of the control in the array.
    */
+  public get lineVideos(): FormArray {
+    return this.lineForm.get('videos') as FormArray;
+  }
+
   public deleteLineVideoControl(index: number) {
-    (this.lineForm.get('videos') as FormArray).removeAt(index);
-  }
-
-  public allowsVideoStart(group: FormGroup): boolean {
-    return (
-      group.get('source').value === 'upload' ||
-      providerForUrl(group.get('url').value) !== 'instagram'
-    );
-  }
-
-  public showVideoStart(index: number) {
-    this.videoGroup(index).get('showStart').setValue(true);
-  }
-
-  public hideVideoStart(index: number) {
-    this.videoGroup(index).patchValue({ showStart: false, startSeconds: null });
-  }
-
-  private videoGroup(index: number): FormGroup {
-    return (this.lineForm.get('videos') as FormArray).at(index) as FormGroup;
-  }
-
-  private applyVideoValidators(group: FormGroup) {
-    const upload = group.get('source').value === 'upload';
-    const url = group.get('url');
-    const fileId = group.get('fileId');
-    if (upload) {
-      url.setValidators([]);
-      fileId.setValidators([Validators.required]);
-    } else {
-      url.setValidators([
-        Validators.required,
-        externalVideoUrlValidator(group.get('legacyUrl').value),
-      ]);
-      fileId.setValidators([]);
-    }
-    url.updateValueAndValidity({ emitEvent: false });
-    fileId.updateValueAndValidity({ emitEvent: false });
+    this.lineVideos.removeAt(index);
   }
 
   public getDisplayUserGrades() {
@@ -1188,13 +975,6 @@ export class LineFormComponent implements OnInit {
       if ('label' in match && match.label) {
         return match.label;
       }
-    }
-    if (value === 'link' || value === 'upload') {
-      // Keep this dynamic. A string literal is extracted into the root
-      // catalogs as an empty key; the copy lives in the line scope.
-      const sourceKey =
-        value === 'link' ? 'videoSourceLink' : 'videoSourceUpload';
-      return this.translocoService.translate(`line.lineForm.${sourceKey}`);
     }
     if (typeof value === 'string') {
       const translated = this.translocoService.translate(value);
