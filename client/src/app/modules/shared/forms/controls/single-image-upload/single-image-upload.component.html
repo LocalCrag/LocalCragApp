@@ -1,23 +1,29 @@
 <ng-container *transloco="let t; read: 'singleImageUploader'">
-  @if (!file()) {
-    <button
-      hlmBtn
-      type="button"
-      class="lc-file-trigger"
-      [hidden]="showProgressBar()"
-      [disabled]="isDisabled()"
-      (click)="fileInput.click()"
-    >
-      <ng-icon name="lucideUpload" />
-      {{ t("browseFilesButtonLabel") }}
-    </button>
-    <input
-      #fileInput
-      type="file"
-      class="hidden"
+  @if (!file() && !showProgressBar()) {
+    <lc-file-drop-zone
+      [hint]="t('dropImageHint')"
       accept="image/jpeg,image/png,image/gif,image/bmp"
-      (change)="onFilesSelected($event)"
-    />
+      [disabled]="isDisabled()"
+      (filesDropped)="uploadFiles($event)"
+    >
+      <button
+        hlmBtn
+        type="button"
+        class="lc-file-trigger lc-file-drop-action"
+        [disabled]="isDisabled()"
+        (click)="fileInput.click()"
+      >
+        <ng-icon name="lucideUpload" />
+        {{ t("browseFilesButtonLabel") }}
+      </button>
+      <input
+        #fileInput
+        type="file"
+        class="hidden"
+        accept="image/jpeg,image/png,image/gif,image/bmp"
+        (change)="onFilesSelected($event)"
+      />
+    </lc-file-drop-zone>
   }
 
   @if (showProgressBar()) {

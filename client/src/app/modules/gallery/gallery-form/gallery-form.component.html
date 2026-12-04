@@ -3,8 +3,15 @@
     <p class="gallery-form__note">{{ t("editGalleryImageDescription") }}</p>
   } @else {
     <details class="gallery-form__hint">
-      <summary>{{ t("taggingHint") }}</summary>
-      <div [innerHTML]="t('addGalleryImageDescription')"></div>
+      <summary>
+        <ng-icon name="lucideInfo" />
+        <span>{{ t("taggingHint") }}</span>
+        <ng-icon name="lucideChevronDown" class="gallery-form__hint-chevron" />
+      </summary>
+      <div
+        class="gallery-form__hint-body"
+        [innerHTML]="t('addGalleryImageDescription')"
+      ></div>
     </details>
   }
 

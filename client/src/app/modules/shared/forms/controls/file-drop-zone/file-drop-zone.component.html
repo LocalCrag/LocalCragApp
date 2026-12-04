@@ -1,0 +1,29 @@
+<div
+  class="lc-file-drop"
+  [class.lc-file-drop--plain]="isMobile()"
+  [class.lc-file-drop--active]="dragActive()"
+  [class.lc-file-drop--disabled]="disabled()"
+  data-cy="file-drop-zone"
+  (dragenter)="onDragEnter($event)"
+  (dragover)="onDragOver($event)"
+  (dragleave)="onDragLeave($event)"
+  (drop)="onDrop($event)"
+>
+  @if (!isMobile()) {
+    <span class="lc-file-drop__icon" aria-hidden="true">
+      <ng-icon name="lucideUpload" />
+    </span>
+    <p class="lc-file-drop__hint">{{ hint() }}</p>
+  }
+  <ng-content />
+  @if (!isMobile()) {
+    <button
+      type="button"
+      class="lc-file-drop__hit"
+      tabindex="-1"
+      aria-hidden="true"
+      [disabled]="disabled()"
+      (click)="openBrowser()"
+    ></button>
+  }
+</div>

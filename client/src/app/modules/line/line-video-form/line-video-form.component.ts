@@ -47,6 +47,7 @@ import { UploadService } from '../../../services/crud/upload.service';
 import { providerForUrl } from '../../../utility/video-source';
 import { externalVideoUrlValidator } from '../../../utility/validators/external-video-url.validator';
 import { startSecondsValidator } from '../../../utility/validators/start-seconds.validator';
+import { FileDropZoneComponent } from '../../shared/forms/controls/file-drop-zone/file-drop-zone.component';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { FormDirective } from '../../shared/forms/form.directive';
@@ -89,6 +90,7 @@ let nextLineVideoId = 0;
     HlmProgress,
     HlmProgressIndicator,
     ...HlmSelectImports,
+    FileDropZoneComponent,
   ],
 })
 export class LineVideoFormComponent
@@ -129,6 +131,8 @@ export class LineVideoFormComponent
   private _allowUpload = true;
   private video: Video | null = null;
   private writing = false;
+  /** Source switches should not mark the newly shown field as touched. */
+  private sourceChange = false;
   private onChange: (value: Video) => void = () => {};
   private onTouched: () => void = () => {};
   private validatorChange: () => void = () => {};
@@ -184,6 +188,9 @@ export class LineVideoFormComponent
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(([, source]) => {
+        // The source change also emits form valueChanges. Skip marking the
+        // parent touched, or the empty url/file field shows its required error.
+        this.sourceChange = true;
         if (source === 'link') {
           this.form.patchValue(
             {
@@ -198,8 +205,9 @@ export class LineVideoFormComponent
             { url: null, fileId: null, fileLabel: '' },
             { emitEvent: false },
           );
-          this.form.get('fileId').markAsUntouched();
         }
+        this.form.get('url').markAsUntouched();
+        this.form.get('fileId').markAsUntouched();
         this.applyValidators();
       });
     this.form
@@ -220,6 +228,10 @@ export class LineVideoFormComponent
           return;
         }
         this.onChange(this.videoFromForm());
+        if (this.sourceChange) {
+          this.sourceChange = false;
+          return;
+        }
         this.onTouched();
       });
     this.form.statusChanges
@@ -302,6 +314,10 @@ export class LineVideoFormComponent
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
+    this.uploadVideoFile(file);
+  }
+
+  uploadVideoFile(file: File | undefined) {
     if (
       !file ||
       !this.allowUpload ||

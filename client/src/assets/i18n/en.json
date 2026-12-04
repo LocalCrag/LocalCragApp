@@ -87,6 +87,8 @@
   "todoButton.addTodo": "Add ToDo",
   "todoButton.choosePriority": "Choose priority",
   "singleImageUploader.browseFilesButtonLabel": "Browse",
+  "singleImageUploader.dropImageHint": "Drop an image here",
+  "singleImageUploader.dropImagesHint": "Drop images here",
   "singleImageUploader.adjustCropDoneButtonLabel": "Done",
   "singleImageUploader.adjustCropResetButtonLabel": "Reset to center",
   "singleImageUploader.adjustCropCancelButtonLabel": "Cancel",

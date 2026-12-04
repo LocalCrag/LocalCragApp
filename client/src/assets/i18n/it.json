@@ -87,6 +87,8 @@
   "todoButton.addTodo": "Aggiungi ai Progetti",
   "todoButton.choosePriority": "Scegli la priorità",
   "singleImageUploader.browseFilesButtonLabel": "Sfoglia",
+  "singleImageUploader.dropImageHint": "Trascina un'immagine qui",
+  "singleImageUploader.dropImagesHint": "Trascina le immagini qui",
   "singleImageUploader.adjustCropDoneButtonLabel": "Fine",
   "singleImageUploader.adjustCropResetButtonLabel": "Ripristina al centro",
   "singleImageUploader.adjustCropCancelButtonLabel": "Annulla",
