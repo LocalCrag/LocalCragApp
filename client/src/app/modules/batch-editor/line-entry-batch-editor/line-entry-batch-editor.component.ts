@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
@@ -17,7 +18,11 @@ import {
 import { FormDirective } from '../../shared/forms/form.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import {
+  TRANSLOCO_SCOPE,
+  TranslocoDirective,
+  TranslocoService,
+} from '@jsverse/transloco';
 import { LoadingState } from '../../../enums/loading-state';
 import { select, Store } from '@ngrx/store';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -85,6 +90,7 @@ import {
     NgIcon,
   ],
   providers: [
+    { provide: TRANSLOCO_SCOPE, useValue: 'topoImage' },
     provideIcons({
       lucideArrowLeft,
       lucideArrowRight,
@@ -125,6 +131,7 @@ export class LineEntryBatchEditorComponent implements OnInit {
   private areaSlug: string;
 
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private route = inject(ActivatedRoute);
@@ -217,7 +224,9 @@ export class LineEntryBatchEditorComponent implements OnInit {
           this.scaleOptions.set(scaleOptions);
           this.topoImageBatchUploadForm
             .get('lines.scale')
-            .setValue(this.defaultScales[item] ?? scaleOptions[0].value);
+            .setValue(
+              this.defaultScales[item] ?? scaleOptions[0]?.value ?? null,
+            );
         });
       this.topoImageBatchUploadForm
         .get('lines.scale')
@@ -236,6 +245,9 @@ export class LineEntryBatchEditorComponent implements OnInit {
       this.topoImageBatchUploadForm
         .get('lines.type')
         .setValue(LineType.BOULDER);
+      // Scales arrive over HTTP. Zoneless change detection does not
+      // repaint a plain field assignment, so the stepper stays hidden.
+      this.cdr.markForCheck();
     });
   }
 

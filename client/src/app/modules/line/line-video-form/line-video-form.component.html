@@ -77,20 +77,26 @@
     @if (allowUpload && form.get("source").value === "upload") {
       <div class="flex flex-col gap-2" lcControlGroup>
         <div class="flex flex-wrap items-center gap-3">
-          <label
-            class="inline-flex h-9 cursor-pointer items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
-            [class.opacity-50]="uploading()"
-            [class.pointer-events-none]="uploading()"
+          <lc-file-drop-zone
+            [hint]="t('dropVideoHint')"
+            accept="video/mp4,video/webm,video/quicktime,video/ogg"
+            [disabled]="!videoUploadsEnabled() || uploading()"
+            (filesDropped)="uploadVideoFile($event[0])"
           >
-            {{ t("uploadVideoButtonLabel") }}
-            <input
-              class="hidden"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime,video/ogg"
-              [disabled]="!videoUploadsEnabled() || uploading()"
-              (change)="uploadVideo($event)"
-            />
-          </label>
+            <label
+              class="lc-file-drop-action inline-flex h-9 cursor-pointer items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
+            >
+              {{ t("uploadVideoButtonLabel") }}
+              <input
+                #videoInput
+                class="hidden"
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                [disabled]="!videoUploadsEnabled() || uploading()"
+                (change)="uploadVideo($event)"
+              />
+            </label>
+          </lc-file-drop-zone>
           @if (form.get("fileLabel").value) {
             <span class="min-w-0 text-sm break-all text-muted-foreground">{{
               form.get("fileLabel").value

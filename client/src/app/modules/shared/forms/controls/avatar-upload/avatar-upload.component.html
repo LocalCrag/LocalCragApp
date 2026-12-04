@@ -3,6 +3,7 @@
   type="file"
   class="hidden"
   accept="image/jpeg,image/png,image/gif,image/bmp"
+  [disabled]="isDisabled"
   (change)="onFilesSelected($event)"
 />
 
@@ -17,6 +18,7 @@
       type="button"
       size="icon"
       class="avatar-edit rounded-full"
+      [disabled]="isDisabled"
       (click)="fileInput.click()"
     >
       <ng-icon name="lucidePencil" />

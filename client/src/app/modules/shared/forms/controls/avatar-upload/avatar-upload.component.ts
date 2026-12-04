@@ -165,7 +165,11 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) {
+    this.uploadFiles(files);
+  }
+
+  uploadFiles(files: globalThis.File[]): void {
+    if (!files.length || this.isDisabled) {
       return;
     }
     const { accepted, oversized } = splitFilesByMaxSize(
