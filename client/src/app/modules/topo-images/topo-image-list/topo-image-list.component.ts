@@ -629,9 +629,12 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   openVideo(event: MouseEvent, line: Line) {
     event.preventDefault();
     event.stopPropagation();
-    if (line.videos.length > 0) {
-      window.open(line.videos[0].url);
+    if (!line.videos?.length) {
+      return;
     }
+    void this.router.navigateByUrl(
+      `/topo/${this.cragSlug}/${this.sectorSlug}/${this.areaSlug}/${line.slug}/videos`,
+    );
   }
 
   openComments(event: MouseEvent, line: Line) {

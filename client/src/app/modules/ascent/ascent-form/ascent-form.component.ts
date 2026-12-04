@@ -26,7 +26,6 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { Ascent } from '../../../models/ascent';
 import { AscentsService } from '../../../services/crud/ascents.service';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
-import { startSecondsValidator } from '../../../utility/validators/start-seconds.validator';
 
 import { filter, take } from 'rxjs/operators';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
@@ -46,15 +45,13 @@ import {
   daysBackToLastSunday,
   subtractLocalCalendarDays,
 } from './ascent-quick-preset-dates';
-import { externalVideoUrlValidator } from '../../../utility/validators/external-video-url.validator';
-import { providerForUrl } from '../../../utility/video-source';
 import { Video } from '../../../models/video';
 import { AscentFormTitleComponent } from '../ascent-form-title/ascent-form-title.component';
+import { LineVideoFormComponent } from '../../line/line-video-form/line-video-form.component';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { HlmToggle } from '@spartan-ng/helm/toggle';
@@ -65,24 +62,18 @@ import { provideIcons } from '@ng-icons/core';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 import {
   lucideCircleQuestionMark,
-  lucideClock,
-  lucideInfo,
   lucidePlus,
   lucideStar,
   lucideTriangleAlert,
-  lucideX,
 } from '@ng-icons/lucide';
 
 @Component({
   providers: [
     provideIcons({
       lucideCircleQuestionMark,
-      lucideClock,
-      lucideInfo,
       lucidePlus,
       lucideStar,
       lucideTriangleAlert,
-      lucideX,
     }),
   ],
   selector: 'lc-ascent-form',
@@ -102,7 +93,6 @@ import {
     HlmAlert,
     HlmAlertDescription,
     ...HlmSelectImports,
-    HlmInput,
     HlmTextarea,
     ...HlmDatePickerImports,
     HlmToggle,
@@ -110,6 +100,7 @@ import {
     HlmSeparator,
     NgIcon,
     AscentFormTitleComponent,
+    LineVideoFormComponent,
   ],
   templateUrl: './ascent-form.component.html',
   styleUrl: './ascent-form.component.scss',
@@ -128,7 +119,6 @@ export class AscentFormComponent implements OnInit {
   public readonly gradeDifferenceWarning = signal(false);
   public editMode = false;
   public videoFormOpen = false;
-  public readonly videoStartOpen = signal(false);
   public formatDay = (date: Date) =>
     `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
   public formatYear = (date: Date) => String(date.getFullYear());
@@ -175,10 +165,6 @@ export class AscentFormComponent implements OnInit {
     if (this.ascent) {
       this.editMode = true;
       this.videoFormOpen = !!this.ascent.video?.url;
-      this.videoStartOpen.set(
-        (this.ascent.video?.startSeconds ?? 0) > 0 &&
-          providerForUrl(this.ascent.video?.url) !== 'instagram',
-      );
       this.setFormValue();
     } else {
       this.store
@@ -224,21 +210,8 @@ export class AscentFormComponent implements OnInit {
       withKneepad: [false],
       comment: [null],
       yearOnly: [false],
-      videoUrl: [null, [externalVideoUrlValidator()]],
-      videoTitle: [null, [Validators.maxLength(120)]],
-      videoStartSeconds: [null, [startSecondsValidator()]],
+      video: [null],
     });
-    this.ascentForm
-      .get('videoUrl')
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((url) => {
-        if (providerForUrl(url) === 'instagram') {
-          this.videoStartOpen.set(false);
-          this.ascentForm
-            .get('videoStartSeconds')
-            .setValue(null, { emitEvent: false });
-        }
-      });
     this.ascentForm
       .get('soft')
       .valueChanges.pipe(
@@ -295,12 +268,7 @@ export class AscentFormComponent implements OnInit {
           flash: this.ascent.flash,
           withKneepad: this.ascent.withKneepad,
           comment: this.ascent.comment,
-          videoUrl: this.ascent.video?.url ?? null,
-          videoTitle: this.ascent.video?.title ?? null,
-          videoStartSeconds:
-            providerForUrl(this.ascent.video?.url) === 'instagram'
-              ? null
-              : (this.ascent.video?.startSeconds ?? null),
+          video: this.ascent.video,
           year: this.ascent.year
             ? new Date(this.ascent.year, 1, 1)
             : this.ascent.date,
@@ -365,48 +333,18 @@ export class AscentFormComponent implements OnInit {
 
   hideVideoForm() {
     this.videoFormOpen = false;
-    this.videoStartOpen.set(false);
-    this.ascentForm.patchValue({
-      videoUrl: null,
-      videoTitle: null,
-      videoStartSeconds: null,
-    });
-  }
-
-  allowsVideoStart(): boolean {
-    return (
-      providerForUrl(this.ascentForm.get('videoUrl').value) !== 'instagram'
-    );
-  }
-
-  showVideoStart() {
-    this.videoStartOpen.set(true);
-  }
-
-  hideVideoStart() {
-    this.videoStartOpen.set(false);
-    this.ascentForm.patchValue({ videoStartSeconds: null });
+    this.ascentForm.patchValue({ video: null });
   }
 
   private ascentVideo(): Video | null {
     if (!this.videoFormOpen) {
       return null;
     }
-    const url = (this.ascentForm.get('videoUrl').value || '').trim();
-    if (!url) {
+    const video: Video | null = this.ascentForm.get('video').value;
+    if (!video?.url?.trim()) {
       return null;
     }
-    const title = (this.ascentForm.get('videoTitle').value || '').trim();
-    const start =
-      this.videoStartOpen() && this.allowsVideoStart()
-        ? this.ascentForm.get('videoStartSeconds').value
-        : null;
-    const startSeconds = start === null || start === '' ? null : Number(start);
-    return Video.deserialize({
-      url,
-      title: title || 'Video',
-      startSeconds: startSeconds > 0 ? startSeconds : null,
-    });
+    return video;
   }
 
   setToLastSunday() {

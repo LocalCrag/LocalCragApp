@@ -49,17 +49,63 @@
                 </p>
               }
             </div>
-            @if (selected.source !== "upload") {
-              <a
-                class="open-link"
-                [href]="selected.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ng-icon name="lucideExternalLink" />
-                <span>{{ t("videoOpenExternal") }}</span>
-              </a>
-            }
+            <div class="caption-actions">
+              @if (selected.kind === "line" && canManageLineVideos()) {
+                <button
+                  type="button"
+                  class="edit-video"
+                  data-cy="edit-line-video"
+                  [attr.aria-label]="t('editVideoButtonLabel')"
+                  [attr.title]="t('editVideoButtonLabel')"
+                  (click)="editVideo(selected)"
+                >
+                  <ng-icon name="lucidePencil" />
+                </button>
+                <button
+                  type="button"
+                  class="edit-video edit-video--danger"
+                  data-cy="delete-line-video"
+                  [attr.aria-label]="t('deleteVideoButtonLabel')"
+                  [attr.title]="t('deleteVideoButtonLabel')"
+                  (click)="deleteVideo(selected)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                </button>
+              }
+              @if (
+                selected.kind === "ascent" && canModerateAscentVideo(selected)
+              ) {
+                <button
+                  type="button"
+                  class="edit-video"
+                  [attr.aria-label]="t('editAscentVideos')"
+                  [attr.title]="t('editAscentVideos')"
+                  (click)="openModeration(selected)"
+                >
+                  <ng-icon name="lucidePencil" />
+                </button>
+                <button
+                  type="button"
+                  class="edit-video edit-video--danger"
+                  [attr.aria-label]="t('deleteVideoButtonLabel')"
+                  [attr.title]="t('deleteVideoButtonLabel')"
+                  (click)="deleteAscentVideo(selected)"
+                >
+                  <ng-icon name="lucideTrash2" />
+                </button>
+              }
+              @if (selected.source !== "upload") {
+                <a
+                  class="open-link"
+                  [href]="selected.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ng-icon name="lucideExternalLink" />
+                  <span>{{ t("videoOpenExternal") }}</span>
+                </a>
+              }
+            </div>
           </div>
         </article>
       }
@@ -101,19 +147,18 @@
                 </span>
               }
             </button>
-            @if (item.kind === "ascent") {
-              <button
-                *isModerator="true"
-                type="button"
-                class="edit-video"
-                [attr.aria-label]="t('editAscentVideos')"
-                [attr.title]="t('editAscentVideos')"
-                (click)="openModeration(item)"
-              >
-                <ng-icon name="lucidePencil" />
-              </button>
-            }
           </div>
+        }
+        @if (canManageLineVideos()) {
+          <button
+            type="button"
+            class="add-video"
+            data-cy="add-line-video"
+            (click)="addVideo()"
+          >
+            <ng-icon name="lucidePlus" />
+            <span>{{ t("addVideoButtonLabel") }}</span>
+          </button>
         }
       </div>
     </section>
@@ -121,6 +166,16 @@
     <div class="empty">
       <ng-icon name="lucideVideo" />
       <p>{{ t("noVideos") }}</p>
+      @if (canManageLineVideos()) {
+        <button
+          type="button"
+          class="add-video add-video--text"
+          data-cy="add-line-video"
+          (click)="addVideo()"
+        >
+          {{ t("addVideoButtonLabel") }}
+        </button>
+      }
     </div>
   }
 </ng-container>

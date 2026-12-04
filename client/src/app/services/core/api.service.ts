@@ -318,6 +318,9 @@ export class ApiService {
       `${this.apiHost}lines/${slug}/closure-state`,
     delete: (slug: string): string => `${this.apiHost}lines/${slug}`,
     update: (slug: string): string => `${this.apiHost}lines/${slug}`,
+    addVideo: (slug: string): string => `${this.apiHost}lines/${slug}/videos`,
+    video: (slug: string, videoId: string): string =>
+      `${this.apiHost}lines/${slug}/videos/${videoId}`,
     move: (id: string): string => `${this.apiHost}lines/${id}/move`,
     findByName: (): string => `${this.apiHost}lines/find-by-name`,
   };

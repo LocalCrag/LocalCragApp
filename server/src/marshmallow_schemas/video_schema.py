@@ -4,6 +4,7 @@ from extensions import ma
 
 
 class VideoSchema(ma.Schema):
+    id = fields.String(allow_none=True)
     url = fields.String()
     title = fields.String()
     source = fields.String(allow_none=True)

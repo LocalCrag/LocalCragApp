@@ -1,7 +1,13 @@
-.video-row {
+:host {
+  display: block;
   padding: 1rem;
   border: 1px solid var(--p-content-border-color);
   border-radius: var(--p-content-border-radius, 0.75rem);
+
+  &.plain {
+    padding: 0;
+    border: none;
+  }
 
   .form-label {
     margin-top: 0;
@@ -53,8 +59,4 @@
 
 .video-start {
   max-width: 36rem;
-}
-
-.hidden {
-  display: none;
 }

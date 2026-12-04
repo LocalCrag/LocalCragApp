@@ -101,12 +101,14 @@ from resources.line_path_resources import (
     UpdateLinePathOrderForLine,
 )
 from resources.line_resources import (
+    AddLineVideo,
     CreateLine,
     DeleteLine,
     FindLinesByName,
     GetLine,
     GetLines,
     GetLinesForLineEditor,
+    LineVideoDetail,
     MoveLine,
     UpdateLine,
 )
@@ -524,6 +526,11 @@ def configure_api(app):
     )
     line_bp.add_url_rule("/<string:line_slug>", view_func=GetLine.as_view("get_line_details"))
     line_bp.add_url_rule("/<string:line_slug>", view_func=UpdateLine.as_view("update_line"))
+    line_bp.add_url_rule("/<string:line_slug>/videos", view_func=AddLineVideo.as_view("add_line_video"))
+    line_bp.add_url_rule(
+        "/<string:line_slug>/videos/<string:video_id>",
+        view_func=LineVideoDetail.as_view("line_video_detail"),
+    )
     line_bp.add_url_rule("/<string:line_slug>", view_func=DeleteLine.as_view("delete_line"))
     line_bp.add_url_rule("/<string:line_slug>/move", view_func=MoveLine.as_view("move_line"))
     line_bp.add_url_rule("/<string:line_slug>/publish", view_func=PublishLine.as_view("publish_line"))
