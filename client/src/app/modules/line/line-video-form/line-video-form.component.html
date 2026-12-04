@@ -1,0 +1,194 @@
+<ng-container *transloco="let t; read: 'line.lineForm'">
+  <form [formGroup]="form" lcForm class="video-fields">
+    <div
+      class="video-title-row"
+      [class.video-title-row--plain]="!offersUpload()"
+    >
+      @if (offersUpload()) {
+        <div class="video-source flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" [attr.for]="fieldId + '-source'">{{
+            t("videoSourceLabel")
+          }}</label>
+          <hlm-select
+            [itemToString]="sourceLabel"
+            formControlName="source"
+            [disabled]="
+              !videoUploadsEnabled() && form.get('source').value !== 'upload'
+            "
+            lcFormControl
+          >
+            <hlm-select-trigger class="w-full" [id]="fieldId + '-source'">
+              <hlm-select-value />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (
+                option of [
+                  { value: "link", label: t("videoSourceLink") },
+                  { value: "upload", label: t("videoSourceUpload") },
+                ];
+                track option.value
+              ) {
+                <hlm-select-item [value]="option.value">{{
+                  option.label
+                }}</hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+        </div>
+      }
+      <div lcControlGroup class="video-title flex flex-col gap-2">
+        @if (offersUpload()) {
+          <label class="form-label" [attr.for]="fieldId + '-title'">{{
+            t("lineVideoTitleLabel")
+          }}</label>
+        }
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            hlmInput
+            class="min-w-0 flex-1"
+            [id]="fieldId + '-title'"
+            formControlName="title"
+            [placeholder]="t('lineVideoTitlePlaceholder')"
+            lcFormControl
+          />
+          @if (removable) {
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="video-delete shrink-0 text-destructive"
+              (click)="remove.emit()"
+              [attr.aria-label]="t('deleteVideoButtonLabel')"
+            >
+              <ng-icon name="lucideTrash2" />
+            </button>
+          }
+        </div>
+        <small class="lc-error" *lcIfError="'required'">{{
+          "validation.required" | transloco
+        }}</small>
+        <small class="lc-error" *lcIfError="'maxlength'">{{
+          "validation.maxLength" | transloco: { max: 120 }
+        }}</small>
+      </div>
+    </div>
+    @if (allowUpload && form.get("source").value === "upload") {
+      <div class="flex flex-col gap-2" lcControlGroup>
+        <div class="flex flex-wrap items-center gap-3">
+          <lc-file-drop-zone
+            [hint]="t('dropVideoHint')"
+            accept="video/mp4,video/webm,video/quicktime,video/ogg"
+            [disabled]="!videoUploadsEnabled() || uploading()"
+            (filesDropped)="uploadVideoFile($event[0])"
+          >
+            <label
+              class="lc-file-drop-action inline-flex h-9 cursor-pointer items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
+            >
+              {{ t("uploadVideoButtonLabel") }}
+              <input
+                #videoInput
+                class="hidden"
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                [disabled]="!videoUploadsEnabled() || uploading()"
+                (change)="uploadVideo($event)"
+              />
+            </label>
+          </lc-file-drop-zone>
+          @if (form.get("fileLabel").value) {
+            <span class="min-w-0 text-sm break-all text-muted-foreground">{{
+              form.get("fileLabel").value
+            }}</span>
+          }
+        </div>
+        @if (uploading()) {
+          <div class="video-upload-progress">
+            <div
+              hlmProgress
+              class="w-full"
+              [value]="uploadIndeterminate() ? null : uploadProgress()"
+            >
+              <div hlmProgressIndicator></div>
+            </div>
+            <small>{{ t("uploadingVideo") }}</small>
+          </div>
+        }
+        @if (form.get("fileId").invalid && form.get("fileId").touched) {
+          <small class="lc-error">{{
+            "validation.required" | transloco
+          }}</small>
+        }
+        @if (!videoUploadsEnabled()) {
+          <small>{{ t("videoUploadsDisabled") }}</small>
+        }
+      </div>
+    } @else {
+      <div lcControlGroup class="flex flex-col gap-2">
+        <input
+          type="text"
+          hlmInput
+          formControlName="url"
+          [placeholder]="t('lineVideoUrlPlaceholder')"
+          lcFormControl
+          data-cy="line-video-url"
+        />
+        <small class="text-muted-foreground">{{ t("lineVideoUrlHint") }}</small>
+        <small class="lc-error" *lcIfError="'required'">{{
+          "validation.required" | transloco
+        }}</small>
+        <small class="lc-error" *lcIfError="'unsupportedVideoUrl'">{{
+          t("unsupportedVideoUrl")
+        }}</small>
+      </div>
+    }
+    @if (allowsVideoStart()) {
+      @if (form.get("showStart").value) {
+        <div class="video-start flex flex-col items-start gap-2" lcControlGroup>
+          <label class="form-label" [attr.for]="fieldId + '-start'">{{
+            t("lineVideoStartLabel")
+          }}</label>
+          <input
+            [id]="fieldId + '-start'"
+            class="w-full max-w-64"
+            type="number"
+            min="0"
+            hlmInput
+            formControlName="startSeconds"
+            lcFormControl
+          />
+          <small class="text-muted-foreground">{{
+            t("lineVideoStartHint")
+          }}</small>
+          <small class="lc-error" *lcIfError="'startSeconds'">{{
+            t("invalidStartSeconds")
+          }}</small>
+          <button
+            hlmBtn
+            type="button"
+            variant="secondary"
+            size="sm"
+            (click)="hideVideoStart()"
+          >
+            <ng-icon name="lucideX" />
+            {{ t("lineVideoStartClear") }}
+          </button>
+        </div>
+      } @else {
+        <div>
+          <button
+            hlmBtn
+            type="button"
+            variant="secondary"
+            size="sm"
+            (click)="showVideoStart()"
+          >
+            <ng-icon name="lucideClock" />
+            {{ t("lineVideoStartToggle") }}
+          </button>
+        </div>
+      }
+    }
+  </form>
+</ng-container>

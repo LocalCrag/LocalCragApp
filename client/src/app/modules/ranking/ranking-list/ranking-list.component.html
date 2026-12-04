@@ -54,14 +54,16 @@
         }
       </hlm-select-content></hlm-select
     >
-    <div class="secret-switch-container" *isMember="true">
-      <hlm-switch
-        [disabled]="secretSpotLocked || loading() === loadingStates.LOADING"
-        [(ngModel)]="secretRankings"
-        (ngModelChange)="loadRanking()"
-      ></hlm-switch>
-      {{ t("includeSecretSpots") }}
-    </div>
+    <ng-container *isOutdoorMode="true">
+      <div class="secret-switch-container" *isMember="true">
+        <hlm-switch
+          [disabled]="secretSpotLocked || loading() === loadingStates.LOADING"
+          [(ngModel)]="secretRankings"
+          (ngModelChange)="loadRanking()"
+        ></hlm-switch>
+        {{ t("includeSecretSpots") }}
+      </div>
+    </ng-container>
     <button hlmBtn type="button" variant="secondary" (click)="showDialog()">
       <ng-icon name="lucideInfo" />
       {{ t("aboutRankingsButtonLabel") }}

@@ -24,7 +24,7 @@
             "validation.maxLength" | transloco: { max: 120 }
           }}</small>
         </div>
-        @if (gymMode$ | async) {
+        @if (showLineColor$ | async) {
           <div class="flex min-w-0 flex-1 flex-col" lcControlGroup>
             <lc-advanced-color-picker
               id="color"
@@ -44,7 +44,7 @@
               ><hlm-select-value
                 [placeholder]="t('gradePlaceholder')" /></hlm-select-trigger
             ><hlm-select-content *hlmSelectPortal>
-              @for (option of grades; track option.value) {
+              @for (option of grades ?? []; track option.value) {
                 <hlm-select-item
                   [value]="option.value"
                   data-cy="grade-dropdown-item"

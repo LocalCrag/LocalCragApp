@@ -147,12 +147,14 @@
 
           @if (ascent.fa || ascent.withKneepad) {
             <div class="sidebar-ascent-popover-tags">
-              @if (ascent.fa) {
-                <span hlmBadge>
-                  <ng-icon name="lucideStar" />
-                  {{ at("fa") }}
-                </span>
-              }
+              <ng-container *isOutdoorMode="true">
+                @if (ascent.fa) {
+                  <span hlmBadge>
+                    <ng-icon name="lucideStar" />
+                    {{ at("fa") }}
+                  </span>
+                }
+              </ng-container>
               @if (ascent.withKneepad) {
                 <span hlmBadge>
                   <ng-icon name="lucideTicket" />

@@ -66,8 +66,13 @@ def _apply_ascent_video(ascent: Ascent, video: Video | None) -> None:
     if video is None:
         ascent.video = None
         return
-    if ascent.video is not None and video_schema.dump(ascent.video) == video_schema.dump(video):
+    current = ascent.video
+    if current is not None and video.id == current.id:
+        if video_schema.dump(current) == video_schema.dump(video):
+            return
+        current.copy_content_from(video)
         return
+    video.id = None
     ascent.video = video
 
 
@@ -347,6 +352,8 @@ class UpdateAscentVideos(MethodView):
             video = moderate_ascent_video(current, payload.get("video"))
         except VideoValidationError as error:
             raise BadRequest(str(error)) from error
+        if video is not None:
+            video["id"] = ascent.video.id
         _apply_ascent_video(ascent, Video.from_dict(video, 0) if video else None)
         db.session.add(ascent)
         if had_video and video is None:

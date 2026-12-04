@@ -9,7 +9,6 @@ The client parser in `video-source.ts` mirrors the host rules here.
 from __future__ import annotations
 
 import re
-import uuid
 from urllib.parse import parse_qs, urlparse
 
 from extensions import db
@@ -66,9 +65,10 @@ def normalize_line_videos(videos, existing=None, uploads_enabled: bool | None = 
     for item in videos:
         title = item["title"].strip()
         file_id = item.get("fileId")
+        video_id = item.get("id") or None
         if file_id or item.get("source") == "upload":
             start = _clean_start(item.get("startSeconds"))
-            normalized.append(_normalize_upload(file_id, title, start, existing_file_ids, uploads_enabled))
+            normalized.append(_normalize_upload(file_id, title, start, existing_file_ids, uploads_enabled, video_id))
             continue
         url = (item.get("url") or "").strip()
         provider = provider_for_url(url)
@@ -78,6 +78,7 @@ def normalize_line_videos(videos, existing=None, uploads_enabled: bool | None = 
             provider = "link"
         normalized.append(
             {
+                "id": video_id,
                 "url": url,
                 "title": title,
                 "source": provider,
@@ -107,6 +108,7 @@ def normalize_ascent_videos(videos) -> list:
         title = (item.get("title") or "Video").strip() or "Video"
         normalized.append(
             {
+                "id": item.get("id") or None,
                 "url": url,
                 "title": title,
                 "source": provider,
@@ -131,19 +133,21 @@ def moderate_ascent_video(existing, incoming) -> dict | None:
     }
 
 
-def _normalize_upload(file_id, title: str, start, existing_file_ids: set[str], uploads_enabled: bool) -> dict:
-    parsed_id = uuid.UUID(str(file_id))
-    file_key = str(parsed_id)
+def _normalize_upload(
+    file_id, title: str, start, existing_file_ids: set[str], uploads_enabled: bool, video_id=None
+) -> dict:
+    file_key = str(file_id)
     if not uploads_enabled and file_key not in existing_file_ids:
         raise VideoValidationError("Video uploads are disabled.")
-    file = db.session.get(File, parsed_id)
+    file = db.session.get(File, file_id)
     if file is None or not _is_video_filename(file.filename):
         raise VideoValidationError("Uploaded file is not a video.")
     return {
+        "id": video_id,
         "url": file.filename_with_host,
         "title": title,
         "source": "upload",
-        "fileId": file_key,
+        "fileId": file_id,
         "startSeconds": start,
     }
 

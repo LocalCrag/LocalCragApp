@@ -82,6 +82,16 @@
             }}</small>
           </div>
         </div>
+
+        <lc-password-group
+          formControlName="passwords"
+          [userInputs]="passwordUserInputs()"
+          [submitted]="registerPressed"
+          [passwordPlaceholder]="t('passwordPlaceholder')"
+          [confirmPlaceholder]="t('passwordConfirmPlaceholder')"
+          passwordCy="register-form-password"
+          confirmCy="register-form-password-confirm"
+        />
       </form>
 
       @if (registerPressed && emailsDontMatch()) {

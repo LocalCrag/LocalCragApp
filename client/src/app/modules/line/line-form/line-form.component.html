@@ -48,16 +48,18 @@
           />
         </div>
         <ng-container *isGymMode="true">
-          <div class="flex flex-col gap-2" lcControlGroup>
-            <label class="form-label" for="color">
-              {{ t("colorLabel") }}
-            </label>
-            <lc-advanced-color-picker
-              id="color"
-              formControlName="color"
-              lcFormControl
-            />
-          </div>
+          @if (!colorLinesByScale()) {
+            <div class="flex flex-col gap-2" lcControlGroup>
+              <label class="form-label" for="color">
+                {{ t("colorLabel") }}
+              </label>
+              <lc-advanced-color-picker
+                id="color"
+                formControlName="color"
+                lcFormControl
+              />
+            </div>
+          }
         </ng-container>
         @if (!editMode() || line()?.ascentCount === 0) {
           <div class="flex flex-col gap-2" lcControlGroup>
@@ -227,56 +229,60 @@
             }
           </div>
         }
-        <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="starting-position">{{
-            t("startingPositionLabel")
-          }}</label>
-          <hlm-select
-            id="starting-position"
-            formControlName="startingPosition"
-            lcFormControl
-            data-cy="starting-position-dropdown"
-            ><hlm-select-trigger class="w-full"
-              ><ng-template hlmSelectValueTemplate let-value>{{
-                value | transloco
-              }}</ng-template></hlm-select-trigger
-            ><hlm-select-content *hlmSelectPortal>
-              @for (option of startingPositions; track $index) {
-                <hlm-select-item
-                  [value]="option"
-                  data-cy="starting-position-dropdown-item"
-                  >{{ option | transloco }}</hlm-select-item
-                >
-              }
-            </hlm-select-content></hlm-select
-          >
-          <small class="lc-error" *lcIfError="'required'">{{
-            "validation.required" | transloco
-          }}</small>
-        </div>
-        <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="drying">{{ t("dryingLabel") }}</label>
-          <hlm-select
-            id="drying"
-            formControlName="drying"
-            lcFormControl
-            data-cy="drying-dropdown"
-            ><hlm-select-trigger class="w-full"
-              ><span hlmSelectPlaceholder>{{ t("dryingPlaceholder") }}</span
-              ><ng-template hlmSelectValueTemplate let-value>{{
-                value | transloco
-              }}</ng-template></hlm-select-trigger
-            ><hlm-select-content *hlmSelectPortal>
-              @for (option of dryingOptions; track $index) {
-                <hlm-select-item
-                  [value]="option"
-                  data-cy="drying-dropdown-item"
-                  >{{ option | transloco }}</hlm-select-item
-                >
-              }
-            </hlm-select-content></hlm-select
-          >
-        </div>
+        <ng-container *isOutdoorMode="true">
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="starting-position">{{
+              t("startingPositionLabel")
+            }}</label>
+            <hlm-select
+              id="starting-position"
+              formControlName="startingPosition"
+              lcFormControl
+              data-cy="starting-position-dropdown"
+              ><hlm-select-trigger class="w-full"
+                ><ng-template hlmSelectValueTemplate let-value>{{
+                  value | transloco
+                }}</ng-template></hlm-select-trigger
+              ><hlm-select-content *hlmSelectPortal>
+                @for (option of startingPositions; track $index) {
+                  <hlm-select-item
+                    [value]="option"
+                    data-cy="starting-position-dropdown-item"
+                    >{{ option | transloco }}</hlm-select-item
+                  >
+                }
+              </hlm-select-content></hlm-select
+            >
+            <small class="lc-error" *lcIfError="'required'">{{
+              "validation.required" | transloco
+            }}</small>
+          </div>
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="drying">{{
+              t("dryingLabel")
+            }}</label>
+            <hlm-select
+              id="drying"
+              formControlName="drying"
+              lcFormControl
+              data-cy="drying-dropdown"
+              ><hlm-select-trigger class="w-full"
+                ><span hlmSelectPlaceholder>{{ t("dryingPlaceholder") }}</span
+                ><ng-template hlmSelectValueTemplate let-value>{{
+                  value | transloco
+                }}</ng-template></hlm-select-trigger
+              ><hlm-select-content *hlmSelectPortal>
+                @for (option of dryingOptions; track $index) {
+                  <hlm-select-item
+                    [value]="option"
+                    data-cy="drying-dropdown-item"
+                    >{{ option | transloco }}</hlm-select-item
+                  >
+                }
+              </hlm-select-content></hlm-select
+            >
+          </div>
+        </ng-container>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="rating">{{
             t("lineRatingLabel")
@@ -308,243 +314,19 @@
         </div>
         <div class="flex flex-col gap-2">
           <label class="form-label">{{ t("lineVideosLabel") }}</label>
-          @for (
-            lineVideoGroup of (lineForm.get("videos") | asFormArray).controls;
-            track lineVideoGroup;
-            let i = $index
-          ) {
-            <div [formGroup]="lineVideoGroup | asFormGroup" class="video-row">
-              <div class="video-fields">
-                <div
-                  class="video-title-row"
-                  [class.video-title-row--plain]="
-                    !videoUploadsEnabled() &&
-                    (lineVideoGroup | asFormGroup).get('source').value !==
-                      'upload'
-                  "
-                >
-                  @if (
-                    videoUploadsEnabled() ||
-                    (lineVideoGroup | asFormGroup).get("source").value ===
-                      "upload"
-                  ) {
-                    <div
-                      class="video-source flex flex-col gap-2"
-                      lcControlGroup
-                    >
-                      <label class="form-label">{{
-                        t("videoSourceLabel")
-                      }}</label>
-                      <hlm-select
-                        [itemToString]="selectLabel"
-                        formControlName="source"
-                        [disabled]="
-                          !videoUploadsEnabled() &&
-                          (lineVideoGroup | asFormGroup).get('source').value !==
-                            'upload'
-                        "
-                        lcFormControl
-                        ><hlm-select-trigger class="w-full"
-                          ><hlm-select-value /></hlm-select-trigger
-                        ><hlm-select-content *hlmSelectPortal>
-                          @for (
-                            option of [
-                              { value: "link", label: t("videoSourceLink") },
-                              {
-                                value: "upload",
-                                label: t("videoSourceUpload"),
-                              },
-                            ];
-                            track option.value
-                          ) {
-                            <hlm-select-item [value]="option.value">{{
-                              option.label
-                            }}</hlm-select-item>
-                          }
-                        </hlm-select-content></hlm-select
-                      >
-                    </div>
-                  }
-                  <div lcControlGroup class="video-title flex flex-col gap-2">
-                    @if (
-                      videoUploadsEnabled() ||
-                      (lineVideoGroup | asFormGroup).get("source").value ===
-                        "upload"
-                    ) {
-                      <label class="form-label">{{
-                        t("lineVideoTitleLabel")
-                      }}</label>
-                    }
-                    <div class="flex items-center gap-2">
-                      <input
-                        type="text"
-                        hlmInput
-                        class="min-w-0 flex-1"
-                        formControlName="title"
-                        placeholder="{{ t('lineVideoTitlePlaceholder') }}"
-                        lcFormControl
-                      />
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        class="video-delete shrink-0 text-destructive"
-                        (click)="deleteLineVideoControl(i)"
-                        [attr.aria-label]="t('deleteVideoButtonLabel')"
-                      >
-                        <ng-icon name="lucideTrash2" />
-                      </button>
-                    </div>
-                    <small class="lc-error" *lcIfError="'required'">{{
-                      "validation.required" | transloco
-                    }}</small>
-                  </div>
-                </div>
-                @if (
-                  (lineVideoGroup | asFormGroup).get("source").value ===
-                  "upload"
-                ) {
-                  <div class="flex flex-col gap-2" lcControlGroup>
-                    <div class="flex flex-wrap items-center gap-3">
-                      <label
-                        class="inline-flex h-9 cursor-pointer items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-secondary/80"
-                        [class.opacity-50]="uploadingVideoIndex() !== null"
-                        [class.pointer-events-none]="
-                          uploadingVideoIndex() !== null
-                        "
-                      >
-                        {{ t("uploadVideoButtonLabel") }}
-                        <input
-                          class="hidden"
-                          type="file"
-                          accept="video/mp4,video/webm,video/quicktime,video/ogg"
-                          [disabled]="
-                            !videoUploadsEnabled() ||
-                            uploadingVideoIndex() !== null
-                          "
-                          (change)="uploadLineVideo(i, $event)"
-                        />
-                      </label>
-                      @if (
-                        (lineVideoGroup | asFormGroup).get("fileLabel").value
-                      ) {
-                        <span
-                          class="min-w-0 text-sm break-all text-muted-foreground"
-                          >{{
-                            (lineVideoGroup | asFormGroup).get("fileLabel")
-                              .value
-                          }}</span
-                        >
-                      }
-                    </div>
-                    @if (uploadingVideoIndex() === i) {
-                      <div class="video-upload-progress">
-                        <div
-                          hlmProgress
-                          class="w-full"
-                          [value]="
-                            videoUploadIndeterminate()
-                              ? null
-                              : videoUploadProgress()
-                          "
-                        >
-                          <div hlmProgressIndicator></div>
-                        </div>
-                        <small>{{ t("uploadingVideo") }}</small>
-                      </div>
-                    }
-                    @if (
-                      (lineVideoGroup | asFormGroup).get("fileId").invalid &&
-                      (lineVideoGroup | asFormGroup).get("fileId").touched
-                    ) {
-                      <small class="lc-error">{{
-                        "validation.required" | transloco
-                      }}</small>
-                    }
-                    @if (!videoUploadsEnabled()) {
-                      <small>{{ t("videoUploadsDisabled") }}</small>
-                    }
-                  </div>
-                } @else {
-                  <div lcControlGroup class="flex flex-col gap-2">
-                    <input
-                      type="text"
-                      hlmInput
-                      formControlName="url"
-                      placeholder="{{ t('lineVideoUrlPlaceholder') }}"
-                      lcFormControl
-                    />
-                    <small class="text-muted-foreground">{{
-                      t("lineVideoUrlHint")
-                    }}</small>
-                    <div>
-                      <small class="lc-error" *lcIfError="'required'">{{
-                        "validation.required" | transloco
-                      }}</small>
-                      <small
-                        class="lc-error"
-                        *lcIfError="'unsupportedVideoUrl'"
-                        >{{ t("unsupportedVideoUrl") }}</small
-                      >
-                    </div>
-                  </div>
-                }
-                @if (allowsVideoStart(lineVideoGroup | asFormGroup)) {
-                  @if ((lineVideoGroup | asFormGroup).get("showStart").value) {
-                    <div
-                      class="video-start flex flex-col items-start gap-2"
-                      lcControlGroup
-                    >
-                      <label
-                        class="form-label"
-                        [attr.for]="'video-start-' + i"
-                        >{{ t("lineVideoStartLabel") }}</label
-                      >
-                      <input
-                        [id]="'video-start-' + i"
-                        class="w-full max-w-64"
-                        type="number"
-                        min="0"
-                        hlmInput
-                        formControlName="startSeconds"
-                        lcFormControl
-                      />
-                      <small class="text-muted-foreground">{{
-                        t("lineVideoStartHint")
-                      }}</small>
-                      <small class="lc-error" *lcIfError="'startSeconds'">{{
-                        t("invalidStartSeconds")
-                      }}</small>
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        (click)="hideVideoStart(i)"
-                      >
-                        <ng-icon name="lucideX" />
-                        {{ t("lineVideoStartClear") }}
-                      </button>
-                    </div>
-                  } @else {
-                    <div>
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        (click)="showVideoStart(i)"
-                      >
-                        <ng-icon name="lucideClock" />
-                        {{ t("lineVideoStartToggle") }}
-                      </button>
-                    </div>
-                  }
-                }
-              </div>
-            </div>
-          }
+          <div formArrayName="videos" class="flex flex-col gap-2">
+            @for (
+              videoControl of lineVideos.controls;
+              track videoControl;
+              let i = $index
+            ) {
+              <lc-line-video-form
+                [formControlName]="i"
+                removable
+                (remove)="deleteLineVideoControl(i)"
+              ></lc-line-video-form>
+            }
+          </div>
           <div>
             <button
               hlmBtn
@@ -741,29 +523,31 @@
                 t("lineEliminateLabel")
               }}</label>
             </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="highball"
-                name="highball"
-                formControlName="highball"
-                lcFormControl
-                data-cy="line-form-highball"
-              ></hlm-checkbox>
-              <label [for]="'highball'" class="ml-2">{{
-                t("lineHighballLabel")
-              }}</label>
-            </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="lowball"
-                name="lowball"
-                formControlName="lowball"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'lowball'" class="ml-2">{{
-                t("lineLowballLabel")
-              }}</label>
-            </div>
+            <ng-container *isOutdoorMode="true">
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="highball"
+                  name="highball"
+                  formControlName="highball"
+                  lcFormControl
+                  data-cy="line-form-highball"
+                ></hlm-checkbox>
+                <label [for]="'highball'" class="ml-2">{{
+                  t("lineHighballLabel")
+                }}</label>
+              </div>
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="lowball"
+                  name="lowball"
+                  formControlName="lowball"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'lowball'" class="ml-2">{{
+                  t("lineLowballLabel")
+                }}</label>
+              </div>
+            </ng-container>
             <div class="flex">
               <hlm-checkbox
                 inputId="morpho"
@@ -775,28 +559,30 @@
                 t("lineMorphoLabel")
               }}</label>
             </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="noTopout"
-                name="noTopout"
-                formControlName="noTopout"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'noTopout'" class="ml-2">{{
-                t("lineNoTopoutLabel")
-              }}</label>
-            </div>
-            <div class="flex">
-              <hlm-checkbox
-                inputId="badDropzone"
-                name="badDropzone"
-                formControlName="badDropzone"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'badDropzone'" class="ml-2">{{
-                t("lineBadDropzoneLabel")
-              }}</label>
-            </div>
+            <ng-container *isOutdoorMode="true">
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="noTopout"
+                  name="noTopout"
+                  formControlName="noTopout"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'noTopout'" class="ml-2">{{
+                  t("lineNoTopoutLabel")
+                }}</label>
+              </div>
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="badDropzone"
+                  name="badDropzone"
+                  formControlName="badDropzone"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'badDropzone'" class="ml-2">{{
+                  t("lineBadDropzoneLabel")
+                }}</label>
+              </div>
+            </ng-container>
             <div class="flex">
               <hlm-checkbox
                 inputId="childFriendly"
@@ -1069,7 +855,7 @@
           </div>
         }
         @if (viewerIsModerator()) {
-          <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
             <label class="form-label">{{ t("lineOptionsLabel") }}</label>
             <div class="flex flex-col gap-2">
               <div class="flex">
@@ -1087,7 +873,7 @@
           </div>
         }
         @if (parentArea()?.secret && !lineForm.get("secret").value) {
-          <div hlmAlert variant="warning">
+          <div hlmAlert variant="warning" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicLineWillSetParentsToPublic") }}

@@ -40,6 +40,8 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { Store } from '@ngrx/store';
+import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 
 @Component({
   selector: 'lc-map-marker-config-dialog',
@@ -81,13 +83,21 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   private destroyRef = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private transloco = inject(TranslocoService);
+  private store = inject(Store);
+  private gymMode = false;
 
   typeLabel = (type: string | null): string =>
     type ? this.transloco.translate(`markerList.${type}`, {}, 'maps') : '';
 
   ngOnInit() {
     this.buildForm();
-    this.setTypes();
+    this.store
+      .select(selectGymMode)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((gymMode) => {
+        this.gymMode = gymMode;
+        this.setTypes();
+      });
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -97,10 +107,15 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }
 
   private setTypes() {
+    const disabled = new Set(this.disabledMarkerTypes);
+    if (this.gymMode) {
+      disabled.add(MapMarkerType.PARKING);
+      disabled.add(MapMarkerType.ACCESS_POINT);
+    }
     this.types.set(
-      MAP_MARKER_TYPES.filter(
-        (type) => !this.disabledMarkerTypes.includes(type),
-      ).filter((type) => !this.disabledToPreventTypeDuplicates(type)),
+      MAP_MARKER_TYPES.filter((type) => !disabled.has(type)).filter(
+        (type) => !this.disabledToPreventTypeDuplicates(type),
+      ),
     );
   }
 

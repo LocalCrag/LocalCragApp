@@ -29,6 +29,7 @@ import {
 } from '@angular/forms';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import {
+  TRANSLOCO_SCOPE,
   TranslocoDirective,
   TranslocoPipe,
   TranslocoService,
@@ -43,7 +44,8 @@ import { ActivatedRoute } from '@angular/router';
 import { AreasService } from '../../../services/crud/areas.service';
 import { ClosureStateService } from '../../../services/crud/closure-state.service';
 import { ScalesService } from '../../../services/crud/scales.service';
-import { forkJoin } from 'rxjs';
+import { combineLatest, forkJoin } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
 import { LanguageService } from '../../../services/core/language.service';
@@ -83,6 +85,7 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
     NgIcon,
   ],
   providers: [
+    { provide: TRANSLOCO_SCOPE, useValue: 'line' },
     {
       provide: NG_VALUE_ACCESSOR,
       useExisting: forwardRef(() => LineEntryBatchLineFormComponent),
@@ -153,6 +156,15 @@ export class LineEntryBatchLineFormComponent
   public gymMode$ = this.store
     .select(selectGymMode)
     .pipe(takeUntilDestroyed(this.destroyRef));
+
+  /** Color is only chosen on the line while grade coloring is off. */
+  public showLineColor$ = combineLatest([
+    this.store.select(selectGymMode),
+    this.store.select(selectInstanceSettingsState),
+  ]).pipe(
+    map(([gymMode, settings]) => gymMode && !settings.colorLinesByScale),
+    takeUntilDestroyed(this.destroyRef),
+  );
 
   ngOnInit() {
     this.buildForm();

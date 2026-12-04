@@ -15,6 +15,7 @@ import { combineLatest, forkJoin, Observable } from 'rxjs';
 import {
   selectAuthState,
   selectCurrentUser,
+  selectIsModerator,
 } from '../../../ngrx/selectors/auth.selectors';
 import {
   cleanupCredentials,
@@ -33,6 +34,7 @@ import { MenuItem as NavMenuItem } from '../../../models/menu-item';
 import { MenuItemPosition } from '../../../enums/menu-item-position';
 import { MenuItemType } from '../../../enums/menu-item-type';
 import { nestHeaderMenuItems } from '../../../utility/menu-item-tree';
+import { isModeratorOnlyMenuItem } from '../../../utility/menu-item-visibility';
 import { MenuItem } from '../../shared/models/menu-item';
 import { Crag } from '../../../models/crag';
 import {
@@ -494,12 +496,15 @@ export class MenuComponent implements OnInit, AfterViewInit {
       this.menuItemsService.getMenuItems(),
       this.menuItemsService.getCragMenuStructure(),
       this.skippedHierarchyLayers$.pipe(take(1)),
-    ]).subscribe(([menuItems, crags, skippedHierarchyLayers]) => {
+      this.store.select(selectIsModerator).pipe(take(1)),
+    ]).subscribe(([menuItems, crags, skippedHierarchyLayers, isModerator]) => {
       const skippedHierarchyLayersSlug = `${environment.skippedSlug}/`.repeat(
         skippedHierarchyLayers,
       );
       const menuItemsTop = menuItems.filter(
-        (menuItem) => menuItem.position === MenuItemPosition.TOP,
+        (menuItem) =>
+          menuItem.position === MenuItemPosition.TOP &&
+          (isModerator || !isModeratorOnlyMenuItem(menuItem.type)),
       );
       this.items.set(
         nestHeaderMenuItems(
@@ -570,6 +575,26 @@ export class MenuComponent implements OnInit, AfterViewInit {
           label: this.translocoService.translate(marker('menu.history')),
           icon: 'pi pi-fw pi-clock',
           routerLink: '/history',
+        };
+      case MenuItemType.ROCK_EXPLORER:
+        return {
+          label: this.translocoService.translate(marker('menu.rockExplorer')),
+          icon: 'pi pi-fw pi-map',
+          routerLink: '/rock-explorer',
+        };
+      case MenuItemType.TOPO_QUALITY:
+        return {
+          label: this.translocoService.translate(marker('menu.topoQuality')),
+          icon: 'pi pi-fw pi-chart-bar',
+          routerLink: '/topo-quality',
+        };
+      case MenuItemType.RATING_CONTROVERSIES:
+        return {
+          label: this.translocoService.translate(
+            marker('menu.ratingControversies'),
+          ),
+          icon: 'pi pi-fw pi-exclamation-circle',
+          routerLink: '/rating-controversies',
         };
     }
   }

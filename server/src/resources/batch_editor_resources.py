@@ -8,6 +8,7 @@ from marshmallow_schemas.batch_schema import batch_schema
 from models.area import Area
 from models.enums.history_item_type_enum import HistoryItemTypeEnum
 from models.history_item import HistoryItem
+from models.instance_settings import InstanceSettings
 from models.line import Line
 from models.topo_image import TopoImage
 from models.user import User
@@ -41,6 +42,7 @@ class BatchCreateLines(MethodView):
 
             created_topo_images.append(new_topo_image)
 
+        gym = bool(InstanceSettings.return_it().gym_mode)
         created_lines = []
         for line_data in batch_data["lines"]:
             if not cross_validate_grade(line_data["authorGradeValue"], batch_data["gradeScale"], batch_data["type"]):
@@ -56,7 +58,12 @@ class BatchCreateLines(MethodView):
             new_line.user_grade_value = line_data["authorGradeValue"]
             new_line.starting_position = line_data["startingPosition"]
             new_line.secret = area.secret
-            if new_line.author_grade_value >= 0:
+            if gym:
+                new_line.fa_date = None
+                new_line.fa_name = None
+                new_line.routesetter = line_data.get("routesetter")
+                new_line.set_date = batch_data.get("setDate")
+            elif new_line.author_grade_value >= 0:
                 new_line.fa_date = batch_data["faDate"]
                 new_line.fa_name = line_data.get("faName")
             else:

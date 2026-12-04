@@ -46,6 +46,7 @@ from resources.ascent_resources import (
     UpdateAscentVideos,
 )
 from resources.auth_resources import (
+    ActivateAccount,
     CurrentUser,
     ForgotPassword,
     ResetPassword,
@@ -101,12 +102,14 @@ from resources.line_path_resources import (
     UpdateLinePathOrderForLine,
 )
 from resources.line_resources import (
+    AddLineVideo,
     CreateLine,
     DeleteLine,
     FindLinesByName,
     GetLine,
     GetLines,
     GetLinesForLineEditor,
+    LineVideoDetail,
     MoveLine,
     UpdateLine,
 )
@@ -413,6 +416,10 @@ def configure_api(app):
     auth_bp.add_url_rule("/me", view_func=CurrentUser.as_view("current_user_api"))
     auth_bp.add_url_rule("/forgot-password", view_func=ForgotPassword.as_view("forgot_password_api"))
     auth_bp.add_url_rule("/reset-password", view_func=ResetPassword.as_view("reset_password_api"))
+    auth_bp.add_url_rule(
+        "/activate-account/<string:activation_hash>",
+        view_func=ActivateAccount.as_view("activate_account_api"),
+    )
     auth_bp.add_url_rule("/change-password", view_func=ChangePassword.as_view("change_password"))
     auth_bp.add_url_rule(
         "/passkeys/register/options",
@@ -524,6 +531,11 @@ def configure_api(app):
     )
     line_bp.add_url_rule("/<string:line_slug>", view_func=GetLine.as_view("get_line_details"))
     line_bp.add_url_rule("/<string:line_slug>", view_func=UpdateLine.as_view("update_line"))
+    line_bp.add_url_rule("/<string:line_slug>/videos", view_func=AddLineVideo.as_view("add_line_video"))
+    line_bp.add_url_rule(
+        "/<string:line_slug>/videos/<string:video_id>",
+        view_func=LineVideoDetail.as_view("line_video_detail"),
+    )
     line_bp.add_url_rule("/<string:line_slug>", view_func=DeleteLine.as_view("delete_line"))
     line_bp.add_url_rule("/<string:line_slug>/move", view_func=MoveLine.as_view("move_line"))
     line_bp.add_url_rule("/<string:line_slug>/publish", view_func=PublishLine.as_view("publish_line"))

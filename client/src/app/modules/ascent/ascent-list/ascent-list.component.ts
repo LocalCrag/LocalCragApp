@@ -32,6 +32,7 @@ import { ConsensusGradePipe } from '../pipes/consensus-grade.pipe';
 import { Store } from '@ngrx/store';
 import { scaleChoiceLabel } from '../../../utility/grade/scale-choice-label';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
+import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 import { AscentFormComponent } from '../ascent-form/ascent-form.component';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
@@ -49,13 +50,16 @@ import { AscentListSkeletonComponent } from '../ascent-list-skeleton/ascent-list
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { take } from 'rxjs/operators';
 import { LanguageService } from '../../../services/core/language.service';
 import { SocialInteractionWrapperComponent } from '../../reactions/social-interaction-wrapper/social-interaction-wrapper.component';
 import { CommentsDialogComponent } from '../../comments/comments-dialog/comments-dialog.component';
 import { AscentVideoMarksComponent } from './ascent-video-marks/ascent-video-marks.component';
-import { openAscentVideoModerationDialog } from '../../line/ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
+import {
+  openAscentVideoModerationDialog,
+  openAscentVideoRemovalDialog,
+} from '../../line/ascent-video-moderation-dialog/ascent-video-moderation-dialog.component';
 import { RemoveFaDialogComponent } from '../remove-fa-dialog/remove-fa-dialog.component';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
@@ -184,6 +188,9 @@ export class AscentListComponent
   public orderKey: SelectItem;
   public readonly orderDirectionOptions = signal<SelectItem[]>([]);
   public orderDirectionKey: SelectItem;
+  public readonly gymMode = toSignal(inject(Store).select(selectGymMode), {
+    initialValue: false,
+  });
   public filterFlash = false;
   public filterFa = false;
   public filterWithKneepad = false;
@@ -440,7 +447,7 @@ export class AscentListComponent
     if (this.filterFlash) {
       params.flash = true;
     }
-    if (this.filterFa) {
+    if (this.filterFa && !this.gymMode()) {
       params.fa = true;
     }
     if (this.filterWithKneepad) {
@@ -487,7 +494,10 @@ export class AscentListComponent
       title: this.translocoService.translate(
         marker('comments.ascentDialogTitle'),
       ),
-      contentClass: 'sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
+      // max-w-none drops the shell's percentage cap, which otherwise stacks
+      // with w-[calc(100vw-2rem)] and shrinks the composer on a phone.
+      contentClass:
+        'max-w-none sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
       context: {
         object: ascent,
         commentCount: ascent.commentCount,
@@ -587,7 +597,7 @@ export class AscentListComponent
     if (currentUser.moderator && ascent.video) {
       return true;
     }
-    return !!(currentUser.moderator && ascent.fa);
+    return !!(currentUser.moderator && ascent.fa && !this.gymMode());
   }
 
   public openAscentActionsMenu(event: Event, ascent: Ascent): void {
@@ -597,14 +607,21 @@ export class AscentListComponent
   }
 
   public openAscentVideoDialog(ascent: Ascent): void {
-    const ref = openAscentVideoModerationDialog(
-      this.dialogService,
-      this.translocoService,
-      {
-        ascentId: ascent.id,
-        video: ascent.video,
-      },
-    );
+    this.openAscentVideoChange(ascent, openAscentVideoModerationDialog);
+  }
+
+  public openRemoveAscentVideoDialog(ascent: Ascent): void {
+    this.openAscentVideoChange(ascent, openAscentVideoRemovalDialog);
+  }
+
+  private openAscentVideoChange(
+    ascent: Ascent,
+    open: typeof openAscentVideoModerationDialog,
+  ): void {
+    const ref = open(this.dialogService, this.translocoService, {
+      ascentId: ascent.id,
+      video: ascent.video,
+    });
     ref?.closed$.pipe(take(1)).subscribe((video: Video | null | undefined) => {
       if (video === undefined) {
         return;
@@ -653,20 +670,33 @@ export class AscentListComponent
       ascent.video &&
       ascent.createdBy?.id !== currentUser.id
     ) {
-      items.push({
-        label: this.translocoService.translate(
-          marker('line.line.editAscentVideos'),
-        ),
-        icon: 'pi pi-video',
-        id: 'edit-ascent-video',
-        command: () => {
-          this.openAscentVideoDialog(this.clickedAscentForAction);
+      items.push(
+        {
+          label: this.translocoService.translate(
+            marker('line.line.editAscentVideos'),
+          ),
+          icon: 'pi pi-video',
+          id: 'edit-ascent-video',
+          command: () => {
+            this.openAscentVideoDialog(this.clickedAscentForAction);
+          },
         },
-      });
+        {
+          label: this.translocoService.translate(
+            marker('line.line.removeAscentVideo'),
+          ),
+          icon: 'pi pi-trash',
+          id: 'remove-ascent-video',
+          command: () => {
+            this.openRemoveAscentVideoDialog(this.clickedAscentForAction);
+          },
+        },
+      );
     }
     if (
       currentUser?.moderator &&
       ascent.fa &&
+      !this.gymMode() &&
       ascent.createdBy?.id !== currentUser.id
     ) {
       items.push({

@@ -107,6 +107,18 @@ export function topoLinePaintFrom(
       arrowTextColor,
     };
   }
+  // A color chosen on the line is not used while lines are colored by grade.
+  if (settings.colorLinesByScale) {
+    return {
+      color: settings.arrowColor,
+      scaleColor: null,
+      highlight: settings.arrowHighlightColor,
+      text: arrowTextColor,
+      highlightText: settings.arrowHighlightTextColor,
+      editingHighlight,
+      arrowTextColor,
+    };
+  }
   const highlight = highlightColor(line?.color) ?? settings.arrowHighlightColor;
   return {
     color: line?.color ?? extraFallback ?? settings.arrowColor,
@@ -124,8 +136,8 @@ export function topoLinePaintFrom(
 /**
  * Resolves the topo color for a line. While the instance toggle is off, this
  * stays on the line color. While it is on, a positive grade uses the stacked
- * chart bracket color and a project uses the project chip color. Ungraded
- * lines keep their own color.
+ * chart bracket color and a project uses the project chip color. Lines
+ * without a grade use the instance arrow color, never a color set on the line.
  */
 export function topoLinePaint$(
   store: Store,

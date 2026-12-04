@@ -44,7 +44,10 @@ export const loginSuccess = createAction(
   props<{ loginResponse: LoginResponse }>(),
 );
 
-export const loginError = createAction('[Login Page] Login error');
+export const loginError = createAction(
+  '[Login Page] Login error',
+  props<{ silent: boolean }>(),
+);
 
 export const loginTwoFactorRequired = createAction(
   '[Login Page] Two-factor required',

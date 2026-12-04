@@ -2,7 +2,6 @@ import {
   Component,
   HostBinding,
   OnInit,
-  DestroyRef,
   signal,
   ViewChild,
   ViewEncapsulation,
@@ -14,7 +13,6 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { take } from 'rxjs';
 import { AppState } from '../../../ngrx/reducers';
@@ -23,9 +21,8 @@ import { AuthCrudService } from '../../../services/crud/auth-crud.service';
 import { updateAccountSettings } from '../../../ngrx/actions/auth.actions';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
-import { passwordsValidator } from '../../../utility/validators/passwords.validator';
 import { FormDirective } from '../../shared/forms/form.directive';
-import { PasswordStrengthComponent } from '../../shared/components/password-strength/password-strength.component';
+import { PasswordGroupComponent } from '../../shared/forms/controls/password-group/password-group.component';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -35,7 +32,6 @@ import {
   TranslocoService,
 } from '@jsverse/transloco';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
-import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
@@ -52,7 +48,6 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   encapsulation: ViewEncapsulation.None,
   imports: [
     ReactiveFormsModule,
-    HlmAlert,
     HlmButton,
     TranslocoDirective,
     TranslocoPipe,
@@ -61,7 +56,7 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
     FormControlDirective,
     IfErrorDirective,
     PasswordInputComponent,
-    PasswordStrengthComponent,
+    PasswordGroupComponent,
   ],
 })
 export class ChangePasswordComponent implements OnInit {
@@ -73,7 +68,6 @@ export class ChangePasswordComponent implements OnInit {
   public readonly loading = signal(false);
   public changePasswordPressed = false;
   public readonly hasPassword = signal(true);
-  public readonly newPassword = signal('');
   public readonly strengthUserInputs = signal<string[]>([]);
 
   private authCrudService = inject(AuthCrudService);
@@ -82,7 +76,6 @@ export class ChangePasswordComponent implements OnInit {
   private store = inject<Store<AppState>>(Store);
   private router = inject(Router);
   private fb = inject(FormBuilder);
-  private destroyRef = inject(DestroyRef);
 
   /**
    * Builds the form on component initialization.
@@ -94,10 +87,6 @@ export class ChangePasswordComponent implements OnInit {
       );
     });
     this.buildForm();
-    this.changePasswordForm
-      .get('newPasswords.password')
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value: string) => this.newPassword.set(value ?? ''));
     this.store
       .select(selectCurrentUser)
       .pipe(take(1))
@@ -128,7 +117,7 @@ export class ChangePasswordComponent implements OnInit {
           this.hasPassword()
             ? this.changePasswordForm.get('oldPassword').value
             : null,
-          this.changePasswordForm.get('newPasswords.password').value,
+          this.changePasswordForm.get('newPasswords').value.password,
         )
         .subscribe({
           next: () => {
@@ -158,47 +147,12 @@ export class ChangePasswordComponent implements OnInit {
     }
   }
 
-  public passwordsDontMatch(): boolean {
-    if (
-      this.changePasswordForm.get('newPasswords.password').pristine ||
-      this.changePasswordForm.get('newPasswords.passwordConfirm').pristine
-    ) {
-      return false;
-    }
-    return (
-      this.changePasswordForm.get('newPasswords').errors &&
-      this.changePasswordForm.get('newPasswords').errors['passwordsMatch']
-    );
-  }
-
   /**
    * Builds the password change form.
    */
   private buildForm() {
     this.changePasswordForm = this.fb.group({
-      newPasswords: this.fb.group(
-        {
-          password: [
-            '',
-            [
-              Validators.required,
-              Validators.minLength(8),
-              Validators.maxLength(120),
-            ],
-          ],
-          passwordConfirm: [
-            '',
-            [
-              Validators.required,
-              Validators.minLength(8),
-              Validators.maxLength(120),
-            ],
-          ],
-        },
-        {
-          validators: passwordsValidator(),
-        },
-      ),
+      newPasswords: [null],
       oldPassword: [
         '',
         [

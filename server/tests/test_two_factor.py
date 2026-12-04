@@ -170,7 +170,7 @@ def test_password_reset_still_requires_two_factor(client, admin_token):
     db.session.commit()
     reset = client.post(
         "/api/reset-password",
-        json={"resetPasswordHash": user.reset_password_hash, "newPassword": "new-password"},
+        json={"resetPasswordHash": user.reset_password_hash, "newPassword": "Harbor-Lantern-47"},
     )
     assert reset.status_code == 202
     assert reset.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"

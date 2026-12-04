@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   inject,
@@ -17,7 +18,11 @@ import {
 import { FormDirective } from '../../shared/forms/form.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import {
+  TRANSLOCO_SCOPE,
+  TranslocoDirective,
+  TranslocoService,
+} from '@jsverse/transloco';
 import { LoadingState } from '../../../enums/loading-state';
 import { select, Store } from '@ngrx/store';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -85,6 +90,7 @@ import {
     NgIcon,
   ],
   providers: [
+    { provide: TRANSLOCO_SCOPE, useValue: 'topoImage' },
     provideIcons({
       lucideArrowLeft,
       lucideArrowRight,
@@ -125,6 +131,7 @@ export class LineEntryBatchEditorComponent implements OnInit {
   private areaSlug: string;
 
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private route = inject(ActivatedRoute);
@@ -139,9 +146,13 @@ export class LineEntryBatchEditorComponent implements OnInit {
   public gymMode$ = this.store
     .select(selectGymMode)
     .pipe(takeUntilDestroyed(this.destroyRef));
+  private gymMode = false;
 
   /** t(topoImage.batchUploadForm.batchImageUploadTitle) */
   ngOnInit() {
+    this.gymMode$.subscribe((gymMode) => {
+      this.gymMode = gymMode;
+    });
     this.pageTitleService.setTitle(
       this.translocoService.translate(
         'topoImage.batchUploadForm.batchImageUploadTitle',
@@ -213,7 +224,9 @@ export class LineEntryBatchEditorComponent implements OnInit {
           this.scaleOptions.set(scaleOptions);
           this.topoImageBatchUploadForm
             .get('lines.scale')
-            .setValue(this.defaultScales[item] ?? scaleOptions[0].value);
+            .setValue(
+              this.defaultScales[item] ?? scaleOptions[0]?.value ?? null,
+            );
         });
       this.topoImageBatchUploadForm
         .get('lines.scale')
@@ -232,6 +245,9 @@ export class LineEntryBatchEditorComponent implements OnInit {
       this.topoImageBatchUploadForm
         .get('lines.type')
         .setValue(LineType.BOULDER);
+      // Scales arrive over HTTP. Zoneless change detection does not
+      // repaint a plain field assignment, so the stepper stays hidden.
+      this.cdr.markForCheck();
     });
   }
 
@@ -302,16 +318,24 @@ export class LineEntryBatchEditorComponent implements OnInit {
             ),
             gradeScale: this.topoImageBatchUploadForm.value.lines.scale,
             type: this.topoImageBatchUploadForm.value.lines.type,
-            faDate: this.topoImageBatchUploadForm.value.lines.faDate
-              ? this.topoImageBatchUploadForm.value.lines.faDate
-                  .toISOString()
-                  .split('T')[0]
-              : null,
+            faDate:
+              this.gymMode || !this.topoImageBatchUploadForm.value.lines.faDate
+                ? null
+                : this.topoImageBatchUploadForm.value.lines.faDate
+                    .toISOString()
+                    .split('T')[0],
+            setDate:
+              this.gymMode && this.topoImageBatchUploadForm.value.lines.faDate
+                ? this.topoImageBatchUploadForm.value.lines.faDate
+                    .toISOString()
+                    .split('T')[0]
+                : null,
             lines: this.lines.value.map((lineData) => ({
               name: lineData.name,
               authorGradeValue: lineData.grade,
               color: lineData.color,
-              faName: lineData.faName,
+              faName: this.gymMode ? null : lineData.faName,
+              routesetter: this.gymMode ? lineData.faName : null,
               startingPosition: lineData.startingPosition,
             })),
           },

@@ -351,6 +351,57 @@ def test_container_rejects_footer_and_blank_title(client, moderator_token):
     assert blank.status_code == 400
 
 
+def test_successful_create_topo_tool_menu_items(client, moderator_token):
+    for menu_type in ("ROCK_EXPLORER", "TOPO_QUALITY", "RATING_CONTROVERSIES"):
+        rv = client.post(
+            "/api/menu-items",
+            token=moderator_token,
+            json={
+                "type": menu_type,
+                "position": "BOTTOM",
+                "menuPage": None,
+                "icon": "should-be-cleared",
+                "title": "should-be-cleared",
+                "url": "should-be-cleared",
+            },
+        )
+        assert rv.status_code == 201
+        assert rv.json["type"] == menu_type
+        assert rv.json["position"] == "BOTTOM"
+        assert rv.json["icon"] is None
+        assert rv.json["title"] is None
+        assert rv.json["url"] is None
+        assert rv.json["menuPage"] is None
+
+
+def test_topo_tool_menu_items_are_hidden_from_non_moderators(client, moderator_token, member_token):
+    created_ids = []
+    for menu_type in ("ROCK_EXPLORER", "TOPO_QUALITY", "RATING_CONTROVERSIES"):
+        rv = client.post(
+            "/api/menu-items",
+            token=moderator_token,
+            json={
+                "type": menu_type,
+                "position": "TOP",
+                "menuPage": None,
+                "icon": None,
+                "title": None,
+                "url": None,
+            },
+        )
+        assert rv.status_code == 201
+        created_ids.append(rv.json["id"])
+
+    public_ids = {item["id"] for item in client.get("/api/menu-items").json}
+    member_ids = {item["id"] for item in client.get("/api/menu-items", token=member_token).json}
+    moderator_ids = {item["id"] for item in client.get("/api/menu-items", token=moderator_token).json}
+
+    for item_id in created_ids:
+        assert item_id not in public_ids
+        assert item_id not in member_ids
+        assert item_id in moderator_ids
+
+
 def test_get_crag_menu_structure_excludes_closed_with_filter(client):
     area = Area.find_by_slug("shark-attack")
     area.closed = True

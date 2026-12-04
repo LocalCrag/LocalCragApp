@@ -11,7 +11,7 @@ import { LinesService } from '../../../services/crud/lines.service';
 import { select, Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
 import { TicksService } from '../../../services/crud/ticks.service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { AscentCountComponent } from '../../ascent/ascent-count/ascent-count.component';
 import { CommentCountComponent } from '../../comments/comment-count/comment-count.component';
@@ -56,7 +56,10 @@ import { LineBoolPropListComponent } from '../line-bool-prop-list/line-bool-prop
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 import { TopoImageViewerComponent } from '../../shared/components/topo-image/topo-image-viewer.component';
 import { TopoHierarchyBreadcrumbsComponent } from '../../shared/components/topo-hierarchy-breadcrumbs/topo-hierarchy-breadcrumbs.component';
-import { selectInstanceSettingsState } from '../../../ngrx/selectors/instance-settings.selectors';
+import {
+  selectGymMode,
+  selectInstanceSettingsState,
+} from '../../../ngrx/selectors/instance-settings.selectors';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import {
@@ -68,6 +71,7 @@ import {
   defaultLineListAdvancedFilters,
   defaultLineListScaleKey,
   lineListSliderScale,
+  omitGymHiddenLineFilters,
   LineListAdvancedFilters,
   LineListFiltersDialogResult,
   LineListFiltersPersisted,
@@ -160,6 +164,9 @@ export class LineListComponent implements OnInit, PaginatedListView {
   public areaSlug: string;
   public readonly ticks = signal<Set<string>>(new Set());
   public readonly isTodo = signal<Set<string>>(new Set());
+  public readonly gymMode = toSignal(inject(Store).select(selectGymMode), {
+    initialValue: false,
+  });
   public readonly displayUserRating = toSignal(
     inject(Store)
       .select(selectInstanceSettingsState)
@@ -216,6 +223,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
   private ticksService = inject(TicksService);
   private isTodoService = inject(IsTodoService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private actions$ = inject(Actions);
   private translocoService = inject(TranslocoService);
   private languageService = inject(LanguageService);
@@ -321,12 +329,12 @@ export class LineListComponent implements OnInit, PaginatedListView {
   }
 
   filtersMayHideLines(): boolean {
-    return advancedLineListFiltersActive(this.advancedFilters());
+    return advancedLineListFiltersActive(this.effectiveAdvancedFilters());
   }
 
   openAdvancedFiltersDialog() {
     const data: LineAdvancedFiltersDialogData = {
-      initial: this.advancedFilters(),
+      initial: this.effectiveAdvancedFilters(),
       availableScales: this.availableScales(),
       scaleKey: this.scaleKey,
       gradeFilterRange: [...this.gradeFilterRange],
@@ -409,7 +417,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
     }
     appendLineListQueryParams(
       params,
-      this.advancedFilters(),
+      this.effectiveAdvancedFilters(),
       this.scaleKey,
       this.gradeFilterRange,
     );
@@ -445,9 +453,22 @@ export class LineListComponent implements OnInit, PaginatedListView {
   openVideo(event: MouseEvent, line: Line) {
     event.preventDefault();
     event.stopPropagation();
-    if (line.videos.length > 0) {
-      window.open(line.videos[0].url);
+    if (
+      !line.videos?.length ||
+      !line.cragSlug ||
+      !line.sectorSlug ||
+      !line.areaSlug
+    ) {
+      return;
     }
+    void this.router.navigate([
+      '/topo',
+      line.cragSlug,
+      line.sectorSlug,
+      line.areaSlug,
+      line.slug,
+      'videos',
+    ]);
   }
 
   private buildAvailableScales(gradeDistribution: GradeDistribution) {
@@ -643,6 +664,11 @@ export class LineListComponent implements OnInit, PaginatedListView {
         this.cdr.markForCheck();
         onReady?.();
       });
+  }
+
+  private effectiveAdvancedFilters(): LineListAdvancedFilters {
+    const filters = this.advancedFilters();
+    return this.gymMode() ? omitGymHiddenLineFilters(filters) : filters;
   }
 
   private persistLineListFilters(): void {

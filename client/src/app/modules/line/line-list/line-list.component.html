@@ -320,7 +320,12 @@
                       class="video-button rounded-full"
                       (click)="openVideo($event, line)"
                     >
-                      <ng-icon name="lucideVideo" /> {{ line.videos[0].title }}
+                      <ng-icon name="lucideVideo" />
+                      @if (line.videos.length > 1) {
+                        {{ t("videoCount", { count: line.videos.length }) }}
+                      } @else {
+                        {{ line.videos[0].title }}
+                      }
                     </button>
                   }
                   <div class="grow"></div>

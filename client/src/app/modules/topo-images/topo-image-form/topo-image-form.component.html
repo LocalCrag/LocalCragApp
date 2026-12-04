@@ -84,25 +84,32 @@
         </div>
       } @else {
         <div class="flex flex-col gap-2 topo-image-upload-group mt-4">
-          <input
-            #topoFileInput
-            class="hidden"
-            type="file"
-            multiple
-            accept="image/jpeg,image/png,image/gif,image/bmp"
-            data-cy="topo-image-input"
-            (change)="onTopoFilesSelected($event)"
-          />
           @if (!showProgressBar() && loadingState() !== loadingStates.LOADING) {
-            <button
-              hlmBtn
-              type="button"
-              class="w-fit"
-              (click)="topoFileInput.click()"
+            <lc-file-drop-zone
+              [hint]="'singleImageUploader.dropImagesHint' | transloco"
+              accept="image/jpeg,image/png,image/gif,image/bmp"
+              [multiple]="true"
+              (filesDropped)="addTopoFiles($event)"
             >
-              <ng-icon name="lucideUpload" />
-              {{ "singleImageUploader.browseFilesButtonLabel" | transloco }}
-            </button>
+              <button
+                hlmBtn
+                type="button"
+                class="w-fit lc-file-drop-action"
+                (click)="topoFileInput.click()"
+              >
+                <ng-icon name="lucideUpload" />
+                {{ "singleImageUploader.browseFilesButtonLabel" | transloco }}
+              </button>
+              <input
+                #topoFileInput
+                class="hidden"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/gif,image/bmp"
+                data-cy="topo-image-input"
+                (change)="onTopoFilesSelected($event)"
+              />
+            </lc-file-drop-zone>
           }
           @if (showProgressBar()) {
             <div

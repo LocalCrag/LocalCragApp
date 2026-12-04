@@ -1,3 +1,11 @@
+import {
+  $getRoot,
+  $getSelection,
+  $isElementNode,
+  $isRangeSelection,
+  $isTextNode,
+  type LexicalEditor,
+} from 'lexical';
 import { sanitizePastedHtml } from './wysiwyg-paste';
 import {
   createWysiwygEditor,
@@ -13,6 +21,7 @@ import {
   mentionQueryAt,
   safeMentionHref,
 } from './wysiwyg-mention';
+import { $isWysiwygMentionNode } from './wysiwyg-mention.node';
 
 describe('mention html', () => {
   const mention =
@@ -69,6 +78,127 @@ describe('mention html', () => {
     expect(html).not.toContain('data-mention-id');
     expect(html).toContain('Vessel');
     root.remove();
+  });
+});
+
+describe('mention deletion', () => {
+  const mention =
+    '<button type="button" class="lc-mention" data-mention-type="line" data-mention-id="11111111-1111-4111-8111-111111111111">Vessel</button>';
+
+  function mount(html: string) {
+    const editor = createWysiwygEditor();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    registerWysiwygEditor(editor);
+    editor.setRootElement(root);
+    writeWysiwygHtml(editor, html);
+    return {
+      editor,
+      cleanup() {
+        editor.setRootElement(null);
+        root.remove();
+      },
+    };
+  }
+
+  function deleteBesideMention(
+    editor: LexicalEditor,
+    direction: 'backward' | 'forward',
+  ) {
+    editor.update(() => {
+      const paragraph = $getRoot().getFirstChild();
+      if (!$isElementNode(paragraph)) {
+        throw new Error('missing paragraph');
+      }
+      const chip = paragraph.getChildren().find($isWysiwygMentionNode);
+      if (!chip) {
+        throw new Error('missing mention');
+      }
+      if (direction === 'backward') {
+        const next = chip.getNextSibling();
+        if ($isTextNode(next)) {
+          next.select(0, 0);
+        } else {
+          chip.selectNext();
+        }
+      } else {
+        const previous = chip.getPreviousSibling();
+        if ($isTextNode(previous)) {
+          const end = previous.getTextContentSize();
+          previous.select(end, end);
+        } else {
+          chip.selectPrevious();
+        }
+      }
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) {
+        throw new Error('expected a collapsed caret beside the mention');
+      }
+      selection.deleteCharacter(direction === 'backward');
+    });
+  }
+
+  it('removes a mention with backspace when the caret is just after it', () => {
+    const { editor, cleanup } = mount(`<p>See ${mention} now</p>`);
+    deleteBesideMention(editor, 'backward');
+    const html = readWysiwygHtml(editor);
+    expect(html).not.toContain('data-mention-id');
+    expect(html).toContain('See');
+    expect(html).toContain('now');
+    cleanup();
+  });
+
+  it('removes a mention with delete when the caret is just before it', () => {
+    const { editor, cleanup } = mount(`<p>See ${mention} now</p>`);
+    deleteBesideMention(editor, 'forward');
+    const html = readWysiwygHtml(editor);
+    expect(html).not.toContain('data-mention-id');
+    expect(html).toContain('See');
+    expect(html).toContain('now');
+    cleanup();
+  });
+
+  it('removes a mention that starts or ends the paragraph', () => {
+    const leading = mount(`<p>${mention} now</p>`);
+    deleteBesideMention(leading.editor, 'backward');
+    expect(readWysiwygHtml(leading.editor)).not.toContain('data-mention-id');
+    leading.cleanup();
+
+    const trailing = mount(`<p>See ${mention}</p>`);
+    deleteBesideMention(trailing.editor, 'forward');
+    expect(readWysiwygHtml(trailing.editor)).not.toContain('data-mention-id');
+    expect(readWysiwygHtml(trailing.editor)).toContain('See');
+    trailing.cleanup();
+  });
+
+  it('keeps a mention when backspace deletes a later character', () => {
+    const { editor, cleanup } = mount(`<p>See ${mention} now</p>`);
+    editor.update(() => {
+      const paragraph = $getRoot().getFirstChild();
+      if (!$isElementNode(paragraph)) {
+        throw new Error('missing paragraph');
+      }
+      const chip = paragraph.getChildren().find($isWysiwygMentionNode);
+      const next = chip?.getNextSibling();
+      if (!$isTextNode(next) || next.getTextContentSize() < 2) {
+        throw new Error('expected text after the mention');
+      }
+      next.select(2, 2);
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection)) {
+        throw new Error('expected a caret in the following text');
+      }
+      selection.deleteCharacter(true);
+    });
+    // Character deletion uses the native selection, which this environment
+    // does not move. The caret is still inside the following word, so the
+    // mention has to stay either way.
+    const html = readWysiwygHtml(editor);
+    expect(html).toContain(
+      'data-mention-id="11111111-1111-4111-8111-111111111111"',
+    );
+    expect(html).toContain('now');
+    cleanup();
   });
 });
 

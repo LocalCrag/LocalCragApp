@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { MapMarker } from '../../../models/map-marker';
 
@@ -13,6 +14,7 @@ import { TRANSLOCO_SCOPE, TranslocoDirective } from '@jsverse/transloco';
 import { MapMarkerConfigDialogComponent } from '../map-marker-config-dialog/map-marker-config-dialog.component';
 import { MapMarkerType } from '../../../enums/map-marker-type';
 import { Store } from '@ngrx/store';
+import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -65,6 +67,21 @@ export class MapMarkerFormArrayComponent implements ControlValueAccessor {
   public descriptionMarker: MapMarker | null = null;
 
   private store = inject(Store);
+  private readonly gymMode = toSignal(this.store.select(selectGymMode), {
+    initialValue: false,
+  });
+
+  protected visibleMarkers(): MapMarker[] {
+    const markers = this.markers();
+    if (!this.gymMode()) {
+      return markers;
+    }
+    return markers.filter(
+      (marker) =>
+        marker.type !== MapMarkerType.PARKING &&
+        marker.type !== MapMarkerType.ACCESS_POINT,
+    );
+  }
 
   writeValue(value: MapMarker[]): void {
     this.markers.set(value ?? []);

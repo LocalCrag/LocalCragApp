@@ -17,6 +17,8 @@ export class ApiService {
     me: (): string => `${this.apiHost}me`,
     forgotPassword: (): string => `${this.apiHost}forgot-password`,
     resetPassword: (): string => `${this.apiHost}reset-password`,
+    activateAccount: (activationHash: string): string =>
+      `${this.apiHost}activate-account/${activationHash}`,
     changePassword: (): string => `${this.apiHost}change-password`,
     passkeyLoginOptions: (): string => `${this.apiHost}passkeys/login/options`,
     passkeyLoginVerify: (): string => `${this.apiHost}passkeys/login/verify`,
@@ -318,6 +320,9 @@ export class ApiService {
       `${this.apiHost}lines/${slug}/closure-state`,
     delete: (slug: string): string => `${this.apiHost}lines/${slug}`,
     update: (slug: string): string => `${this.apiHost}lines/${slug}`,
+    addVideo: (slug: string): string => `${this.apiHost}lines/${slug}/videos`,
+    video: (slug: string, videoId: string): string =>
+      `${this.apiHost}lines/${slug}/videos/${videoId}`,
     move: (id: string): string => `${this.apiHost}lines/${id}/move`,
     findByName: (): string => `${this.apiHost}lines/find-by-name`,
   };

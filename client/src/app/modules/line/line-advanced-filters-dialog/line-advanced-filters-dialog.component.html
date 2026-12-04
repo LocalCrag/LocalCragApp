@@ -44,7 +44,7 @@
       />
     </div>
 
-    <div>
+    <div *isOutdoorMode="true">
       <div class="font-semibold mb-2">
         {{ t("advancedFiltersFaYearSection") }}
       </div>
@@ -124,7 +124,7 @@
       >
     </div>
 
-    <div>
+    <div *isOutdoorMode="true">
       <div class="font-semibold mb-2">
         {{ t("advancedFiltersStartingPositionSection") }}
       </div>
@@ -146,7 +146,7 @@
       >
     </div>
 
-    <div>
+    <div *isOutdoorMode="true">
       <div class="font-semibold mb-2">
         {{ t("advancedFiltersDryingSection") }}
       </div>
@@ -187,6 +187,20 @@
               }}</label>
             </div>
           }
+          <ng-container *isOutdoorMode="true">
+            @for (key of boolOutdoorKeys; track key) {
+              <div class="flex items-center gap-2">
+                <hlm-checkbox
+                  [inputId]="'bool-' + key"
+                  [ngModel]="boolRequired(key)"
+                  (ngModelChange)="toggleBool(key, $event)"
+                ></hlm-checkbox>
+                <label [attr.for]="'bool-' + key" class="cursor-pointer">{{
+                  bt(key)
+                }}</label>
+              </div>
+            }
+          </ng-container>
         </div>
 
         <div class="text-sm font-medium mb-2 mt-12">

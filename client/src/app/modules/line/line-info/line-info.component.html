@@ -74,41 +74,55 @@
                 [displayUserRating]="displayUserRating()"
               ></lc-line-consensus>
 
-              @if (
-                line.faUsers?.length ||
-                line.faName ||
-                line.faYear ||
-                line.faDate
-              ) {
-                <div class="line-fact">
-                  <dt>{{ t("FA") }}</dt>
-                  <dd class="fa">
-                    @if (line.faUsers?.length) {
-                      <span class="link-list">
-                        @for (fa of line.faUsers; track fa.user.id) {
-                          <span>
-                            @if (fa.date) {
-                              {{ fa.date | date }}{{ " " }}
-                            } @else if (fa.year) {
-                              {{ fa.year }}{{ " " }}
-                            }
-                            <a [routerLink]="fa.user.routerLink">{{
-                              fa.user.fullname
-                            }}</a>
-                          </span>
+              <ng-container *isOutdoorMode="true">
+                @if (
+                  line.faUsers?.length ||
+                  line.faName ||
+                  line.faYear ||
+                  line.faDate
+                ) {
+                  <div class="line-fact">
+                    <dt>{{ t("FA") }}</dt>
+                    <dd class="fa">
+                      @if (line.faUsers?.length) {
+                        <span class="link-list">
+                          @for (fa of line.faUsers; track fa.user.id) {
+                            <span>
+                              @if (fa.date) {
+                                {{ fa.date | date }}{{ " " }}
+                              } @else if (fa.year) {
+                                {{ fa.year }}{{ " " }}
+                              }
+                              <a [routerLink]="fa.user.routerLink">{{
+                                fa.user.fullname
+                              }}</a>
+                            </span>
+                          }
+                        </span>
+                      } @else {
+                        @if (line.faYear) {
+                          <span>{{ line.faYear }}</span>
                         }
-                      </span>
-                    } @else {
-                      @if (line.faYear) {
-                        <span>{{ line.faYear }}</span>
+                        @if (line.faDate) {
+                          <span>{{ line.faDate | date }}</span>
+                        }
+                        @if (line.faName) {
+                          <span>{{ line.faName }}</span>
+                        }
                       }
-                      @if (line.faDate) {
-                        <span>{{ line.faDate | date }}</span>
-                      }
-                      @if (line.faName) {
-                        <span>{{ line.faName }}</span>
-                      }
-                    }
+                    </dd>
+                  </div>
+                }
+              </ng-container>
+
+              @let videoCount = line.playableVideoCount();
+              @if (videoCount > 0 && line.routerLink) {
+                <div class="line-fact">
+                  <dt>{{ t("videosTitle") }}</dt>
+                  <dd class="link-list">
+                    <a [routerLink]="line.routerLink + '/videos'">
+                      {{ t("videoCount", { count: videoCount }) }}
+                    </a>
                   </dd>
                 </div>
               }
