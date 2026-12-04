@@ -351,6 +351,29 @@ def test_container_rejects_footer_and_blank_title(client, moderator_token):
     assert blank.status_code == 400
 
 
+def test_successful_create_topo_tool_menu_items(client, moderator_token):
+    for menu_type in ("ROCK_EXPLORER", "TOPO_QUALITY", "RATING_CONTROVERSIES"):
+        rv = client.post(
+            "/api/menu-items",
+            token=moderator_token,
+            json={
+                "type": menu_type,
+                "position": "BOTTOM",
+                "menuPage": None,
+                "icon": "should-be-cleared",
+                "title": "should-be-cleared",
+                "url": "should-be-cleared",
+            },
+        )
+        assert rv.status_code == 201
+        assert rv.json["type"] == menu_type
+        assert rv.json["position"] == "BOTTOM"
+        assert rv.json["icon"] is None
+        assert rv.json["title"] is None
+        assert rv.json["url"] is None
+        assert rv.json["menuPage"] is None
+
+
 def test_get_crag_menu_structure_excludes_closed_with_filter(client):
     area = Area.find_by_slug("shark-attack")
     area.closed = True

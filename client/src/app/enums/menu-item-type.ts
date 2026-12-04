@@ -6,6 +6,9 @@ export enum MenuItemType {
   NEWS = 'NEWS' /** t(NEWS) **/,
   GALLERY = 'GALLERY' /** t(GALLERY) **/,
   HISTORY = 'HISTORY' /** t(HISTORY) **/,
+  ROCK_EXPLORER = 'ROCK_EXPLORER' /** t(ROCK_EXPLORER) **/,
+  TOPO_QUALITY = 'TOPO_QUALITY' /** t(TOPO_QUALITY) **/,
+  RATING_CONTROVERSIES = 'RATING_CONTROVERSIES' /** t(RATING_CONTROVERSIES) **/,
   URL = 'URL' /** t(URL) **/,
   CONTAINER = 'CONTAINER' /** t(CONTAINER) **/,
 }

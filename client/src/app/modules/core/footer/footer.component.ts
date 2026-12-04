@@ -132,6 +132,29 @@ export class FooterComponent implements OnInit {
               link: null,
             });
             break;
+          case MenuItemType.ROCK_EXPLORER:
+            built.push({
+              title: this.translocoService.translate('menu.rockExplorer'),
+              routerLink: '/rock-explorer',
+              link: null,
+            });
+            break;
+          case MenuItemType.TOPO_QUALITY:
+            built.push({
+              title: this.translocoService.translate('menu.topoQuality'),
+              routerLink: '/topo-quality',
+              link: null,
+            });
+            break;
+          case MenuItemType.RATING_CONTROVERSIES:
+            built.push({
+              title: this.translocoService.translate(
+                'menu.ratingControversies',
+              ),
+              routerLink: '/rating-controversies',
+              link: null,
+            });
+            break;
         }
       });
       this.menuItems.set(built);

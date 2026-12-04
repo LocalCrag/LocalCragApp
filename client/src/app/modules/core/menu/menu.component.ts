@@ -571,6 +571,26 @@ export class MenuComponent implements OnInit, AfterViewInit {
           icon: 'pi pi-fw pi-clock',
           routerLink: '/history',
         };
+      case MenuItemType.ROCK_EXPLORER:
+        return {
+          label: this.translocoService.translate(marker('menu.rockExplorer')),
+          icon: 'pi pi-fw pi-map',
+          routerLink: '/rock-explorer',
+        };
+      case MenuItemType.TOPO_QUALITY:
+        return {
+          label: this.translocoService.translate(marker('menu.topoQuality')),
+          icon: 'pi pi-fw pi-chart-bar',
+          routerLink: '/topo-quality',
+        };
+      case MenuItemType.RATING_CONTROVERSIES:
+        return {
+          label: this.translocoService.translate(
+            marker('menu.ratingControversies'),
+          ),
+          icon: 'pi pi-fw pi-exclamation-circle',
+          routerLink: '/rating-controversies',
+        };
     }
   }
 
