@@ -1,7 +1,7 @@
 """Link a first-ascent suggestion to the project it replaces.
 
 Revision ID: b4c7e2a81d05
-Revises: d4e9b1c72a08
+Revises: f3a8c2e91b17
 Create Date: 2026-12-05
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "b4c7e2a81d05"
-down_revision = "d4e9b1c72a08"
+down_revision = "f3a8c2e91b17"
 branch_labels = None
 depends_on = None
 
