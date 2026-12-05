@@ -220,5 +220,11 @@
   "batchLineForm.gradePlaceholder": "Grade",
   "batchLineForm.lineFANamePlaceholder": "Premier grimpeur",
   "lineForm.editLineTitle": "Modifier la ligne",
-  "lineForm.createLineTitle": "Créer une ligne"
+  "lineForm.createLineTitle": "Créer une ligne",
+  "lineForm.suggestProjectClimbedTitle": "Projet grimpé",
+  "lineForm.suggestProjectClimbedButtonLabel": "Envoyer la suggestion",
+  "lineForm.realGradeRequired": "Choisis le niveau que tu proposes.",
+  "lineForm.projectClimbedAlreadySuggested": "Tu as déjà envoyé une suggestion pour ce projet.",
+  "lineForm.projectClimbedSuggestionTaken": "Une suggestion de première ascension pour ce projet est déjà en attente.",
+  "lineForm.editProjectClimbedSuggestion": "Modifier la suggestion"
 }

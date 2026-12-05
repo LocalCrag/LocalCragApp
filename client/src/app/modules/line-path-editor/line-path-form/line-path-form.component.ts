@@ -66,6 +66,7 @@ import {
   isCompleteTabuPolygon,
   TabuArea,
   tabuAreaIdsEqual,
+  tabuAreaIdsInCatalog,
   tabuAreasEqual,
   tabuPolygonHasKinks,
 } from '../../../utility/topo/tabu-holds';
@@ -293,10 +294,14 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       }
       const editableLineIds = new Set(editableLines.map((line) => line.id));
       this.selectedTopoImage = topoImage;
+      const tabuAreas = cloneTabuAreas(topoImage.tabuAreas);
+      const knownTabuAreaIds = (ids: string[] | null | undefined) =>
+        tabuAreaIdsInCatalog(ids, tabuAreas);
       this.tabuAreaIdsOnSkippedPaths = new Set();
       sortLinePathsByOrderIndex(topoImage.linePaths).forEach((linePath) => {
+        const tabuAreaIds = knownTabuAreaIds(linePath.tabuAreaIds);
         if (!editableLineIds.has(linePath.line.id)) {
-          for (const areaId of linePath.tabuAreaIds ?? []) {
+          for (const areaId of tabuAreaIds) {
             this.tabuAreaIdsOnSkippedPaths.add(areaId);
           }
           return;
@@ -304,19 +309,18 @@ export class LinePathFormComponent implements OnInit, OnChanges {
         this.draftPaths[linePath.line.id] = {
           line: linePath.line,
           path: [...linePath.path],
-          tabuAreaIds: cloneTabuAreaIds(linePath.tabuAreaIds),
+          tabuAreaIds,
           tabuInProgress: [],
           linePathId: linePath.id,
           orderIndex: linePath.orderIndex,
         };
         this.originalPaths[linePath.line.id] = [...linePath.path];
-        this.originalTabuAreaIds[linePath.line.id] = cloneTabuAreaIds(
-          linePath.tabuAreaIds,
-        );
+        this.originalTabuAreaIds[linePath.line.id] =
+          cloneTabuAreaIds(tabuAreaIds);
         this.originalOrder[linePath.id] = linePath.orderIndex;
       });
-      this.allTabuAreas.set(cloneTabuAreas(topoImage.tabuAreas));
-      this.originalTabuAreas = cloneTabuAreas(topoImage.tabuAreas);
+      this.allTabuAreas.set(tabuAreas);
+      this.originalTabuAreas = cloneTabuAreas(tabuAreas);
       this.skippedTabuAreas = this.originalTabuAreas.filter((area) =>
         this.tabuAreaIdsOnSkippedPaths.has(area.id),
       );
@@ -719,7 +723,10 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     const linePaths = this.orderedDrafts().map((draft) => {
       const linePath = new LinePath();
       linePath.path = draft.path;
-      linePath.tabuAreaIds = cloneTabuAreaIds(draft.tabuAreaIds);
+      linePath.tabuAreaIds = tabuAreaIdsInCatalog(
+        draft.tabuAreaIds,
+        this.allTabuAreas(),
+      );
       linePath.line = draft.line;
       if (draft.linePathId) {
         linePath.id = draft.linePathId;

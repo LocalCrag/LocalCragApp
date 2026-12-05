@@ -113,6 +113,7 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     secret = fields.Boolean()
     publicationStatus = EnumField(PublicationStatusEnum, by_value=True, attribute="publication_status")
     createdById = fields.Function(_created_by_id)
+    faSuggestionForProjectId = fields.Method("get_fa_suggestion_for_project_id")
 
     variant = fields.Boolean()
     eliminate = fields.Boolean()
@@ -152,6 +153,10 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
 
     ascentCount = fields.Integer(attribute="ascent_count")
     commentCount = fields.Integer(attribute="comment_count")
+
+    def get_fa_suggestion_for_project_id(self, line):
+        value = getattr(line, "fa_suggestion_for_project_id", None)
+        return str(value) if value else None
 
 
 class LineDetailSchema(LineSchema, IsClosableDetailSchemaMixin, ModeratorTaskCountSchemaMixin):

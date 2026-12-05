@@ -83,7 +83,7 @@
   </div>
 
   @if (loading === loadingStates.DEFAULT && !topoImages()?.length) {
-    <div hlmAlert class="m-4">
+    <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noTopoImagesFoundEmptyMessage") }}</p>
     </div>
@@ -298,7 +298,8 @@
                         }
                         @if (
                           linePath.line.publicationStatus === "published" ||
-                          linePath.line.publicationStatus === "archived"
+                          linePath.line.publicationStatus === "archived" ||
+                          linePath.line.publicationStatus === "draft"
                         ) {
                           <lc-tick-button
                             [line]="linePath.line"

@@ -19,7 +19,7 @@ import {
 } from '@angular/forms';
 import { LoadingState } from '../../../enums/loading-state';
 import { select, Store } from '@ngrx/store';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   TranslocoDirective,
   TranslocoPipe,
@@ -99,6 +99,15 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 
 /** Both ends are required together, and the lower grade cannot be harder. */
+/** A climbed project needs a real grade, not another project value. */
+function proposedGradeValidator(control: AbstractControl) {
+  const value = control.value;
+  if (value == null || value < 0) {
+    return { realGrade: true };
+  }
+  return null;
+}
+
 function assumedGradeBoundsValidator(control: AbstractControl) {
   const grade = control.get('grade')?.value;
   const min = control.get('assumedGradeMin')?.value;
@@ -160,6 +169,7 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
     HlmButton,
     HlmAlert,
     HlmAlertDescription,
+    RouterLink,
     HlmInput,
     HlmCheckbox,
     ...HlmSelectImports,
@@ -185,6 +195,9 @@ export class LineFormComponent implements OnInit {
   public readonly line = signal<Line | null>(null);
   public readonly viewerIsModerator = signal(false);
   public readonly editMode = signal(false);
+  public readonly suggestProjectClimbed = signal(false);
+  public readonly pendingSuggestionLink = signal<string[] | null>(null);
+  public readonly faSuggestionTaken = signal(false);
   public readonly grades = signal<Grade[] | null>(null);
   public readonly assumedGradeOptions = signal<Grade[]>([]);
   public startingPositions = [
@@ -248,6 +261,9 @@ export class LineFormComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.suggestProjectClimbed.set(
+      this.route.snapshot.data['suggestProjectClimbed'] === true,
+    );
     this.store
       .select(selectInstanceSettingsState)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -325,6 +341,22 @@ export class LineFormComponent implements OnInit {
             this.lineForm.get('assumedGradeMax').setValue(null);
           }
           this.syncAssumedGradeOptions();
+          if (this.suggestProjectClimbed()) {
+            this.scalesService
+              .getScale(this.lineForm.get('type').value, item)
+              .subscribe((scale) => {
+                const grades = this.filterGradesForSelect(scale.grades);
+                this.grades.set(grades);
+                const current = this.lineForm.get('grade').value;
+                if (
+                  current != null &&
+                  !grades.some((grade) => grade.value === current)
+                ) {
+                  this.lineForm.get('grade').setValue(null);
+                }
+              });
+            return;
+          }
           if (this.editMode()) return;
 
           this.scalesService
@@ -346,7 +378,9 @@ export class LineFormComponent implements OnInit {
         });
 
       if (lineSlug) {
-        this.editMode.set(true);
+        if (!this.suggestProjectClimbed()) {
+          this.editMode.set(true);
+        }
         this.setPageTitle();
         this.lineForm.disable();
         forkJoin([
@@ -375,7 +409,58 @@ export class LineFormComponent implements OnInit {
             this.router.navigate(['']);
             return;
           }
-          if (!this.viewerIsModerator() && line.publicationStatus !== 'draft') {
+          if (this.suggestProjectClimbed()) {
+            // Moderators change the project directly instead of filing a suggestion.
+            if (this.viewerIsModerator()) {
+              this.router.navigate([
+                '/topo',
+                this.cragSlug,
+                this.sectorSlug,
+                this.areaSlug,
+                line.slug,
+                'edit',
+              ]);
+              return;
+            }
+            // The form is only for a published project. Anything else goes back to the line.
+            if (
+              line.publicationStatus !== 'published' ||
+              line.authorGradeValue >= 0
+            ) {
+              this.router.navigate([
+                '/topo',
+                this.cragSlug,
+                this.sectorSlug,
+                this.areaSlug,
+                line.slug,
+              ]);
+              return;
+            }
+            if (line.pendingProjectClimbedSuggestionExists) {
+              if (line.pendingProjectClimbedSuggestionOwn) {
+                // The suggestor gets a link to edit their open suggestion.
+                this.pendingSuggestionLink.set([
+                  '/topo',
+                  this.cragSlug,
+                  this.sectorSlug,
+                  this.areaSlug,
+                  line.pendingProjectClimbedSuggestionSlug,
+                  'edit',
+                ]);
+              } else {
+                // Anyone else only sees that a suggestion is already waiting.
+                this.faSuggestionTaken.set(true);
+              }
+              this.loadingState.set(LoadingState.DEFAULT);
+              return;
+            }
+          }
+          // A non-moderator cannot edit a published line from this form.
+          if (
+            !this.viewerIsModerator() &&
+            line.publicationStatus !== 'draft' &&
+            !this.suggestProjectClimbed()
+          ) {
             this.router.navigate(['']);
             return;
           }
@@ -419,13 +504,15 @@ export class LineFormComponent implements OnInit {
     });
   }
 
-  /** t(line.lineForm.editLineTitle, line.lineForm.createLineTitle) */
+  /** t(line.lineForm.editLineTitle, line.lineForm.createLineTitle, line.lineForm.suggestProjectClimbedTitle) */
   private setPageTitle(): void {
     this.pageTitleService.setTitle(
       this.translocoService.translate(
-        this.editMode()
-          ? 'line.lineForm.editLineTitle'
-          : 'line.lineForm.createLineTitle',
+        this.suggestProjectClimbed()
+          ? 'line.lineForm.suggestProjectClimbedTitle'
+          : this.editMode()
+            ? 'line.lineForm.editLineTitle'
+            : 'line.lineForm.createLineTitle',
       ),
     );
   }
@@ -451,7 +538,14 @@ export class LineFormComponent implements OnInit {
               this.groupedScales[LineType.BOULDER][0],
               [Validators.required],
             ],
-            grade: [null, [Validators.required]],
+            grade: [
+              null,
+              [
+                this.suggestProjectClimbed()
+                  ? proposedGradeValidator
+                  : Validators.required,
+              ],
+            ],
             assumedGradeMin: [null],
             assumedGradeMax: [null],
             rating: [null],
@@ -686,9 +780,13 @@ export class LineFormComponent implements OnInit {
       description: line.description,
       type: line.type,
       scale: line.gradeScale,
-      grade: line.authorGradeValue,
-      assumedGradeMin: line.assumedGradeMin,
-      assumedGradeMax: line.assumedGradeMax,
+      grade: this.suggestProjectClimbed() ? null : line.authorGradeValue,
+      assumedGradeMin: this.suggestProjectClimbed()
+        ? null
+        : line.assumedGradeMin,
+      assumedGradeMax: this.suggestProjectClimbed()
+        ? null
+        : line.assumedGradeMax,
       color: line.color,
       rating: line.authorRating,
       faYear: line.faYear ? new Date(line.faYear, 6, 15) : null,
@@ -861,6 +959,28 @@ export class LineFormComponent implements OnInit {
           this.lineForm.get('closureSchedules').value ?? [];
       }
       const existing = this.line();
+      // First-ascent suggestion: create a draft for the open project, then return to it.
+      if (this.suggestProjectClimbed() && existing) {
+        line.faSuggestionForProjectId = existing.id;
+        this.linesService.createLine(line, this.areaSlug).subscribe({
+          next: () => {
+            this.store.dispatch(
+              toastNotification('PROJECT_CLIMBED_MESSAGE_SENT'),
+            );
+            this.router.navigate([
+              '/topo',
+              this.cragSlug,
+              this.sectorSlug,
+              this.areaSlug,
+              existing.slug,
+            ]);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
+        });
+        return;
+      }
+      // Edit an existing line.
       if (existing) {
         line.slug = existing.slug;
         this.linesService.updateLine(line).subscribe((line) => {
@@ -875,6 +995,7 @@ export class LineFormComponent implements OnInit {
           this.loadingState.set(LoadingState.DEFAULT);
         });
       } else {
+        // Create a new line. From a topo image, continue by drawing its path.
         this.linesService
           .createLine(line, this.areaSlug)
           .subscribe((createdLine) => {
@@ -987,7 +1108,8 @@ export class LineFormComponent implements OnInit {
       });
     return filterSelectableGrades(grades, {
       noClosedProjects,
-      hideProjects: this.line()?.ascentCount > 0,
+      hideProjects:
+        this.suggestProjectClimbed() || this.line()?.ascentCount > 0,
       keepGradeValue: this.line()?.authorGradeValue,
     });
   }

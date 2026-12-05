@@ -19,7 +19,7 @@
       </p>
     </div>
     @if (showSuggestionRight) {
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" *isOutdoorMode="true">
         <hlm-checkbox
           inputId="allow-suggestions"
           [(ngModel)]="suggestionsEnabled"

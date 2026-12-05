@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { isModerator } from '../../../guards/is-moderator';
 import { isAdmin } from '../../../guards/is-admin';
+import { outdoorMode } from '../../../guards/outdoor-mode';
 
 export const adminRoutes: Routes = [
   {
@@ -41,7 +42,7 @@ export const adminRoutes: Routes = [
       import('../../suggestion/suggestion-list/suggestion-list.component').then(
         (m) => m.SuggestionListComponent,
       ),
-    canActivate: [isModerator],
+    canActivate: [isModerator, outdoorMode],
   },
   {
     path: 'history',

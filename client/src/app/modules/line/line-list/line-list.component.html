@@ -145,7 +145,7 @@
   </div>
 
   @if (loading === loadingStates.DEFAULT && lines()?.length === 0) {
-    <div hlmAlert class="m-4">
+    <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noLinesFoundEmptyMessage") }}</p>
     </div>
@@ -350,12 +350,10 @@
                       *isLoggedIn="true"
                     ></lc-todo-button>
                   }
-                  @if (line.publicationStatus !== "draft") {
-                    <lc-tick-button
-                      [line]="line"
-                      [ticked]="ticks().has(line.id)"
-                    ></lc-tick-button>
-                  }
+                  <lc-tick-button
+                    [line]="line"
+                    [ticked]="ticks().has(line.id)"
+                  ></lc-tick-button>
                 </div>
               </div>
             </div>

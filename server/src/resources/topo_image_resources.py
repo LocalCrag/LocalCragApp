@@ -36,6 +36,7 @@ from util.suggestions import (
     notify_moderators_of_submission,
     optional_request_user,
     publication_visibility_clause,
+    replace_open_fa_suggestion_lines,
     require_suggest_or_moderator,
 )
 from util.validators import validate_order_payload
@@ -58,6 +59,8 @@ def _dump_listed_topo_images(topo_images, viewer):
     SecretService.attach_secret_flags(lines)
     include_secret = SecretService.can_view_secrets()
     payloads = topo_images_schema.dump(topo_images)
+    for topo_image in payloads:
+        replace_open_fa_suggestion_lines(topo_image.get("linePaths") or [], viewer)
     if not include_secret:
         for topo_image in payloads:
             topo_image["linePaths"] = [
@@ -283,6 +286,7 @@ class GetTopoImage(MethodView):
         viewer = optional_request_user()
         assert_can_view_publication(topo_image, viewer)
         payload = topo_image_schema.dump(topo_image)
+        replace_open_fa_suggestion_lines(payload.get("linePaths") or [], viewer)
         payload["linePaths"] = [
             lp for lp in payload["linePaths"] if line_path_listed(payload.get("publicationStatus"), lp["line"], viewer)
         ]

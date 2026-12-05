@@ -69,6 +69,39 @@ from webargs_schemas.move_args import move_line_args
 from webargs_schemas.video_args import VideosArgsSchema
 
 
+def _open_project_climbed_suggestion(project: Line) -> Line | None:
+    """The one open draft that proposes a grade for this project."""
+    if project is None or project.id is None:
+        return None
+    return (
+        Line.query.filter(
+            Line.fa_suggestion_for_project_id == project.id,
+            Line.publication_status == PublicationStatusEnum.DRAFT,
+        )
+        .order_by(Line.time_created.desc())
+        .first()
+    )
+
+
+def _project_update_target(area: Area, line_data, user: User) -> Line | None:
+    """The published project a climbed-project suggestion will update."""
+    fa_suggestion_for_project_id = line_data.get("faSuggestionForProject")
+    if not fa_suggestion_for_project_id:
+        return None
+    if user.moderator:
+        raise BadRequest("Edit the project directly.")
+    target = Line.find_by_id(fa_suggestion_for_project_id)
+    if target.area_id != area.id or target.publication_status != PublicationStatusEnum.PUBLISHED:
+        raise BadRequest("Only a published project in this area can be updated.")
+    if target.author_grade_value >= 0:
+        raise BadRequest("Only a project can be updated this way.")
+    if line_data["authorGradeValue"] < 0:
+        raise BadRequest("Propose a grade for the project.")
+    if _open_project_climbed_suggestion(target) is not None:
+        raise BadRequest("PROJECT_CLIMBED_ALREADY_SUGGESTED")
+    return target
+
+
 def _apply_line_videos(line: Line, normalized) -> None:
     """Update a video row when the client sends its id. Anything else is a new row."""
     incoming = [Video.from_dict(item, index) for index, item in enumerate(normalized or [])]
@@ -160,7 +193,7 @@ class GetLinesForLineEditor(MethodView):
         viewer = optional_request_user()
         query = Line.query.join(Area).filter(
             Area.slug == area_slug,
-            publication_visibility_clause(Line, viewer),
+            publication_visibility_clause(Line, viewer, include_covered_projects=True),
         )
         if viewer is not None and viewer.moderator:
             query = query.filter(
@@ -191,7 +224,7 @@ class FindLinesByName(MethodView):
         exclude_id = (request.args.get("excludeId") or "").strip() or None
         query = Line.query.options(joinedload(Line.area).joinedload(Area.sector).joinedload(Sector.crag)).filter(
             func.lower(Line.name) == name.lower(),
-            publication_visibility_clause(Line, get_current_user()),
+            publication_visibility_clause(Line, get_current_user(), include_covered_projects=True),
         )
         if exclude_id:
             query = query.filter(Line.id != exclude_id)
@@ -308,7 +341,21 @@ class GetLine(MethodView):
         line: Line = Line.find_by_slug(line_slug)
         check_secret_spot_permission(line)
         assert_can_view_publication(line)
-        return line_schema.dump(line), 200
+        payload = line_schema.dump(line)
+        viewer = optional_request_user()
+        # An FA suggestion has no drawing of its own, so show the project's line paths.
+        if line.publication_status == PublicationStatusEnum.DRAFT and line.fa_suggestion_for_project is not None:
+            from marshmallow_schemas.line_path_schema import LinePathSchemaForLines
+
+            payload["linePaths"] = LinePathSchemaForLines(many=True).dump(line.fa_suggestion_for_project.line_paths)
+        pending = _open_project_climbed_suggestion(line)
+        if pending is not None:
+            may_see = viewer is not None and (viewer.moderator or pending.created_by_id == viewer.id)
+            payload["pendingProjectClimbedSuggestion"] = {
+                "slug": pending.slug if may_see else None,
+                "own": viewer is not None and pending.created_by_id == viewer.id,
+            }
+        return payload, 200
 
 
 class CreateLine(MethodView):
@@ -320,13 +367,18 @@ class CreateLine(MethodView):
         area = Area.find_by_slug(area_slug)
         line_data = parser.parse(line_args, request, validate=cross_validate_line_args)
         created_by = get_current_user()
-        require_suggest_or_moderator(created_by)
+        # A climbed project can be suggested even when other suggestions are turned off.
+        # Gym mode has no suggestions at all, including that project update.
+        settings = InstanceSettings.return_it()
+        if (settings is not None and settings.gym_mode) or not line_data.get("faSuggestionForProject"):
+            require_suggest_or_moderator(created_by)
         check_secret_spot_permission(area)
         assert_ancestors_not_archived(area)
 
         if not cross_validate_grade(line_data["authorGradeValue"], line_data["gradeScale"], line_data["type"]):
             raise BadRequest("Grade scale, value and line type do not match.")
 
+        project_update = _project_update_target(area, line_data, created_by)
         new_line: Line = Line()
 
         new_line.name = line_data["name"].strip()
@@ -413,6 +465,7 @@ class CreateLine(MethodView):
         new_line.mantle = line_data["mantle"]
 
         new_line.area_id = area.id
+        new_line.fa_suggestion_for_project_id = project_update.id if project_update is not None else None
         new_line.publication_status = (
             PublicationStatusEnum.PUBLISHED if created_by.moderator else PublicationStatusEnum.DRAFT
         )

@@ -29,12 +29,17 @@ export interface LineContextMenuState {
   ticked: boolean;
   highlighted: boolean;
   publicationStatus: string;
+  /** Gym instances have no project-climbed suggestion. */
+  gymMode?: boolean;
+  /** Grade used to decide between an ascent and a project suggestion. */
+  gradeValue?: number;
 }
 
 /**
  * Menu for one line on a topo image.
  * Todo matches the line list: published lines the user has not ticked.
  * Tick matches the button already on this row: published and archived lines.
+ * A draft stays in the menu with tick disabled.
  */
 export function buildLineContextMenuItems(
   state: LineContextMenuState,
@@ -91,18 +96,22 @@ export function buildLineContextMenuItems(
     });
   }
 
+  const draft = state.publicationStatus === 'draft';
+  const projectInGym = state.gymMode === true && !(state.gradeValue >= 0);
   const canTick =
     (state.loggedIn || state.softGating === true) &&
     (state.publicationStatus === 'published' ||
-      state.publicationStatus === 'archived');
+      state.publicationStatus === 'archived' ||
+      draft);
 
   if (canTick) {
+    const tickDisabled = state.ticked || draft || projectInGym;
     items.push({
       id: 'line-tick',
       label: state.ticked ? labels.lineClimbed : labels.addAscent,
       icon: 'pi pi-check',
-      disabled: state.ticked,
-      command: state.ticked ? undefined : () => actions.tick(),
+      disabled: tickDisabled,
+      command: tickDisabled ? undefined : () => actions.tick(),
     });
   }
 

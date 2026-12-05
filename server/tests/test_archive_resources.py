@@ -1,17 +1,26 @@
 import json
 
+from extensions import db
 from models.area import Area
 from models.crag import Crag
 from models.enums.archive_type_enum import ArchiveTypeEnum
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.file import File
+from models.instance_settings import InstanceSettings
 from models.line import Line
 from models.notification import Notification
 from models.sector import Sector
 from models.topo_image import TopoImage
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
+
+
+def _enable_gym_mode():
+    """Archiving is gym-only. Drafts are created first, while suggestions are still allowed."""
+    instance_settings = InstanceSettings.return_it()
+    instance_settings.gym_mode = True
+    db.session.add(instance_settings)
 
 
 def test_archive_line(client, moderator_token, gym_mode):
@@ -280,7 +289,7 @@ def _archived_rejection(name):
     return {"key": "suggestionReview.dialog.rejectedBecauseArchived", "name": name}
 
 
-def test_archiving_area_rejects_drafts(client, member_token, moderator_token, gym_mode):
+def test_archiving_area_rejects_drafts(client, member_token, moderator_token):
     created = client.post(
         "/api/areas/shark-attack/lines",
         token=member_token,
@@ -294,6 +303,7 @@ def test_archiving_area_rejects_drafts(client, member_token, moderator_token, gy
         json={"image": str(file.id), "title": "Draft In Area", "description": None, "mapMarkers": []},
     )
     assert image.status_code == 201, image.text
+    _enable_gym_mode()
 
     area = Area.find_by_slug("shark-attack")
     rv = client.put(
@@ -317,13 +327,14 @@ def test_archiving_area_rejects_drafts(client, member_token, moderator_token, gy
     assert hidden.status_code == 404
 
 
-def test_archiving_sector_rejects_drafts_with_the_sector_name(client, member_token, moderator_token, gym_mode):
+def test_archiving_sector_rejects_drafts_with_the_sector_name(client, member_token, moderator_token):
     created = client.post(
         "/api/areas/shark-attack/lines",
         token=member_token,
         json=_boulder_line_payload("Draft In Sector", 10),
     )
     assert created.status_code == 201, created.text
+    _enable_gym_mode()
     sector = Sector.find_by_slug("pampelmousse")
     rv = client.put(
         "/api/archive",
@@ -337,7 +348,7 @@ def test_archiving_sector_rejects_drafts_with_the_sector_name(client, member_tok
     assert _archived_rejection(sector.name) in _rejection_messages(author.id)
 
 
-def test_archiving_topo_image_with_lines_rejects_drafts(client, member_token, moderator_token, gym_mode):
+def test_archiving_topo_image_with_lines_rejects_drafts(client, member_token, moderator_token):
     created = client.post(
         "/api/areas/shark-attack/lines",
         token=member_token,
@@ -352,6 +363,7 @@ def test_archiving_topo_image_with_lines_rejects_drafts(client, member_token, mo
         json={"linePaths": [{"line": str(line.id), "path": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]}]},
     )
     assert drawn.status_code == 200, drawn.text
+    _enable_gym_mode()
 
     rv = client.put(
         "/api/archive",
@@ -389,13 +401,14 @@ def test_archiving_topo_image_with_lines_rejects_drafts(client, member_token, mo
     assert line.publication_status == PublicationStatusEnum.REJECTED
 
 
-def test_cannot_archive_a_draft_line(client, member_token, moderator_token, gym_mode):
+def test_cannot_archive_a_draft_line(client, member_token, moderator_token):
     created = client.post(
         "/api/areas/shark-attack/lines",
         token=member_token,
         json=_boulder_line_payload("Do Not Archive Draft", 10),
     )
     assert created.status_code == 201, created.text
+    _enable_gym_mode()
     rv = client.put(
         "/api/archive",
         token=moderator_token,

@@ -40,7 +40,7 @@ import { showCookieAlert } from '../../../ngrx/actions/app-level-alerts.actions'
 export class FooterComponent implements OnInit {
   public currentYear = new Date().getFullYear();
   public readonly menuItems = signal<
-    { title: string; routerLink: string; link: string }[]
+    { id: string; title: string; routerLink: string; link: string }[]
   >([]);
   public copyrightOwner$: Observable<string>;
   /** Release versions are semver and keep a "v" prefix. Next builds are a build id. */
@@ -74,7 +74,6 @@ export class FooterComponent implements OnInit {
   }
 
   buildMenu() {
-    this.menuItems.set([]);
     forkJoin([
       this.menuItemsService.getMenuItems(),
       this.skippedHierarchyLayers$.pipe(take(1)),
@@ -88,11 +87,17 @@ export class FooterComponent implements OnInit {
           menuItem.position === MenuItemPosition.BOTTOM &&
           (isModerator || !isModeratorOnlyMenuItem(menuItem.type)),
       );
-      const built: { title: string; routerLink: string; link: string }[] = [];
+      const built: {
+        id: string;
+        title: string;
+        routerLink: string;
+        link: string;
+      }[] = [];
       menuItemsBottom.map((menuItem) => {
         switch (menuItem.type) {
           case MenuItemType.MENU_PAGE:
             built.push({
+              id: menuItem.id,
               title: menuItem.menuPage.title,
               routerLink: '/pages/' + menuItem.menuPage.slug,
               link: null,
@@ -100,6 +105,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.NEWS:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.news'),
               routerLink: '/news',
               link: null,
@@ -107,6 +113,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.TOPO:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.topo'),
               routerLink: '/topo',
               link: null,
@@ -114,6 +121,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.ASCENTS:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.ascents'),
               routerLink: '/ascents',
               link: null,
@@ -121,6 +129,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.RANKING:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.ranking'),
               routerLink: '/ranking',
               link: null,
@@ -130,6 +139,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.URL:
             built.push({
+              id: menuItem.id,
               title: menuItem.title,
               routerLink: null,
               link: menuItem.url,
@@ -137,6 +147,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.GALLERY:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.gallery'),
               routerLink: `/topo/${skippedHierarchyLayersSlug}gallery`,
               link: null,
@@ -144,6 +155,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.HISTORY:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.history'),
               routerLink: '/history',
               link: null,
@@ -151,6 +163,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.ROCK_EXPLORER:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.rockExplorer'),
               routerLink: '/rock-explorer',
               link: null,
@@ -158,6 +171,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.TOPO_QUALITY:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate('menu.topoQuality'),
               routerLink: '/topo-quality',
               link: null,
@@ -165,6 +179,7 @@ export class FooterComponent implements OnInit {
             break;
           case MenuItemType.RATING_CONTROVERSIES:
             built.push({
+              id: menuItem.id,
               title: this.translocoService.translate(
                 'menu.ratingControversies',
               ),

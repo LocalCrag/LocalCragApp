@@ -6,7 +6,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CLOSED_PROJECT_GRADE_VALUE, Line } from '../../../models/line';
 import { LinesService } from '../../../services/crud/lines.service';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
@@ -18,7 +18,7 @@ import { Actions, ofType } from '@ngrx/effects';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
 import { IsTodoService } from '../../../services/crud/is-todo.service';
 import { switchMap } from 'rxjs/operators';
-import { forkJoin } from 'rxjs';
+import { EMPTY, forkJoin } from 'rxjs';
 import { todoAdded } from '../../../ngrx/actions/todo.actions';
 import { UpcomingClosureAlertComponent } from '../../shared/components/upcoming-closure-alert/upcoming-closure-alert.component';
 import { TopoImageDetailsComponent } from '../../topo-images/topo-image-details/topo-image-details.component';
@@ -100,6 +100,7 @@ export class LineInfoComponent implements OnInit {
   private topoPreviewTouch: { x: number; y: number } | null = null;
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private ticksService = inject(TicksService);
   private isTodoService = inject(IsTodoService);
   private actions$ = inject(Actions);
@@ -141,6 +142,28 @@ export class LineInfoComponent implements OnInit {
       .getLine(this.lineSlug)
       .pipe(
         switchMap((line) => {
+          // Suggestor and moderators who open the project slug directly (bookmark,
+          // typed address, or an old link) are sent to the suggestion. The topo
+          // already links them there, so this is only that fallback.
+          if (
+            line.pendingProjectClimbedSuggestionSlug &&
+            line.pendingProjectClimbedSuggestionSlug !== this.lineSlug
+          ) {
+            const cragSlug = this.route.snapshot.paramMap.get('crag-slug');
+            const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
+            const areaSlug = this.route.snapshot.paramMap.get('area-slug');
+            void this.router.navigate(
+              [
+                '/topo',
+                cragSlug,
+                sectorSlug,
+                areaSlug,
+                line.pendingProjectClimbedSuggestionSlug,
+              ],
+              { replaceUrl: true },
+            );
+            return EMPTY;
+          }
           this.line.set(line);
           return forkJoin({
             ticks: this.ticksService.getTicks(null, null, null, [line.id]),

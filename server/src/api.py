@@ -41,7 +41,6 @@ from resources.ascent_resources import (
     DeleteAscent,
     GetAscents,
     GetTicks,
-    SendProjectClimbedMessage,
     UpdateAscent,
     UpdateAscentVideos,
 )
@@ -561,9 +560,6 @@ def configure_api(app):
     ascent_bp.add_url_rule("/<string:ascent_id>", view_func=DeleteAscent.as_view("delete_ascent"))
     ascent_bp.add_url_rule("/<string:ascent_id>", view_func=UpdateAscent.as_view("update_ascent"))
     ascent_bp.add_url_rule("/<string:ascent_id>/videos", view_func=UpdateAscentVideos.as_view("update_ascent_videos"))
-    ascent_bp.add_url_rule(
-        "/send-project-climbed-message", view_func=SendProjectClimbedMessage.as_view("send_project_climbed_message")
-    )
     app.register_blueprint(ascent_bp, url_prefix="/api/ascents")
 
     # Ranking API

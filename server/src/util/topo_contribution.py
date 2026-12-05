@@ -66,6 +66,9 @@ _SPOT_FK = {"crag": "crag_id", "sector": "sector_id", "area": "area_id"}
 _GPS_TYPE = {"crag": "CRAG", "sector": "SECTOR", "area": "AREA"}
 # Distinct from None: a column that has no previous value because the row is new.
 _MISSING = object()
+# The test suite swaps db.session, so a flag on one session object is easy to miss.
+# Publishing a project-climbed suggestion pays nobody for the whole request.
+skip_suggestion_publish_points = False
 
 
 def register_topo_contribution_listener(session: Session | None = None) -> None:
@@ -90,6 +93,9 @@ def award_topo_points(session: Session, _flush_context, _instances) -> None:
     again.
     """
     if session.info.get("awarding_topo_points"):
+        return
+    # Applying a project-climbed suggestion is a publish, and a publish pays nobody.
+    if skip_suggestion_publish_points or session.info.get("skip_suggestion_publish_points"):
         return
     if not _has_relevant_changes(session):
         return

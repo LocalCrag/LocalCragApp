@@ -270,8 +270,6 @@ export class ApiService {
     clearFa: (id: string): string => `${this.apiHost}ascents/${id}/clear-fa`,
     delete: (id: string): string => `${this.apiHost}ascents/${id}`,
     getList: (): string => `${this.apiHost}ascents`,
-    sendProjectClimbedMessage: (): string =>
-      `${this.apiHost}ascents/send-project-climbed-message`,
   };
 
   public suggestions = {
