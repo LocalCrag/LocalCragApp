@@ -3,11 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
+  ControversyFaLog,
   ControversyKind,
   RatingControversy,
   RatingControversyPage,
 } from '../../models/rating-controversy';
 import { httpGetOptions } from '../../utility/http/query-params';
+import { parseLocalCalendarDate } from '../../utility/local-calendar-date';
 import { ApiService } from '../core/api.service';
 
 @Injectable({
@@ -55,16 +57,33 @@ function deserializePage(
   return {
     items: (payload?.items ?? []).map(deserializeItem),
     hasNext: !!payload?.hasNext,
-    kind:
-      payload?.kind === 'grade' || payload?.kind === 'rating'
-        ? payload.kind
-        : null,
+    kind: controversyKind(payload?.kind),
     compareGrades: !!payload?.compareGrades,
     compareRatings: !!payload?.compareRatings,
+    compareFa: !!payload?.compareFa,
   };
 }
 
-function deserializeItem(raw: RatingControversy): RatingControversy {
+function controversyKind(
+  value: string | null | undefined,
+): ControversyKind | null {
+  return value === 'grade' || value === 'rating' || value === 'fa'
+    ? value
+    : null;
+}
+
+interface ControversyFaLogPayload {
+  id: string;
+  slug: string;
+  firstname?: string | null;
+  lastname?: string | null;
+  year?: number | null;
+  date?: string | null;
+}
+
+function deserializeItem(
+  raw: RatingControversy & { faLogs?: ControversyFaLogPayload[] },
+): RatingControversy {
   const crag = raw.crag;
   const sector = raw.sector;
   const area = raw.area;
@@ -72,6 +91,20 @@ function deserializeItem(raw: RatingControversy): RatingControversy {
     ...raw,
     authorRating: raw.authorRating ?? null,
     userRating: raw.userRating ?? null,
+    faLogs: (raw.faLogs ?? []).map(deserializeFaLog),
     routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/${raw.slug}`,
+  };
+}
+
+function deserializeFaLog(raw: ControversyFaLogPayload): ControversyFaLog {
+  const firstname = raw.firstname ?? '';
+  const lastname = raw.lastname ?? '';
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    fullname: `${firstname} ${lastname}`.trim(),
+    routerLink: `/users/${raw.slug}`,
+    year: raw.year ?? null,
+    date: raw.date ? parseLocalCalendarDate(raw.date) : null,
   };
 }

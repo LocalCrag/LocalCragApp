@@ -22,13 +22,24 @@ export interface RatingControversy {
   ascentCount: number;
   gradeDiffers: boolean;
   ratingDiffers: boolean;
+  faLogs: ControversyFaLog[];
   crag: RatingControversySpot;
   sector: RatingControversySpot;
   area: RatingControversySpot;
   routerLink: string;
 }
 
-export type ControversyKind = 'grade' | 'rating';
+/** One logged first ascent on a line that has more than one. */
+export interface ControversyFaLog {
+  id: string;
+  slug: string;
+  fullname: string;
+  routerLink: string;
+  year: number | null;
+  date: Date | null;
+}
+
+export type ControversyKind = 'grade' | 'rating' | 'fa';
 
 export interface RatingControversyPage {
   items: RatingControversy[];
@@ -36,4 +47,5 @@ export interface RatingControversyPage {
   kind: ControversyKind | null;
   compareGrades: boolean;
   compareRatings: boolean;
+  compareFa: boolean;
 }

@@ -129,13 +129,12 @@ def test_hidden_when_community_values_are_what_the_topo_shows(client, moderator_
     _settings(display_user_grades=True, display_user_ratings=True)
     rv = client.get("/api/rating-controversies", token=moderator_token)
     assert rv.status_code == 200
-    assert rv.json == {
-        "items": [],
-        "hasNext": False,
-        "kind": None,
-        "compareGrades": False,
-        "compareRatings": False,
-    }
+    assert rv.json["items"] == []
+    assert rv.json["hasNext"] is False
+    assert rv.json["compareGrades"] is False
+    assert rv.json["compareRatings"] is False
+    assert rv.json["compareFa"] is True
+    assert rv.json["kind"] == "fa"
 
 
 def test_min_ascents_filters_lines(client, moderator_token):
@@ -319,3 +318,157 @@ def test_reset_clears_dismissals_for_an_admin(client, moderator_token, admin_tok
     assert reset.json["restarted"] is True
     shown = client.get("/api/rating-controversies?kind=grade&minAscents=1", token=moderator_token)
     assert "the-vessel" in _slugs(shown)
+
+
+def _fa(line, email, ascent_date, year=None):
+    ascent = Ascent()
+    ascent.fa = True
+    ascent.grade_value = line.author_grade_value
+    ascent.rating = line.author_rating
+    ascent.year = year
+    ascent.date = None if year else ascent_date
+    ascent.ascent_date = ascent_date
+    ascent.created_by_id = User.find_by_email(email).id
+    ascent.line_id = line.id
+    db.session.add(ascent)
+    db.session.flush()
+    return ascent
+
+
+def test_single_fa_log_is_not_a_controversy(client, moderator_token):
+    rv = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    assert rv.json["kind"] == "fa"
+    assert rv.json["compareFa"] is True
+    assert "super-spreader" not in _slugs(rv)
+
+
+def test_lists_multiple_fa_logs_oldest_first(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    _fa(line, "member@localcrag.invalid.org", "2020-01-01")
+    _fa(line, "admin@localcrag.invalid.org", "2021-01-01", year=2021)
+
+    rv = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    by_slug = {item["slug"]: item for item in rv.json["items"]}
+    logs = by_slug["the-vessel"]["faLogs"]
+    assert [log["slug"] for log in logs] == ["member-member", "admin-admin"]
+    assert logs[0]["date"] == "2020-01-01"
+    assert logs[0]["year"] is None
+    assert logs[1]["year"] == 2021
+    assert logs[1]["date"] is None
+    assert logs[0]["firstname"] == "member"
+
+
+def test_orders_lines_with_more_fa_logs_first(client, moderator_token):
+    vessel = Line.find_by_slug("the-vessel")
+    spreader = Line.find_by_slug("super-spreader")
+    _fa(vessel, "member@localcrag.invalid.org", "2020-01-01")
+    _fa(vessel, "admin@localcrag.invalid.org", "2021-01-01")
+    _fa(spreader, "member@localcrag.invalid.org", "2020-02-01")
+    _fa(spreader, "user@localcrag.invalid.org", "2020-03-01")
+
+    rv = client.get("/api/rating-controversies?kind=fa&per_page=50", token=moderator_token)
+    slugs = [item["slug"] for item in rv.json["items"]]
+    assert slugs.index("super-spreader") < slugs.index("the-vessel")
+
+
+def test_accepted_shared_fa_stays_hidden_until_the_climber_set_changes(client, moderator_token, user_token):
+    line = Line.find_by_slug("super-spreader")
+    member = _fa(line, "member@localcrag.invalid.org", "2020-02-01")
+
+    denied = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=user_token,
+        json={"kind": "fa"},
+    )
+    assert denied.status_code == 401
+
+    accepted = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa"},
+    )
+    assert accepted.status_code == 200, accepted.json
+    assert accepted.json["dismissed"] is True
+    assert accepted.json["kind"] == "fa"
+    hidden = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" not in _slugs(hidden)
+
+    member.date = "2022-05-01"
+    member.ascent_date = "2022-05-01"
+    db.session.flush()
+    still_hidden = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" not in _slugs(still_hidden)
+
+    _fa(line, "user@localcrag.invalid.org", "2023-01-01")
+    shown = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" in _slugs(shown)
+    logs = {item["slug"]: item for item in shown.json["items"]}["super-spreader"]["faLogs"]
+    assert len(logs) == 3
+
+
+def test_accepted_shared_fa_hides_again_when_the_set_returns(client, moderator_token):
+    """Dropping back to a previously accepted pair keeps that acceptance."""
+    line = Line.find_by_slug("super-spreader")
+    _fa(line, "member@localcrag.invalid.org", "2020-02-01")
+    accepted = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa"},
+    )
+    assert accepted.status_code == 200, accepted.json
+    extra = _fa(line, "user@localcrag.invalid.org", "2020-03-01")
+    shown = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" in _slugs(shown)
+
+    db.session.delete(extra)
+    db.session.flush()
+    hidden = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" not in _slugs(hidden)
+
+
+def test_accept_rejects_a_single_fa_log(client, moderator_token):
+    line = Line.find_by_slug("super-spreader")
+    rv = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa"},
+    )
+    assert rv.status_code == 400
+
+
+def test_fa_controversies_are_hidden_in_gym_mode(client, moderator_token):
+    _settings(gym_mode=True)
+    line = Line.find_by_slug("super-spreader")
+    _fa(line, "member@localcrag.invalid.org", "2020-02-01")
+
+    rv = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    assert rv.json["compareFa"] is False
+    assert rv.json["kind"] is None
+    assert rv.json["items"] == []
+
+    refused = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa"},
+    )
+    assert refused.status_code == 400
+
+
+def test_reset_clears_accepted_shared_fas(client, moderator_token, admin_token):
+    line = Line.find_by_slug("super-spreader")
+    _fa(line, "member@localcrag.invalid.org", "2020-02-01")
+    client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa"},
+    )
+    hidden = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" not in _slugs(hidden)
+
+    reset = client.post("/api/rating-controversies/reset", token=admin_token, json={"confirmation": "RESTART"})
+    assert reset.status_code == 200, reset.json
+    shown = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "super-spreader" in _slugs(shown)
