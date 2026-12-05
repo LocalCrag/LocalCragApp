@@ -544,6 +544,7 @@ def _create_topo_images(areas: list[Area], admin: User) -> dict:
             tabu_area.order_index = 0
             tabu_area.created_by_id = tabu_owner_id
             db.session.add(tabu_area)
+            images[0].has_dummy_tabu = True
             db.session.flush()
         topos_by_area[area.id] = images
     return topos_by_area
@@ -565,7 +566,7 @@ def _create_line_paths(lines: list[Line], topos_by_area: dict, admin: User):
             line_path.order_index = order
             line_path.order_index_for_line = path_index
             line_path.created_by_id = admin.id
-            if path_index == 0 and line_index % 5 == 0:
+            if path_index == 0 and line_index % 5 == 0 and getattr(topo, "has_dummy_tabu", False):
                 line_path.tabu_area_ids = ["tabu-0"]
             db.session.add(line_path)
     db.session.flush()

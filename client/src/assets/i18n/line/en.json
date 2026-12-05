@@ -211,5 +211,11 @@
   "batchLineForm.gradePlaceholder": "Grade",
   "batchLineForm.lineFANamePlaceholder": "First Climber",
   "lineForm.editLineTitle": "Edit line",
-  "lineForm.createLineTitle": "Create line"
+  "lineForm.createLineTitle": "Create line",
+  "lineForm.suggestProjectClimbedTitle": "Project climbed",
+  "lineForm.suggestProjectClimbedButtonLabel": "Send suggestion",
+  "lineForm.realGradeRequired": "Choose the grade you propose.",
+  "lineForm.projectClimbedAlreadySuggested": "You already sent a suggestion for this project.",
+  "lineForm.projectClimbedSuggestionTaken": "A first ascent suggestion for this project is already waiting for review.",
+  "lineForm.editProjectClimbedSuggestion": "Edit your suggestion"
 }

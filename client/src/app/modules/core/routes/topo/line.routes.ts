@@ -4,6 +4,7 @@ import { LineInfoComponent } from '../../../line/line-info/line-info.component';
 import { LineAscentsComponent } from '../../../line/line-ascents/line-ascents.component';
 import { LineVideosComponent } from '../../../line/line-videos/line-videos.component';
 import { canContributeTopo } from '../../../../guards/can-contribute-topo';
+import { isLoggedIn } from '../../../../guards/is-logged-in';
 import { isModerator } from '../../../../guards/is-moderator';
 import { ObjectType } from '../../../../models/object';
 import {
@@ -60,6 +61,15 @@ export const topoLineRoutes: Routes = [
     ],
   },
   ...moderatorTaskFormRoutes(linePrefix, ObjectType.Line),
+  {
+    path: `${linePrefix}/suggest`,
+    loadComponent: () =>
+      import('../../../line/line-form/line-form.component').then(
+        (m) => m.LineFormComponent,
+      ),
+    canActivate: [isLoggedIn],
+    data: { suggestProjectClimbed: true },
+  },
   {
     path: `${linePrefix}/edit`,
     loadComponent: () =>

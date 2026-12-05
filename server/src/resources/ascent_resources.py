@@ -30,7 +30,6 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
-from util.email import send_project_climbed_email
 from util.notifications import create_notification_for_user
 from util.reactions import get_reactions_by_user
 from util.secret_service import SecretService
@@ -47,7 +46,6 @@ from webargs_schemas.ascent_args import (
     clear_ascent_fa_args,
     cross_validate_ascent_args,
     moderate_ascent_videos_args,
-    project_climbed_args,
 )
 
 
@@ -415,27 +413,5 @@ class DeleteAscent(MethodView):
 
         thread = threading.Thread(target=_ctx_update_grades_and_rating, args=(line_id,))
         thread.start()
-
-        return jsonify(None), 204
-
-
-class SendProjectClimbedMessage(MethodView):
-
-    @session_required()
-    def post(self):
-        project_climbed_data = parser.parse(project_climbed_args, request)
-
-        user: User = User.find_by_email(get_session_identity())
-        line: Line = Line.find_by_id(project_climbed_data["line"])
-
-        if not line:
-            raise NotFound("Line does not exist.")
-
-        if line.author_grade_value >= 0:
-            raise BadRequest("Only projects can be first ascended.")
-
-        # Email all admins
-        for admin in User.query.filter(User.admin.is_(True)).all():
-            send_project_climbed_email(user, admin, project_climbed_data["message"], line)
 
         return jsonify(None), 204

@@ -96,7 +96,7 @@
       tasks().length === 0 &&
       !filtersActive
     ) {
-      <div hlmAlert class="m-4">
+      <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("emptyList") }}</p>
       </div>
@@ -104,7 +104,7 @@
     @if (
       loading === loadingStates.DEFAULT && tasks().length === 0 && filtersActive
     ) {
-      <div hlmAlert class="m-4">
+      <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("emptyFilterList") }}</p>
       </div>

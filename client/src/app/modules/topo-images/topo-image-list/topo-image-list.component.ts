@@ -1139,6 +1139,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
             this.dialogService,
             this.store,
             this.translocoService,
+            this.router,
             linePath.line,
           ),
         toggleHighlight: () => this.togglePinnedHighlight(linePath, topoImage),

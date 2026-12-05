@@ -14,10 +14,15 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Line } from '../../../models/line';
 import { AscentFormComponent } from '../ascent-form/ascent-form.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { ProjectClimbedFormComponent } from '../project-climbed-form/project-climbed-form.component';
+import { marker } from '@jsverse/transloco-keys-manager/marker';
+import { ProjectClimbedDialogComponent } from '../project-climbed-dialog/project-climbed-dialog.component';
 import { AccountPromptDialogComponent } from '../../core/account-prompt-dialog/account-prompt-dialog.component';
+import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
+import {
+  selectIsLoggedIn,
+  selectIsModerator,
+} from '../../../ngrx/selectors/auth.selectors';
 import {
   selectInstanceSettingsState,
   selectSoftGating,
@@ -49,6 +54,7 @@ export class TickButtonComponent {
   private dialogService = inject(HlmDialogService);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
+  private router = inject(Router);
 
   constructor() {
     combineLatest([
@@ -73,6 +79,7 @@ export class TickButtonComponent {
       this.dialogService,
       this.store,
       this.translocoService,
+      this.router,
       this.line,
     );
   }
@@ -82,15 +89,17 @@ export class TickButtonComponent {
 export function openTickDialog(
   dialogService: HlmDialogService,
   store: Store,
-  _translocoService: TranslocoService,
+  translocoService: TranslocoService,
+  router: Router,
   line: Line,
 ): void {
   combineLatest([
     store.select(selectIsLoggedIn),
+    store.select(selectIsModerator),
     store.select(selectInstanceSettingsState),
   ])
     .pipe(take(1))
-    .subscribe(([loggedIn, instanceSettings]) => {
+    .subscribe(([loggedIn, moderator, instanceSettings]) => {
       if (!loggedIn) {
         openVisitorAccountPrompt(dialogService);
         return;
@@ -105,9 +114,21 @@ export function openTickDialog(
         });
         return;
       }
-      dialogService.open(ProjectClimbedFormComponent, {
-        context: { line },
-        contentClass: 'sm:max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',
+      if (!line.routerLink) {
+        return;
+      }
+      const routerLink = line.routerLink;
+      dialogService.open(ProjectClimbedDialogComponent, {
+        title: translocoService.translate(
+          marker('projectClimbedForm.dialogTitle'),
+        ),
+        contentClass: 'sm:max-w-lg',
+        context: {
+          lineName: line.name,
+          confirm: () => {
+            void router.navigate([routerLink, moderator ? 'edit' : 'suggest']);
+          },
+        },
       });
     });
 }

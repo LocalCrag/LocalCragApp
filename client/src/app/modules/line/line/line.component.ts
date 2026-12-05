@@ -156,6 +156,25 @@ export class LineComponent implements OnInit {
           this.regionService.getRegionCached(),
         ]).subscribe(
           ([crag, sector, area, line, auth, instanceSettings, region]) => {
+            // Suggestor and moderators who open the project slug directly (bookmark,
+            // typed address, or an old link) are sent to the suggestion. The topo
+            // already links them there, so this is only that fallback.
+            if (
+              line.pendingProjectClimbedSuggestionSlug &&
+              line.pendingProjectClimbedSuggestionSlug !== lineSlug
+            ) {
+              void this.router.navigate(
+                [
+                  '/topo',
+                  cragSlug,
+                  sectorSlug,
+                  areaSlug,
+                  line.pendingProjectClimbedSuggestionSlug,
+                ],
+                { replaceUrl: true },
+              );
+              return;
+            }
             const currentUser = auth.user;
             const isModerator = !!currentUser?.moderator;
             this.crag = crag;

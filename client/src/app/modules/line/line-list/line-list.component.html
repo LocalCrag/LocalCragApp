@@ -145,7 +145,7 @@
   </div>
 
   @if (loading === loadingStates.DEFAULT && lines()?.length === 0) {
-    <div hlmAlert class="m-4">
+    <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noLinesFoundEmptyMessage") }}</p>
     </div>

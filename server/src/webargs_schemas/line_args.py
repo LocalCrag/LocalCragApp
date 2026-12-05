@@ -93,6 +93,7 @@ class LineArgsSchema(BatchLineArgsSchema):
     arete = fields.Boolean(required=True, allow_none=False)
     mantle = fields.Boolean(required=True, allow_none=False)
     closureSchedules = closure_schedules_field
+    faSuggestionForProject = fields.UUID(required=False, allow_none=True, load_default=None)
 
 
 batch_line_args = BatchLineArgsSchema()

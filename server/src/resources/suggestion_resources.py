@@ -22,6 +22,7 @@ from models.topo_image import TopoImage
 from models.user import User
 from util.auth_session import get_current_user, session_required
 from util.suggestions import (
+    apply_fa_suggestion,
     assert_ancestors_not_archived,
     clean_review_message,
     delete_line_paths,
@@ -48,6 +49,18 @@ class GetSuggestions(MethodView):
                 joinedload(Line.created_by),
                 selectinload(Line.line_paths).joinedload(LinePath.topo_image).joinedload(TopoImage.file),
                 selectinload(Line.line_paths).joinedload(LinePath.topo_image).selectinload(TopoImage.map_markers),
+                joinedload(Line.fa_suggestion_for_project)
+                .joinedload(Line.area)
+                .joinedload(Area.sector)
+                .joinedload(Sector.crag),
+                joinedload(Line.fa_suggestion_for_project)
+                .selectinload(Line.line_paths)
+                .joinedload(LinePath.topo_image)
+                .joinedload(TopoImage.file),
+                joinedload(Line.fa_suggestion_for_project)
+                .selectinload(Line.line_paths)
+                .joinedload(LinePath.topo_image)
+                .selectinload(TopoImage.map_markers),
             )
             .order_by(Line.time_created.desc())
             .all()
@@ -75,6 +88,10 @@ class PublishLine(MethodView):
         if line.publication_status != PublicationStatusEnum.DRAFT:
             raise BadRequest("Line is not a draft.")
         assert_ancestors_not_archived(line.area)
+        if line.fa_suggestion_for_project_id is not None:
+            actor = get_current_user()
+            updated = apply_fa_suggestion(line, actor, clean_review_message(payload.get("message")))
+            return line_schema.dump(updated), 200
         line.publication_status = PublicationStatusEnum.PUBLISHED
         actor = get_current_user()
         notify_suggestion_author(

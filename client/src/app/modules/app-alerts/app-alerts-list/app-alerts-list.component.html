@@ -28,7 +28,7 @@
       </div>
     </div>
     @if (!alerts()?.length && loading() === loadingStates.DEFAULT) {
-      <div hlmAlert class="m-4">
+      <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noAppAlertsFoundEmptyMessage") }}</p>
       </div>

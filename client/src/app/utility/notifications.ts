@@ -75,6 +75,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.PROJECT_CLIMBED_MESSAGE_SENT_TITLE'),
     message: marker('notifications.PROJECT_CLIMBED_MESSAGE_SENT_MESSAGE'),
   },
+  PROJECT_CLIMBED_ALREADY_SUGGESTED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.PROJECT_CLIMBED_ALREADY_SUGGESTED_TITLE'),
+    message: marker('notifications.PROJECT_CLIMBED_ALREADY_SUGGESTED_MESSAGE'),
+  },
   TODO_DELETED: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.TODO_DELETED_TITLE'),

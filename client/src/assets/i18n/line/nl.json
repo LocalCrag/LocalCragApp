@@ -211,5 +211,11 @@
   "batchLineForm.gradePlaceholder": "Graad",
   "batchLineForm.lineFANamePlaceholder": "Eerste klimmer",
   "lineForm.editLineTitle": "Route bewerken",
-  "lineForm.createLineTitle": "Route aanmaken"
+  "lineForm.createLineTitle": "Route aanmaken",
+  "lineForm.suggestProjectClimbedTitle": "Project geklommen",
+  "lineForm.suggestProjectClimbedButtonLabel": "Suggestie versturen",
+  "lineForm.realGradeRequired": "Kies de graad die je voorstelt.",
+  "lineForm.projectClimbedAlreadySuggested": "Je hebt al een suggestie voor dit project verstuurd.",
+  "lineForm.projectClimbedSuggestionTaken": "Er ligt al een suggestie voor de eerste beklimming van dit project ter beoordeling.",
+  "lineForm.editProjectClimbedSuggestion": "Suggestie bewerken"
 }

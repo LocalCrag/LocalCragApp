@@ -1,12 +1,33 @@
 <ng-container *transloco="let t; read: 'line.lineForm'">
   <div class="content p-6">
-    @if (!editMode()) {
+    @if (pendingSuggestionLink(); as link) {
+      <div hlmAlert class="mb-4">
+        <p hlmAlertDescription>
+          {{ t("projectClimbedAlreadySuggested") }}
+          <a class="underline" [routerLink]="link">{{
+            t("editProjectClimbedSuggestion")
+          }}</a>
+        </p>
+      </div>
+    } @else if (faSuggestionTaken()) {
+      <div hlmAlert class="mb-4">
+        <p hlmAlertDescription>
+          {{ t("projectClimbedSuggestionTaken") }}
+        </p>
+      </div>
+    } @else if (suggestProjectClimbed()) {
+      <div hlmAlert class="mb-4">
+        <p hlmAlertDescription>
+          {{ "projectClimbedForm.projectClimbedInfoMessage" | transloco }}
+        </p>
+      </div>
+    } @else if (!editMode()) {
       <p class="mt-0">
         {{ t("createLineDescription") }}
       </p>
     }
 
-    @if (lineForm) {
+    @if (lineForm && !pendingSuggestionLink() && !faSuggestionTaken()) {
       <form [formGroup]="lineForm" lcForm>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="name">{{ t("lineNameLabel") }}</label>
@@ -133,6 +154,9 @@
           >
           <small class="lc-error" *lcIfError="'required'">{{
             "validation.required" | transloco
+          }}</small>
+          <small class="lc-error" *lcIfError="'realGrade'">{{
+            t("realGradeRequired")
           }}</small>
           @if (getDisplayUserGrades() | async) {
             <div hlmAlert variant="warning" class="mt-2">
@@ -849,7 +873,7 @@
           />
         }
         @if (parentClosureState()?.closed) {
-          <div hlmAlert>
+          <div hlmAlert class="mt-4">
             <ng-icon name="lucideInfo" />
             <p hlmAlertDescription>{{ t("closedBecauseParentIsClosed") }}</p>
           </div>
@@ -873,7 +897,7 @@
           </div>
         }
         @if (parentArea()?.secret && !lineForm.get("secret").value) {
-          <div hlmAlert variant="warning" *isOutdoorMode="true">
+          <div hlmAlert variant="warning" class="mt-4" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicLineWillSetParentsToPublic") }}
@@ -882,7 +906,21 @@
         }
       </form>
       <div class="form-actions">
-        @if (!editMode()) {
+        @if (suggestProjectClimbed()) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveLine()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            data-cy="submit"
+            type="button"
+          >
+            {{ t("suggestProjectClimbedButtonLabel") }}
+          </button>
+        }
+        @if (!editMode() && !suggestProjectClimbed()) {
           <button
             lcLoadingButton
             icon="lucideSave"

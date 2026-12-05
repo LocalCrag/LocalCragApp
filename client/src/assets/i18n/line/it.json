@@ -211,5 +211,11 @@
   "batchLineForm.gradePlaceholder": "Grado",
   "batchLineForm.lineFANamePlaceholder": "Aperto da",
   "lineForm.editLineTitle": "Modifica Problema",
-  "lineForm.createLineTitle": "Aggiungi Problema"
+  "lineForm.createLineTitle": "Aggiungi Problema",
+  "lineForm.suggestProjectClimbedTitle": "Progetto chiuso",
+  "lineForm.suggestProjectClimbedButtonLabel": "Invia il suggerimento",
+  "lineForm.realGradeRequired": "Scegli il grado che proponi.",
+  "lineForm.projectClimbedAlreadySuggested": "Hai già inviato un suggerimento per questo progetto.",
+  "lineForm.projectClimbedSuggestionTaken": "C'è già un suggerimento di prima salita per questo progetto in attesa.",
+  "lineForm.editProjectClimbedSuggestion": "Modifica il suggerimento"
 }

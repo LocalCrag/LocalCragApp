@@ -1,9 +1,13 @@
+from flask import g
+
 from extensions import db
 from models.area import Area
+from models.enums.history_item_type_enum import HistoryItemTypeEnum
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.enums.permission_effect_enum import PermissionEffectEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.file import File
+from models.history_item import HistoryItem
 from models.instance_settings import InstanceSettings
 from models.line import Line
 from models.line_path import LinePath
@@ -12,6 +16,7 @@ from models.permission import SUGGESTION_CREATE, Permission
 from models.searchable import Searchable
 from models.tabu_area import TabuArea
 from models.topo_image import TopoImage
+from models.topo_point_event import TopoPointEvent
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
 
@@ -742,3 +747,291 @@ def test_only_draft_owner_can_draw_or_reorder_a_draft_topo_image(client, member_
         json={},
     )
     assert blocked_published_order.status_code == 401
+
+
+def _points(user) -> int:
+    db.session.expire_all()
+    total = (
+        db.session.query(db.func.coalesce(db.func.sum(TopoPointEvent.points), 0))
+        .filter(TopoPointEvent.user_id == user.id)
+        .scalar()
+    )
+    return int(total or 0)
+
+
+def test_project_climbed_suggestion_updates_the_project_on_publish(client, member_token, moderator_token):
+    author = User.find_by_email("member@localcrag.invalid.org")
+    publisher = User.find_by_email("moderator@localcrag.invalid.org")
+    author_before = _points(author)
+
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Open Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    project_id = project.json["id"]
+
+    climbed = _boulder_line_payload("Climbed Project", 10)
+    climbed["faName"] = "Aidan Roberts"
+    climbed["faYear"] = 2024
+    climbed["faSuggestionForProject"] = project_id
+    created = client.post("/api/areas/shark-attack/lines", token=member_token, json=climbed)
+    assert created.status_code == 201, created.text
+    assert created.json["publicationStatus"] == "draft"
+    draft_id = created.json["id"]
+    draft_slug = created.json["slug"]
+
+    unchanged = Line.find_by_id(project_id)
+    assert unchanged.author_grade_value == -1
+    assert unchanged.name == "Open Project"
+
+    queue = client.get("/api/suggestions", token=moderator_token)
+    queued = next(item for item in queue.json["lines"] if item["id"] == draft_id)
+    assert queued["faSuggestionForProject"]["name"] == "Open Project"
+    assert queued["faSuggestionForProject"]["slug"] == project.json["slug"]
+
+    db.session.refresh(author)
+    assert _points(author) == author_before
+    publisher_before = _points(publisher)
+    if hasattr(g, "topo_points_delta"):
+        del g.topo_points_delta
+
+    published = client.post(
+        f"/api/lines/{draft_slug}/publish",
+        token=moderator_token,
+        json={"message": "Nice"},
+    )
+    assert published.status_code == 200, published.text
+    assert published.headers.get("X-Topo-Points-Delta", "0") == "0"
+    assert published.json["id"] == project_id
+    assert published.json["name"] == "Climbed Project"
+    assert published.json["authorGradeValue"] == 10
+    assert published.json["faName"] == "Aidan Roberts"
+    assert published.json["publicationStatus"] == "published"
+    assert published.json["slug"] == draft_slug
+    assert Line.query.filter_by(id=draft_id).first() is None
+
+    assert _points(author) == author_before
+    assert _points(publisher) == publisher_before
+
+    history = HistoryItem.query.filter_by(object_id=project_id, property_name="grade_value").one()
+    assert history.type == HistoryItemTypeEnum.UPDATED
+    assert history.old_value == "-1"
+    assert history.new_value == "10"
+    assert str(history.created_by_id) == str(author.id)
+
+    note = Notification.query.filter_by(
+        user_id=author.id,
+        type=NotificationTypeEnum.SUGGESTION_PUBLISHED,
+        entity_id=project_id,
+    ).one()
+    assert note.message == "Nice"
+
+
+def test_rejecting_a_project_climbed_suggestion_leaves_the_project(client, member_token, moderator_token):
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Still Open", -1),
+    )
+    assert project.status_code == 201, project.text
+    climbed = _boulder_line_payload("Not Applied", 8)
+    climbed["faSuggestionForProject"] = project.json["id"]
+    created = client.post("/api/areas/shark-attack/lines", token=member_token, json=climbed)
+    assert created.status_code == 201, created.text
+
+    rejected = client.post(
+        f"/api/lines/{created.json['slug']}/reject",
+        token=moderator_token,
+        json={"message": "Not this grade"},
+    )
+    assert rejected.status_code == 204, rejected.text
+    target = Line.find_by_id(project.json["id"])
+    assert target.author_grade_value == -1
+    assert target.name == "Still Open"
+    draft = Line.find_by_id(created.json["id"])
+    assert draft.publication_status == PublicationStatusEnum.REJECTED
+
+
+def test_project_climbed_suggestion_rejects_invalid_targets(client, member_token, moderator_token):
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Target Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    still_a_project = _boulder_line_payload("Still A Project", -1)
+    still_a_project["faSuggestionForProject"] = project.json["id"]
+    refused = client.post("/api/areas/shark-attack/lines", token=member_token, json=still_a_project)
+    assert refused.status_code == 400, refused.text
+
+    graded = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Already Graded", 6),
+    )
+    assert graded.status_code == 201, graded.text
+    onto_graded = _boulder_line_payload("Onto Graded", 7)
+    onto_graded["faSuggestionForProject"] = graded.json["id"]
+    refused_graded = client.post("/api/areas/shark-attack/lines", token=member_token, json=onto_graded)
+    assert refused_graded.status_code == 400, refused_graded.text
+
+    moderator_update = _boulder_line_payload("Moderator Update", 9)
+    moderator_update["faSuggestionForProject"] = project.json["id"]
+    refused_moderator = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=moderator_update)
+    assert refused_moderator.status_code == 400, refused_moderator.text
+
+    settings = InstanceSettings.return_it()
+    settings.suggestions_enabled = False
+    db.session.commit()
+    try:
+        ordinary = client.post(
+            "/api/areas/shark-attack/lines",
+            token=member_token,
+            json=_boulder_line_payload("Ordinary While Off", 4),
+        )
+        assert ordinary.status_code == 401, ordinary.text
+        allowed = _boulder_line_payload("Climbed While Off", 11)
+        allowed["faSuggestionForProject"] = project.json["id"]
+        climbed = client.post("/api/areas/shark-attack/lines", token=member_token, json=allowed)
+        assert climbed.status_code == 201, climbed.text
+        assert climbed.json["publicationStatus"] == "draft"
+    finally:
+        settings.suggestions_enabled = True
+        db.session.commit()
+
+
+def test_a_user_cannot_suggest_the_same_project_twice(client, member_token, user_token, moderator_token):
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Twice Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    project_slug = project.json["slug"]
+
+    first = _boulder_line_payload("First Report", 8)
+    first["faSuggestionForProject"] = project.json["id"]
+    created = client.post("/api/areas/shark-attack/lines", token=member_token, json=first)
+    assert created.status_code == 201, created.text
+
+    detail = client.get(f"/api/lines/{project_slug}", token=member_token)
+    assert detail.status_code == 200, detail.text
+    assert detail.json["pendingProjectClimbedSuggestion"]["slug"] == created.json["slug"]
+    assert detail.json["pendingProjectClimbedSuggestion"]["own"] is True
+    anonymous = client.get(f"/api/lines/{project_slug}")
+    assert anonymous.json["pendingProjectClimbedSuggestion"]["slug"] is None
+    assert anonymous.json["pendingProjectClimbedSuggestion"]["own"] is False
+    assert client.get(f"/api/lines/{created.json['slug']}").status_code == 404
+
+    duplicate = _boulder_line_payload("Second Report", 9)
+    duplicate["faSuggestionForProject"] = project.json["id"]
+    refused = client.post("/api/areas/shark-attack/lines", token=member_token, json=duplicate)
+    assert refused.status_code == 400, refused.text
+    assert refused.json["message"] == "PROJECT_CLIMBED_ALREADY_SUGGESTED"
+
+    other = _boulder_line_payload("Someone Else", 7)
+    other["faSuggestionForProject"] = project.json["id"]
+    taken = client.post("/api/areas/shark-attack/lines", token=user_token, json=other)
+    assert taken.status_code == 400, taken.text
+    assert taken.json["message"] == "PROJECT_CLIMBED_ALREADY_SUGGESTED"
+    stranger = client.get(f"/api/lines/{project_slug}", token=user_token)
+    assert stranger.json["pendingProjectClimbedSuggestion"]["slug"] is None
+    assert stranger.json["pendingProjectClimbedSuggestion"]["own"] is False
+    assert client.get(f"/api/lines/{created.json['slug']}", token=user_token).status_code == 404
+    moderator_view = client.get(f"/api/lines/{project_slug}", token=moderator_token)
+    assert moderator_view.json["pendingProjectClimbedSuggestion"]["slug"] == created.json["slug"]
+    assert moderator_view.json["pendingProjectClimbedSuggestion"]["own"] is False
+
+    rejected = client.post(
+        f"/api/lines/{created.json['slug']}/reject",
+        token=moderator_token,
+        json={"message": "Try again"},
+    )
+    assert rejected.status_code == 204, rejected.text
+    again = _boulder_line_payload("After Rejection", 10)
+    again["faSuggestionForProject"] = project.json["id"]
+    resubmitted = client.post("/api/areas/shark-attack/lines", token=member_token, json=again)
+    assert resubmitted.status_code == 201, resubmitted.text
+
+
+def test_open_fa_suggestion_replaces_the_project_on_the_topo(client, member_token, user_token, moderator_token):
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Hidden Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    project_line = Line.find_by_id(project.json["id"])
+    topo_image = TopoImage.query.filter_by(
+        area_id=project_line.area_id, publication_status=PublicationStatusEnum.PUBLISHED
+    ).first()
+    drawn = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=moderator_token,
+        json={
+            "linePaths": [
+                {"id": str(path.id), "line": str(path.line_id), "path": path.path}
+                for path in LinePath.query.filter_by(topo_image_id=topo_image.id).all()
+            ]
+            + [{"line": project.json["id"], "path": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}],
+        },
+    )
+    assert drawn.status_code == 200, drawn.text
+
+    climbed = _boulder_line_payload("Visible Suggestion", 12)
+    climbed["faSuggestionForProject"] = project.json["id"]
+    created = client.post("/api/areas/shark-attack/lines", token=member_token, json=climbed)
+    assert created.status_code == 201, created.text
+
+    anonymous_image = client.get(f"/api/topo-images/{topo_image.id}").json
+    assert any(path["line"]["id"] == project.json["id"] for path in anonymous_image["linePaths"])
+    assert all(path["line"]["name"] != "Visible Suggestion" for path in anonymous_image["linePaths"])
+
+    anonymous_listed = client.get("/api/lines?area_slug=shark-attack&per_page=100").json
+    anonymous_names = {item["name"] for item in anonymous_listed["items"]}
+    assert "Visible Suggestion" not in anonymous_names
+    assert "Hidden Project" in anonymous_names
+
+    owner_image = client.get(f"/api/topo-images/{topo_image.id}", token=member_token).json
+    shown = next(path["line"] for path in owner_image["linePaths"] if path["line"]["name"] == "Visible Suggestion")
+    assert shown["id"] == created.json["id"]
+    assert shown["publicationStatus"] == "draft"
+    assert shown["authorGradeValue"] == 12
+    assert all(path["line"]["id"] != project.json["id"] for path in owner_image["linePaths"])
+
+    owner_listed = client.get("/api/lines?area_slug=shark-attack&per_page=100", token=member_token).json
+    owner_names = {item["name"] for item in owner_listed["items"]}
+    assert "Visible Suggestion" in owner_names
+    assert "Hidden Project" not in owner_names
+
+    stranger_image = client.get(f"/api/topo-images/{topo_image.id}", token=user_token).json
+    assert any(path["line"]["id"] == project.json["id"] for path in stranger_image["linePaths"])
+    assert all(path["line"]["name"] != "Visible Suggestion" for path in stranger_image["linePaths"])
+
+    hidden = client.get(f"/api/lines/{created.json['slug']}", token=user_token)
+    assert hidden.status_code == 404
+
+    suggestion = client.get(f"/api/lines/{created.json['slug']}", token=member_token)
+    assert suggestion.status_code == 200, suggestion.text
+    assert suggestion.json["name"] == "Visible Suggestion"
+    assert len(suggestion.json["linePaths"]) >= 1
+
+    moderator_image = client.get(f"/api/topo-images/{topo_image.id}", token=moderator_token).json
+    assert any(path["line"]["id"] == created.json["id"] for path in moderator_image["linePaths"])
+
+    rejected = client.post(
+        f"/api/lines/{created.json['slug']}/reject",
+        token=moderator_token,
+        json={"message": "Not the grade"},
+    )
+    assert rejected.status_code == 204, rejected.text
+
+    restored = client.get(f"/api/topo-images/{topo_image.id}").json
+    assert any(path["line"]["id"] == project.json["id"] for path in restored["linePaths"])
+    assert all(path["line"]["name"] != "Visible Suggestion" for path in restored["linePaths"])
+    hidden = client.get(f"/api/lines/{created.json['slug']}")
+    assert hidden.status_code == 404
+    listed_again = client.get("/api/lines?area_slug=shark-attack&per_page=100").json
+    assert "Hidden Project" in {item["name"] for item in listed_again["items"]}

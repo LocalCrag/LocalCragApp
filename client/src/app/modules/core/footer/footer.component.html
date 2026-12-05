@@ -1,7 +1,7 @@
 <ng-container *transloco="let t; read: 'footer'">
   <div class="footer-menu">
     @if (menuItems().length > 0) {
-      @for (menuItem of menuItems(); track menuItem) {
+      @for (menuItem of menuItems(); track menuItem.id) {
         @if (menuItem.routerLink) {
           <a hlmBtn variant="ghost" [routerLink]="menuItem.routerLink">
             {{ menuItem.title }}

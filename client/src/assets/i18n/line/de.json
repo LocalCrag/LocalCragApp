@@ -211,5 +211,11 @@
   "batchLineForm.gradePlaceholder": "Grad",
   "batchLineForm.lineFANamePlaceholder": "Erstbegeher / Erstbegeherin",
   "lineForm.editLineTitle": "Linie bearbeiten",
-  "lineForm.createLineTitle": "Linie erstellen"
+  "lineForm.createLineTitle": "Linie erstellen",
+  "lineForm.suggestProjectClimbedTitle": "Projekt geklettert",
+  "lineForm.suggestProjectClimbedButtonLabel": "Vorschlag senden",
+  "lineForm.realGradeRequired": "Wähle die Schwierigkeit, die du vorschlägst.",
+  "lineForm.projectClimbedAlreadySuggested": "Du hast für dieses Projekt schon einen Vorschlag gesendet.",
+  "lineForm.projectClimbedSuggestionTaken": "Für dieses Projekt liegt schon ein Erstbegehungsvorschlag zur Prüfung vor.",
+  "lineForm.editProjectClimbedSuggestion": "Vorschlag bearbeiten"
 }

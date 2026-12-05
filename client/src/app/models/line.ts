@@ -142,6 +142,14 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
   routerLinkCrag: string | null;
   routerLinkSector: string | null;
   routerLinkArea: string | null;
+  /** Set when this payload proposes the climbed grade of an existing project. */
+  faSuggestionForProjectId?: string;
+  /** An open first-ascent suggestion exists. The slug is only set for its author and moderators. */
+  pendingProjectClimbedSuggestionExists?: boolean;
+  /** Slug of that suggestion when the current user is allowed to open it. */
+  pendingProjectClimbedSuggestionSlug?: string | null;
+  /** True when the current user created that suggestion. */
+  pendingProjectClimbedSuggestionOwn?: boolean;
 
   constructor() {
     super();
@@ -170,6 +178,12 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
 
     line.gradeScale = payload.gradeScale;
     line.authorGradeValue = payload.authorGradeValue;
+    line.pendingProjectClimbedSuggestionExists =
+      payload.pendingProjectClimbedSuggestion != null;
+    line.pendingProjectClimbedSuggestionSlug =
+      payload.pendingProjectClimbedSuggestion?.slug ?? null;
+    line.pendingProjectClimbedSuggestionOwn =
+      !!payload.pendingProjectClimbedSuggestion?.own;
     line.userGradeValue = payload.userGradeValue;
     line.assumedGradeMin = payload.assumedGradeMin ?? null;
     line.assumedGradeMax = payload.assumedGradeMax ?? null;
@@ -339,6 +353,9 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
         compression: line.compression,
         arete: line.arete,
         mantle: line.mantle,
+        ...(line.faSuggestionForProjectId
+          ? { faSuggestionForProject: line.faSuggestionForProjectId }
+          : {}),
       },
     };
   }
