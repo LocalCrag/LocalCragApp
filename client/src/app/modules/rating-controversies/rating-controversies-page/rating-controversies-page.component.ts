@@ -248,7 +248,7 @@ export class RatingControversiesPageComponent
       .pipe(
         switchMap((payload) => {
           const items$ =
-            payload.kind === 'fa'
+            payload.kind === 'fa' || payload.kind === 'fa-date'
               ? of(payload.items)
               : this.withGradeNames(payload.items);
           return items$.pipe(map((items) => ({ ...payload, items })));
@@ -295,6 +295,10 @@ export class RatingControversiesPageComponent
       options.push({
         label: this.transloco.translate(marker('ratingControversies.fa')),
         value: 'fa',
+      });
+      options.push({
+        label: this.transloco.translate(marker('ratingControversies.faDate')),
+        value: 'fa-date',
       });
     }
     this.kindOptions = options;
