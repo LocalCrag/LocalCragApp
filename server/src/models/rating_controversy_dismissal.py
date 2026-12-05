@@ -14,6 +14,9 @@ class RatingControversyDismissal(db.Model):
 
     For kind ``fa``, ``signature`` is the sorted ids of the climbers who logged a
     first ascent. The line stays hidden while that set of climbers is unchanged.
+
+    For kind ``fa-date``, ``signature`` is the topo date plus each first-ascent
+    log that predates it. The line stays hidden while that pair is unchanged.
     """
 
     __tablename__ = "rating_controversy_dismissals"

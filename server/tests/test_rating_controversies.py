@@ -1,3 +1,5 @@
+import datetime
+
 from extensions import db
 from models.ascent import Ascent
 from models.instance_settings import InstanceSettings
@@ -455,6 +457,221 @@ def test_fa_controversies_are_hidden_in_gym_mode(client, moderator_token):
         json={"kind": "fa"},
     )
     assert refused.status_code == 400
+
+
+def test_same_year_log_is_not_earlier_than_the_topo_year(client, moderator_token):
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    assert rv.json["kind"] == "fa-date"
+    assert rv.json["compareFa"] is True
+    assert "super-spreader" not in _slugs(rv)
+    assert rv.json["items"] == [] or all(item["faLogs"] == [] for item in rv.json["items"])
+
+
+def test_lists_the_line_when_an_fa_log_predates_the_topo_date(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    line.fa_name = "Topo Author"
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2019-03-04")
+    _fa(line, "admin@localcrag.invalid.org", "2018-01-01", year=2018)
+    _fa(line, "user@localcrag.invalid.org", "2021-01-01")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    items = [item for item in rv.json["items"] if item["slug"] == "the-vessel"]
+    assert len(items) == 1
+    row = items[0]
+    assert row["faLogs"] == []
+    assert row["authorFaDate"] == "2020-06-01"
+    assert row["authorFaYear"] is None
+    assert row["authorFaName"] == "Topo Author"
+    assert row["earliestFaYear"] == 2018
+    assert row["earliestFaDate"] is None
+
+    shared = client.get("/api/rating-controversies?kind=fa", token=moderator_token)
+    assert "the-vessel" in _slugs(shared)
+    default = client.get("/api/rating-controversies", token=moderator_token)
+    assert default.json["kind"] == "grade"
+
+
+def test_exact_date_inside_the_topo_year_is_earlier(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2020-05-31")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    row = {item["slug"]: item for item in rv.json["items"]}["the-vessel"]
+    assert row["earliestFaDate"] == "2020-05-31"
+    assert row["earliestFaYear"] is None
+    assert row["faLogs"] == []
+
+
+def test_year_only_log_in_the_topo_date_year_is_not_earlier(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2020-01-01", year=2020)
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(rv)
+
+
+def test_log_in_the_same_year_as_a_year_only_topo_date_is_not_earlier(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_year = 2020
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2020-01-02")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(rv)
+
+
+def test_log_before_a_year_only_topo_date_lists_the_line(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_year = 2020
+    line.fa_name = "Topo Author"
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2019-11-02")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    row = {item["slug"]: item for item in rv.json["items"]}["the-vessel"]
+    assert row["authorFaYear"] == 2020
+    assert row["authorFaDate"] is None
+    assert row["earliestFaDate"] == "2019-11-02"
+    assert row["faLogs"] == []
+
+
+def test_a_line_without_a_topo_date_is_not_listed(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    _fa(line, "member@localcrag.invalid.org", "1990-01-01")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(rv)
+
+
+def test_an_earlier_ascent_that_is_not_an_fa_is_not_listed(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    ascent = _fa(line, "member@localcrag.invalid.org", "2010-01-01")
+    ascent.fa = False
+    db.session.flush()
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(rv)
+
+
+def test_orders_lines_with_the_oldest_early_log_first(client, moderator_token):
+    vessel = Line.find_by_slug("the-vessel")
+    spreader = Line.find_by_slug("super-spreader")
+    vessel.fa_date = datetime.date(2022, 1, 1)
+    spreader.fa_date = datetime.date(2022, 1, 1)
+    spreader.fa_year = None
+    db.session.flush()
+    _fa(vessel, "member@localcrag.invalid.org", "2021-06-01")
+    _fa(spreader, "user@localcrag.invalid.org", "2015-01-01")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date&per_page=50", token=moderator_token)
+    slugs = [item["slug"] for item in rv.json["items"]]
+    assert slugs.index("super-spreader") < slugs.index("the-vessel")
+
+
+def test_ignored_early_fa_stays_hidden_until_the_dates_change(client, moderator_token, user_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    logged = _fa(line, "member@localcrag.invalid.org", "2019-03-04")
+
+    denied = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=user_token,
+        json={"kind": "fa-date"},
+    )
+    assert denied.status_code == 401
+
+    ignored = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa-date"},
+    )
+    assert ignored.status_code == 200, ignored.json
+    assert ignored.json["kind"] == "fa-date"
+    hidden = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(hidden)
+
+    line.fa_name = "Renamed"
+    db.session.flush()
+    still_hidden = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(still_hidden)
+
+    logged.date = "2019-04-01"
+    logged.ascent_date = "2019-04-01"
+    db.session.flush()
+    shown = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" in _slugs(shown)
+
+    logged.date = "2019-03-04"
+    logged.ascent_date = "2019-03-04"
+    db.session.flush()
+    hidden_again = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(hidden_again)
+
+    line.fa_date = datetime.date(2020, 7, 1)
+    db.session.flush()
+    reopened = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" in _slugs(reopened)
+
+
+def test_ignore_rejects_a_line_that_is_not_earlier(client, moderator_token):
+    line = Line.find_by_slug("super-spreader")
+    rv = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa-date"},
+    )
+    assert rv.status_code == 400
+
+
+def test_early_fa_lines_are_hidden_in_gym_mode(client, moderator_token):
+    _settings(gym_mode=True)
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2019-03-04")
+
+    rv = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert rv.status_code == 200, rv.json
+    assert rv.json["compareFa"] is False
+    assert rv.json["kind"] is None
+    assert rv.json["items"] == []
+
+    refused = client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa-date"},
+    )
+    assert refused.status_code == 400
+
+
+def test_reset_clears_ignored_early_fa_lines(client, moderator_token, admin_token):
+    line = Line.find_by_slug("the-vessel")
+    line.fa_date = datetime.date(2020, 6, 1)
+    db.session.flush()
+    _fa(line, "member@localcrag.invalid.org", "2019-03-04")
+    client.post(
+        f"/api/rating-controversies/{line.id}",
+        token=moderator_token,
+        json={"kind": "fa-date"},
+    )
+    hidden = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" not in _slugs(hidden)
+
+    reset = client.post("/api/rating-controversies/reset", token=admin_token, json={"confirmation": "RESTART"})
+    assert reset.status_code == 200, reset.json
+    shown = client.get("/api/rating-controversies?kind=fa-date", token=moderator_token)
+    assert "the-vessel" in _slugs(shown)
 
 
 def test_reset_clears_accepted_shared_fas(client, moderator_token, admin_token):
