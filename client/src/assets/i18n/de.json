@@ -1626,7 +1626,7 @@
   "suggestions.confirm": "Senden",
   "suggestions.cancel": "Abbrechen",
   "suggestions.suggestedBy": "Vorgeschlagen von",
-  "suggestions.updatesProject": "Aktualisiert das Projekt",
+  "suggestions.updatesProject": "Erstbegehung des Projektes",
   "menu.notificationTextSuggestionSubmitted": "Ein neuer Linien- oder Topo-Vorschlag ist eingegangen.",
   "menu.notificationTextSuggestionPublished": "Dein Vorschlag wurde veröffentlicht.",
   "menu.notificationTextSuggestionRejected": "Dein Vorschlag wurde abgelehnt.",

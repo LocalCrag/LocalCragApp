@@ -1626,7 +1626,7 @@
   "suggestions.confirm": "Send",
   "suggestions.cancel": "Cancel",
   "suggestions.suggestedBy": "Suggested by",
-  "suggestions.updatesProject": "Updates the project",
+  "suggestions.updatesProject": "First ascent of the project",
   "menu.notificationTextSuggestionSubmitted": "A new line or topo image was suggested.",
   "menu.notificationTextSuggestionPublished": "Your suggestion was published.",
   "menu.notificationTextSuggestionRejected": "Your suggestion was rejected.",
