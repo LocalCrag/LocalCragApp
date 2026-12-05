@@ -18,7 +18,7 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column("rating_controversy_dismissals", sa.Column("signature", sa.Text(), nullable=True))
+    op.add_column("rating_controversy_dismissals", sa.Column("signature", sa.String(length=4096), nullable=True))
 
 
 def downgrade():

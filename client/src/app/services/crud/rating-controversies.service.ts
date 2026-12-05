@@ -81,17 +81,16 @@ interface ControversyFaLogPayload {
   date?: string | null;
 }
 
-function deserializeItem(
-  raw: RatingControversy & { faLogs?: ControversyFaLogPayload[] },
-): RatingControversy {
+function deserializeItem(raw: RatingControversy): RatingControversy {
   const crag = raw.crag;
   const sector = raw.sector;
   const area = raw.area;
+  const logs = (raw.faLogs ?? []) as unknown as ControversyFaLogPayload[];
   return {
     ...raw,
     authorRating: raw.authorRating ?? null,
     userRating: raw.userRating ?? null,
-    faLogs: (raw.faLogs ?? []).map(deserializeFaLog),
+    faLogs: logs.map(deserializeFaLog),
     routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/${raw.slug}`,
   };
 }

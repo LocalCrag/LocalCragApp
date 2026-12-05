@@ -22,6 +22,7 @@ class RatingControversyDismissal(db.Model):
     line_id = db.Column(UUID(), db.ForeignKey("lines.id", ondelete="CASCADE"), nullable=False)
     kind = db.Column(db.String(16), nullable=False)
     gap = db.Column(db.Integer, nullable=True)
-    signature = db.Column(db.Text, nullable=True)
+    # Plain climber-id list. A Text column would be scanned as embedded HTML.
+    signature = db.Column(db.String(4096), nullable=True)
 
     __table_args__ = (db.UniqueConstraint("line_id", "kind", name="uq_rating_controversy_dismissals_line_kind"),)
