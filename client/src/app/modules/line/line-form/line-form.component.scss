@@ -1,0 +1,24 @@
+.assumed-grade-bounds {
+  container-type: inline-size;
+}
+
+.assumed-grade-field {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+// Beside the select once the row can hold a label and an input together.
+@container (min-width: 32rem) {
+  .assumed-grade-field {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+
+    .form-label {
+      margin-top: 0;
+    }
+  }
+}

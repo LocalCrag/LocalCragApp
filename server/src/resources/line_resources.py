@@ -37,6 +37,7 @@ from util.auth_session import (
     session_required,
     verify_session_in_request,
 )
+from util.closed_project import apply_closed_project_claim
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.line_list_query_args import parse_line_list_filters
 from util.line_list_sql_filters import apply_get_lines_advanced_filters
@@ -360,6 +361,13 @@ class CreateLine(MethodView):
             new_line.fa_name = None
             new_line.fa_date = None
 
+        apply_closed_project_claim(
+            new_line,
+            line_data.get("projectOwner"),
+            line_data.get("projectClosedSince"),
+            line_data.get("projectOwnerUserId"),
+        )
+
         new_line.routesetter = line_data["routesetter"]
         new_line.set_date = line_data["setDate"]
 
@@ -494,6 +502,13 @@ class UpdateLine(MethodView):
             line.fa_date = None
             if line.ascent_count > 0:
                 raise BadRequest("Cannot change a line to a project if it has been ticked!")
+
+        apply_closed_project_claim(
+            line,
+            line_data.get("projectOwner"),
+            line_data.get("projectClosedSince"),
+            line_data.get("projectOwnerUserId"),
+        )
 
         line.routesetter = line_data["routesetter"]
         line.set_date = line_data["setDate"]

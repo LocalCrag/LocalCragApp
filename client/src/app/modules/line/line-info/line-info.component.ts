@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Line } from '../../../models/line';
+import { CLOSED_PROJECT_GRADE_VALUE, Line } from '../../../models/line';
 import { LinesService } from '../../../services/crud/lines.service';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -86,6 +86,7 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
   ],
 })
 export class LineInfoComponent implements OnInit {
+  protected readonly closedProjectGrade = CLOSED_PROJECT_GRADE_VALUE;
   public readonly line = signal<Line | null>(null);
   public ref: BrnDialogRef | undefined;
   public readonly ticks = signal<Set<string> | null>(null);

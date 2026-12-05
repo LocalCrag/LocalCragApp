@@ -142,14 +142,15 @@
           }
         </div>
         @if (showAssumedGradeBounds) {
-          <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="assumed-grade-bounds flex flex-col gap-2" lcControlGroup>
             <span class="form-label">{{ t("assumedGradeBoundsLabel") }}</span>
             <div class="flex items-end gap-2">
-              <div class="flex min-w-0 flex-1 flex-col gap-2">
+              <div class="assumed-grade-field">
                 <label class="form-label" for="assumed-grade-min">{{
                   t("assumedGradeMinLabel")
                 }}</label>
                 <hlm-select
+                  class="min-w-0 w-full flex-1"
                   [itemToString]="selectLabel"
                   formControlName="assumedGradeMin"
                   id="assumed-grade-min"
@@ -172,11 +173,12 @@
                   </hlm-select-content></hlm-select
                 >
               </div>
-              <div class="flex min-w-0 flex-1 flex-col gap-2">
+              <div class="assumed-grade-field">
                 <label class="form-label" for="assumed-grade-max">{{
                   t("assumedGradeMaxLabel")
                 }}</label>
                 <hlm-select
+                  class="min-w-0 w-full flex-1"
                   [itemToString]="selectLabel"
                   formControlName="assumedGradeMax"
                   id="assumed-grade-max"
@@ -203,7 +205,7 @@
                 hlmBtn
                 type="button"
                 variant="secondary"
-                size="icon"
+                size="icon-lg"
                 class="shrink-0"
                 (click)="resetAssumedGradeBounds()"
                 [disabled]="
@@ -216,10 +218,11 @@
                 <ng-icon name="lucideUndo2" />
               </button>
             </div>
-            <small class="text-sm text-muted-color">{{
-              t("assumedGradeBoundsHint")
-            }}</small>
-            @if (lineForm.hasError("assumedGradeIncomplete")) {
+            @if (
+              lineForm.get("assumedGradeMin").touched &&
+              lineForm.get("assumedGradeMax").touched &&
+              lineForm.hasError("assumedGradeIncomplete")
+            ) {
               <small class="lc-error">{{
                 t("assumedGradeBoundsRequired")
               }}</small>
@@ -227,6 +230,51 @@
             @if (lineForm.hasError("assumedGradeOrder")) {
               <small class="lc-error">{{ t("assumedGradeBoundsOrder") }}</small>
             }
+          </div>
+        }
+        @if (showClosedProjectClaim) {
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="project-owner">{{
+              t("projectOwnerLabel")
+            }}</label>
+            <lc-project-owner-input
+              inputId="project-owner"
+              [user]="lineForm.get('projectOwnerUser')?.value"
+              [name]="lineForm.get('projectOwner')?.value"
+              [placeholder]="t('projectOwnerPlaceholder')"
+              [disabled]="lineForm.disabled"
+              (userChange)="setProjectOwnerUser($event)"
+              (nameChange)="setProjectOwnerName($event)"
+              (blurred)="touchProjectOwner()"
+            />
+            <input
+              class="sr-only"
+              formControlName="projectOwner"
+              lcFormControl
+              tabindex="-1"
+              aria-hidden="true"
+            />
+            <small class="lc-error" *lcIfError="'maxlength'">{{
+              "validation.maxLength" | transloco: { max: 120 }
+            }}</small>
+          </div>
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="project-closed-since">{{
+              t("projectClosedSinceLabel")
+            }}</label>
+            <hlm-date-picker
+              formControlName="projectClosedSince"
+              lcFormControl
+              [maxDate]="today"
+              [autoCloseOnSelect]="true"
+              [formatDate]="formatDay"
+              data-cy="line-form-projectClosedSince"
+            >
+              <hlm-date-picker-input inputId="project-closed-since" />
+            </hlm-date-picker>
+            <small class="lc-error" *lcIfError="'dateInFuture'">{{
+              t("dateInFutureValidationError")
+            }}</small>
           </div>
         }
         <ng-container *isOutdoorMode="true">
