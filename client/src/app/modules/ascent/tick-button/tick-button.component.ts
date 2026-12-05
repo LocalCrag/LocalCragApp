@@ -51,6 +51,8 @@ export class TickButtonComponent {
   public readonly visible = signal(false);
 
   private loggedIn = false;
+  private gymMode = false;
+  private displayUserGrades = false;
   private dialogService = inject(HlmDialogService);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
@@ -60,17 +62,40 @@ export class TickButtonComponent {
     combineLatest([
       this.store.select(selectIsLoggedIn),
       this.store.select(selectSoftGating),
+      this.store.select(selectInstanceSettingsState),
     ])
       .pipe(takeUntilDestroyed())
-      .subscribe(([loggedIn, softGating]) => {
+      .subscribe(([loggedIn, softGating, settings]) => {
         this.loggedIn = loggedIn;
+        this.gymMode = settings.gymMode;
+        this.displayUserGrades = settings.displayUserGrades;
         this.visible.set(loggedIn || softGating);
       });
+  }
+
+  /**
+   * Drafts are waiting for review. In gym mode an ungraded line has no
+   * suggestion flow, so that tick is disabled too.
+   */
+  get tickDisabled(): boolean {
+    if (this.ticked || this.line?.publicationStatus === 'draft') {
+      return true;
+    }
+    if (!this.gymMode) {
+      return false;
+    }
+    const gradeValue = this.displayUserGrades
+      ? this.line?.userGradeValue
+      : this.line?.authorGradeValue;
+    return !(gradeValue >= 0);
   }
 
   addAscent(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
+    if (this.tickDisabled) {
+      return;
+    }
     if (!this.loggedIn) {
       openVisitorAccountPrompt(this.dialogService);
       return;
@@ -104,6 +129,9 @@ export function openTickDialog(
         openVisitorAccountPrompt(dialogService);
         return;
       }
+      if (line.publicationStatus === 'draft') {
+        return;
+      }
       const gradeValue = instanceSettings.displayUserGrades
         ? line.userGradeValue
         : line.authorGradeValue;
@@ -114,7 +142,7 @@ export function openTickDialog(
         });
         return;
       }
-      if (!line.routerLink) {
+      if (instanceSettings.gymMode || !line.routerLink) {
         return;
       }
       const routerLink = line.routerLink;

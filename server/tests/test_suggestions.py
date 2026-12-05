@@ -168,6 +168,24 @@ def test_instance_setting_and_permission_block_new_suggestions(client, user_toke
     assert Permission.global_deny(user.id, SUGGESTION_CREATE).effect == PermissionEffectEnum.DENY
 
 
+def test_gym_mode_blocks_line_and_project_suggestions(client, member_token, moderator_token, gym_mode):
+    blocked = _create_draft_line(client, member_token, "Gym Suggestion")
+    assert blocked.status_code == 401, blocked.text
+
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Gym Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    assert project.json["publicationStatus"] == "published"
+
+    climbed = _boulder_line_payload("Gym First Ascent", 8)
+    climbed["faSuggestionForProject"] = project.json["id"]
+    refused = client.post("/api/areas/shark-attack/lines", token=member_token, json=climbed)
+    assert refused.status_code == 401, refused.text
+
+
 def test_member_path_sync_keeps_published_paths(client, member_token, moderator_token):
     created = _create_draft_line(client, member_token, "Drawn Draft")
     assert created.status_code == 201, created.text

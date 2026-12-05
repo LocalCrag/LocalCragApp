@@ -7,6 +7,11 @@ lc-tick-button {
     opacity: 1;
   }
 
+  button.tick-button:disabled:not(:has(.ticked-icon)) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   .ticked-icon {
     background-color: var(--ticked-color);
     border-radius: 0.25rem;

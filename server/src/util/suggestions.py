@@ -55,7 +55,7 @@ def can_suggest(user) -> bool:
     if user is None or user.moderator:
         return False
     settings = InstanceSettings.return_it()
-    if settings is None or not settings.suggestions_enabled:
+    if settings is None or settings.gym_mode or not settings.suggestions_enabled:
         return False
     return suggestions_enabled(user)
 

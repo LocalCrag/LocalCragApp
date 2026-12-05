@@ -9,8 +9,8 @@
       [class.icon-only]="!showLabel"
       data-cy="tick-button"
       (click)="addAscent($event)"
-      [ngClass]="{ disabled: ticked }"
-      [disabled]="ticked"
+      [ngClass]="{ disabled: tickDisabled }"
+      [disabled]="tickDisabled"
       [attr.aria-label]="
         showLabel ? null : ticked ? t('lineClimbed') : t('addAscent')
       "

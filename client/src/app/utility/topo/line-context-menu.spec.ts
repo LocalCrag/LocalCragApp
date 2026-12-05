@@ -101,12 +101,21 @@ describe('topo line context menu', () => {
     expect(item(built.items, 'line-tick')?.label).toBe('tick');
   });
 
-  it('hides todo and tick on a draft', () => {
+  it('disables tick on a project when gym mode has no suggestions', () => {
+    const built = menu({ gymMode: true, gradeValue: -1 });
+    const tick = item(built.items, 'line-tick');
+    expect(tick?.disabled).toBe(true);
+    expect(tick?.command).toBeUndefined();
+  });
+
+  it('hides todo and disables tick on a draft', () => {
     const built = menu({ publicationStatus: 'draft' });
-    expect(built.items.map((entry) => entry.id)).toEqual([
-      'line-open-in-new-tab',
-      'line-highlight',
-    ]);
+    expect(item(built.items, 'line-add-todo')).toBeUndefined();
+    const tick = item(built.items, 'line-tick');
+    expect(tick?.disabled).toBe(true);
+    expect(tick?.command).toBeUndefined();
+    tick?.command?.({} as never);
+    expect(built.actions.tick).not.toHaveBeenCalled();
   });
 
   it('toggles the highlight label', () => {

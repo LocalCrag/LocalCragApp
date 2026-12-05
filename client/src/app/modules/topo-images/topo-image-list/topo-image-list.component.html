@@ -298,7 +298,8 @@
                         }
                         @if (
                           linePath.line.publicationStatus === "published" ||
-                          linePath.line.publicationStatus === "archived"
+                          linePath.line.publicationStatus === "archived" ||
+                          linePath.line.publicationStatus === "draft"
                         ) {
                           <lc-tick-button
                             [line]="linePath.line"

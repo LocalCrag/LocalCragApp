@@ -1,7 +1,6 @@
 {
   "ascentForm.firstAscentExplanation": "Eerste beklimming: Vink dit vakje alleen aan als u de allereerste persoon bent die deze route beklimt. Het gaat niet om uw persoonlijke eerste beklimming!",
   "notFound.title": "Error 404 - Geen rotsblok in het zicht!",
-  "projectClimbedForm.projectClimbedInfoMessage": "Je hebt een project geklommen. Gefeliciteerd! Vul hieronder de naam van de route en de graad in die je voorstelt. Je kunt ook een video toevoegen. Als je als eerste beklimmer in de topo wilt staan, vul dan je naam en de datum van de beklimming in. Moderators bekijken de suggestie en werken het project bij.",
   "ranking.topN": "Top {{count}} beklimmingen",
   "region.regionForm.editRegionTitle": "Organisatie bewerken",
   "region.regionForm.regionDescriptionPlaceholder": "Algemene info over de organisatie.",

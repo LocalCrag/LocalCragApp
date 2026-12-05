@@ -29,6 +29,7 @@ export const canContributeTopo: CanActivateFn = () => {
       }
       if (
         auth.user &&
+        !settings.gymMode &&
         settings.suggestionsEnabled &&
         auth.user.suggestionsEnabled
       ) {

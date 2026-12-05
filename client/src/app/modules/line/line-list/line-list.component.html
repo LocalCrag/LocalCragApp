@@ -350,12 +350,10 @@
                       *isLoggedIn="true"
                     ></lc-todo-button>
                   }
-                  @if (line.publicationStatus !== "draft") {
-                    <lc-tick-button
-                      [line]="line"
-                      [ticked]="ticks().has(line.id)"
-                    ></lc-tick-button>
-                  }
+                  <lc-tick-button
+                    [line]="line"
+                    [ticked]="ticks().has(line.id)"
+                  ></lc-tick-button>
                 </div>
               </div>
             </div>

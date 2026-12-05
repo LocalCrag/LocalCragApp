@@ -40,6 +40,7 @@ export const selectCanSuggest = createSelector(
     !!settings.loaded &&
     !!user &&
     !user.moderator &&
+    !settings.gymMode &&
     settings.suggestionsEnabled &&
     user.suggestionsEnabled,
 );

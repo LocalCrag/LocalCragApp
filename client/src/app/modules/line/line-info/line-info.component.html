@@ -171,7 +171,8 @@
 
               @if (
                 line.publicationStatus === "published" ||
-                line.publicationStatus === "archived"
+                line.publicationStatus === "archived" ||
+                line.publicationStatus === "draft"
               ) {
                 <lc-tick-button
                   [line]="line"

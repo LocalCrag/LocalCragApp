@@ -367,7 +367,9 @@ class CreateLine(MethodView):
         line_data = parser.parse(line_args, request, validate=cross_validate_line_args)
         created_by = get_current_user()
         # A climbed project can be suggested even when other suggestions are turned off.
-        if not line_data.get("faSuggestionForProject"):
+        # Gym mode has no suggestions at all, including that project update.
+        settings = InstanceSettings.return_it()
+        if (settings is not None and settings.gym_mode) or not line_data.get("faSuggestionForProject"):
             require_suggest_or_moderator(created_by)
         check_secret_spot_permission(area)
         assert_ancestors_not_archived(area)
