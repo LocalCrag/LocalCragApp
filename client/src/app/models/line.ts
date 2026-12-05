@@ -32,6 +32,9 @@ export interface AscentVideoGroup {
   video: Video | null;
 }
 
+/** Grade value for a closed project. An open project is -1. */
+export const CLOSED_PROJECT_GRADE_VALUE = -2;
+
 /** How many ascents proposed each grade value. Grade 0 is an ungraded tick. */
 export interface LineGradeVotes {
   gradeScale: string;
@@ -75,6 +78,9 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
   faYear: number;
   faDate: Date;
   faName: string;
+  projectOwner: string | null;
+  projectOwnerUser: User | null;
+  projectClosedSince: Date | null;
   faUsers: LineFaUser[] = [];
   routesetter: string;
   setDate: Date;
@@ -192,6 +198,13 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
       ? parseLocalCalendarDate(payload.faDate)
       : null;
     line.faName = payload.faName;
+    line.projectOwner = payload.projectOwner ?? null;
+    line.projectOwnerUser = payload.projectOwnerUser
+      ? User.deserialize(payload.projectOwnerUser)
+      : null;
+    line.projectClosedSince = payload.projectClosedSince
+      ? parseLocalCalendarDate(payload.projectClosedSince)
+      : null;
     line.faUsers = payload.faUsers
       ? payload.faUsers.map((faUser: any): LineFaUser => ({
           user: User.deserialize(faUser),
@@ -309,6 +322,20 @@ export class Line extends IsClosable(HasSlug(AbstractModel)) {
         faYear: line.faYear,
         faDate: line.faDate ? formatLocalCalendarDate(line.faDate) : null,
         faName: line.faName ? line.faName : null,
+        projectOwner:
+          line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE &&
+          !line.projectOwnerUser
+            ? line.projectOwner?.trim() || null
+            : null,
+        projectOwnerUserId:
+          line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE
+            ? (line.projectOwnerUser?.id ?? null)
+            : null,
+        projectClosedSince:
+          line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE &&
+          line.projectClosedSince
+            ? formatLocalCalendarDate(line.projectClosedSince)
+            : null,
         routesetter: line.routesetter ? line.routesetter : null,
         setDate: line.setDate ? formatLocalCalendarDate(line.setDate) : null,
         bolter: line.bolter ? line.bolter : null,

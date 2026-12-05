@@ -32,6 +32,11 @@ def validate_bolt_date(bolt_date: datetime.date):
         raise ValidationError("Bolt date cannot be in the future.")
 
 
+def validate_project_closed_since(closed_since: datetime.date):
+    if closed_since > datetime.date.today():
+        raise ValidationError("Closed since cannot be in the future.")
+
+
 def validate_rating(value: int):
     if not (1 <= value <= 5):
         raise ValidationError("Rating must be between 1 and 5.")
@@ -61,6 +66,11 @@ class LineArgsSchema(BatchLineArgsSchema):
     setDate = fields.Date(required=False, allow_none=True, load_default=None, validate=validate_set_date)
     bolter = fields.Str(required=False, allow_none=True, load_default=None, validate=validate.Length(max=120))
     boltDate = fields.Date(required=False, allow_none=True, load_default=None, validate=validate_bolt_date)
+    projectOwner = fields.Str(required=False, allow_none=True, load_default=None, validate=validate.Length(max=120))
+    projectOwnerUserId = fields.UUID(required=False, allow_none=True, load_default=None)
+    projectClosedSince = fields.Date(
+        required=False, allow_none=True, load_default=None, validate=validate_project_closed_since
+    )
     drying = fields.Enum(DryingEnum, required=False, allow_none=True, load_default=None)
     secret = fields.Boolean(required=True, allow_none=False)
     variant = fields.Boolean(required=True, allow_none=False)

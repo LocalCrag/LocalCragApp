@@ -29,7 +29,8 @@ import { catchError, map, take } from 'rxjs/operators';
 import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { Line } from '../../../models/line';
+import { CLOSED_PROJECT_GRADE_VALUE, Line } from '../../../models/line';
+import { User } from '../../../models/user';
 import { Video } from '../../../models/video';
 import { LinesService } from '../../../services/crud/lines.service';
 import { yearOfDateNotInFutureValidator } from '../../../utility/validators/year-not-in-future.validator';
@@ -79,6 +80,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
+import { ProjectOwnerInputComponent } from './project-owner-input/project-owner-input.component';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -119,6 +121,7 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
 @Component({
   selector: 'lc-line-form',
   templateUrl: './line-form.component.html',
+  styleUrl: './line-form.component.scss',
   providers: [
     provideIcons({
       lucideArrowLeftRight,
@@ -161,6 +164,7 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
     HlmCheckbox,
     ...HlmSelectImports,
     ...HlmDatePickerImports,
+    ProjectOwnerInputComponent,
     HlmTooltip,
     NgIcon,
   ],
@@ -454,6 +458,9 @@ export class LineFormComponent implements OnInit {
             faYear: [null, [yearOfDateNotInFutureValidator()]],
             faDate: [null, [dateNotInFutureValidator()]],
             faName: [null, [Validators.maxLength(120)]],
+            projectOwner: [null, [Validators.maxLength(120)]],
+            projectOwnerUser: [null],
+            projectClosedSince: [null, [dateNotInFutureValidator()]],
             routesetter: [null, [Validators.maxLength(120)]],
             setDate: [null, [dateNotInFutureValidator()]],
             bolter: [null, [Validators.maxLength(120)]],
@@ -503,7 +510,18 @@ export class LineFormComponent implements OnInit {
           .get('grade')
           .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe(() => {
+            this.syncClosedProjectClaim();
             this.setFormDisabledState();
+          });
+        this.lineForm
+          .get('projectOwnerUser')
+          .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((user: User | null) => {
+            if (user) {
+              this.lineForm
+                .get('projectOwner')
+                .setValue(null, { emitEvent: false });
+            }
           });
         this.cdr.markForCheck();
       });
@@ -534,6 +552,54 @@ export class LineFormComponent implements OnInit {
   resetAssumedGradeBounds(): void {
     this.lineForm.get('assumedGradeMin')?.setValue(null);
     this.lineForm.get('assumedGradeMax')?.setValue(null);
+  }
+
+  get showClosedProjectClaim(): boolean {
+    return this.lineForm?.get('grade')?.value === CLOSED_PROJECT_GRADE_VALUE;
+  }
+
+  /**
+   * A closed project keeps who holds it and the day it was closed. Other grades
+   * drop that claim. The date starts as today when the grade becomes closed.
+   */
+  private syncClosedProjectClaim() {
+    const owner = this.lineForm?.get('projectOwner');
+    const ownerUser = this.lineForm?.get('projectOwnerUser');
+    const closedSince = this.lineForm?.get('projectClosedSince');
+    if (!owner || !ownerUser || !closedSince) {
+      return;
+    }
+    if (!this.showClosedProjectClaim) {
+      if (owner.value != null) {
+        owner.setValue(null, { emitEvent: false });
+      }
+      if (ownerUser.value != null) {
+        ownerUser.setValue(null, { emitEvent: false });
+      }
+      if (closedSince.value != null) {
+        closedSince.setValue(null, { emitEvent: false });
+      }
+      return;
+    }
+    if (!closedSince.value) {
+      const now = new Date();
+      closedSince.setValue(
+        new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+        { emitEvent: false },
+      );
+    }
+  }
+
+  setProjectOwnerUser(user: User | null): void {
+    this.lineForm.get('projectOwnerUser').setValue(user);
+  }
+
+  setProjectOwnerName(name: string | null): void {
+    this.lineForm.get('projectOwner').setValue(name || null);
+  }
+
+  touchProjectOwner(): void {
+    this.lineForm.get('projectOwner').markAsTouched();
   }
 
   get showAssumedGradeBounds(): boolean {
@@ -628,6 +694,9 @@ export class LineFormComponent implements OnInit {
       faYear: line.faYear ? new Date(line.faYear, 6, 15) : null,
       faDate: line.faDate,
       faName: line.faName,
+      projectOwner: line.projectOwner,
+      projectOwnerUser: line.projectOwnerUser,
+      projectClosedSince: line.projectClosedSince,
       routesetter: line.routesetter,
       setDate: line.setDate,
       bolter: line.bolter,
@@ -733,6 +802,19 @@ export class LineFormComponent implements OnInit {
           ? this.lineForm.get('faDate').value
           : null;
       line.faName = this.lineForm.get('faName').value;
+      line.projectOwnerUser =
+        line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE
+          ? this.lineForm.get('projectOwnerUser').value
+          : null;
+      line.projectOwner =
+        line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE &&
+        !line.projectOwnerUser
+          ? this.lineForm.get('projectOwner').value
+          : null;
+      line.projectClosedSince =
+        line.authorGradeValue === CLOSED_PROJECT_GRADE_VALUE
+          ? this.lineForm.get('projectClosedSince').value
+          : null;
       line.routesetter = this.lineForm.get('routesetter').value;
       line.setDate = this.lineForm.get('setDate').value;
       if (line.type === LineType.SPORT) {

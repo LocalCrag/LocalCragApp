@@ -70,9 +70,19 @@
 .fa,
 .routesetter,
 .bolter {
-  > span:nth-of-type(n + 2)::before {
+  > :nth-child(n + 2)::before {
     content: ", ";
   }
+}
+
+.project-owner > :nth-child(n + 2)::before {
+  content: " ";
+}
+
+.project-owner a {
+  color: var(--p-primary-color);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .link-list {

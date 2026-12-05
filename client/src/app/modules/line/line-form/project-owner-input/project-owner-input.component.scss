@@ -1,0 +1,8 @@
+lc-project-owner-input {
+  display: block;
+  width: 100%;
+}
+
+[data-slot="combobox-content"][data-empty]:has(.project-owner-suggestions) {
+  display: none !important;
+}
