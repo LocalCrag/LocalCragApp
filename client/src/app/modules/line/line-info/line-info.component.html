@@ -115,6 +115,40 @@
                 }
               </ng-container>
 
+              @if (
+                line.authorGradeValue === closedProjectGrade &&
+                (line.projectOwnerUser ||
+                  line.projectOwner ||
+                  line.projectClosedSince)
+              ) {
+                <div class="line-fact">
+                  <dt>
+                    @if (line.projectOwnerUser || line.projectOwner) {
+                      {{ t("projectBy") }}
+                    } @else {
+                      {{ t("project") }}
+                    }
+                  </dt>
+                  <dd class="project-owner">
+                    @if (line.projectOwnerUser) {
+                      <span
+                        ><a [routerLink]="line.projectOwnerUser.routerLink">{{
+                          line.projectOwnerUser.fullname
+                        }}</a></span
+                      >
+                    } @else if (line.projectOwner) {
+                      <span>{{ line.projectOwner }}</span>
+                    }
+                    @if (line.projectClosedSince) {
+                      <span
+                        >{{ t("closedSince") }}
+                        {{ line.projectClosedSince | date }}</span
+                      >
+                    }
+                  </dd>
+                </div>
+              }
+
               @let videoCount = line.playableVideoCount();
               @if (videoCount > 0 && line.routerLink) {
                 <div class="line-fact">

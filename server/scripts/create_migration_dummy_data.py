@@ -481,6 +481,14 @@ def _create_lines(areas: list[Area], admin: User) -> list[Line]:
                 line.assumed_grade_max = None
             line.fa_year = 2008 + (sequence % 18)
             line.fa_name = _demo_climber_name(sequence) if _demo_mode.get() else "Migration User"
+            if line.author_grade_value == -2:
+                line.project_owner = None
+                line.project_owner_user_id = admin.id
+                line.project_closed_since = datetime.date(2018, 3, 1) + datetime.timedelta(days=sequence % 400)
+            else:
+                line.project_owner = None
+                line.project_owner_user_id = None
+                line.project_closed_since = None
             line.drying = DryingEnum.FAST if sequence % 2 == 0 else DryingEnum.SLOW
             if "variant" in line.__table__.columns:
                 line.variant = sequence % 9 == 0
