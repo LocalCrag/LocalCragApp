@@ -58,7 +58,7 @@ lc-multi-image-upload {
     justify-content: center;
   }
 
-  .image-list:not(:empty) + .lc-file-trigger:not([hidden]) {
+  .image-list:not(:empty) + lc-file-drop-zone {
     margin-top: 0.75rem;
   }
 

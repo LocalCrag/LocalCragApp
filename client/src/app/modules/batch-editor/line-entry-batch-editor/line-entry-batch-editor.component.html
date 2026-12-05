@@ -1,5 +1,5 @@
 <ng-container *transloco="let t; read: 'topoImage.batchUploadForm'">
-  <div class="content p-6">
+  <div class="content p-6" data-cy="line-entry-batch-editor">
     <p class="mt-0">{{ t("batchImageUploadDescription") }}</p>
     @if (topoImageBatchUploadForm) {
       <form class="mt-6" [formGroup]="topoImageBatchUploadForm" lcForm>

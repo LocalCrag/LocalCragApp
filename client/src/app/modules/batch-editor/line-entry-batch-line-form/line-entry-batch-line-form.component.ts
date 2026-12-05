@@ -29,6 +29,7 @@ import {
 } from '@angular/forms';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import {
+  TRANSLOCO_SCOPE,
   TranslocoDirective,
   TranslocoPipe,
   TranslocoService,
@@ -84,6 +85,7 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
     NgIcon,
   ],
   providers: [
+    { provide: TRANSLOCO_SCOPE, useValue: 'line' },
     {
       provide: NG_VALUE_ACCESSOR,
       useExisting: forwardRef(() => LineEntryBatchLineFormComponent),

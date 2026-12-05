@@ -21,6 +21,8 @@ import { GalleryService } from '../../../services/crud/gallery.service';
 import { GalleryImage } from '../../../models/gallery-image';
 import { LoadingState } from '../../../enums/loading-state';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideChevronDown, lucideInfo } from '@ng-icons/lucide';
 
 import { Searchable } from '../../../models/searchable';
 import { Tag } from '../../../models/tag';
@@ -57,7 +59,9 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmCheckbox,
     HlmTextarea,
     CoordinatesComponent,
+    NgIcon,
   ],
+  providers: [provideIcons({ lucideChevronDown, lucideInfo })],
   templateUrl: './gallery-form.component.html',
   styleUrl: './gallery-form.component.scss',
   encapsulation: ViewEncapsulation.None,

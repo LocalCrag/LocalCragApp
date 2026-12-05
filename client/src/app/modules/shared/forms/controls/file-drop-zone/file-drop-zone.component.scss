@@ -1,0 +1,135 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+:host.is-mobile {
+  width: fit-content;
+}
+
+.lc-file-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1.25rem 1.25rem 1rem;
+  border: 1px dashed var(--p-content-border-color, var(--border));
+  border-radius: 0.75rem;
+  background: color-mix(
+    in srgb,
+    var(--muted, var(--p-content-hover-background, transparent)) 45%,
+    transparent
+  );
+  text-align: center;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:not(&--plain):not(&--disabled) {
+    cursor: pointer;
+  }
+
+  &:hover:not(&--disabled):not(&--plain) {
+    border-color: var(--p-primary-color, var(--primary));
+    background: color-mix(
+      in srgb,
+      var(--p-primary-color, var(--primary)) 7%,
+      transparent
+    );
+  }
+
+  &--active {
+    border-color: var(--p-primary-color, var(--primary));
+    background: color-mix(
+      in srgb,
+      var(--p-primary-color, var(--primary)) 12%,
+      transparent
+    );
+  }
+
+  &--disabled:not(&--plain) {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  &--plain {
+    align-items: flex-start;
+    width: auto;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: start;
+  }
+}
+
+.lc-file-drop__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.35rem;
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--p-primary-color, var(--primary)) 12%,
+    transparent
+  );
+  color: var(--p-primary-color, var(--primary));
+
+  ng-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+}
+
+.lc-file-drop__hint {
+  margin: 0;
+  color: var(--p-text-muted-color, var(--muted-foreground));
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+:host ::ng-deep .lc-file-drop:not(.lc-file-drop--plain) .lc-file-drop-action {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--p-primary-color, var(--primary));
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: transparent;
+    color: var(--p-primary-color, var(--primary));
+  }
+
+  ng-icon {
+    display: none;
+  }
+}
+
+.lc-file-drop__hit {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}

@@ -87,6 +87,8 @@
   "todoButton.addTodo": "Ajouter une tâche",
   "todoButton.choosePriority": "Choisir la priorité",
   "singleImageUploader.browseFilesButtonLabel": "Parcourir",
+  "singleImageUploader.dropImageHint": "Déposez une image ici",
+  "singleImageUploader.dropImagesHint": "Déposez des images ici",
   "singleImageUploader.adjustCropDoneButtonLabel": "Terminé",
   "singleImageUploader.adjustCropResetButtonLabel": "Réinitialiser au centre",
   "singleImageUploader.adjustCropCancelButtonLabel": "Annuler",

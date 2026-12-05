@@ -87,6 +87,8 @@
   "todoButton.addTodo": "Toevoegen als Todo",
   "todoButton.choosePriority": "Prioriteit kiezen",
   "singleImageUploader.browseFilesButtonLabel": "Zoeken",
+  "singleImageUploader.dropImageHint": "Sleep een afbeelding hierheen",
+  "singleImageUploader.dropImagesHint": "Sleep afbeeldingen hierheen",
   "singleImageUploader.adjustCropDoneButtonLabel": "Klaar",
   "singleImageUploader.adjustCropResetButtonLabel": "Terug naar midden",
   "singleImageUploader.adjustCropCancelButtonLabel": "Annuleren",

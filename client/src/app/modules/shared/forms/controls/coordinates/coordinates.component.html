@@ -45,7 +45,7 @@
         <button
           lcLoadingButton
           icon="lucideMapPin"
-          [size]="compact ? 'icon' : 'default'"
+          [size]="compact ? 'icon-lg' : 'default'"
           [loading]="positionLoading()"
           (click)="getGeoLocation()"
           [disabled]="positionLoading() || isDisabled"
