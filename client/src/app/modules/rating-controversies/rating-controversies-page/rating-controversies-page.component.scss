@@ -86,6 +86,33 @@
   color: var(--p-text-muted-color);
 }
 
+.controversy__fa-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  list-style: none;
+  border-radius: 0.75rem;
+  background: var(--muted);
+  color: var(--foreground);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.375rem;
+  }
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.controversy__fa-when {
+  color: var(--p-text-muted-color);
+}
+
 .controversy__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
