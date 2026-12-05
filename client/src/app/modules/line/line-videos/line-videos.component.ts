@@ -363,9 +363,7 @@ export class LineVideosComponent implements OnInit {
   }
 
   private syncVideosTab(line: Line) {
-    const count =
-      (line.videos?.length ?? 0) +
-      (line.ascentVideos ?? []).filter((group) => group.video).length;
+    const count = line.playableVideoCount();
     this.pageTitleService.state$.pipe(take(1)).subscribe((state) => {
       if (!state.tabs) {
         return;

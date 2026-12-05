@@ -115,6 +115,18 @@
                 }
               </ng-container>
 
+              @let videoCount = line.playableVideoCount();
+              @if (videoCount > 0 && line.routerLink) {
+                <div class="line-fact">
+                  <dt>{{ t("videosTitle") }}</dt>
+                  <dd class="link-list">
+                    <a [routerLink]="line.routerLink + '/videos'">
+                      {{ t("videoCount", { count: videoCount }) }}
+                    </a>
+                  </dd>
+                </div>
+              }
+
               @if (line.routesetter || line.setDate) {
                 <div class="line-fact">
                   <dt>{{ t("routesetter") }}</dt>

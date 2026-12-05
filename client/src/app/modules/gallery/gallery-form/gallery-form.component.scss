@@ -20,17 +20,53 @@ lc-gallery-form {
 
   .gallery-form__hint {
     border: 1px solid var(--p-content-border-color);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--muted, transparent) 55%, transparent);
 
     summary {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 0.75rem;
       cursor: pointer;
       color: var(--p-text-color);
       font-weight: 600;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::marker {
+        content: "";
+      }
+
+      ng-icon {
+        width: 1rem;
+        height: 1rem;
+        flex: none;
+        color: var(--p-text-muted-color);
+      }
     }
 
-    div {
-      margin-top: 0.5rem;
+    &-chevron {
+      margin-left: auto;
+      transition: transform 0.15s ease;
+    }
+
+    &[open] &-chevron {
+      transform: rotate(180deg);
+    }
+
+    &-body {
+      margin: 0;
+      padding: 0 0.85rem 0.75rem 2.25rem;
+      line-height: 1.45;
+
+      strong {
+        color: var(--p-text-color);
+        font-weight: 600;
+      }
     }
   }
 

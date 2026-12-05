@@ -87,6 +87,8 @@
   "todoButton.addTodo": "Als Todo hinzufügen",
   "todoButton.choosePriority": "Priorität wählen",
   "singleImageUploader.browseFilesButtonLabel": "Durchsuchen",
+  "singleImageUploader.dropImageHint": "Bild hier ablegen",
+  "singleImageUploader.dropImagesHint": "Bilder hier ablegen",
   "singleImageUploader.adjustCropDoneButtonLabel": "Fertig",
   "singleImageUploader.adjustCropResetButtonLabel": "Auf Mitte zurücksetzen",
   "singleImageUploader.adjustCropCancelButtonLabel": "Abbrechen",
