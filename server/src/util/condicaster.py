@@ -52,6 +52,18 @@ class CondicasterRateLimited(CondicasterError):
         super().__init__(429)
 
 
+class CondicasterQuotaExceeded(Exception):
+    """Linking this crag would exceed the daily request budget."""
+
+
+class CondicasterQuotaUnknown(Exception):
+    """The daily budget could not be read, so a new link is refused."""
+
+
+class CondicasterApiKeyInvalid(Exception):
+    """The API key could not read the developer quota."""
+
+
 def apply_condicaster_link(entity, crag_id: int | None, name: str | None) -> None:
     """Store the CondiCaster id for fetching and the name for display."""
     cleaned = (name or "").strip() or None
@@ -347,6 +359,226 @@ def _configured_crag_ids() -> list[int]:
     return sorted(ids)
 
 
+def requests_per_entry() -> int:
+    """Requests one distinct CondiCaster crag spends on a full day.
+
+    Today's hourly fetch runs once an hour outside the quiet window
+    (23:00–05:00), which is 18 hours. The next seven days of hourly data
+    and the eleven-day daily forecast are each fetched once.
+    """
+    quiet_hours = (24 - QUIET_START_HOUR) + QUIET_END_HOUR
+    return (24 - quiet_hours) + HOURLY_FORECAST_DAYS + FORECAST_DAYS
+
+
+def quota_overview() -> dict:
+    """Today's CondiCaster budget and every spot that has its own link."""
+    entries = _linked_entries()
+    entry_count = len({entry["condicasterCragId"] for entry in entries})
+    per_entry = requests_per_entry()
+    overview = {
+        "enabled": bool(_api_key()),
+        "requestsPerEntry": per_entry,
+        "entryCount": entry_count,
+        "linkCount": len(entries),
+        "projectedDailyRequests": entry_count * per_entry,
+        "used": None,
+        "limit": None,
+        "remaining": None,
+        "roomForMore": None,
+        "usageError": None,
+        "entries": entries,
+    }
+    if not overview["enabled"]:
+        return overview
+    try:
+        payload = _request("/api/v1/developer/usage")
+    except CondicasterRateLimited:
+        overview["usageError"] = "rate_limited"
+        return overview
+    except CondicasterError:
+        overview["usageError"] = "unavailable"
+        return overview
+    used, limit, remaining = _usage_numbers(payload)
+    overview["used"] = used
+    overview["limit"] = limit
+    overview["remaining"] = remaining
+    overview["roomForMore"] = room_for_more(limit, entry_count, per_entry)
+    if used is None and limit is None and remaining is None:
+        overview["usageError"] = "unavailable"
+    return overview
+
+
+def room_for_more(limit: int | None, entry_count: int, per_entry: int) -> int | None:
+    """How many new distinct crags the daily limit can still hold.
+
+    The comparison is the calculated full-day spend against the key's limit,
+    not the requests already used today.
+    """
+    if limit is None or per_entry <= 0:
+        return None
+    return max(0, limit // per_entry - entry_count)
+
+
+def assert_link_within_quota(entity, new_id: int | None) -> None:
+    """Refuse a link that would add a distinct CondiCaster crag past the budget.
+
+    Keeping, clearing, or reusing an id that is already linked does not add
+    a crag. With no API key there is no budget to enforce.
+    """
+    if not new_id or not _api_key():
+        return
+    if not _link_adds_entry(entity, new_id):
+        return
+    overview = quota_overview()
+    if overview["usageError"] or overview["roomForMore"] is None:
+        raise CondicasterQuotaUnknown()
+    if overview["roomForMore"] < 1:
+        raise CondicasterQuotaExceeded()
+
+
+def require_condicaster_quota(entity, new_id: int | None) -> None:
+    from error_handling.http_exceptions.bad_request import BadRequest
+
+    try:
+        assert_link_within_quota(entity, new_id)
+    except CondicasterQuotaExceeded:
+        raise BadRequest("CONDICASTER_QUOTA_EXHAUSTED") from None
+    except CondicasterQuotaUnknown:
+        raise BadRequest("CONDICASTER_QUOTA_UNAVAILABLE") from None
+
+
+def _link_adds_entry(entity, new_id: int) -> bool:
+    if new_id in set(_configured_crag_ids()):
+        return False
+    old_id = getattr(entity, "condicaster_crag_id", None)
+    if old_id and old_id != new_id and _link_count(old_id) <= 1:
+        return False
+    return True
+
+
+def _link_count(crag_id: int) -> int:
+    total = 0
+    for model in (Crag, Sector, Area):
+        total += model.query.filter(model.condicaster_crag_id == crag_id).count()
+    return total
+
+
+def _linked_entries() -> list[dict]:
+    from sqlalchemy.orm import joinedload
+
+    entries = []
+    for crag in Crag.query.filter(Crag.condicaster_crag_id.isnot(None)).all():
+        entries.append(
+            _quota_entry(
+                "crag",
+                crag.name,
+                crag.slug,
+                crag,
+                None,
+                None,
+                crag.condicaster_crag_id,
+                crag.condicaster_crag_name,
+            )
+        )
+    sectors = Sector.query.options(joinedload(Sector.crag)).filter(Sector.condicaster_crag_id.isnot(None)).all()
+    for sector in sectors:
+        entries.append(
+            _quota_entry(
+                "sector",
+                sector.name,
+                sector.slug,
+                sector.crag,
+                sector,
+                None,
+                sector.condicaster_crag_id,
+                sector.condicaster_crag_name,
+            )
+        )
+    areas = (
+        Area.query.options(joinedload(Area.sector).joinedload(Sector.crag))
+        .filter(Area.condicaster_crag_id.isnot(None))
+        .all()
+    )
+    for area in areas:
+        sector = area.sector
+        crag = sector.crag if sector is not None else None
+        entries.append(
+            _quota_entry(
+                "area",
+                area.name,
+                area.slug,
+                crag,
+                sector,
+                area,
+                area.condicaster_crag_id,
+                area.condicaster_crag_name,
+            )
+        )
+    entries.sort(
+        key=lambda entry: (
+            (entry["cragName"] or "").casefold(),
+            {"crag": 0, "sector": 1, "area": 2}[entry["level"]],
+            (entry["name"] or "").casefold(),
+        )
+    )
+    return entries
+
+
+def _quota_entry(level, name, slug, crag, sector, area, crag_id, crag_name) -> dict:
+    return {
+        "level": level,
+        "name": name,
+        "slug": slug,
+        "cragSlug": crag.slug if crag is not None else "",
+        "cragName": crag.name if crag is not None else "",
+        "sectorSlug": sector.slug if sector is not None else None,
+        "sectorName": sector.name if sector is not None else None,
+        "areaSlug": area.slug if area is not None else None,
+        "condicasterCragId": crag_id,
+        "condicasterCragName": crag_name,
+    }
+
+
+_USED_KEYS = ("used", "requests", "request_count", "used_today", "requests_today")
+_LIMIT_KEYS = ("limit", "daily_limit", "allowance", "quota", "max")
+_REMAINING_KEYS = ("remaining", "remaining_today")
+
+
+def _usage_numbers(payload: dict) -> tuple[int | None, int | None, int | None]:
+    """Read used, limit, and remaining from a developer usage payload."""
+    if not isinstance(payload, dict):
+        return None, None, None
+    sources = [payload]
+    for key in ("data", "quota", "usage", "daily"):
+        nested = payload.get(key)
+        if isinstance(nested, dict):
+            sources.append(nested)
+    used = limit = remaining = None
+    for source in sources:
+        if used is None:
+            used = _first_int(source, _USED_KEYS)
+        if limit is None:
+            limit = _first_int(source, _LIMIT_KEYS)
+        if remaining is None:
+            remaining = _first_int(source, _REMAINING_KEYS)
+    if used is None and limit is not None and remaining is not None:
+        used = max(0, limit - remaining)
+    if limit is None and used is not None and remaining is not None:
+        limit = used + remaining
+    if remaining is None and limit is not None and used is not None:
+        remaining = max(0, limit - used)
+    return used, limit, remaining
+
+
+def _first_int(payload: dict, keys: tuple[str, ...]) -> int | None:
+    for key in keys:
+        value = payload.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        return max(0, int(value))
+    return None
+
+
 def _refresh_forecast_hourly(cache: CondicasterCache, crag_id: int, local_date: date) -> None:
     """Fetch hourly conditions for the next days, at most once every 24 hours."""
     if _forecast_hourly_is_fresh(cache):
@@ -558,8 +790,23 @@ def _public_json(path: str):
         raise CondicasterError(0) from exc
 
 
-def _request(path: str) -> dict:
-    key = _api_key()
+def assert_api_key_can_read_quota(api_key: str) -> None:
+    """Accept a key only after its developer usage can be read."""
+    try:
+        payload = _request("/api/v1/developer/usage", api_key=api_key)
+    except CondicasterRateLimited:
+        return
+    except CondicasterError as exc:
+        if exc.status in (401, 403):
+            raise CondicasterApiKeyInvalid() from None
+        raise CondicasterQuotaUnknown() from None
+    used, limit, remaining = _usage_numbers(payload)
+    if used is None and limit is None and remaining is None:
+        raise CondicasterApiKeyInvalid()
+
+
+def _request(path: str, api_key: str | None = None) -> dict:
+    key = _api_key() if api_key is None else api_key
     request = urllib.request.Request(
         f"{API_ROOT}{path}",
         headers={

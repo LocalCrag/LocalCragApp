@@ -28,6 +28,10 @@
         [group]="analyticsGroup()"
         [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveAnalyticsTab"
+        [showQuotaLink]="
+          instanceSettings?.condicasterEnabled === true &&
+          instanceSettings?.gymMode !== true
+        "
       />
     }
 

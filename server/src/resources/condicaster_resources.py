@@ -7,7 +7,9 @@ from util.auth_session import session_required
 from util.condicaster import (
     CondicasterError,
     CondicasterRateLimited,
+    condicaster_enabled,
     conditions_payload,
+    quota_overview,
     resolve_entity,
     search_crags,
     search_locations,
@@ -28,6 +30,15 @@ class GetCondicasterConditions(MethodView):
             raise NotFound()
 
         return jsonify(conditions_payload(entity)), 200
+
+
+class GetCondicasterQuota(MethodView):
+    @session_required(moderator=True)
+    def get(self):
+        """Daily CondiCaster quota and every spot that has its own link."""
+        if not condicaster_enabled():
+            raise NotFound()
+        return jsonify(quota_overview()), 200
 
 
 class SearchCondicasterCrags(MethodView):

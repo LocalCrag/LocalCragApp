@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { isModerator } from '../../../guards/is-moderator';
 import { isAdmin } from '../../../guards/is-admin';
 import { outdoorMode } from '../../../guards/outdoor-mode';
+import { condicasterEnabled } from '../../../guards/condicaster-enabled';
 
 export const adminRoutes: Routes = [
   {
@@ -11,6 +12,14 @@ export const adminRoutes: Routes = [
         (m) => m.InstanceSettingsFormComponent,
       ),
     canActivate: [isModerator],
+  },
+  {
+    path: 'condicaster-quota',
+    loadComponent: () =>
+      import('../../condicaster/condicaster-quota-page/condicaster-quota-page.component').then(
+        (m) => m.CondicasterQuotaPageComponent,
+      ),
+    canActivate: [isModerator, outdoorMode, condicasterEnabled],
   },
   {
     path: 'scales',
