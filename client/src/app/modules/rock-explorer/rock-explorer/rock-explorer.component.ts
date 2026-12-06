@@ -70,6 +70,7 @@ import {
 } from '../map/rock-explorer-map-interaction';
 import { RockExplorerMapLayers } from '../map/rock-explorer-map-layers';
 import { RockExplorerCustomMapLayers } from '../map/rock-explorer-custom-map-layers';
+import { bindMapLongPress } from '../map/bind-map-long-press';
 import { MapBaseLayer } from '../../../models/map-base-layer';
 import {
   MapOverlay,
@@ -151,6 +152,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   } | null>(null);
   /** Ignore the document click that opened a map popover in the same gesture. */
   private ignoreMapContextPopoverDocumentClick = false;
+  private unbindMapLongPress?: () => void;
   /** Chooser shown when a click hits more than one polygon. */
   public overlapChoices = signal<{
     x: number;
@@ -592,6 +594,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     }
     this.mapInteraction.cancelDragListeners();
     this.images.hideHover({ force: true });
+    this.unbindMapLongPress?.();
     this.map?.remove();
   }
 
@@ -678,13 +681,55 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     lngLat: { lat: number; lng: number };
     originalEvent: Event;
   }): void {
-    const original = event.originalEvent;
-    if (!(original instanceof MouseEvent)) {
+    event.originalEvent.preventDefault();
+    const client = this.clientPosition(event.originalEvent, event.point);
+    this.openMapContextPopover(client.x, client.y, event.lngLat, event.point);
+  }
+
+  /**
+   * A finger hold does not produce the mouse `contextmenu` MapLibre forwards.
+   * Open the same popover from the touch point on the canvas.
+   */
+  private onMapLongPress(client: { clientX: number; clientY: number }): void {
+    const map = this.map;
+    if (!map) {
       return;
     }
-    original.preventDefault();
+    const rect = map.getCanvas().getBoundingClientRect();
+    const point = {
+      x: client.clientX - rect.left,
+      y: client.clientY - rect.top,
+    };
+    const lngLat = map.unproject([point.x, point.y]);
+    this.openMapContextPopover(client.clientX, client.clientY, lngLat, point);
+  }
+
+  private clientPosition(
+    original: Event,
+    point: { x: number; y: number },
+  ): { x: number; y: number } {
+    if (
+      'clientX' in original &&
+      typeof original.clientX === 'number' &&
+      typeof original.clientY === 'number'
+    ) {
+      return { x: original.clientX, y: original.clientY };
+    }
+    const rect = this.map?.getCanvas().getBoundingClientRect();
+    if (!rect) {
+      return { x: point.x, y: point.y };
+    }
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  }
+
+  private openMapContextPopover(
+    x: number,
+    y: number,
+    lngLat: { lat: number; lng: number },
+    point: { x: number; y: number },
+  ): void {
     const featureHits =
-      this.customLayers?.queryVectorFeaturesAtPoint(event.point) ?? [];
+      this.customLayers?.queryVectorFeaturesAtPoint(point) ?? [];
     const infos = this.ui.customMapLayerInfos();
     const hits: {
       name: string;
@@ -730,11 +775,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.ignoreMapContextPopoverDocumentClick = true;
     this.closeOverlapChoices();
     this.mapContextPopover.set({
-      x: original.clientX,
-      y: original.clientY,
+      x,
+      y,
       coordinates: {
-        lat: event.lngLat.lat,
-        lng: event.lngLat.lng,
+        lat: lngLat.lat,
+        lng: lngLat.lng,
       },
       hits,
     });
@@ -804,7 +849,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:click', ['$event'])
   onDocumentClickCloseMapContextPopover(event: MouseEvent): void {
-    if (this.ignoreMapContextPopoverDocumentClick || event.button !== 0) {
+    if (
+      this.ignoreMapContextPopoverDocumentClick ||
+      event.button !== 0 ||
+      event.defaultPrevented
+    ) {
       return;
     }
     const target = event.target;
@@ -1097,6 +1146,9 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
           );
         }
         this.map!.on('click', (event) => {
+          if (event.originalEvent.defaultPrevented) {
+            return;
+          }
           this.closeMapContextPopover();
           if (!this.ignoreMapContextPopoverDocumentClick) {
             this.closeOverlapChoices();
@@ -1108,6 +1160,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
           event.preventDefault();
           this.onMapContextMenu(event);
         });
+        this.unbindMapLongPress?.();
+        this.unbindMapLongPress = bindMapLongPress(
+          this.map!.getCanvasContainer(),
+          (point) => this.ngZone.run(() => this.onMapLongPress(point)),
+        );
         this.map!.on('click', ROCK_EXPLORER_LAYERS.points, (event) =>
           this.mapInteraction.onFeatureSelectClick(event),
         );
