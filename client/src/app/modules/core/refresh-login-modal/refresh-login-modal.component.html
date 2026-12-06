@@ -10,7 +10,11 @@
         @if (challenge$ | async) {
           <lc-two-factor-prompt></lc-two-factor-prompt>
         } @else {
-          <form [formGroup]="refreshLoginForm" lcForm>
+          <form
+            [formGroup]="refreshLoginForm"
+            lcForm
+            (ngSubmit)="refreshLogin()"
+          >
             <div class="card-container block" lcControlGroup>
               <lc-password-input
                 formControlName="password"
@@ -22,17 +26,16 @@
                 "validation.required" | transloco
               }}</small>
             </div>
+            <div class="form-actions mt-6 justify-end">
+              <button
+                hlmBtn
+                type="submit"
+                [disabled]="(isLoading$ | async) === loadingStates.LOADING"
+              >
+                {{ t("refreshLoginButtonLabel") }}
+              </button>
+            </div>
           </form>
-          <div class="form-actions mt-6 justify-end">
-            <button
-              hlmBtn
-              type="button"
-              (click)="refreshLogin()"
-              [disabled]="(isLoading$ | async) === loadingStates.LOADING"
-            >
-              {{ t("refreshLoginButtonLabel") }}
-            </button>
-          </div>
         }
         <div class="form-actions mt-6 justify-end">
           <button
