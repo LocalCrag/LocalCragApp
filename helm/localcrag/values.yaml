@@ -226,3 +226,19 @@ backups:
   # Oldest snapshots are deleted when exceeding this limit.
   retention:
     keep: 3
+
+  # One-shot restore of a snapshot written by the backup CronJob.
+  # Leave enabled=false except while restoring. The Job runs once for a given
+  # snapshot name and does not run again on later upgrades. It replaces the
+  # live database and, when files=true, the object-storage bucket. While
+  # enabled is true the backup CronJob is suspended and the server is scaled
+  # to 0. See the chart README.
+  restore:
+    enabled: false
+    # Snapshot directory name, e.g. 20261125T020000Z. Required when enabled.
+    snapshot: ""
+    # Replace Postgres from <snapshot>/postgres/<database>.sql.gz.
+    database: true
+    # Sync the app bucket from <snapshot>/files/<bucket>, or from the older
+    # <snapshot>/minio/<bucket> layout. Objects missing from the snapshot are deleted.
+    files: true
