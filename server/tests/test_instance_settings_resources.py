@@ -118,6 +118,45 @@ def test_condicaster_api_key_is_hidden_from_visitors(client, moderator_token):
     assert InstanceSettings.return_it().condicaster_api_key is None
 
 
+def test_condicaster_api_key_is_saved_after_the_quota_can_be_read(client, moderator_token, monkeypatch):
+    calls = []
+
+    def fake_request(path, api_key=None):
+        calls.append((path, api_key))
+        return {"daily_limit": 500, "used": 1, "remaining": 499}
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    rv = client.patch(
+        "/api/instance-settings",
+        token=moderator_token,
+        json={"condicasterApiKey": "  live-key  "},
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterApiKey"] == "live-key"
+    assert rv.json["condicasterEnabled"] is True
+    assert calls == [("/api/v1/developer/usage", "live-key")]
+    assert InstanceSettings.return_it().condicaster_api_key == "live-key"
+
+
+def test_condicaster_api_key_is_rejected_when_the_quota_cannot_be_read(client, moderator_token, monkeypatch):
+    from util.condicaster import CondicasterError
+
+    def fake_request(path, api_key=None):
+        raise CondicasterError(401)
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    rv = client.patch(
+        "/api/instance-settings",
+        token=moderator_token,
+        json={"condicasterApiKey": "bad-key"},
+    )
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "CONDICASTER_API_KEY_INVALID"
+    assert InstanceSettings.return_it().condicaster_api_key is None
+
+
 def test_successful_patch_instance_settings(client, moderator_token, any_file):
     instance_settings = InstanceSettings.return_it()
     any_file_id = str(any_file.id)

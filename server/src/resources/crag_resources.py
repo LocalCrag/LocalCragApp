@@ -25,7 +25,11 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
-from util.condicaster import apply_condicaster_link, enqueue_condicaster_refresh
+from util.condicaster import (
+    apply_condicaster_link,
+    enqueue_condicaster_refresh,
+    require_condicaster_quota,
+)
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 from util.rules_emphasis import apply_rules_emphasis
@@ -91,6 +95,7 @@ class CreateCrag(MethodView):
         created_by = User.find_by_email(get_session_identity())
 
         new_crag: Crag = Crag()
+        require_condicaster_quota(new_crag, crag_data["condicasterCragId"])
         new_crag.name = crag_data["name"].strip()
         new_crag.description = sanitize_wysiwyg_html(crag_data["description"])
         new_crag.short_description = sanitize_wysiwyg_html(crag_data["shortDescription"])
@@ -122,6 +127,7 @@ class UpdateCrag(MethodView):
         """
         crag_data = parser.parse(crag_args, request)
         crag: Crag = Crag.find_by_slug(crag_slug)
+        require_condicaster_quota(crag, crag_data["condicasterCragId"])
 
         crag.name = crag_data["name"].strip()
         crag.description = sanitize_wysiwyg_html(crag_data["description"])

@@ -67,6 +67,7 @@ from resources.comment_resources import (
 )
 from resources.condicaster_resources import (
     GetCondicasterConditions,
+    GetCondicasterQuota,
     SearchCondicasterCrags,
 )
 from resources.crag_resources import (
@@ -589,6 +590,7 @@ def configure_api(app):
         view_func=GetCondicasterConditions.as_view("get_condicaster_conditions"),
     )
     condicaster_bp.add_url_rule("/crags", view_func=SearchCondicasterCrags.as_view("search_condicaster_crags"))
+    condicaster_bp.add_url_rule("/quota", view_func=GetCondicasterQuota.as_view("get_condicaster_quota"))
     app.register_blueprint(condicaster_bp, url_prefix="/api/condicaster")
 
     # Area API

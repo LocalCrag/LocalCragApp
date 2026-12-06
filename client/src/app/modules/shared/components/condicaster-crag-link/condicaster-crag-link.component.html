@@ -1,28 +1,48 @@
 <ng-container *transloco="let t">
-  <div class="flex flex-wrap items-center gap-2">
-    @if (cragName()) {
-      <span>{{ cragName() }}</span>
-    } @else if (cragId()) {
-      <span>{{ t("condicaster.search.linked") }}</span>
-    } @else {
-      <span class="text-muted-foreground">{{
-        t("condicaster.search.none")
-      }}</span>
+  <div class="flex flex-col gap-2">
+    @if (quotaBlocked()) {
+      <div hlmAlert data-cy="condicaster-quota-full">
+        <ng-icon name="lucideInfo" />
+        <p hlmAlertDescription>
+          {{ t("condicaster.quota.noRoom") }}
+          <a routerLink="/condicaster-quota" class="font-medium underline">{{
+            t("condicaster.quota.open")
+          }}</a>
+        </p>
+      </div>
     }
-    <button
-      hlmBtn
-      type="button"
-      variant="outline"
-      size="sm"
-      (click)="openSearch()"
-      data-cy="condicaster-crag-search-open"
-    >
-      {{ t("condicaster.search.open") }}
-    </button>
-    @if (cragId()) {
-      <button hlmBtn type="button" variant="ghost" size="sm" (click)="clear()">
-        {{ t("condicaster.search.clear") }}
+    <div class="flex flex-wrap items-center gap-2">
+      @if (cragName()) {
+        <span>{{ cragName() }}</span>
+      } @else if (cragId()) {
+        <span>{{ t("condicaster.search.linked") }}</span>
+      } @else {
+        <span class="text-muted-foreground">{{
+          t("condicaster.search.none")
+        }}</span>
+      }
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        [disabled]="searchDisabled()"
+        (click)="openSearch()"
+        data-cy="condicaster-crag-search-open"
+      >
+        {{ t("condicaster.search.open") }}
       </button>
-    }
+      @if (cragId()) {
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="sm"
+          (click)="clear()"
+        >
+          {{ t("condicaster.search.clear") }}
+        </button>
+      }
+    </div>
   </div>
 </ng-container>

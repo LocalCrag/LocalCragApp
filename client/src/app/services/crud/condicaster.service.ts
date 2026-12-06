@@ -48,6 +48,33 @@ export interface CondicasterCragHit {
   distanceKm: number | string | null;
 }
 
+export interface CondicasterQuotaEntry {
+  level: 'crag' | 'sector' | 'area';
+  name: string;
+  slug: string;
+  cragSlug: string;
+  cragName: string;
+  sectorSlug: string | null;
+  sectorName: string | null;
+  areaSlug: string | null;
+  condicasterCragId: number;
+  condicasterCragName: string | null;
+}
+
+export interface CondicasterQuota {
+  enabled: boolean;
+  requestsPerEntry: number;
+  entryCount: number;
+  linkCount: number;
+  projectedDailyRequests: number;
+  used: number | null;
+  limit: number | null;
+  remaining: number | null;
+  roomForMore: number | null;
+  usageError: 'rate_limited' | 'unavailable' | null;
+  entries: CondicasterQuotaEntry[];
+}
+
 export interface CondicasterConditions {
   condicasterCragId: number | null;
   timezone: string | null;
@@ -65,6 +92,10 @@ export interface CondicasterConditions {
 export class CondicasterService {
   private http = inject(HttpClient);
   private api = inject(ApiService);
+
+  public getQuota(): Observable<CondicasterQuota> {
+    return this.http.get<CondicasterQuota>(this.api.condicaster.getQuota());
+  }
 
   public getConditions(
     level: 'crag' | 'sector' | 'area',
