@@ -17,9 +17,17 @@
       <ng-container *ngTemplateOutlet="listSkeleton" />
     } @else if (loaded()) {
       <p class="m-0 text-surface-600 dark:text-surface-300">
-        {{ kind() === "fa" ? t("introFa") : t("intro") }}
+        {{
+          kind() === "fa"
+            ? t("introFa")
+            : kind() === "fa-date"
+              ? t("introFaDate")
+              : t("intro")
+        }}
       </p>
-      @if (kindOptions.length > 1 || kind() !== "fa") {
+      @if (
+        kindOptions.length > 1 || (kind() !== "fa" && kind() !== "fa-date")
+      ) {
         <div class="controversy-filters">
           @if (kindOptions.length > 1) {
             <div
@@ -38,7 +46,7 @@
               }
             </div>
           }
-          @if (kind() !== "fa") {
+          @if (kind() !== "fa" && kind() !== "fa-date") {
             <label class="controversy-min-ascents">
               <span>{{ t("minAscents") }}</span>
               <hlm-select
@@ -66,7 +74,13 @@
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>
-            {{ kind() === "fa" ? t("emptyFa") : t("empty") }}
+            {{
+              kind() === "fa"
+                ? t("emptyFa")
+                : kind() === "fa-date"
+                  ? t("emptyFaDate")
+                  : t("empty")
+            }}
           </p>
         </div>
       }
@@ -86,13 +100,15 @@
                 [area]="row.area"
               />
             </div>
-            <span class="controversy__count">
-              @if (kind() === "fa") {
+            @if (kind() === "fa") {
+              <span class="controversy__count">
                 {{ t("faCount", { count: row.faLogs.length }) }}
-              } @else {
+              </span>
+            } @else if (kind() !== "fa-date") {
+              <span class="controversy__count">
                 {{ t("ascents", { count: row.ascentCount }) }}
-              }
-            </span>
+              </span>
+            }
           </div>
           @if (kind() === "fa") {
             <ul
@@ -112,6 +128,36 @@
                 </li>
               }
             </ul>
+          } @else if (kind() === "fa-date") {
+            <div
+              class="controversy__compare"
+              [attr.data-cy]="'rating-controversy-fa-date-' + row.slug"
+            >
+              <div class="controversy__side">
+                <span class="controversy__label">{{ t("author") }}</span>
+                <span class="controversy__grade">
+                  @if (row.authorFaDate) {
+                    {{ row.authorFaDate | date }}
+                  } @else if (row.authorFaYear) {
+                    {{ row.authorFaYear }}
+                  }
+                </span>
+                @if (row.authorFaName) {
+                  <span class="controversy__label">{{ row.authorFaName }}</span>
+                }
+              </div>
+              <ng-icon class="controversy__arrow" name="lucideArrowRight" />
+              <div class="controversy__side controversy__side--end">
+                <span class="controversy__label">{{ t("logged") }}</span>
+                <span class="controversy__grade">
+                  @if (row.earliestFaDate) {
+                    {{ row.earliestFaDate | date }}
+                  } @else if (row.earliestFaYear) {
+                    {{ row.earliestFaYear }}
+                  }
+                </span>
+              </div>
+            </div>
           } @else {
             <div class="controversy__compare">
               <div class="controversy__side">
