@@ -2,82 +2,269 @@
   display: block;
 }
 
-.line-path-editor-layout {
-  &.mobile {
-    flex-direction: column;
+.side-line .form-label {
+  margin-top: 0;
+}
+
+.rotate-icon {
+  transform: rotate(270deg);
+}
+
+.control-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.tool-panel:has(.editor-toolbar-actions) .control-field {
+  padding-bottom: 0.5rem;
+}
+
+.tool-panel .editor-toolbar-actions,
+.tabu-areas-panel .editor-toolbar-actions {
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 0.75rem 0.75rem;
+
+  > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.tabu-areas-panel .editor-toolbar-actions {
+  padding-top: 0.65rem;
+}
+
+.side-actions.form-actions {
+  margin-top: 0;
+}
+
+.side-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tool-panel,
+.drawn-lines-panel,
+.tabu-areas-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius);
+  background: var(--p-content-background);
+  overflow: hidden;
+}
+
+.drawn-lines-panel,
+.tabu-areas-panel {
+  flex: 1;
+}
+
+.tabu-areas-panel {
+  overflow-y: auto;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.panel-count {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--lc-subtle-bg);
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.panel-hint,
+.panel-empty {
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.8rem;
+}
+
+.panel-hint {
+  padding: 0.45rem 0.75rem 0;
+}
+
+.panel-empty {
+  padding: 0.85rem 0.75rem 1rem;
+}
+
+.drawn-lines-list,
+.tabu-areas-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  overflow: auto;
+}
+
+.drawn-line-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.25rem 0.3rem 0.15rem;
+  border-radius: calc(var(--p-content-border-radius) - 2px);
+
+  &:hover {
+    background: var(--p-content-hover-background);
   }
 
-  .line-path-order-panel {
-    .drawn-line-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      width: 100%;
-      padding: 0.25rem 0;
-      cursor: pointer;
-
-      &.selected {
-        font-weight: 600;
-      }
-
-      .drawn-line-item-label {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-    }
-
-    .drawn-lines-empty {
-      margin: 0.75rem 0 0;
-      color: var(--p-text-muted-color);
-      font-size: 0.9rem;
-    }
-
-    .tabu-areas-panel {
-      border: 1px solid var(--p-content-border-color);
-      border-radius: var(--p-content-border-radius);
-      overflow: hidden;
-      background: var(--p-content-background);
-    }
-
-    .tabu-areas-header {
-      padding: 0.75rem 1rem;
-      font-weight: 600;
-      border-bottom: 1px solid var(--p-content-border-color);
-    }
-
-    .tabu-areas-list {
-      list-style: none;
-      margin: 0;
-      padding: 0.5rem;
-      max-height: 28rem;
-      overflow: auto;
-    }
-
-    .tabu-area-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.35rem 0.25rem;
-
-      &.unassigned {
-        opacity: 0.45;
-      }
-    }
-
-    .tabu-areas-panel .drawn-lines-empty {
-      margin: 0;
-      padding: 0.75rem 1rem 1rem;
-    }
-
-    .tabu-requires-line-path {
-      display: block;
-      margin: 0.75rem;
-    }
-
-    .tabu-area-item-label {
-      flex: 1;
-      min-width: 0;
-      cursor: pointer;
-    }
+  &.selected {
+    background: color-mix(
+      in srgb,
+      var(--line-color, var(--p-primary-color)) 16%,
+      transparent
+    );
+    box-shadow: inset 3px 0 0 var(--line-color, var(--p-primary-color));
   }
+}
+
+.drag-handle {
+  display: inline-flex;
+  flex: none;
+  padding: 0.15rem;
+  color: var(--p-text-muted-color);
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.drawn-line-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.15rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+}
+
+.drawn-line-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.drawn-line-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawn-line-grade {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+}
+
+.drawn-line-moves {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.drawn-line-placeholder {
+  min-height: 2.5rem;
+  border-radius: calc(var(--p-content-border-radius) - 2px);
+  border: 1px dashed var(--p-content-border-color);
+  background: var(--p-content-hover-background);
+}
+
+.tabu-areas-list {
+  max-height: none;
+}
+
+.tabu-area-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.35rem;
+
+  &.unassigned {
+    opacity: 0.45;
+  }
+}
+
+.tabu-requires-line-path {
+  display: block;
+  width: auto;
+  min-width: 0;
+  flex-shrink: 0;
+  margin: 0 0.75rem 0.75rem;
+}
+
+.tabu-area-item-label {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.line-path-editor-layout.mobile {
+  .tabu-areas-list {
+    max-height: 28rem;
+  }
+}
+
+.line-path-editor-layout:not(.mobile) {
+  .drawn-lines-list,
+  .tabu-areas-list {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+::ng-deep .drawn-line-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: 18rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius);
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.16);
+}
+
+::ng-deep .drawn-line-preview-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cdk-drag-animating {
+  transition: transform 180ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.cdk-drop-list-dragging .drawn-line-item:not(.cdk-drag-placeholder) {
+  transition: transform 180ms cubic-bezier(0, 0, 0.2, 1);
 }

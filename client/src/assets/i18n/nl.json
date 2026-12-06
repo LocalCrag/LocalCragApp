@@ -422,6 +422,7 @@
   "linePathEditor.undo": "Laatste anker verwijderen",
   "linePathEditor.restart": "Route verwijderen",
   "linePathEditor.undoTabu": "Laatste punt verwijderen",
+  "linePathEditor.drawModeLabel": "Modus",
   "linePathEditor.drawModeLine": "Route tekenen",
   "linePathEditor.drawModeTabu": "Taboegebied tekenen",
   "linePathEditor.finishTabuArea": "Gebied afronden",

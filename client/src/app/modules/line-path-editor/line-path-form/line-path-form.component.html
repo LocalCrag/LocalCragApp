@@ -10,263 +10,364 @@
     </div>
   } @else if (linePathForm) {
     <form [formGroup]="linePathForm" lcForm>
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="line">{{ t("lineLabel") }}</label>
-        <hlm-select
-          id="line"
-          formControlName="line"
-          data-cy="line-dropdown"
-          lcFormControl
-          [isItemEqualToValue]="sameLine"
-          (valueChange)="onLineChange($event)"
-        >
-          <hlm-select-trigger class="w-full">
-            <span hlmSelectPlaceholder>{{ t("linePlaceholder") }}</span>
-            <ng-template hlmSelectValueTemplate let-line>
-              <span class="flex items-center gap-2">
-                @if (getLineNumber(line); as lineNumber) {
-                  <lc-line-number-badge
-                    [number]="lineNumber"
-                    [color]="line | topoLineColor"
-                  ></lc-line-number-badge>
-                } @else {
-                  <span hlmBadge variant="secondary">{{
-                    t("notOnImage")
-                  }}</span>
-                }
-                <span>{{ line.name }} {{ line | lineGrade }}</span>
-              </span>
-            </ng-template>
-          </hlm-select-trigger>
-          <hlm-select-content *hlmSelectPortal>
-            @for (option of lines(); track option.id) {
-              <hlm-select-item [value]="option" data-cy="line-dropdown-item">
-                <span class="flex items-center gap-2">
-                  @if (getLineNumber(option); as lineNumber) {
-                    <lc-line-number-badge
-                      [number]="lineNumber"
-                      [color]="option | topoLineColor"
-                    ></lc-line-number-badge>
-                  } @else {
-                    <span hlmBadge variant="secondary">{{
-                      t("notOnImage")
-                    }}</span>
-                  }
-                  <span>{{ option.name }} {{ option | lineGrade }}</span>
-                </span>
-              </hlm-select-item>
-            }
-          </hlm-select-content>
-        </hlm-select>
-        <small class="lc-error" *lcIfError="'required'">{{
-          "validation.required" | transloco
-        }}</small>
-      </div>
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="path-editor">{{
-          t("linePathLabel")
-        }}</label>
-        <div
-          class="line-path-editor-layout flex flex-row items-start gap-6 w-full"
-          [ngClass]="{ mobile: isMobile$ | async }"
-        >
-          @if (linePathForm.get("line").value; as selectedLine) {
-            @if (editorTopoImage(); as editorTopoImage) {
-              <lc-line-path-editor
-                id="path-editor"
-                class="min-w-0 flex-1"
-                [topoImage]="editorTopoImage"
-                [selectedLine]="selectedLine"
-                [linePathDisplayNumber]="getLineNumber(selectedLine)"
-                [color]="selectedLine.color"
-                [path]="linePathForm.get('path').value"
-                (pathChange)="onPathChange($event)"
-                [tabuAreaIds]="linePathForm.get('tabuAreaIds').value"
-                (tabuAreaIdsChange)="onTabuAreaIdsChange($event)"
-                [allTabuAreas]="allTabuAreas()"
-                (allTabuAreasChange)="onAllTabuAreasChange($event)"
-                [tabuInProgress]="editorTabuInProgress()"
-                (drawModeChange)="onEditorDrawModeChange($event)"
-              >
-              </lc-line-path-editor>
-            }
-          }
-          @if (editorDrawMode === "line" && (isMobile$ | async) === false) {
-            <div class="line-path-order-panel w-72 flex-none">
-              <div class="mb-2 font-semibold">{{ t("drawnLinesHeader") }}</div>
-              <ul class="flex max-h-[28rem] flex-col gap-1 overflow-auto">
-                @for (
-                  draft of orderedDrafts();
-                  track draft.line.id;
-                  let i = $index
-                ) {
-                  <li
-                    class="drawn-line-item flex items-center gap-2"
-                    [class.selected]="draft.line.id === selectedLineId()"
-                    [attr.draggable]="canOnlyDrawOwnDrafts() ? 'false' : 'true'"
-                    (dragstart)="dragDraftIndex = i"
-                    (dragover)="$event.preventDefault()"
-                    (drop)="dropDraft(i)"
-                  >
-                    <div
-                      class="flex min-w-0 flex-1 items-center gap-2"
-                      tabindex="0"
-                      (click)="selectDraft(draft)"
-                      (keydown.enter)="selectDraft(draft)"
-                      (keydown.space)="
-                        $event.preventDefault(); selectDraft(draft)
-                      "
-                    >
-                      @if (getLineNumber(draft.line); as lineNumber) {
-                        <lc-line-number-badge
-                          [number]="lineNumber"
-                          [color]="draft.line | topoLineColor"
-                        ></lc-line-number-badge>
-                      }
-                      <div class="drawn-line-item-label">
-                        {{ draft.line.name }}
-                        {{ draft.line | lineGrade }}
-                      </div>
-                    </div>
-                    @if (!canOnlyDrawOwnDrafts()) {
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        (click)="moveDraft(i, -1)"
-                        [disabled]="i === 0"
-                      >
-                        <ng-icon name="lucideArrowUp" />
-                      </button>
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        (click)="moveDraft(i, 1)"
-                        [disabled]="i === orderedDrafts().length - 1"
-                      >
-                        <ng-icon name="lucideArrowDown" />
-                      </button>
+      <div
+        class="line-path-editor-layout"
+        [class.mobile]="(isMobile$ | async) === true"
+      >
+        <section class="tool-panel side-line" lcControlGroup>
+          <label class="form-label panel-header" for="line">{{
+            t("lineLabel")
+          }}</label>
+          <div class="control-field">
+            <hlm-select
+              id="line"
+              formControlName="line"
+              data-cy="line-dropdown"
+              lcFormControl
+              [isItemEqualToValue]="sameLine"
+              (valueChange)="onLineChange($event)"
+            >
+              <hlm-select-trigger class="w-full overflow-hidden">
+                <span hlmSelectPlaceholder>{{ t("linePlaceholder") }}</span>
+                <ng-template hlmSelectValueTemplate let-line>
+                  <span class="flex min-w-0 flex-1 items-center gap-2">
+                    @if (getLineNumber(line); as lineNumber) {
+                      <lc-line-number-badge
+                        class="shrink-0"
+                        [number]="lineNumber"
+                        [color]="line | topoLineColor"
+                      ></lc-line-number-badge>
+                    } @else {
+                      <span hlmBadge class="shrink-0" variant="secondary">{{
+                        t("notOnImage")
+                      }}</span>
                     }
-                  </li>
+                    <span class="min-w-0 truncate" [attr.title]="line.name"
+                      >{{ line.name }} {{ line | lineGrade }}</span
+                    >
+                  </span>
+                </ng-template>
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (option of lines(); track option.id) {
+                  <hlm-select-item
+                    [value]="option"
+                    data-cy="line-dropdown-item"
+                  >
+                    <span class="flex min-w-0 items-center gap-2">
+                      @if (getLineNumber(option); as lineNumber) {
+                        <lc-line-number-badge
+                          class="shrink-0"
+                          [number]="lineNumber"
+                          [color]="option | topoLineColor"
+                        ></lc-line-number-badge>
+                      } @else {
+                        <span hlmBadge class="shrink-0" variant="secondary">{{
+                          t("notOnImage")
+                        }}</span>
+                      }
+                      <span class="min-w-0 truncate" [attr.title]="option.name"
+                        >{{ option.name }} {{ option | lineGrade }}</span
+                      >
+                    </span>
+                  </hlm-select-item>
                 }
-              </ul>
-              @if (orderedDrafts().length === 0) {
-                <p class="drawn-lines-empty">{{ t("noDrawnLinesYet") }}</p>
-              }
+              </hlm-select-content>
+            </hlm-select>
+            <small class="lc-error" *lcIfError="'required'">{{
+              "validation.required" | transloco
+            }}</small>
+          </div>
+          @if (editorDrawMode === "line" && linePathForm.get("line").value) {
+            <div class="editor-toolbar-actions">
+              <button
+                hlmBtn
+                type="button"
+                variant="secondary"
+                size="sm"
+                (click)="linePathEditor?.undo()"
+                [disabled]="!linePathForm.get('path').value?.length"
+              >
+                <ng-icon class="rotate-icon" name="lucideRefreshCw" />
+                {{ "linePathEditor.undo" | transloco }}
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="secondary"
+                size="sm"
+                (click)="linePathEditor?.restart()"
+                [disabled]="!linePathForm.get('path').value?.length"
+              >
+                <ng-icon name="lucideTrash2" />
+                {{ "linePathEditor.restart" | transloco }}
+              </button>
             </div>
           }
-          @if (editorDrawMode === "tabu") {
-            <div
-              class="line-path-order-panel flex-none"
-              [ngClass]="(isMobile$ | async) ? 'w-full' : 'w-72'"
+        </section>
+
+        @if (linePathForm.get("line").value; as selectedLine) {
+          @if (editorTopoImage(); as editorTopoImage) {
+            <lc-line-path-editor
+              id="path-editor"
+              [topoImage]="editorTopoImage"
+              [selectedLine]="selectedLine"
+              [linePathDisplayNumber]="getLineNumber(selectedLine)"
+              [color]="selectedLine.color"
+              [path]="linePathForm.get('path').value"
+              (pathChange)="onPathChange($event)"
+              [tabuAreaIds]="linePathForm.get('tabuAreaIds').value"
+              (tabuAreaIdsChange)="onTabuAreaIdsChange($event)"
+              [allTabuAreas]="allTabuAreas()"
+              (allTabuAreasChange)="onAllTabuAreasChange($event)"
+              [tabuInProgress]="editorTabuInProgress()"
+              (drawModeChange)="onEditorDrawModeChange($event)"
             >
-              <div class="tabu-areas-panel">
-                <div class="tabu-areas-header">
-                  {{ t("tabuAreasHeader") }}
-                </div>
-                @if (!isSelectedLineDrawn()) {
-                  <div hlmAlert class="tabu-requires-line-path">
-                    <ng-icon name="lucideInfo" />
-                    <p hlmAlertDescription>{{ t("tabuRequiresLinePath") }}</p>
-                  </div>
-                }
-                @if (allTabuAreas().length === 0) {
-                  <p class="drawn-lines-empty">
-                    {{ t("noTabuAreasYet") }}
-                  </p>
-                } @else {
-                  <ul class="tabu-areas-list">
-                    @for (
-                      area of allTabuAreas();
-                      track area.id;
-                      let i = $index
-                    ) {
-                      <li
-                        class="tabu-area-item"
-                        [class.unassigned]="
-                          !isTabuAssignedToSelectedLine(area.id)
-                        "
-                      >
-                        <hlm-checkbox
-                          [checked]="isTabuAssignedToSelectedLine(area.id)"
-                          [inputId]="'tabu-area-' + i"
-                          [attr.data-cy]="'tabu-assign-checkbox-' + i"
-                          [disabled]="!isSelectedLineDrawn()"
-                          (checkedChange)="
-                            onTabuCheckboxChange(area.id, $event)
-                          "
-                        />
-                        <label
-                          class="tabu-area-item-label"
-                          [for]="'tabu-area-' + i"
+            </lc-line-path-editor>
+          }
+        }
+
+        <div class="side-body">
+          @if (
+            linePathForm.get("path").touched &&
+            linePathForm.get("path").hasError("minlength")
+          ) {
+            <small class="lc-error">{{
+              gymMode
+                ? t("drawALineWithAtLeastOneAnchorPoint")
+                : t("drawALineWithAtLeastTwoAnchorPoints")
+            }}</small>
+          }
+          @if (editorDrawMode === "line" && (isMobile$ | async) === false) {
+            <section
+              class="drawn-lines-panel"
+              [attr.aria-label]="t('drawnLinesHeader')"
+            >
+              <header class="panel-header">
+                <span>{{ t("drawnLinesHeader") }}</span>
+                <span class="panel-count">{{ orderedDrafts().length }}</span>
+              </header>
+              @if (orderedDrafts().length > 1 && !canOnlyDrawOwnDrafts()) {
+                <p class="panel-hint">{{ t("reorderHint") }}</p>
+              }
+              @if (orderedDrafts().length === 0) {
+                <p class="panel-empty">{{ t("noDrawnLinesYet") }}</p>
+              } @else {
+                <ul
+                  class="drawn-lines-list"
+                  cdkDropList
+                  (cdkDropListDropped)="onDraftDrop($event)"
+                >
+                  @for (
+                    draft of orderedDrafts();
+                    track draft.line.id;
+                    let i = $index
+                  ) {
+                    <li
+                      class="drawn-line-item"
+                      [class.selected]="draft.line.id === selectedLineId()"
+                      [style.--line-color]="draft.line | topoLineColor"
+                      cdkDrag
+                      cdkDragLockAxis="y"
+                      [cdkDragDisabled]="canOnlyDrawOwnDrafts()"
+                    >
+                      @if (!canOnlyDrawOwnDrafts()) {
+                        <span
+                          class="drag-handle"
+                          cdkDragHandle
+                          aria-hidden="true"
                         >
-                          {{ t("tabuArea", { n: i + 1 }) }}
-                        </label>
-                        @if (canDeleteTabuArea(area.id)) {
+                          <ng-icon name="lucideGripVertical" />
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        class="drawn-line-main"
+                        [attr.aria-current]="
+                          draft.line.id === selectedLineId() ? 'true' : null
+                        "
+                        (click)="selectDraft(draft)"
+                      >
+                        @if (getLineNumber(draft.line); as lineNumber) {
+                          <lc-line-number-badge
+                            [number]="lineNumber"
+                            [color]="draft.line | topoLineColor"
+                          ></lc-line-number-badge>
+                        }
+                        <span class="drawn-line-copy">
+                          <span
+                            class="drawn-line-name"
+                            [attr.title]="draft.line.name"
+                            >{{ draft.line.name }}</span
+                          >
+                          <span class="drawn-line-grade">{{
+                            draft.line | lineGrade
+                          }}</span>
+                        </span>
+                      </button>
+                      @if (!canOnlyDrawOwnDrafts()) {
+                        <span class="drawn-line-moves">
                           <button
                             hlmBtn
                             type="button"
-                            variant="destructive"
-                            size="icon"
-                            class="rounded-full"
-                            [attr.data-cy]="'tabu-area-delete-' + i"
-                            (click)="onTabuAreaDeleted(area.id)"
+                            variant="ghost"
+                            size="icon-xs"
+                            [attr.aria-label]="t('moveLineUp')"
+                            (click)="moveDraft(i, -1)"
+                            [disabled]="i === 0"
                           >
-                            <ng-icon name="lucideTrash2" />
+                            <ng-icon name="lucideChevronUp" />
                           </button>
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
+                          <button
+                            hlmBtn
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            [attr.aria-label]="t('moveLineDown')"
+                            (click)="moveDraft(i, 1)"
+                            [disabled]="i === orderedDrafts().length - 1"
+                          >
+                            <ng-icon name="lucideChevronDown" />
+                          </button>
+                        </span>
+                      }
+                      <ng-template cdkDragPreview>
+                        <div class="drawn-line-preview">
+                          @if (getLineNumber(draft.line); as lineNumber) {
+                            <lc-line-number-badge
+                              [number]="lineNumber"
+                              [color]="draft.line | topoLineColor"
+                            ></lc-line-number-badge>
+                          }
+                          <span class="drawn-line-preview-name">{{
+                            draft.line.name
+                          }}</span>
+                        </div>
+                      </ng-template>
+                      <div
+                        *cdkDragPlaceholder
+                        class="drawn-line-placeholder"
+                      ></div>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+          @if (editorDrawMode === "tabu") {
+            <div class="tabu-areas-panel">
+              <div class="panel-header">
+                <span>{{ t("tabuAreasHeader") }}</span>
+                <span class="panel-count">{{ allTabuAreas().length }}</span>
               </div>
+              <div class="editor-toolbar-actions">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  (click)="linePathEditor?.undo()"
+                  [disabled]="!linePathEditor?.getTabuInProgress()?.length"
+                >
+                  <ng-icon class="rotate-icon" name="lucideRefreshCw" />
+                  {{ "linePathEditor.undoTabu" | transloco }}
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  (click)="linePathEditor?.finishTabuPolygon()"
+                  [disabled]="!canFinishEditorTabu()"
+                  data-cy="finish-tabu-area"
+                >
+                  <ng-icon name="lucideCheck" />
+                  {{ "linePathEditor.finishTabuArea" | transloco }}
+                </button>
+              </div>
+              @if (!isSelectedLineDrawn()) {
+                <div hlmAlert class="tabu-requires-line-path">
+                  <ng-icon name="lucideInfo" />
+                  <p hlmAlertDescription>{{ t("tabuRequiresLinePath") }}</p>
+                </div>
+              }
+              @if (allTabuAreas().length === 0) {
+                <p class="panel-empty">
+                  {{ t("noTabuAreasYet") }}
+                </p>
+              } @else {
+                <ul class="tabu-areas-list">
+                  @for (area of allTabuAreas(); track area.id; let i = $index) {
+                    <li
+                      class="tabu-area-item"
+                      [class.unassigned]="
+                        !isTabuAssignedToSelectedLine(area.id)
+                      "
+                    >
+                      <hlm-checkbox
+                        [checked]="isTabuAssignedToSelectedLine(area.id)"
+                        [inputId]="'tabu-area-' + i"
+                        [attr.data-cy]="'tabu-assign-checkbox-' + i"
+                        [disabled]="!isSelectedLineDrawn()"
+                        (checkedChange)="onTabuCheckboxChange(area.id, $event)"
+                      />
+                      <label
+                        class="tabu-area-item-label"
+                        [for]="'tabu-area-' + i"
+                      >
+                        {{ t("tabuArea", { n: i + 1 }) }}
+                      </label>
+                      @if (canDeleteTabuArea(area.id)) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          class="rounded-full"
+                          [attr.data-cy]="'tabu-area-delete-' + i"
+                          (click)="onTabuAreaDeleted(area.id)"
+                        >
+                          <ng-icon name="lucideTrash2" />
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
             </div>
           }
         </div>
-        @if (
-          linePathForm.get("path").touched &&
-          linePathForm.get("path").hasError("minlength")
-        ) {
-          <small class="lc-error">{{
-            gymMode
-              ? t("drawALineWithAtLeastOneAnchorPoint")
-              : t("drawALineWithAtLeastTwoAnchorPoints")
-          }}</small>
-        }
+
+        <div class="form-actions side-actions">
+          @if (!noSelectableLines()) {
+            <button
+              lcLoadingButton
+              icon="lucideSave"
+              [loading]="loadingState() === loadingStates.LOADING"
+              (click)="saveAllLinePaths()"
+              [disabled]="loadingState() === loadingStates.LOADING"
+              class="responsive-button"
+              data-cy="submit"
+              type="button"
+            >
+              {{ t("saveAllLinePathsButtonLabel") }}
+            </button>
+          }
+          @if (!embedded) {
+            <button
+              hlmBtn
+              type="button"
+              variant="secondary"
+              class="responsive-button"
+              (click)="leaveEditor()"
+              data-cy="leave-editor"
+            >
+              <ng-icon name="lucideBan" />
+              {{ t("leaveEditorButtonLabel") }}
+            </button>
+          }
+        </div>
       </div>
     </form>
   }
-
-  <div class="form-actions">
-    @if (!noSelectableLines()) {
-      <button
-        lcLoadingButton
-        icon="lucideSave"
-        [loading]="loadingState() === loadingStates.LOADING"
-        (click)="saveAllLinePaths()"
-        [disabled]="loadingState() === loadingStates.LOADING"
-        class="responsive-button"
-        data-cy="submit"
-        type="button"
-      >
-        {{ t("saveAllLinePathsButtonLabel") }}
-      </button>
-    }
-    @if (!embedded) {
-      <button
-        hlmBtn
-        type="button"
-        variant="secondary"
-        class="responsive-button"
-        (click)="leaveEditor()"
-        data-cy="leave-editor"
-      >
-        <ng-icon name="lucideBan" />
-        {{ t("leaveEditorButtonLabel") }}
-      </button>
-    }
-  </div>
 </ng-container>

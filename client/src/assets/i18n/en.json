@@ -422,6 +422,7 @@
   "linePathEditor.undo": "Remove last anchor",
   "linePathEditor.restart": "Delete line",
   "linePathEditor.undoTabu": "Remove last point",
+  "linePathEditor.drawModeLabel": "Mode",
   "linePathEditor.drawModeLine": "Draw line",
   "linePathEditor.drawModeTabu": "Draw tabu area",
   "linePathEditor.finishTabuArea": "Finish area",

@@ -422,6 +422,7 @@
   "linePathEditor.undo": "Supprimer le dernier ancrage",
   "linePathEditor.restart": "Supprimer la ligne",
   "linePathEditor.undoTabu": "Supprimer le dernier point",
+  "linePathEditor.drawModeLabel": "Mode",
   "linePathEditor.drawModeLine": "Tracer la ligne",
   "linePathEditor.drawModeTabu": "Tracer une zone tabou",
   "linePathEditor.finishTabuArea": "Terminer la zone",
