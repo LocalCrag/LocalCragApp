@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircleHelp, lucideSave } from '@ng-icons/lucide';
@@ -14,6 +15,7 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   selector: 'lc-instance-settings-analytics-tab',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     TranslocoDirective,
     TranslocoPipe,
     NgIcon,
@@ -32,4 +34,5 @@ export class InstanceSettingsAnalyticsTabComponent {
   @Input({ required: true }) group!: FormGroup;
   @Input({ required: true }) save!: () => void;
   @Input() loading = false;
+  @Input() showQuotaLink = false;
 }
