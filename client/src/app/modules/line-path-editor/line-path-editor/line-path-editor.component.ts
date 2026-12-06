@@ -29,7 +29,10 @@ import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selecto
 import { getAbsoluteCoordinates } from '../../shared/components/topo-image/topo-image-canvas.utils';
 import { DrawMode } from '../../../utility/topo/line-path-draw-mode';
 import { minLinePathCoordinates } from '../../../utility/topo/line-path-anchors';
-import { linePathEditorCanvasWidth } from './line-path-editor-canvas-size';
+import {
+  linePathEditorAvailableHeight,
+  linePathEditorCanvasWidth,
+} from './line-path-editor-canvas-size';
 import {
   cloneTabuAreaIds,
   cloneTabuAreas,
@@ -38,12 +41,11 @@ import {
   TabuArea,
   tabuPolygonHasKinks,
 } from '../../../utility/topo/tabu-holds';
-import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmContextMenuTrigger } from '@spartan-ng/helm/context-menu';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideRefreshCw, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideTrash2 } from '@ng-icons/lucide';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { openContextMenuAt } from '../../../utility/menu/open-context-menu';
 
@@ -60,19 +62,19 @@ import { openContextMenuAt } from '../../../utility/menu/open-context-menu';
     TranslocoDirective,
     TopoImageEditorComponent,
     FormsModule,
-    HlmButton,
     ...HlmSelectImports,
     ...HlmDropdownMenuImports,
     HlmContextMenuTrigger,
     NgIcon,
   ],
-  providers: [provideIcons({ lucideCheck, lucideRefreshCw, lucideTrash2 })],
+  providers: [provideIcons({ lucideTrash2 })],
 })
 export class LinePathEditorComponent
   implements OnInit, OnChanges, AfterViewInit, OnDestroy
 {
   @ViewChild(TopoImageEditorComponent)
   topoImageComponent: TopoImageEditorComponent;
+  @ViewChild('canvas') canvasRef?: ElementRef<HTMLElement>;
   @ViewChild('anchorMenuHost', { read: CdkContextMenuTrigger })
   anchorMenu?: CdkContextMenuTrigger;
 
@@ -102,6 +104,7 @@ export class LinePathEditorComponent
   private pendingAnchorIndex: number;
   private rowResizeObserver: ResizeObserver | null = null;
   private appliedCanvasWidth: number | null = null;
+  private appliedCanvasHeight: number | null = null;
 
   /**
    * Initializes the anchor context menu and local editor state.
@@ -422,16 +425,17 @@ export class LinePathEditorComponent
 
   /**
    * Sizes the drawing surface to the free column width and viewport height.
-   * The topo canvas scales from its parent width, so the limit is applied on this host.
+   * The topo canvas scales from its parent width, so the limit is applied on the canvas box.
+   * The side column is locked to that same height and scrolls internally.
    */
   private updateCanvasWidth() {
-    const host = this.host.nativeElement;
-    const row = host.parentElement;
-    if (!row?.classList.contains('line-path-editor-layout')) {
+    const canvas = this.canvasRef?.nativeElement;
+    const row = this.host.nativeElement.parentElement;
+    if (!canvas || !row?.classList.contains('line-path-editor-layout')) {
       return;
     }
     if (window.innerWidth <= 800 || row.classList.contains('mobile')) {
-      this.clearCanvasWidth(host);
+      this.clearCanvasWidth(canvas, row);
       return;
     }
     if (row.clientWidth <= 0) {
@@ -439,44 +443,59 @@ export class LinePathEditorComponent
     }
 
     const image = this.topoImage?.image;
-    const width = linePathEditorCanvasWidth({
+    const box = {
       rowWidth: row.clientWidth,
       sidePanelSpace: this.sidePanelSpace(row),
       viewportHeight: window.innerHeight,
-      canvasTop: host.getBoundingClientRect().top + window.scrollY,
-      spaceBelow: this.spaceBelowCanvas(host),
+      canvasTop: Math.max(canvas.getBoundingClientRect().top, 0),
+      spaceBelow: this.spaceBelowCanvas(row),
       imageWidth: image?.width ?? 0,
       imageHeight: image?.height ?? 0,
-    });
+    };
+    const width = linePathEditorCanvasWidth(box);
     if (width == null) {
+      this.clearCanvasWidth(canvas, row);
       return;
     }
 
     const rounded = Math.round(width);
-    if (rounded === this.appliedCanvasWidth) {
+    const availableHeight = linePathEditorAvailableHeight(box);
+    const height = availableHeight >= 360 ? Math.round(availableHeight) : null;
+    if (
+      rounded === this.appliedCanvasWidth &&
+      height === this.appliedCanvasHeight
+    ) {
       return;
     }
     this.appliedCanvasWidth = rounded;
-    const px = `${rounded}px`;
-    host.style.width = px;
-    host.style.maxWidth = px;
+    this.appliedCanvasHeight = height;
+    canvas.style.width = `${rounded}px`;
+    if (height == null) {
+      row.style.removeProperty('--editor-canvas-height');
+    } else {
+      row.style.setProperty('--editor-canvas-height', `${height}px`);
+    }
     this.topoImageComponent?.relayout();
   }
 
-  private clearCanvasWidth(host: HTMLElement) {
-    if (this.appliedCanvasWidth == null && !host.style.maxWidth) {
+  private clearCanvasWidth(canvas: HTMLElement, row: HTMLElement) {
+    if (
+      this.appliedCanvasWidth == null &&
+      this.appliedCanvasHeight == null &&
+      !canvas.style.width &&
+      !row.style.getPropertyValue('--editor-canvas-height')
+    ) {
       return;
     }
     this.appliedCanvasWidth = null;
-    host.style.width = '';
-    host.style.maxWidth = '';
+    this.appliedCanvasHeight = null;
+    canvas.style.width = '';
+    row.style.removeProperty('--editor-canvas-height');
     this.topoImageComponent?.relayout();
   }
 
   private sidePanelSpace(row: HTMLElement): number {
-    const panel = row.querySelector(
-      '.line-path-order-panel',
-    ) as HTMLElement | null;
+    const panel = row.querySelector('.side-line') as HTMLElement | null;
     const rawGap = parseFloat(getComputedStyle(row).columnGap);
     const gap = Number.isFinite(rawGap) ? rawGap : 0;
     if (panel && panel.offsetWidth > 0) {
@@ -484,24 +503,41 @@ export class LinePathEditorComponent
     }
     const rootFont =
       parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    return 19.5 * rootFont;
+    return 19.75 * rootFont;
   }
 
-  private spaceBelowCanvas(host: HTMLElement): number {
-    const toolbar = host.querySelector('.editor-toolbar');
-    const actions = host
-      .closest('form')
-      ?.parentElement?.querySelector('.form-actions');
-    return outerHeight(toolbar, 40) + outerHeight(actions, 56) + 24;
+  /**
+   * Chrome under the editor row: content padding, the card border, and the
+   * page gutter. The footer stays below the fold so the photo can use the viewport.
+   */
+  private spaceBelowCanvas(row: HTMLElement): number {
+    let below = 0;
+    let node: HTMLElement | null = row;
+    while (node) {
+      const parent = node.parentElement;
+      if (!parent) {
+        break;
+      }
+      let sibling = node.nextElementSibling;
+      while (sibling) {
+        if (sibling instanceof HTMLElement) {
+          const style = getComputedStyle(sibling);
+          if (style.display !== 'none' && style.position !== 'fixed') {
+            below += sibling.getBoundingClientRect().height;
+            below += parseFloat(style.marginTop) || 0;
+            below += parseFloat(style.marginBottom) || 0;
+          }
+        }
+        sibling = sibling.nextElementSibling;
+      }
+      const parentStyle = getComputedStyle(parent);
+      below += parseFloat(parentStyle.paddingBottom) || 0;
+      below += parseFloat(parentStyle.borderBottomWidth) || 0;
+      if (parent.classList.contains('body-row')) {
+        break;
+      }
+      node = parent;
+    }
+    return below;
   }
-}
-
-function outerHeight(element: Element | null, fallback: number): number {
-  if (!element) {
-    return fallback;
-  }
-  const style = getComputedStyle(element);
-  const margin =
-    (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
-  return element.getBoundingClientRect().height + margin;
 }

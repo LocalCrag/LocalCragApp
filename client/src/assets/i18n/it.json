@@ -422,6 +422,7 @@
   "linePathEditor.undo": "Elimina ultimo ancoraggio",
   "linePathEditor.restart": "Elimina linea",
   "linePathEditor.undoTabu": "Elimina ultimo punto",
+  "linePathEditor.drawModeLabel": "Modalità",
   "linePathEditor.drawModeLine": "Disegna linea",
   "linePathEditor.drawModeTabu": "Disegna area tabù",
   "linePathEditor.finishTabuArea": "Chiudi area",

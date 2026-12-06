@@ -1,6 +1,5 @@
 lc-line-path-editor {
-  display: block;
-  width: 100%;
+  display: contents;
 
   .rotate-icon {
     transform: rotate(270deg);
@@ -9,11 +8,124 @@ lc-line-path-editor {
   .draw-mode-select {
     min-width: 11rem;
   }
+
+  .draw-mode .form-label {
+    margin-top: 0;
+  }
 }
 
-// Desktop width is measured from this column so the canvas can fill it
-// without covering the side panel.
-.line-path-editor-layout:not(.mobile) > lc-line-path-editor {
-  width: auto;
-  max-width: calc(100% - 19.5rem);
+.editor-canvas {
+  min-width: 0;
+  max-width: 100%;
+  // The image host is inline-block. A normal line box leaves a baseline gap
+  // under the photo, which made the space above the buttons larger than the
+  // space below them.
+  line-height: 0;
+
+  lc-topo-image-editor {
+    vertical-align: bottom;
+  }
+}
+
+.editor-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.line-path-editor-layout {
+  --editor-side-width: 18.75rem;
+  width: 100%;
+}
+
+// The photo fills the left cell. Line, tools, order, and save sit in the right
+// cell so the photo can use the full viewport height.
+.line-path-editor-layout:not(.mobile) {
+  display: grid;
+  // The photo column is only as wide as the image. Leftover page width stays
+  // to the right of the controls, so a short photo does not float inward.
+  grid-template-columns: max-content var(--editor-side-width);
+  justify-content: start;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  row-gap: 0.65rem;
+  align-items: start;
+  height: var(--editor-canvas-height, auto);
+  max-height: var(--editor-canvas-height, none);
+  overflow: hidden;
+
+  .editor-canvas {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    justify-self: start;
+    align-self: start;
+  }
+
+  // The mode switch is its own row so it sits above the line card.
+  .draw-mode {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .draw-mode-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .side-line {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .side-body {
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+    min-height: 0;
+    align-self: stretch;
+  }
+
+  .side-actions {
+    grid-column: 2;
+    grid-row: 4;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+
+    > button,
+    > a {
+      width: 100%;
+    }
+  }
+}
+
+.line-path-editor-layout.mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .draw-mode {
+    order: -1;
+    width: 100%;
+  }
+
+  .editor-canvas {
+    width: 100%;
+  }
+
+  // The reorder list is desktop-only, so this row is empty while drawing a
+  // line. A zero-height flex item still consumes a gap on both sides.
+  .side-body:not(:has(.drawn-lines-panel, .tabu-areas-panel, .lc-error)) {
+    display: none;
+  }
+}
+
+// The column gap above the buttons is 0.75rem. The card's bottom border sits
+// between this padding and the footer, so the padding is one pixel shorter
+// and the two gaps match.
+.editor-page:has(.line-path-editor-layout.mobile) {
+  padding-bottom: calc(0.75rem - 1px);
 }

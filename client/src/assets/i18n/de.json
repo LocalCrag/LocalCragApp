@@ -422,6 +422,7 @@
   "linePathEditor.undo": "Letzten Anker löschen",
   "linePathEditor.restart": "Linie löschen",
   "linePathEditor.undoTabu": "Letzten Punkt löschen",
+  "linePathEditor.drawModeLabel": "Modus",
   "linePathEditor.drawModeLine": "Linie zeichnen",
   "linePathEditor.drawModeTabu": "Tabu-Bereich zeichnen",
   "linePathEditor.finishTabuArea": "Bereich schließen",
