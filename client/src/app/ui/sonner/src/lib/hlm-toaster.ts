@@ -19,6 +19,7 @@ import { BrnSonnerImports, type ToasterProps } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { hlm } from '@spartan-ng/helm/utils';
 import type { ClassValue } from 'clsx';
+import { ToastSwipeDirective } from './toast-swipe.directive';
 
 @Component({
   selector: 'hlm-toaster',
@@ -34,6 +35,7 @@ import type { ClassValue } from 'clsx';
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [ToastSwipeDirective],
   template: `
     <brn-sonner-toaster
       [class]="_computedClass()"
