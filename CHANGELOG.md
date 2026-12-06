@@ -1,3 +1,22 @@
+# [1.77.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.76.0...v1.77.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* **core:** pressing enter in the login forms and other now submits the forms ([#1467](https://github.com/LocalCrag/LocalCragApp/issues/1467)) ([35c630e](https://github.com/LocalCrag/LocalCragApp/commit/35c630e258f0a16d2c41e60a0bc17698383401eb))
+* **map:** rock explorer now triggers the context menu on mobile devices longpress ([#1466](https://github.com/LocalCrag/LocalCragApp/issues/1466)) ([dd384c0](https://github.com/LocalCrag/LocalCragApp/commit/dd384c09694d41f05050bb30e7b1481398ff6884))
+
+
+### Features
+
+* **condicaster:** add CondiCaster quota page ([#1464](https://github.com/LocalCrag/LocalCragApp/issues/1464)) ([707279e](https://github.com/LocalCrag/LocalCragApp/commit/707279e2762dde68f8337fe434cc62c56a995062)), closes [#1360](https://github.com/LocalCrag/LocalCragApp/issues/1360)
+* **core:** add possibility to swipe away toast notifications ([#1465](https://github.com/LocalCrag/LocalCragApp/issues/1465)) ([9abbd96](https://github.com/LocalCrag/LocalCragApp/commit/9abbd9634e95671ba2094f3beaae051fb82eb989))
+* **topo:** add possibility to add closed project owners ([#1461](https://github.com/LocalCrag/LocalCragApp/issues/1461)) ([921bf1d](https://github.com/LocalCrag/LocalCragApp/commit/921bf1d57bfeb1f5b6e790394baad2991c34afcf)), closes [#1393](https://github.com/LocalCrag/LocalCragApp/issues/1393)
+* **topo:** controversy page now lists lines with multiple FA logs ([#1462](https://github.com/LocalCrag/LocalCragApp/issues/1462)) ([c1fc860](https://github.com/LocalCrag/LocalCragApp/commit/c1fc8608ac8affca4883387f5a67b618fac58a3b)), closes [#1384](https://github.com/LocalCrag/LocalCragApp/issues/1384)
+* **topo:** controversy pages now list lines that have an FA log earlier then the lines manual entered FA ([#1463](https://github.com/LocalCrag/LocalCragApp/issues/1463)) ([31a10bd](https://github.com/LocalCrag/LocalCragApp/commit/31a10bd52c101669dab1ae3ba0d43a17dcea7a20)), closes [#1383](https://github.com/LocalCrag/LocalCragApp/issues/1383)
+* **topo:** optimize line path editor UI and UX ([#1468](https://github.com/LocalCrag/LocalCragApp/issues/1468)) ([3a4daed](https://github.com/LocalCrag/LocalCragApp/commit/3a4daed9e665b6a9b35353df10ed550d0666a01f))
+* **topo:** the project climbed feature now creates suggestions ([#1460](https://github.com/LocalCrag/LocalCragApp/issues/1460)) ([7d0f4b2](https://github.com/LocalCrag/LocalCragApp/commit/7d0f4b21340c5ecdc04d2a7cbee84dc13ab95073)), closes [#1395](https://github.com/LocalCrag/LocalCragApp/issues/1395)
+
 # [1.76.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.75.0...v1.76.0) (2026-12-04)
 
 
