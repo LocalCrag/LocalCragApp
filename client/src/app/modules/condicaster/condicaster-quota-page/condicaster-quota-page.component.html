@@ -1,0 +1,144 @@
+<ng-container *transloco="let t; read: 'condicasterQuota'">
+  <div
+    class="content flex flex-col gap-8 p-4 sm:p-6"
+    data-cy="condicaster-quota"
+  >
+    @if (failed()) {
+      <div hlmAlert variant="destructive">
+        <ng-icon name="lucideCircleX" />
+        <p hlmAlertDescription>{{ t("loadFailed") }}</p>
+      </div>
+    } @else if (!quota()) {
+      <div class="flex flex-col gap-3">
+        <hlm-skeleton class="h-4 w-2/3" />
+        <hlm-skeleton class="h-16 w-full" />
+        <hlm-skeleton class="h-10 w-full" />
+      </div>
+    } @else {
+      @if (quota(); as quota) {
+        @if (quota.usageError === "rate_limited") {
+          <div hlmAlert>
+            <ng-icon name="lucideInfo" />
+            <p hlmAlertDescription>{{ t("rateLimited") }}</p>
+          </div>
+        } @else if (quota.usageError) {
+          <div hlmAlert variant="destructive">
+            <ng-icon name="lucideCircleX" />
+            <p hlmAlertDescription>{{ t("usageFailed") }}</p>
+          </div>
+        } @else {
+          <section class="flex flex-col gap-4">
+            @if (quota.used !== null && quota.limit !== null) {
+              <div class="flex flex-col gap-1" data-cy="condicaster-quota-used">
+                <div class="flex items-baseline justify-between gap-3">
+                  <span>{{ t("used") }}</span>
+                  <span class="font-semibold tabular-nums">{{
+                    t("ofLimit", { amount: quota.used, limit: quota.limit })
+                  }}</span>
+                </div>
+                @if (usedPercent(quota) !== null) {
+                  <div
+                    class="h-2 overflow-hidden rounded-full bg-muted"
+                    data-cy="condicaster-quota-bar"
+                  >
+                    <div
+                      class="h-full bg-primary"
+                      [style.width.%]="usedPercent(quota)"
+                    ></div>
+                  </div>
+                }
+              </div>
+            }
+            @if (quota.limit !== null) {
+              <div
+                class="flex flex-col gap-1"
+                data-cy="condicaster-quota-calculated"
+              >
+                <div class="flex items-baseline justify-between gap-3">
+                  <span>{{ t("calculated") }}</span>
+                  <span class="font-semibold tabular-nums">{{
+                    t("ofLimit", {
+                      amount: quota.projectedDailyRequests,
+                      limit: quota.limit,
+                    })
+                  }}</span>
+                </div>
+                @if (calculatedPercent(quota) !== null) {
+                  <div class="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      class="h-full bg-primary"
+                      [style.width.%]="calculatedPercent(quota)"
+                    ></div>
+                  </div>
+                }
+                <p class="m-0 text-sm text-muted-foreground">
+                  {{
+                    t("calculatedHint", {
+                      count: quota.entryCount,
+                      requests: quota.requestsPerEntry,
+                    })
+                  }}
+                </p>
+              </div>
+            }
+            @if (quota.roomForMore !== null) {
+              <p class="m-0 font-medium" data-cy="condicaster-quota-room">
+                {{ t("room", { count: quota.roomForMore }) }}
+              </p>
+            }
+          </section>
+        }
+
+        <section class="flex flex-col gap-1">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="m-0 text-lg font-semibold">{{ t("linkedHeading") }}</h2>
+            <span
+              class="font-semibold tabular-nums"
+              data-cy="condicaster-quota-link-count"
+              >{{ quota.linkCount }}</span
+            >
+          </div>
+          @if (quota.linkCount > quota.entryCount) {
+            <p class="m-0 text-sm text-muted-foreground">{{ t("shared") }}</p>
+          }
+          @if (quota.entries.length === 0) {
+            <p class="m-0 text-muted-foreground">{{ t("empty") }}</p>
+          } @else {
+            <div class="flex flex-col divide-y divide-border">
+              @for (entry of quota.entries; track entry.level + entry.slug) {
+                <article
+                  class="flex flex-col gap-1 py-3"
+                  [attr.data-cy]="'condicaster-quota-' + entry.slug"
+                >
+                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    @if (spotLink(entry); as link) {
+                      <a class="font-semibold" [routerLink]="link">{{
+                        entry.name
+                      }}</a>
+                    } @else {
+                      <span class="font-semibold">{{ entry.name }}</span>
+                    }
+                    <span class="text-sm text-muted-foreground">{{
+                      t("level." + entry.level)
+                    }}</span>
+                  </div>
+                  @if (place(entry)) {
+                    <span class="text-sm text-muted-foreground">{{
+                      place(entry)
+                    }}</span>
+                  }
+                  <span class="text-sm">
+                    {{ entry.condicasterCragName || t("unnamed") }}
+                    <span class="text-muted-foreground"
+                      >#{{ entry.condicasterCragId }}</span
+                    >
+                  </span>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+</ng-container>
