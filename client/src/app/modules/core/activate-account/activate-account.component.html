@@ -19,7 +19,7 @@
         @if (challenge()) {
           <lc-two-factor-prompt></lc-two-factor-prompt>
         } @else {
-          <form [formGroup]="loginForm" lcForm>
+          <form [formGroup]="loginForm" lcForm (ngSubmit)="login()">
             <div class="card-container block" lcControlGroup>
               <input
                 type="text"
@@ -53,17 +53,16 @@
                 "validation.maxLength" | transloco: { max: 120 }
               }}</small>
             </div>
-          </form>
 
-          <button
-            hlmBtn
-            type="button"
-            (click)="login()"
-            data-cy="login-form-submit"
-            [disabled]="submitting()"
-          >
-            {{ t("signIn") }}
-          </button>
+            <button
+              hlmBtn
+              type="submit"
+              data-cy="login-form-submit"
+              [disabled]="submitting()"
+            >
+              {{ t("signIn") }}
+            </button>
+          </form>
         }
       }
     </div>
