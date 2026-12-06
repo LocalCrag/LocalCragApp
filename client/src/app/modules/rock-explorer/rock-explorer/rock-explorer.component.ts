@@ -708,12 +708,15 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     original: Event,
     point: { x: number; y: number },
   ): { x: number; y: number } {
+    const pointer = original as Event & {
+      clientX?: unknown;
+      clientY?: unknown;
+    };
     if (
-      'clientX' in original &&
-      typeof original.clientX === 'number' &&
-      typeof original.clientY === 'number'
+      typeof pointer.clientX === 'number' &&
+      typeof pointer.clientY === 'number'
     ) {
-      return { x: original.clientX, y: original.clientY };
+      return { x: pointer.clientX, y: pointer.clientY };
     }
     const rect = this.map?.getCanvas().getBoundingClientRect();
     if (!rect) {
