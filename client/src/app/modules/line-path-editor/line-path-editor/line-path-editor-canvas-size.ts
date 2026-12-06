@@ -4,12 +4,22 @@ export interface LinePathEditorCanvasBox {
   /** Side panel width plus the gap before it. */
   sidePanelSpace: number;
   viewportHeight: number;
-  /** Distance from the top of the document to the canvas. */
+  /** Distance from the top of the viewport to the canvas. */
   canvasTop: number;
-  /** Toolbar, save actions, and padding that must stay below the canvas. */
+  /** Padding and chrome below the editor row that must stay on screen. */
   spaceBelow: number;
   imageWidth: number;
   imageHeight: number;
+}
+
+/** Free vertical space for the photo. Zero or negative when it cannot be measured. */
+export function linePathEditorAvailableHeight(
+  box: Pick<
+    LinePathEditorCanvasBox,
+    'viewportHeight' | 'canvasTop' | 'spaceBelow'
+  >,
+): number {
+  return box.viewportHeight - box.canvasTop - box.spaceBelow;
 }
 
 /**
@@ -30,7 +40,7 @@ export function linePathEditorCanvasWidth(
     return null;
   }
 
-  const availableHeight = box.viewportHeight - box.canvasTop - box.spaceBelow;
+  const availableHeight = linePathEditorAvailableHeight(box);
   if (availableHeight <= 0) {
     return availableWidth;
   }

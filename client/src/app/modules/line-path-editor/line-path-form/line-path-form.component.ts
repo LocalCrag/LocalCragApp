@@ -13,7 +13,6 @@ import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
   FormGroup,
-  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
@@ -58,7 +57,12 @@ import {
   minLinePathCoordinates,
 } from '../../../utility/topo/line-path-anchors';
 import { DrawMode } from '../../../utility/topo/line-path-draw-mode';
-import { AsyncPipe, NgClass } from '@angular/common';
+import { AsyncPipe } from '@angular/common';
+import {
+  CdkDragDrop,
+  DragDropModule,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { ItemOrder } from '../../../interfaces/item-order.interface';
 import {
   cloneTabuAreaIds,
@@ -78,10 +82,13 @@ import { HlmBadge } from '@spartan-ng/helm/badge';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 import {
-  lucideArrowDown,
-  lucideArrowUp,
   lucideBan,
+  lucideCheck,
+  lucideChevronDown,
+  lucideChevronUp,
+  lucideGripVertical,
   lucideInfo,
+  lucideRefreshCw,
   lucideSave,
   lucideTrash2,
 } from '@ng-icons/lucide';
@@ -115,9 +122,8 @@ interface LinePathDraft {
     IfErrorDirective,
     LinePathEditorComponent,
     LineNumberBadgeComponent,
-    FormsModule,
     AsyncPipe,
-    NgClass,
+    DragDropModule,
     HlmButton,
     HlmAlert,
     HlmAlertDescription,
@@ -129,9 +135,12 @@ interface LinePathDraft {
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'linePath' },
     provideIcons({
-      lucideArrowDown,
-      lucideArrowUp,
       lucideBan,
+      lucideCheck,
+      lucideChevronDown,
+      lucideChevronUp,
+      lucideGripVertical,
+      lucideRefreshCw,
       lucideInfo,
       lucideSave,
       lucideTrash2,
@@ -389,8 +398,6 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.onLineChange(draft.line);
   }
 
-  dragDraftIndex: number | null = null;
-
   sameLine = (left: Line, right: Line) => left?.id === right?.id;
 
   moveDraft(index: number, direction: -1 | 1) {
@@ -405,15 +412,16 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.onDraftsReordered();
   }
 
-  dropDraft(index: number) {
-    if (this.dragDraftIndex == null || this.canOnlyDrawOwnDrafts()) {
+  onDraftDrop(event: CdkDragDrop<LinePathDraft[]>) {
+    if (
+      this.canOnlyDrawOwnDrafts() ||
+      event.previousIndex === event.currentIndex
+    ) {
       return;
     }
     const drafts = [...this.orderedDrafts()];
-    const [item] = drafts.splice(this.dragDraftIndex, 1);
-    drafts.splice(index, 0, item);
+    moveItemInArray(drafts, event.previousIndex, event.currentIndex);
     this.orderedDrafts.set(drafts);
-    this.dragDraftIndex = null;
     this.onDraftsReordered();
   }
 
@@ -477,6 +485,14 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   onEditorDrawModeChange(mode: DrawMode) {
     this.editorDrawMode = mode;
+  }
+
+  /**
+   * A tabu polygon can be closed once it has enough corners and does not cross itself.
+   */
+  canFinishEditorTabu(): boolean {
+    const vertices = this.linePathEditor?.getTabuInProgress() ?? [];
+    return isCompleteTabuPolygon(vertices) && !tabuPolygonHasKinks(vertices);
   }
 
   onTabuCheckboxChange(areaId: string, event: { checked?: boolean } | boolean) {
