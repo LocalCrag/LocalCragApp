@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -62,6 +62,7 @@ interface ControversyRow extends RatingControversy {
   selector: 'lc-rating-controversies-page',
   imports: [
     LoadingButtonComponent,
+    DatePipe,
     NgTemplateOutlet,
     TranslocoDirective,
     RouterLink,
@@ -95,6 +96,7 @@ export class RatingControversiesPageComponent
   minAscents = 5;
   compareGrades = signal(false);
   compareRatings = signal(false);
+  compareFa = signal(false);
   loaded = signal(false);
   failed = signal(false);
   canReset = signal(false);
@@ -149,16 +151,6 @@ export class RatingControversiesPageComponent
       .subscribe((auth) => {
         this.canReset.set(!!(auth.user?.admin || auth.user?.superadmin));
       });
-    this.kindOptions = [
-      {
-        label: this.transloco.translate(marker('ratingControversies.grade')),
-        value: 'grade',
-      },
-      {
-        label: this.transloco.translate(marker('ratingControversies.rating')),
-        value: 'rating',
-      },
-    ];
     this.loadFirstPage();
   }
 
@@ -195,7 +187,8 @@ export class RatingControversiesPageComponent
       this.loaded() &&
       !this.failed() &&
       !this.compareGrades() &&
-      !this.compareRatings()
+      !this.compareRatings() &&
+      !this.compareFa()
     );
   }
 
@@ -253,17 +246,21 @@ export class RatingControversiesPageComponent
     this.controversiesService
       .list(page, 20, this.kind(), this.minAscents)
       .pipe(
-        switchMap((payload) =>
-          this.withGradeNames(payload.items).pipe(
-            map((items) => ({ ...payload, items })),
-          ),
-        ),
+        switchMap((payload) => {
+          const items$ =
+            payload.kind === 'fa' || payload.kind === 'fa-date'
+              ? of(payload.items)
+              : this.withGradeNames(payload.items);
+          return items$.pipe(map((items) => ({ ...payload, items })));
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (payload) => {
           this.compareGrades.set(payload.compareGrades);
           this.compareRatings.set(payload.compareRatings);
+          this.compareFa.set(payload.compareFa);
+          this.syncKindOptions();
           this.kind.set(payload.kind);
           this.rows.set([
             ...this.rows(),
@@ -278,6 +275,33 @@ export class RatingControversiesPageComponent
           this.loaded.set(true);
         },
       });
+  }
+
+  private syncKindOptions(): void {
+    const options: { label: string; value: ControversyKind }[] = [];
+    if (this.compareGrades()) {
+      options.push({
+        label: this.transloco.translate(marker('ratingControversies.grade')),
+        value: 'grade',
+      });
+    }
+    if (this.compareRatings()) {
+      options.push({
+        label: this.transloco.translate(marker('ratingControversies.rating')),
+        value: 'rating',
+      });
+    }
+    if (this.compareFa()) {
+      options.push({
+        label: this.transloco.translate(marker('ratingControversies.fa')),
+        value: 'fa',
+      });
+      options.push({
+        label: this.transloco.translate(marker('ratingControversies.faDate')),
+        value: 'fa-date',
+      });
+    }
+    this.kindOptions = options;
   }
 
   private withGradeNames(items: RatingControversy[]) {

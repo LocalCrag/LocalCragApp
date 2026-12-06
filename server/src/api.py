@@ -41,7 +41,6 @@ from resources.ascent_resources import (
     DeleteAscent,
     GetAscents,
     GetTicks,
-    SendProjectClimbedMessage,
     UpdateAscent,
     UpdateAscentVideos,
 )
@@ -68,6 +67,7 @@ from resources.comment_resources import (
 )
 from resources.condicaster_resources import (
     GetCondicasterConditions,
+    GetCondicasterQuota,
     SearchCondicasterCrags,
 )
 from resources.crag_resources import (
@@ -561,9 +561,6 @@ def configure_api(app):
     ascent_bp.add_url_rule("/<string:ascent_id>", view_func=DeleteAscent.as_view("delete_ascent"))
     ascent_bp.add_url_rule("/<string:ascent_id>", view_func=UpdateAscent.as_view("update_ascent"))
     ascent_bp.add_url_rule("/<string:ascent_id>/videos", view_func=UpdateAscentVideos.as_view("update_ascent_videos"))
-    ascent_bp.add_url_rule(
-        "/send-project-climbed-message", view_func=SendProjectClimbedMessage.as_view("send_project_climbed_message")
-    )
     app.register_blueprint(ascent_bp, url_prefix="/api/ascents")
 
     # Ranking API
@@ -593,6 +590,7 @@ def configure_api(app):
         view_func=GetCondicasterConditions.as_view("get_condicaster_conditions"),
     )
     condicaster_bp.add_url_rule("/crags", view_func=SearchCondicasterCrags.as_view("search_condicaster_crags"))
+    condicaster_bp.add_url_rule("/quota", view_func=GetCondicasterQuota.as_view("get_condicaster_quota"))
     app.register_blueprint(condicaster_bp, url_prefix="/api/condicaster")
 
     # Area API

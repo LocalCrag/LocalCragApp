@@ -1,4 +1,4 @@
-from sqlalchemy import func
+from sqlalchemy import Index, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -29,6 +29,14 @@ class Line(HasSlug, IsSearchable, IsClosable, IsSecret, BaseEntity):
     """
 
     __tablename__ = "lines"
+    __table_args__ = (
+        Index(
+            "uq_lines_one_open_project_update",
+            "fa_suggestion_for_project_id",
+            unique=True,
+            postgresql_where=text("publication_status = 'draft' AND fa_suggestion_for_project_id IS NOT NULL"),
+        ),
+    )
 
     searchable_type = SearchableItemTypeEnum.LINE
     name = db.Column(db.String(120), nullable=False)
@@ -46,6 +54,10 @@ class Line(HasSlug, IsSearchable, IsClosable, IsSecret, BaseEntity):
     fa_year = db.Column(db.Integer, nullable=True)
     fa_date = db.Column(db.Date, nullable=True)
     fa_name = db.Column(db.String(120), nullable=True)
+    project_owner = db.Column(db.String(120), nullable=True)
+    project_owner_user_id = db.Column(UUID(), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    project_owner_user = db.relationship("User", foreign_keys=[project_owner_user_id], lazy="selectin")
+    project_closed_since = db.Column(db.Date, nullable=True)
     routesetter = db.Column(db.String(120), nullable=True)
     set_date = db.Column(db.Date, nullable=True)
     bolter = db.Column(db.String(120), nullable=True)
@@ -57,6 +69,15 @@ class Line(HasSlug, IsSearchable, IsClosable, IsSecret, BaseEntity):
         nullable=False,
         default=PublicationStatusEnum.PUBLISHED,
         server_default=PublicationStatusEnum.PUBLISHED.value,
+    )
+    # A draft that proposes the climbed grade, name, and first ascent of a project.
+    fa_suggestion_for_project_id = db.Column(
+        UUID(), db.ForeignKey("lines.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    fa_suggestion_for_project = db.relationship(
+        "Line",
+        remote_side="Line.id",
+        foreign_keys=[fa_suggestion_for_project_id],
     )
 
     variant = db.Column(db.Boolean, nullable=False, default=False, server_default="false")

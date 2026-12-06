@@ -1,0 +1,33 @@
+// Sideways dismiss. Sonner only translates vertically, and its rules use
+// attribute selectors, so these overrides need higher priority while dragging.
+[data-sonner-toast].lc-toast-swiping {
+  z-index: 100 !important;
+  transform: var(--y) translateX(var(--swipe-x, 0px)) !important;
+  opacity: var(--swipe-opacity, 1) !important;
+  transition: none !important;
+  user-select: none;
+}
+
+[data-sonner-toast].lc-toast-swipe-snap {
+  transition:
+    transform 200ms ease,
+    opacity 200ms ease !important;
+}
+
+[data-sonner-toast].lc-toast-swipe-out {
+  z-index: 100 !important;
+  pointer-events: none;
+  animation: lc-toast-swipe-out 200ms ease-out forwards !important;
+}
+
+@keyframes lc-toast-swipe-out {
+  from {
+    transform: var(--y) translateX(var(--swipe-x, 0px));
+    opacity: var(--swipe-opacity, 1);
+  }
+
+  to {
+    transform: var(--y) translateX(var(--swipe-x-end, 110%));
+    opacity: 0;
+  }
+}

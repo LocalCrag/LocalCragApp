@@ -14,7 +14,6 @@ from i18n.create_user_mail import create_user_mail
 from i18n.email_change_notice_mail import email_change_notice_mail
 from i18n.mail_common import merge_mail_translations
 from i18n.notification_digest_mail import notification_digest_mail
-from i18n.project_climbed_mail import project_climbed_mail
 from i18n.registration_attempt_mail import registration_attempt_mail
 from i18n.reset_password_mail import reset_password_mail
 from i18n.two_factor_mail import two_factor_mail
@@ -24,7 +23,6 @@ from models.enums.notification_digest_frequency_enum import (
     NotificationDigestFrequencyEnum,
 )
 from models.instance_settings import InstanceSettings
-from models.line import Line
 from models.notification import Notification
 from models.user import User
 from util.comment_html import comment_plain_text
@@ -269,28 +267,6 @@ def send_user_registered_email(registered_user: User, receiver: User, user_count
         admin=receiver.firstname,
         frontend_host=current_app.config["FRONTEND_HOST"],
         user_count=user_count,
-        **i18n_keyword_arg_dict,
-    )
-    msg.attach(MIMEText(template, "html"))
-
-    send_generic_mail(msg)
-
-
-def send_project_climbed_email(climber: User, receiver: User, message: str, line: Line):
-    msg, i18n_keyword_arg_dict = prepare_message(receiver, project_climbed_mail)
-    msg["To"] = receiver.email
-    action_link_project = _frontend_url(
-        f"topo/{line.area.sector.crag.slug}/{line.area.sector.slug}/{line.area.slug}/{line.slug}"
-    )
-    action_link_user = _frontend_url(f"users/{climber.slug}")
-    template = render_template(
-        "project-climbed-mail.html",
-        message=message,
-        action_link_project=action_link_project,
-        action_link_user=action_link_user,
-        admin=receiver.firstname,
-        climber_mail=climber.email,
-        frontend_host=current_app.config["FRONTEND_HOST"],
         **i18n_keyword_arg_dict,
     )
     msg.attach(MIMEText(template, "html"))

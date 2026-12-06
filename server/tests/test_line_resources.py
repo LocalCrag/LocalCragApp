@@ -388,6 +388,8 @@ def test_successful_create_line_with_project_status(client, moderator_token):
     assert res["commentCount"] == 0
     assert res["faYear"] is None  # Should be set to None automatically for projects!
     assert res["faName"] is None  # Should be set to None automatically for projects!
+    assert res["projectOwner"] is None
+    assert res["projectClosedSince"] is None
     assert res["startingPosition"] == "FRENCH"
     assert res["eliminate"] is True
     assert res["traverse"] is True
@@ -422,6 +424,84 @@ def test_successful_create_line_with_project_status(client, moderator_token):
     assert len(res["linePaths"]) == 0
     assert res["closed"] is False
     assert res["closedReasons"] == []
+
+
+def test_closed_project_stores_owner_and_closed_since(client, moderator_token):
+    line_data = _boulder_line_payload("Quiet Project", -2)
+    line_data["projectOwner"] = "  Alex Megos  "
+    line_data["projectClosedSince"] = "2020-05-01"
+
+    rv = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=line_data)
+    assert rv.status_code == 201
+    res = rv.json
+    assert res["authorGradeValue"] == -2
+    assert res["projectOwner"] == "Alex Megos"
+    assert res["projectOwnerUser"] is None
+    assert res["projectClosedSince"] == "2020-05-01"
+    assert res["faName"] is None
+
+    line_data["authorGradeValue"] = -1
+    updated = client.put(f"/api/lines/{res['slug']}", token=moderator_token, json=line_data)
+    assert updated.status_code == 200
+    assert updated.json["projectOwner"] is None
+    assert updated.json["projectOwnerUser"] is None
+    assert updated.json["projectClosedSince"] is None
+
+    line_data["authorGradeValue"] = -2
+    line_data["projectOwner"] = "Alex Megos"
+    line_data["projectClosedSince"] = "2024-01-15"
+    restored = client.put(f"/api/lines/{res['slug']}", token=moderator_token, json=line_data)
+    assert restored.status_code == 200
+    assert restored.json["projectOwner"] == "Alex Megos"
+    assert restored.json["projectClosedSince"] == "2024-01-15"
+
+
+def test_closed_project_can_belong_to_a_user(client, moderator_token):
+    owner = User.find_by_email("moderator@localcrag.invalid.org")
+    line_data = _boulder_line_payload("Owned Project", -2)
+    line_data["projectOwner"] = "Alex Megos"
+    line_data["projectOwnerUserId"] = str(owner.id)
+    line_data["projectClosedSince"] = "2021-06-02"
+
+    rv = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=line_data)
+    assert rv.status_code == 201
+    res = rv.json
+    assert res["projectOwner"] is None
+    assert res["projectOwnerUser"]["id"] == str(owner.id)
+    assert res["projectOwnerUser"]["slug"] == owner.slug
+    assert res["projectOwnerUser"]["firstname"] == owner.firstname
+    assert res["projectClosedSince"] == "2021-06-02"
+
+    line_data["authorGradeValue"] = 8
+    cleared = client.put(f"/api/lines/{res['slug']}", token=moderator_token, json=line_data)
+    assert cleared.status_code == 200
+    assert cleared.json["projectOwner"] is None
+    assert cleared.json["projectOwnerUser"] is None
+
+    missing = _boulder_line_payload("Missing Owner", -2)
+    missing["projectOwnerUserId"] = "00000000-0000-4000-8000-000000000000"
+    rejected = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=missing)
+    assert rejected.status_code == 400
+
+
+def test_graded_line_drops_closed_project_claim(client, moderator_token):
+    line_data = _boulder_line_payload("Sent Boulder", 12)
+    line_data["projectOwner"] = "Alex Megos"
+    line_data["projectClosedSince"] = "2020-05-01"
+
+    rv = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=line_data)
+    assert rv.status_code == 201
+    assert rv.json["projectOwner"] is None
+    assert rv.json["projectClosedSince"] is None
+
+
+def test_closed_project_rejects_future_closed_since(client, moderator_token):
+    line_data = _boulder_line_payload("Future Project", -2)
+    line_data["projectOwner"] = "Alex Megos"
+    line_data["projectClosedSince"] = "2999-01-01"
+
+    rv = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=line_data)
+    assert rv.status_code == 400
 
 
 def test_create_line_invalid_fa_year(client, moderator_token):

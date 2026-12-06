@@ -60,6 +60,25 @@
                     "
                     >{{ line.name }}</a
                   >
+                  @if (line.faSuggestionForProject) {
+                    <div class="text-sm mt-1">
+                      {{ t("updatesProject") }}
+                      <a
+                        class="underline"
+                        [routerLink]="
+                          '/topo/' +
+                          line.faSuggestionForProject.cragSlug +
+                          '/' +
+                          line.faSuggestionForProject.sectorSlug +
+                          '/' +
+                          line.faSuggestionForProject.areaSlug +
+                          '/' +
+                          line.faSuggestionForProject.slug
+                        "
+                        >{{ line.faSuggestionForProject.name }}</a
+                      >
+                    </div>
+                  }
                   <lc-topo-hierarchy-breadcrumbs
                     class="mt-1"
                     [crag]="{ name: line.cragName, slug: line.cragSlug }"

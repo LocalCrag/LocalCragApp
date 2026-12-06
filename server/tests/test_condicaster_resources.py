@@ -7,7 +7,13 @@ from models.condicaster_cache import CondicasterCache
 from models.crag import Crag
 from models.instance_settings import InstanceSettings
 from models.sector import Sector
-from util.condicaster import _in_quiet_hours, refresh_one
+from util.condicaster import (
+    CondicasterError,
+    _in_quiet_hours,
+    quota_overview,
+    refresh_one,
+    requests_per_entry,
+)
 
 
 def _set_api_key(value="test-key"):
@@ -516,3 +522,283 @@ def test_search_crags_accepts_text_distances(client, moderator_token, monkeypatc
             "distanceKm": None,
         },
     ]
+
+
+def _clear_links():
+    for model in (Area, Sector, Crag):
+        for row in model.query.filter(model.condicaster_crag_id.isnot(None)):
+            row.condicaster_crag_id = None
+            row.condicaster_crag_name = None
+    db.session.commit()
+
+
+def _crag_payload(**overrides):
+    payload = {
+        "name": "Brione",
+        "description": "Kept",
+        "shortDescription": None,
+        "rules": None,
+        "rulesTitle": None,
+        "portraitImage": None,
+        "mapMarkers": [],
+        "secret": False,
+        "condicasterCragId": None,
+        "condicasterCragName": None,
+        "closureSchedules": [],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _usage(monkeypatch, payload):
+    def fake_request(path: str):
+        assert path == "/api/v1/developer/usage"
+        if isinstance(payload, Exception):
+            raise payload
+        return payload
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+
+
+def test_requests_per_entry_is_one_full_day():
+    # 18 hourly refreshes outside 23:00–05:00, plus 7 forecast hours and 11 daily rows.
+    assert requests_per_entry() == 36
+
+
+def test_quota_page_lists_every_link_and_counts_distinct_crags(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    crag = Crag.find_by_slug("brione")
+    sector = Sector.find_by_slug("pampelmousse")
+    area = Area.find_by_slug("shark-attack")
+    crag.condicaster_crag_id = 77
+    crag.condicaster_crag_name = "Brione rock"
+    sector.condicaster_crag_id = 77
+    sector.condicaster_crag_name = "Shared rock"
+    area.condicaster_crag_id = 88
+    area.condicaster_crag_name = "Shark rock"
+    db.session.commit()
+    _usage(monkeypatch, {"daily_limit": 360, "used": 350, "remaining": 10})
+
+    rv = client.get("/api/condicaster/quota", token=moderator_token)
+
+    assert rv.status_code == 200
+    body = rv.json
+    assert body["enabled"] is True
+    assert body["requestsPerEntry"] == 36
+    assert body["entryCount"] == 2
+    assert body["linkCount"] == 3
+    assert body["projectedDailyRequests"] == 72
+    assert body["used"] == 350
+    assert body["limit"] == 360
+    assert body["remaining"] == 10
+    # Room follows the limit and the calculated spend, not the 10 requests left today.
+    # 360 holds 10 crags and 2 are linked, so 8 more fit.
+    assert body["roomForMore"] == 8
+    found = {(entry["level"], entry["slug"], entry["condicasterCragId"]) for entry in body["entries"]}
+    assert found == {
+        ("crag", crag.slug, 77),
+        ("sector", sector.slug, 77),
+        ("area", area.slug, 88),
+    }
+    by_slug = {entry["slug"]: entry for entry in body["entries"]}
+    assert by_slug[crag.slug]["cragSlug"] == crag.slug
+    assert by_slug[sector.slug]["sectorSlug"] == sector.slug
+    assert by_slug[area.slug]["areaSlug"] == area.slug
+    assert by_slug[area.slug]["cragSlug"] == area.sector.crag.slug
+
+
+def test_quota_room_needs_the_daily_limit(client, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    _usage(monkeypatch, {"remaining": 400})
+
+    with client.application.app_context():
+        overview = quota_overview()
+
+    assert overview["limit"] is None
+    assert overview["remaining"] == 400
+    assert overview["roomForMore"] is None
+
+
+def test_quota_page_without_an_api_key_is_hidden(client, moderator_token):
+    _clear_links()
+    _set_api_key("")
+
+    rv = client.get("/api/condicaster/quota", token=moderator_token)
+
+    assert rv.status_code == 404
+
+
+def test_quota_page_reports_when_usage_cannot_be_read(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    _usage(monkeypatch, CondicasterError(503))
+
+    rv = client.get("/api/condicaster/quota", token=moderator_token)
+
+    assert rv.status_code == 200
+    assert rv.json["usageError"] == "unavailable"
+    assert rv.json["roomForMore"] is None
+
+
+def test_quota_page_is_for_moderators(client, member_token):
+    rv = client.get("/api/condicaster/quota", token=member_token)
+    assert rv.status_code == 401
+
+    rv = client.get("/api/condicaster/quota")
+    assert rv.status_code == 401
+
+
+def test_new_condicaster_link_is_blocked_when_no_room_is_left(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    _usage(monkeypatch, {"daily_limit": 35, "used": 0, "remaining": 35})
+    crag = Crag.find_by_slug("brione")
+    assert crag.condicaster_crag_id is None
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(name="Quota blocked name", condicasterCragId=77, condicasterCragName="Brione rock"),
+    )
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "CONDICASTER_QUOTA_EXHAUSTED"
+    db.session.refresh(crag)
+    assert crag.condicaster_crag_id is None
+    assert crag.name != "Quota blocked name"
+
+
+def test_saving_an_existing_link_is_allowed_when_no_room_is_left(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 77
+    crag.condicaster_crag_name = "Brione rock"
+    db.session.commit()
+    _usage(monkeypatch, {"daily_limit": 36, "used": 36, "remaining": 0})
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(name="Brione kept", condicasterCragId=77, condicasterCragName="Brione rock"),
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterCragId"] == 77
+
+
+def test_reusing_a_linked_crag_is_allowed_when_no_room_is_left(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    crag = Crag.find_by_slug("brione")
+    sector = Sector.find_by_slug("pampelmousse")
+    crag.condicaster_crag_id = 77
+    db.session.commit()
+    _usage(monkeypatch, {"daily_limit": 36, "used": 36, "remaining": 0})
+
+    rv = client.put(
+        f"/api/sectors/{sector.slug}",
+        token=moderator_token,
+        json={
+            "name": sector.name,
+            "description": sector.description,
+            "shortDescription": sector.short_description,
+            "rules": sector.rules,
+            "rulesTitle": sector.rules_title,
+            "portraitImage": None,
+            "mapMarkers": [],
+            "secret": False,
+            "condicasterCragId": 77,
+            "condicasterCragName": "Shared rock",
+            "closureSchedules": [],
+        },
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterCragId"] == 77
+
+
+def test_replacing_the_only_link_does_not_need_extra_room(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 77
+    db.session.commit()
+    _usage(monkeypatch, {"daily_limit": 36, "used": 36, "remaining": 0})
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(condicasterCragId=88, condicasterCragName="Replacement"),
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterCragId"] == 88
+
+
+def test_a_second_distinct_crag_is_blocked_when_the_first_id_stays_in_use(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    crag = Crag.find_by_slug("brione")
+    sector = Sector.find_by_slug("pampelmousse")
+    crag.condicaster_crag_id = 77
+    sector.condicaster_crag_id = 77
+    db.session.commit()
+    _usage(monkeypatch, {"daily_limit": 36, "used": 36, "remaining": 0})
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(condicasterCragId=88),
+    )
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "CONDICASTER_QUOTA_EXHAUSTED"
+    db.session.refresh(crag)
+    assert crag.condicaster_crag_id == 77
+
+
+def test_low_remaining_still_allows_a_link_when_the_limit_has_room(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    _usage(monkeypatch, {"daily_limit": 500, "used": 490, "remaining": 10})
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(condicasterCragId=77, condicasterCragName="Brione rock"),
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterCragId"] == 77
+
+
+def test_new_link_is_blocked_when_the_quota_cannot_be_read(client, moderator_token, monkeypatch):
+    _clear_links()
+    _set_api_key()
+    _usage(monkeypatch, CondicasterError(0))
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(condicasterCragId=77),
+    )
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "CONDICASTER_QUOTA_UNAVAILABLE"
+
+
+def test_new_link_is_allowed_when_condicaster_is_off(client, moderator_token):
+    _clear_links()
+    _set_api_key("")
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=_crag_payload(condicasterCragId=77, condicasterCragName="Brione rock"),
+    )
+
+    assert rv.status_code == 200
+    assert rv.json["condicasterCragId"] == 77

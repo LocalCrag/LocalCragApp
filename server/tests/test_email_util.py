@@ -22,7 +22,6 @@ from util.email import (
     send_comment_created_email,
     send_generic_mail,
     send_notification_digest_email,
-    send_project_climbed_email,
     send_user_registered_email,
 )
 
@@ -187,18 +186,6 @@ def test_user_registered_email_uses_receiver_language(client, smtp_mock):
 
     send_user_registered_email(registered_user, receiver, user_count=42)
     _assert_mail_uses_german_subject(smtp_mock, "Neuer Benutzer!", "New user")
-
-
-def test_project_climbed_email_uses_receiver_language(client, smtp_mock):
-    climber = User.find_by_email("member@localcrag.invalid.org")
-    receiver = User.find_by_email("admin@localcrag.invalid.org")
-    climber.account_settings.language = "en"
-    receiver.account_settings.language = "de"
-    db.session.commit()
-
-    line = Line.find_by_slug("the-vessel")
-    send_project_climbed_email(climber, receiver, "Done!", line)
-    _assert_mail_uses_german_subject(smtp_mock, "Ein Projekt wurde geklettert!", "A project has been climbed!")
 
 
 def _sent_mail_html(smtp_mock) -> str:

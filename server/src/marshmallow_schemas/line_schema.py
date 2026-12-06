@@ -101,6 +101,9 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     faYear = fields.Integer(attribute="fa_year")
     faDate = fields.Date(attribute="fa_date")
     faName = fields.String(attribute="fa_name")
+    projectOwner = fields.String(attribute="project_owner")
+    projectOwnerUser = fields.Nested(_user_min_schema, attribute="project_owner_user", allow_none=True)
+    projectClosedSince = fields.Date(attribute="project_closed_since")
     routesetter = fields.String()
     setDate = fields.Date(attribute="set_date")
     bolter = fields.String()
@@ -110,6 +113,7 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     secret = fields.Boolean()
     publicationStatus = EnumField(PublicationStatusEnum, by_value=True, attribute="publication_status")
     createdById = fields.Function(_created_by_id)
+    faSuggestionForProjectId = fields.Method("get_fa_suggestion_for_project_id")
 
     variant = fields.Boolean()
     eliminate = fields.Boolean()
@@ -149,6 +153,10 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
 
     ascentCount = fields.Integer(attribute="ascent_count")
     commentCount = fields.Integer(attribute="comment_count")
+
+    def get_fa_suggestion_for_project_id(self, line):
+        value = getattr(line, "fa_suggestion_for_project_id", None)
+        return str(value) if value else None
 
 
 class LineDetailSchema(LineSchema, IsClosableDetailSchemaMixin, ModeratorTaskCountSchemaMixin):

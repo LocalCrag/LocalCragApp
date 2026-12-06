@@ -1,0 +1,16 @@
+<ng-container *transloco="let t; read: 'projectClimbedForm'">
+  <p class="m-0 text-base">{{ t("dialogMessage", { name: lineName }) }}</p>
+  <div class="mt-4 flex flex-wrap justify-end gap-2">
+    <button hlmBtn type="button" variant="outline" (click)="cancel()">
+      {{ t("dialogCancel") }}
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      data-cy="project-climbed-confirm"
+      (click)="confirm()"
+    >
+      {{ t("dialogConfirm") }}
+    </button>
+  </div>
+</ng-container>

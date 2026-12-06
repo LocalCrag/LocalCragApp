@@ -343,13 +343,6 @@ export class MenuComponent implements OnInit, AfterViewInit {
                 routerLink: '/menu-items',
               },
               {
-                icon: 'lucideFlag',
-                label: this.translocoService.translate(
-                  marker('menu.suggestions'),
-                ),
-                routerLink: '/suggestions',
-              },
-              {
                 icon: 'lucideSlidersHorizontal',
                 label: this.translocoService.translate(marker('menu.scales')),
                 routerLink: '/scales',
@@ -362,6 +355,21 @@ export class MenuComponent implements OnInit, AfterViewInit {
                 routerLink: '/instance-settings',
               },
             ];
+
+            if (!gymMode) {
+              const scalesIndex = systemItems.findIndex(
+                (item) => item.routerLink === '/scales',
+              );
+              const insertAt =
+                scalesIndex === -1 ? systemItems.length : scalesIndex;
+              systemItems.splice(insertAt, 0, {
+                icon: 'lucideFlag',
+                label: this.translocoService.translate(
+                  marker('menu.suggestions'),
+                ),
+                routerLink: '/suggestions',
+              });
+            }
 
             if (authState.user.admin) {
               systemItems.splice(2, 0, {

@@ -29,7 +29,11 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
-from util.condicaster import apply_condicaster_link, enqueue_condicaster_refresh
+from util.condicaster import (
+    apply_condicaster_link,
+    enqueue_condicaster_refresh,
+    require_condicaster_quota,
+)
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.propagating_boolean_attrs import (
     set_sector_parents_false,
@@ -145,6 +149,7 @@ class CreateSector(MethodView):
         created_by = User.find_by_email(get_session_identity())
 
         new_sector: Sector = Sector()
+        require_condicaster_quota(new_sector, sector_data["condicasterCragId"])
         new_sector.name = sector_data["name"].strip()
         new_sector.description = sanitize_wysiwyg_html(sector_data["description"])
         new_sector.short_description = sanitize_wysiwyg_html(sector_data["shortDescription"])
@@ -179,6 +184,7 @@ class UpdateSector(MethodView):
         """
         sector_data = parser.parse(sector_args, request)
         sector: Sector = Sector.find_by_slug(sector_slug)
+        require_condicaster_quota(sector, sector_data["condicasterCragId"])
 
         sector.name = sector_data["name"].strip()
         sector.description = sanitize_wysiwyg_html(sector_data["description"])

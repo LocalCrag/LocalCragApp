@@ -1,0 +1,52 @@
+<hlm-combobox
+  #combo="brnCombobox"
+  class="w-full"
+  [autoHighlight]="true"
+  [disabled]="disabled()"
+  [filter]="showSuggestion"
+  [isItemEqualToValue]="sameUser"
+  [itemToString]="userLabel"
+  [search]="user() ? '' : (name() ?? '')"
+  [value]="user()"
+  (closed)="onClosed()"
+  (focusout)="blurred.emit()"
+  (searchChange)="onSearch($event)"
+  (valueChange)="onUser($event)"
+>
+  <div hlmComboboxChips>
+    @if (user(); as owner) {
+      <span
+        class="bg-muted text-foreground flex h-[calc(--spacing(5.25))] w-fit items-center gap-1 rounded-sm px-1.5 pe-0 text-xs font-medium whitespace-nowrap"
+        data-slot="combobox-chip"
+      >
+        {{ owner.fullname }}
+        <button
+          type="button"
+          class="inline-flex size-5 items-center justify-center rounded-sm opacity-50 hover:opacity-100"
+          data-slot="combobox-chip-remove"
+          [attr.aria-label]="owner.fullname"
+          (click)="clearUser($event)"
+        >
+          <ng-icon name="lucideX" />
+        </button>
+      </span>
+    }
+    <input
+      #query
+      hlmComboboxChipInput
+      data-cy="line-form-projectOwner"
+      maxlength="120"
+      [id]="inputId()"
+      [placeholder]="user() ? '' : placeholder()"
+    />
+  </div>
+  <div hlmComboboxContent *hlmComboboxPortal>
+    <div hlmComboboxList class="project-owner-suggestions">
+      @for (suggestion of suggestions(); track suggestion.id) {
+        <hlm-combobox-item [value]="suggestion">
+          {{ suggestion.fullname }}
+        </hlm-combobox-item>
+      }
+    </div>
+  </div>
+</hlm-combobox>

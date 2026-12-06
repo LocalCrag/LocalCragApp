@@ -43,11 +43,6 @@ moderate_ascent_videos_args = {
     ),
 }
 
-project_climbed_args = {
-    "line": fields.String(required=True, allow_none=False),
-    "message": fields.String(required=True, allow_none=False),
-}
-
 clear_ascent_fa_args = {
     "message": fields.Str(
         required=False,

@@ -101,6 +101,15 @@ export function cloneTabuAreaIds(ids: string[] | null | undefined): string[] {
   );
 }
 
+/** Ids that still name a polygon on this image. Stale references are dropped. */
+export function tabuAreaIdsInCatalog(
+  ids: string[] | null | undefined,
+  areas: TabuArea[] | null | undefined,
+): string[] {
+  const known = new Set((areas ?? []).map((area) => area.id));
+  return cloneTabuAreaIds(ids).filter((id) => known.has(id));
+}
+
 export function tabuAreaIdsEqual(
   left: string[] | null | undefined,
   right: string[] | null | undefined,

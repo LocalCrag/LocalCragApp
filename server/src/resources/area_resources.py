@@ -25,7 +25,11 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
-from util.condicaster import apply_condicaster_link, enqueue_condicaster_refresh
+from util.condicaster import (
+    apply_condicaster_link,
+    enqueue_condicaster_refresh,
+    require_condicaster_quota,
+)
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.propagating_boolean_attrs import (
     set_area_parents_false,
@@ -142,6 +146,7 @@ class CreateArea(MethodView):
         created_by = User.find_by_email(get_session_identity())
 
         new_area: Area = Area()
+        require_condicaster_quota(new_area, area_data["condicasterCragId"])
         new_area.name = area_data["name"].strip()
         new_area.description = sanitize_wysiwyg_html(area_data["description"])
         new_area.short_description = sanitize_wysiwyg_html(area_data["shortDescription"])
@@ -174,6 +179,7 @@ class UpdateArea(MethodView):
         """
         area_data = parser.parse(area_args, request)
         area: Area = Area.find_by_slug(area_slug)
+        require_condicaster_quota(area, area_data["condicasterCragId"])
 
         area.name = area_data["name"].strip()
         area.description = sanitize_wysiwyg_html(area_data["description"])

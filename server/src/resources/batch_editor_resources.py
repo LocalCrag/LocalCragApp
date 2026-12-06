@@ -16,6 +16,7 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
+from util.closed_project import apply_closed_project_claim
 from util.validators import cross_validate_grade
 from webargs_schemas.batch_args import batch_args
 
@@ -69,6 +70,8 @@ class BatchCreateLines(MethodView):
             else:
                 new_line.fa_date = None
                 new_line.fa_name = None
+
+            apply_closed_project_claim(new_line, None, None)
 
             new_line.area_id = area.id
 

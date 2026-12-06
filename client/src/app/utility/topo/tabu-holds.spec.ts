@@ -7,6 +7,7 @@ import {
   resolveTabuPolygons,
   subtractTabuAreas,
   tabuAreaIdsEqual,
+  tabuAreaIdsInCatalog,
   tabuAreasEqual,
   tabuPolygonEqual,
   tabuPolygonHasKinks,
@@ -70,6 +71,12 @@ describe('tabu hold helpers', () => {
     ).toBe(false);
     expect(tabuAreaIdsEqual(['a', 'b'], ['a', 'b'])).toBe(true);
     expect(tabuAreaIdsEqual(['a'], [])).toBe(false);
+    expect(
+      tabuAreaIdsInCatalog(
+        ['tabu-0', 'kept'],
+        [{ id: 'kept', path: [1, 2, 3, 4, 5, 6] }],
+      ),
+    ).toEqual(['kept']);
   });
 
   it('resolves selected tabu polygons from the image catalog', () => {

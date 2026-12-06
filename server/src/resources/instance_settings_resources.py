@@ -117,7 +117,7 @@ def apply_instance_settings_data(instance_settings: InstanceSettings, instance_s
     instance_settings.language = instance_settings_data["language"]
     instance_settings.matomo_tracker_url = instance_settings_data["matomoTrackerUrl"]
     instance_settings.matomo_site_id = instance_settings_data["matomoSiteId"]
-    instance_settings.condicaster_api_key = (instance_settings_data["condicasterApiKey"] or "").strip() or None
+    _apply_condicaster_api_key(instance_settings, instance_settings_data["condicasterApiKey"])
     instance_settings.map_base_layers = list(instance_settings_data["mapBaseLayers"])
     instance_settings.map_overlays = list(instance_settings_data["mapOverlays"])
     instance_settings.gym_mode = instance_settings_data["gymMode"]
@@ -134,6 +134,25 @@ def apply_instance_settings_data(instance_settings: InstanceSettings, instance_s
     instance_settings.default_starting_position = instance_settings_data["defaultStartingPosition"]
     instance_settings.ranking_past_weeks = instance_settings_data["rankingPastWeeks"]
     instance_settings.timezone = instance_settings_data["timezone"]
+
+
+def _apply_condicaster_api_key(instance_settings: InstanceSettings, raw: str | None) -> None:
+    from util.condicaster import (
+        CondicasterApiKeyInvalid,
+        CondicasterQuotaUnknown,
+        assert_api_key_can_read_quota,
+    )
+
+    new_key = (raw or "").strip() or None
+    current = (instance_settings.condicaster_api_key or "").strip() or None
+    if new_key and new_key != current:
+        try:
+            assert_api_key_can_read_quota(new_key)
+        except CondicasterApiKeyInvalid:
+            raise BadRequest("CONDICASTER_API_KEY_INVALID") from None
+        except CondicasterQuotaUnknown:
+            raise BadRequest("CONDICASTER_API_KEY_UNAVAILABLE") from None
+    instance_settings.condicaster_api_key = new_key
 
 
 def apply_landing_page(instance_settings: InstanceSettings, instance_settings_data: dict) -> None:

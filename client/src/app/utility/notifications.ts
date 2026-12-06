@@ -75,6 +75,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.PROJECT_CLIMBED_MESSAGE_SENT_TITLE'),
     message: marker('notifications.PROJECT_CLIMBED_MESSAGE_SENT_MESSAGE'),
   },
+  PROJECT_CLIMBED_ALREADY_SUGGESTED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.PROJECT_CLIMBED_ALREADY_SUGGESTED_TITLE'),
+    message: marker('notifications.PROJECT_CLIMBED_ALREADY_SUGGESTED_MESSAGE'),
+  },
   TODO_DELETED: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.TODO_DELETED_TITLE'),
@@ -328,6 +333,26 @@ export const NOTIFICATIONS = {
     type: NotificationType.SUCCESS,
     title: marker('notifications.CRAG_DELETED_TITLE'),
     message: marker('notifications.CRAG_DELETED_MESSAGE'),
+  },
+  CONDICASTER_QUOTA_EXHAUSTED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.CONDICASTER_QUOTA_EXHAUSTED_TITLE'),
+    message: marker('notifications.CONDICASTER_QUOTA_EXHAUSTED_MESSAGE'),
+  },
+  CONDICASTER_QUOTA_UNAVAILABLE: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.CONDICASTER_QUOTA_UNAVAILABLE_TITLE'),
+    message: marker('notifications.CONDICASTER_QUOTA_UNAVAILABLE_MESSAGE'),
+  },
+  CONDICASTER_API_KEY_INVALID: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.CONDICASTER_API_KEY_INVALID_TITLE'),
+    message: marker('notifications.CONDICASTER_API_KEY_INVALID_MESSAGE'),
+  },
+  CONDICASTER_API_KEY_UNAVAILABLE: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.CONDICASTER_API_KEY_UNAVAILABLE_TITLE'),
+    message: marker('notifications.CONDICASTER_API_KEY_UNAVAILABLE_MESSAGE'),
   },
   SECTOR_CREATED: {
     type: NotificationType.SUCCESS,

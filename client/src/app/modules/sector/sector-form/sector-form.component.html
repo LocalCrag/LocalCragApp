@@ -155,13 +155,13 @@
           lcFormControl
         />
         @if (parentClosureState?.closed) {
-          <div hlmAlert>
+          <div hlmAlert class="mt-4">
             <ng-icon name="lucideInfo" />
             <p hlmAlertDescription>{{ t("closedBecauseParentIsClosed") }}</p>
           </div>
         }
         @if (parentCrag()?.secret && !sectorForm.get("secret").value) {
-          <div hlmAlert variant="warning" *isOutdoorMode="true">
+          <div hlmAlert variant="warning" class="mt-4" *isOutdoorMode="true">
             <ng-icon name="lucideTriangleAlert" />
             <p hlmAlertDescription>
               {{ t("aPublicSectorWillSetParentsToPublic") }}

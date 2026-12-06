@@ -103,6 +103,7 @@ export class ApiService {
     getConditions: (level: string, slug: string): string =>
       `${this.apiHost}condicaster/conditions/${level}/${slug}`,
     searchCrags: (): string => `${this.apiHost}condicaster/crags`,
+    getQuota: (): string => `${this.apiHost}condicaster/quota`,
   };
 
   public gallery = {
@@ -270,8 +271,6 @@ export class ApiService {
     clearFa: (id: string): string => `${this.apiHost}ascents/${id}/clear-fa`,
     delete: (id: string): string => `${this.apiHost}ascents/${id}`,
     getList: (): string => `${this.apiHost}ascents`,
-    sendProjectClimbedMessage: (): string =>
-      `${this.apiHost}ascents/send-project-climbed-message`,
   };
 
   public suggestions = {

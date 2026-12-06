@@ -13,6 +13,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 
 export interface UserRightsDialogData {
   userId: string;
@@ -42,6 +43,7 @@ export function userPromotionTarget(user: User): UserPromotionTargets {
     HlmButton,
     ...HlmSelectImports,
     HlmCheckbox,
+    OutdoorModeDirective,
   ],
   templateUrl: './user-rights-dialog.component.html',
   styleUrl: './user-rights-dialog.component.scss',

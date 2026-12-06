@@ -1,7 +1,7 @@
 <ng-container *transloco="let t; read: 'todos.todoList'">
   <div class="content">
     @if (listPrivate()) {
-      <div hlmAlert class="m-4">
+      <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("privateListMessage") }}</p>
       </div>
@@ -181,7 +181,7 @@
         }
       </div>
       @if (loading === loadingStates.DEFAULT && todos()?.length === 0) {
-        <div hlmAlert class="m-4">
+        <div hlmAlert class="m-4 w-auto!">
           <ng-icon name="lucideInfo" />
           <p hlmAlertDescription>{{ t("noTodosFoundMessage") }}</p>
         </div>

@@ -5,7 +5,7 @@
 
       {{ t("description") }}
 
-      <form [formGroup]="registrationForm" lcForm>
+      <form [formGroup]="registrationForm" lcForm (ngSubmit)="register()">
         <div class="card-container block" lcControlGroup>
           <input
             type="text"
@@ -92,23 +92,22 @@
           passwordCy="register-form-password"
           confirmCy="register-form-password-confirm"
         />
+
+        @if (registerPressed && emailsDontMatch()) {
+          <div hlmAlert variant="destructive" class="mt-6">
+            {{ t("emailsDontMatchAlertText") }}
+          </div>
+        }
+
+        <button
+          hlmBtn
+          type="submit"
+          data-cy="register-form-submit"
+          [disabled]="loadingState() === loadingStates.LOADING"
+        >
+          {{ t("registerButtonLabel") }}
+        </button>
       </form>
-
-      @if (registerPressed && emailsDontMatch()) {
-        <div hlmAlert variant="destructive" class="mt-6">
-          {{ t("emailsDontMatchAlertText") }}
-        </div>
-      }
-
-      <button
-        hlmBtn
-        type="button"
-        (click)="register()"
-        data-cy="register-form-submit"
-        [disabled]="loadingState() === loadingStates.LOADING"
-      >
-        {{ t("registerButtonLabel") }}
-      </button>
 
       @if (passkeySupported) {
         <div class="my-4 flex w-full items-center gap-3">

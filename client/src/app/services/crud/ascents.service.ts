@@ -65,16 +65,4 @@ export class AscentsService {
       .delete(this.api.ascents.delete(ascent.id))
       .pipe(map(() => null));
   }
-
-  public sendProjectClimbedMessage(
-    message: string,
-    lineId: string,
-  ): Observable<null> {
-    return this.http
-      .post(this.api.ascents.sendProjectClimbedMessage(), {
-        message,
-        line: lineId,
-      })
-      .pipe(map(() => null));
-  }
 }

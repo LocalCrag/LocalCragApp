@@ -236,6 +236,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   public viewerIsModerator = signal(false);
   public canContributeTopo = signal(false);
   public gymMode = false;
+  public displayUserGrades = false;
 
   /** Written by the paginated-list helpers; the setters notify the template. */
   private readonly loadingState = signal(LoadingState.LOADING);
@@ -347,6 +348,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
       .subscribe((instanceSettings) => {
         this.displayUserRating.set(instanceSettings.displayUserRatings);
         this.gymMode = instanceSettings.gymMode;
+        this.displayUserGrades = instanceSettings.displayUserGrades;
         this.softGating = instanceSettings.softGating;
       });
     this.store
@@ -1124,6 +1126,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
         ticked: this.ticks().has(linePath.line.id),
         highlighted: this.isLinePinned(linePath),
         publicationStatus: linePath.line.publicationStatus,
+        gymMode: this.gymMode,
+        gradeValue: this.displayUserGrades
+          ? linePath.line.userGradeValue
+          : linePath.line.authorGradeValue,
       },
       this.lineMenuLabels(),
       {
@@ -1139,6 +1145,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
             this.dialogService,
             this.store,
             this.translocoService,
+            this.router,
             linePath.line,
           ),
         toggleHighlight: () => this.togglePinnedHighlight(linePath, topoImage),

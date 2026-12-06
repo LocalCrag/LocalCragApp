@@ -4,7 +4,6 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
   ControversyKind,
-  RatingControversy,
   RatingControversyPage,
 } from '../../models/rating-controversy';
 import { httpGetOptions } from '../../utility/http/query-params';
@@ -24,11 +23,11 @@ export class RatingControversiesService {
     minAscents: number,
   ): Observable<RatingControversyPage> {
     return this.http
-      .get<RatingControversyPage>(
+      .get(
         this.api.ratingControversies.list(),
         httpGetOptions({ page, per_page: perPage, kind, minAscents }),
       )
-      .pipe(map((payload) => deserializePage(payload)));
+      .pipe(map((payload) => RatingControversyPage.deserialize(payload)));
   }
 
   dismiss(
@@ -47,31 +46,4 @@ export class RatingControversiesService {
       { confirmation },
     );
   }
-}
-
-function deserializePage(
-  payload: RatingControversyPage,
-): RatingControversyPage {
-  return {
-    items: (payload?.items ?? []).map(deserializeItem),
-    hasNext: !!payload?.hasNext,
-    kind:
-      payload?.kind === 'grade' || payload?.kind === 'rating'
-        ? payload.kind
-        : null,
-    compareGrades: !!payload?.compareGrades,
-    compareRatings: !!payload?.compareRatings,
-  };
-}
-
-function deserializeItem(raw: RatingControversy): RatingControversy {
-  const crag = raw.crag;
-  const sector = raw.sector;
-  const area = raw.area;
-  return {
-    ...raw,
-    authorRating: raw.authorRating ?? null,
-    userRating: raw.userRating ?? null,
-    routerLink: `/topo/${crag.slug}/${sector.slug}/${area.slug}/${raw.slug}`,
-  };
 }

@@ -5,7 +5,12 @@
     <p class="two-factor-description">{{ t("emailSent") }}</p>
   }
 
-  <form [formGroup]="form" lcForm>
+  <form
+    class="flex flex-col gap-3"
+    [formGroup]="form"
+    lcForm
+    (ngSubmit)="submit()"
+  >
     <div class="card-container block" lcControlGroup>
       <input
         type="text"
@@ -25,17 +30,16 @@
         t("codeInvalid")
       }}</small>
     </div>
-  </form>
 
-  <button
-    hlmBtn
-    type="button"
-    (click)="submit()"
-    [disabled]="submitting()"
-    data-cy="two-factor-submit"
-  >
-    {{ t("submit") }}
-  </button>
+    <button
+      hlmBtn
+      type="submit"
+      [disabled]="submitting()"
+      data-cy="two-factor-submit"
+    >
+      {{ t("submit") }}
+    </button>
+  </form>
 
   @if (challenge()?.emailTwoFactorEnabled) {
     <button

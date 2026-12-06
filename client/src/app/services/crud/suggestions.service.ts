@@ -23,6 +23,13 @@ export interface SuggestionLine {
   sectorName: string;
   areaName: string;
   linePaths: unknown[];
+  faSuggestionForProject: {
+    name: string;
+    slug: string;
+    cragSlug: string;
+    sectorSlug: string;
+    areaSlug: string;
+  } | null;
 }
 
 export interface SuggestionTopoImage {

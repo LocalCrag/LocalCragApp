@@ -16,50 +16,72 @@
     } @else if (!loaded()) {
       <ng-container *ngTemplateOutlet="listSkeleton" />
     } @else if (loaded()) {
-      <p class="m-0 text-surface-600 dark:text-surface-300">{{ t("intro") }}</p>
-      <div class="controversy-filters">
-        @if (compareGrades() && compareRatings()) {
-          <div
-            hlmToggleGroup
-            type="single"
-            variant="outline"
-            [value]="kind()"
-            (valueChange)="selectKind($event)"
-            [nullable]="false"
-            data-cy="rating-controversy-kind"
-          >
-            @for (option of kindOptions; track $index) {
-              <button hlmToggleGroupItem type="button" [value]="option.value">
-                {{ option.label }}
-              </button>
-            }
-          </div>
-        }
-        <label class="controversy-min-ascents">
-          <span>{{ t("minAscents") }}</span>
-          <hlm-select
-            data-cy="rating-controversy-min-ascents"
-            [value]="minAscents"
-            (valueChange)="selectMinAscents($event)"
-            ><hlm-select-trigger class="w-full"
-              ><hlm-select-value /></hlm-select-trigger
-            ><hlm-select-content *hlmSelectPortal>
-              @for (option of minAscentOptions; track $index) {
-                <hlm-select-item [value]="option.value">{{
-                  option.label
-                }}</hlm-select-item>
+      <p class="m-0 text-surface-600 dark:text-surface-300">
+        {{
+          kind() === "fa"
+            ? t("introFa")
+            : kind() === "fa-date"
+              ? t("introFaDate")
+              : t("intro")
+        }}
+      </p>
+      @if (
+        kindOptions.length > 1 || (kind() !== "fa" && kind() !== "fa-date")
+      ) {
+        <div class="controversy-filters">
+          @if (kindOptions.length > 1) {
+            <div
+              hlmToggleGroup
+              type="single"
+              variant="outline"
+              [value]="kind()"
+              (valueChange)="selectKind($event)"
+              [nullable]="false"
+              data-cy="rating-controversy-kind"
+            >
+              @for (option of kindOptions; track option.value) {
+                <button hlmToggleGroupItem type="button" [value]="option.value">
+                  {{ option.label }}
+                </button>
               }
-            </hlm-select-content></hlm-select
-          >
-        </label>
-      </div>
+            </div>
+          }
+          @if (kind() !== "fa" && kind() !== "fa-date") {
+            <label class="controversy-min-ascents">
+              <span>{{ t("minAscents") }}</span>
+              <hlm-select
+                data-cy="rating-controversy-min-ascents"
+                [value]="minAscents"
+                (valueChange)="selectMinAscents($event)"
+                ><hlm-select-trigger class="w-full"
+                  ><hlm-select-value /></hlm-select-trigger
+                ><hlm-select-content *hlmSelectPortal>
+                  @for (option of minAscentOptions; track $index) {
+                    <hlm-select-item [value]="option.value">{{
+                      option.label
+                    }}</hlm-select-item>
+                  }
+                </hlm-select-content></hlm-select
+              >
+            </label>
+          }
+        </div>
+      }
       @if (loadingFirstPage) {
         <ng-container *ngTemplateOutlet="listSkeleton" />
       }
       @if (rows().length === 0 && !loadingFirstPage) {
         <div hlmAlert>
           <ng-icon name="lucideInfo" />
-          <p hlmAlertDescription>{{ t("empty") }}</p>
+          <p hlmAlertDescription>
+            {{
+              kind() === "fa"
+                ? t("emptyFa")
+                : kind() === "fa-date"
+                  ? t("emptyFaDate")
+                  : t("empty")
+            }}
+          </p>
         </div>
       }
       @for (row of rows(); track row.id) {
@@ -78,63 +100,131 @@
                 [area]="row.area"
               />
             </div>
-            <span class="controversy__count">
-              {{ t("ascents", { count: row.ascentCount }) }}
-            </span>
+            @if (kind() === "fa") {
+              <span class="controversy__count">
+                {{ t("faCount", { count: row.faLogs.length }) }}
+              </span>
+            } @else if (kind() !== "fa-date") {
+              <span class="controversy__count">
+                {{ t("ascents", { count: row.ascentCount }) }}
+              </span>
+            }
           </div>
-          <div class="controversy__compare">
-            <div class="controversy__side">
-              <span class="controversy__label">{{ t("author") }}</span>
-              @if (kind() === "grade") {
-                <span class="controversy__grade">{{
-                  row.authorGradeName
-                }}</span>
-              } @else if (row.authorRating === null) {
-                <span class="controversy__grade">{{ t("noRating") }}</span>
-              } @else {
-                <span class="inline-flex text-primary"
-                  ><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.authorRating ?? 0) < 1" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.authorRating ?? 0) < 2" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.authorRating ?? 0) < 3" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.authorRating ?? 0) < 4" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.authorRating ?? 0) < 5"
-                /></span>
+          @if (kind() === "fa") {
+            <ul
+              class="controversy__fa-logs"
+              [attr.data-cy]="'rating-controversy-fa-' + row.slug"
+            >
+              @for (log of row.faLogs; track log.id) {
+                <li>
+                  @if (log.date) {
+                    <span class="controversy__fa-when">{{
+                      log.date | date
+                    }}</span>
+                  } @else if (log.year) {
+                    <span class="controversy__fa-when">{{ log.year }}</span>
+                  }
+                  <a [routerLink]="log.routerLink">{{ log.fullname }}</a>
+                </li>
               }
+            </ul>
+          } @else if (kind() === "fa-date") {
+            <div
+              class="controversy__compare"
+              [attr.data-cy]="'rating-controversy-fa-date-' + row.slug"
+            >
+              <div class="controversy__side">
+                <span class="controversy__label">{{ t("author") }}</span>
+                <span class="controversy__grade">
+                  @if (row.authorFaDate) {
+                    {{ row.authorFaDate | date }}
+                  } @else if (row.authorFaYear) {
+                    {{ row.authorFaYear }}
+                  }
+                </span>
+                @if (row.authorFaName) {
+                  <span class="controversy__label">{{ row.authorFaName }}</span>
+                }
+              </div>
+              <ng-icon class="controversy__arrow" name="lucideArrowRight" />
+              <div class="controversy__side controversy__side--end">
+                <span class="controversy__label">{{ t("logged") }}</span>
+                <span class="controversy__grade">
+                  @if (row.earliestFaDate) {
+                    {{ row.earliestFaDate | date }}
+                  } @else if (row.earliestFaYear) {
+                    {{ row.earliestFaYear }}
+                  }
+                </span>
+              </div>
             </div>
-            <ng-icon class="controversy__arrow" name="lucideArrowRight" />
-            <div class="controversy__side controversy__side--end">
-              <span class="controversy__label">{{ t("community") }}</span>
-              @if (kind() === "grade") {
-                <span class="controversy__grade">{{ row.userGradeName }}</span>
-              } @else if (row.userRating === null) {
-                <span class="controversy__grade">{{ t("noRating") }}</span>
-              } @else {
-                <span class="inline-flex text-primary"
-                  ><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.userRating ?? 0) < 1" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.userRating ?? 0) < 2" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.userRating ?? 0) < 3" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.userRating ?? 0) < 4" /><ng-icon
-                    name="lucideStar"
-                    [class.opacity-30]="(row.userRating ?? 0) < 5"
-                /></span>
-              }
+          } @else {
+            <div class="controversy__compare">
+              <div class="controversy__side">
+                <span class="controversy__label">{{ t("author") }}</span>
+                @if (kind() === "grade") {
+                  <span class="controversy__grade">{{
+                    row.authorGradeName
+                  }}</span>
+                } @else if (row.authorRating === null) {
+                  <span class="controversy__grade">{{ t("noRating") }}</span>
+                } @else {
+                  <span class="inline-flex text-primary"
+                    ><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="
+                        (row.authorRating ?? 0) < 1
+                      " /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="
+                        (row.authorRating ?? 0) < 2
+                      " /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="
+                        (row.authorRating ?? 0) < 3
+                      " /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="
+                        (row.authorRating ?? 0) < 4
+                      " /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.authorRating ?? 0) < 5"
+                  /></span>
+                }
+              </div>
+              <ng-icon class="controversy__arrow" name="lucideArrowRight" />
+              <div class="controversy__side controversy__side--end">
+                <span class="controversy__label">{{ t("community") }}</span>
+                @if (kind() === "grade") {
+                  <span class="controversy__grade">{{
+                    row.userGradeName
+                  }}</span>
+                } @else if (row.userRating === null) {
+                  <span class="controversy__grade">{{ t("noRating") }}</span>
+                } @else {
+                  <span class="inline-flex text-primary"
+                    ><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.userRating ?? 0) < 1" /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.userRating ?? 0) < 2" /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.userRating ?? 0) < 3" /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.userRating ?? 0) < 4" /><ng-icon
+                      name="lucideStar"
+                      [class.opacity-30]="(row.userRating ?? 0) < 5"
+                  /></span>
+                }
+              </div>
             </div>
-          </div>
+          }
           @if (dismissFailedId() === row.id) {
             <div hlmAlert variant="destructive">
               <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>{{ t("dismissFailed") }}</p>
+              <p hlmAlertDescription>
+                {{ kind() === "fa" ? t("acceptFailed") : t("dismissFailed") }}
+              </p>
             </div>
           }
           <div class="controversy__actions">
@@ -148,7 +238,7 @@
               type="button"
               variant="outline"
             >
-              {{ t("dismiss") }}
+              {{ kind() === "fa" ? t("accept") : t("dismiss") }}
             </button>
             <a
               hlmBtn
@@ -164,7 +254,9 @@
       @if (canReset()) {
         <section class="controversy-reset" data-cy="rating-controversy-reset">
           <h2>{{ t("resetTitle") }}</h2>
-          <p>{{ t("resetWarning") }}</p>
+          <p>
+            {{ compareFa() ? t("resetWarningWithFa") : t("resetWarning") }}
+          </p>
           <label for="rating-controversy-reset">{{ t("resetHint") }}</label>
           <input
             hlmInput
