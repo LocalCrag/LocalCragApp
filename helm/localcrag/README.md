@@ -268,6 +268,41 @@ All backups for a single run are stored together in a timestamped snapshot direc
 
 Retention is applied at the snapshot level. Snapshots written by earlier chart versions keep the object files under `minio/<app-bucket>/`. New runs write them under `files/<app-bucket>/`. Older snapshots stay restorable until retention deletes the whole timestamp directory.
 
+### Restore a snapshot
+
+Restore is a one-shot **Job**, rendered only when `backups.restore.enabled` is `true`. It does not run on a schedule. Kubernetes starts it when the Job object is created and does not start it again on a later upgrade unless `backups.restore.snapshot` changes.
+
+The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
+
+While restore is enabled, the backup CronJob is suspended and the server deployment is scaled to 0. Suspending backups keeps a scheduled run from writing a half-restored snapshot or from pruning the snapshot you are restoring. Scaling the server down keeps the API from connecting while the database is replaced. The upgrade that sets `backups.restore.enabled` back to `false` scales the server to 1 again and resumes the CronJob.
+
+```yaml
+backups:
+  restore:
+    enabled: true
+    snapshot: "20261125T020000Z"   # directory name under the backup prefix
+    database: true                 # replace Postgres
+    files: true                    # sync object storage
+```
+
+```bash
+helm upgrade localcrag ./helm/localcrag -f my-values.yaml -n <namespace>
+kubectl -n <namespace> logs job/localcrag-restore-20261125t020000z --follow
+```
+
+The snapshot name is the UTC timestamp printed by the backup as `Bundled backup snapshot:`.
+
+After the Job succeeds, set `backups.restore.enabled` back to `false` and upgrade again. That resumes backups, scales the server back to 1, and removes the restore Job.
+
+If the Job fails, delete it and upgrade again so Kubernetes can create a fresh one:
+
+```bash
+kubectl -n <namespace> delete job localcrag-restore-20261125t020000z
+helm upgrade localcrag ./helm/localcrag -f my-values.yaml -n <namespace>
+```
+
+`backups.restore.enabled=true` without a snapshot name of the form `20261125T020000Z` fails chart rendering. Set `files: false` only when the snapshot has a database dump and no object files. Setting both `database` and `files` to `false` also fails rendering.
+
 ## Monitoring backups with Prometheus (recommended)
 
 When backups are enabled, it's **highly recommended** to deploy alerting rules to monitor backup job failures.

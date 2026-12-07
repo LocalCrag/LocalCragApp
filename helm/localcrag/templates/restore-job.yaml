@@ -1,0 +1,254 @@
+{{- if .Values.backups.restore.enabled }}
+{{- $snapshot := .Values.backups.restore.snapshot | toString }}
+{{- if not (regexMatch "^[0-9]{8}T[0-9]{6}Z$" $snapshot) }}
+{{- fail (printf "backups.restore.enabled is true but backups.restore.snapshot must be a backup directory name like 20261125T020000Z (got %q)." $snapshot) }}
+{{- end }}
+{{- if and (not .Values.backups.restore.database) (not .Values.backups.restore.files) }}
+{{- fail "backups.restore.database and backups.restore.files cannot both be false." }}
+{{- end }}
+{{- $jobName := printf "%s-restore-%s" (include "localcrag.fullname" .) ($snapshot | lower) | trunc 63 | trimSuffix "-" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $jobName }}
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+    app.kubernetes.io/component: restore
+  annotations:
+    localcrag.org/restore-snapshot: {{ $snapshot | quote }}
+spec:
+  # A failed attempt may have already dropped the database. One retry re-downloads
+  # the dump and continues. Kubernetes will not start this Job again on a later
+  # helm upgrade unless the snapshot name changes.
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        {{- include "localcrag.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: restore
+    spec:
+      restartPolicy: Never
+      {{- if .Values.backups.serviceAccountName }}
+      serviceAccountName: {{ .Values.backups.serviceAccountName | quote }}
+      {{- end }}
+      containers:
+        - name: restore
+          image: "{{ .Values.backups.image.repository }}:{{ .Values.backups.image.tag }}"
+          imagePullPolicy: {{ .Values.backups.image.pullPolicy }}
+          env:
+            - name: RESTORE_SNAPSHOT
+              value: {{ $snapshot | quote }}
+            - name: RESTORE_DATABASE
+              value: {{ .Values.backups.restore.database | toString | quote }}
+            - name: RESTORE_FILES
+              value: {{ .Values.backups.restore.files | toString | quote }}
+
+            - name: BACKUP_S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "BACKUP_S3_ENDPOINT" .Values.backups.target.secretKeys.endpointKey | quote }}
+            - name: BACKUP_S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "BACKUP_S3_BUCKET" .Values.backups.target.secretKeys.bucketKey | quote }}
+            - name: BACKUP_S3_PREFIX
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "BACKUP_S3_PREFIX" .Values.backups.target.secretKeys.prefixKey | quote }}
+                  optional: true
+
+            - name: DST_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "BACKUP_S3_ACCESS_KEY" .Values.backups.target.secretKeys.accessKeyKey | quote }}
+            - name: DST_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "BACKUP_S3_SECRET_KEY" .Values.backups.target.secretKeys.secretKeyKey | quote }}
+
+            - name: PGHOST
+              value: {{ include "localcrag.postgres.fullname" . | quote }}
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: {{ .Values.postgres.auth.username | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.postgres.auth.database | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "POSTGRES_PASSWORD" .Values.existingSecret.keys.postgresPassword | quote }}
+
+            - name: SRC_ENDPOINT
+              value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
+            - name: SRC_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "rootUser" .Values.existingSecret.keys.s3User | quote }}
+            - name: SRC_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ default "rootPassword" .Values.existingSecret.keys.s3Password | quote }}
+            - name: SRC_BUCKET
+              value: {{ .Values.appS3.bucket | quote }}
+
+          command:
+            - /bin/sh
+            - -lc
+            - |
+              set -euo pipefail
+
+              : "${RESTORE_SNAPSHOT:?RESTORE_SNAPSHOT is required}"
+              : "${RESTORE_DATABASE:?RESTORE_DATABASE is required}"
+              : "${RESTORE_FILES:?RESTORE_FILES is required}"
+              : "${BACKUP_S3_ENDPOINT:?BACKUP_S3_ENDPOINT is required}"
+              : "${BACKUP_S3_BUCKET:?BACKUP_S3_BUCKET is required}"
+              : "${BACKUP_S3_PREFIX:?BACKUP_S3_PREFIX is required.}"
+              : "${DST_ACCESS_KEY:?BACKUP_S3_ACCESS_KEY is required}"
+              : "${DST_SECRET_KEY:?BACKUP_S3_SECRET_KEY is required}"
+              : "${PGHOST:?PGHOST is required}"
+              : "${PGPORT:?PGPORT is required}"
+              : "${PGUSER:?PGUSER is required}"
+              : "${PGDATABASE:?PGDATABASE is required}"
+              : "${PGPASSWORD:?PGPASSWORD is required}"
+              : "${SRC_ENDPOINT:?SRC_ENDPOINT is required}"
+              : "${SRC_ACCESS_KEY:?SRC_ACCESS_KEY is required}"
+              : "${SRC_SECRET_KEY:?SRC_SECRET_KEY is required}"
+              : "${SRC_BUCKET:?SRC_BUCKET is required}"
+
+              case "${RESTORE_SNAPSHOT}" in
+                [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z) ;;
+                *)
+                  echo "RESTORE_SNAPSHOT must look like 20261125T020000Z (got ${RESTORE_SNAPSHOT})."
+                  exit 1
+                  ;;
+              esac
+
+              if [ "${RESTORE_DATABASE}" != "true" ] && [ "${RESTORE_FILES}" != "true" ]; then
+                echo "Set RESTORE_DATABASE and/or RESTORE_FILES to true."
+                exit 1
+              fi
+
+              PREFIX="${BACKUP_S3_PREFIX#/}"
+              PREFIX="${PREFIX%/}"
+
+              echo "Restoring snapshot ${RESTORE_SNAPSHOT}"
+              echo "Backup target endpoint: ${BACKUP_S3_ENDPOINT}"
+              echo "Backup target bucket: ${BACKUP_S3_BUCKET}"
+              echo "Backup target prefix: ${PREFIX}"
+              echo "Database: ${RESTORE_DATABASE}; files: ${RESTORE_FILES}"
+              echo "This replaces live data. The server stays at 0 replicas until restore is turned off."
+
+              export RCLONE_CONFIG_SRC_TYPE=s3
+              export RCLONE_CONFIG_SRC_PROVIDER=Other
+              export RCLONE_CONFIG_SRC_ACCESS_KEY_ID="${SRC_ACCESS_KEY}"
+              export RCLONE_CONFIG_SRC_SECRET_ACCESS_KEY="${SRC_SECRET_KEY}"
+              export RCLONE_CONFIG_SRC_ENDPOINT="${SRC_ENDPOINT}"
+              export RCLONE_CONFIG_SRC_REGION=eu-central-1
+              export RCLONE_CONFIG_SRC_FORCE_PATH_STYLE=true
+              export RCLONE_CONFIG_SRC_ENV_AUTH=false
+
+              export RCLONE_CONFIG_DST_TYPE=s3
+              export RCLONE_CONFIG_DST_PROVIDER=Other
+              export RCLONE_CONFIG_DST_ACCESS_KEY_ID="${DST_ACCESS_KEY}"
+              export RCLONE_CONFIG_DST_SECRET_ACCESS_KEY="${DST_SECRET_KEY}"
+              export RCLONE_CONFIG_DST_ENDPOINT="${BACKUP_S3_ENDPOINT}"
+              export RCLONE_CONFIG_DST_REGION=eu-central-1
+              export RCLONE_CONFIG_DST_FORCE_PATH_STYLE=true
+              export RCLONE_CONFIG_DST_ENV_AUTH=false
+
+              rclone_run() {
+                rclone \
+                  --s3-force-path-style \
+                  --s3-no-check-bucket \
+                  --s3-chunk-size 16M \
+                  --s3-upload-cutoff 64M \
+                  --buffer-size 16M \
+                  --transfers 4 \
+                  "$@"
+              }
+
+              SNAP="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${RESTORE_SNAPSHOT}"
+              PG_SRC="${SNAP}/postgres/${PGDATABASE}.sql.gz"
+              files_prefix=""
+
+              if [ "${RESTORE_DATABASE}" = "true" ]; then
+                echo "Checking ${PG_SRC}"
+                rclone_run lsf "${PG_SRC}" >/dev/null
+              fi
+
+              # Current backups store objects under files/<bucket>/. Chart versions
+              # before that used minio/<bucket>/. Resolve this before any delete.
+              if [ "${RESTORE_FILES}" = "true" ]; then
+                for root in files minio; do
+                  listing="$(rclone_run lsf "${SNAP}/${root}" --dirs-only 2>/dev/null || true)"
+                  if printf '%s\n' "${listing}" | sed 's:/$::' | grep -Fxq "${SRC_BUCKET}"; then
+                    files_prefix="${root}/${SRC_BUCKET}"
+                    break
+                  fi
+                done
+                if [ -z "${files_prefix}" ]; then
+                  echo "No object files for bucket ${SRC_BUCKET} under ${SNAP}/files or ${SNAP}/minio."
+                  echo "Set backups.restore.files=false to restore only the database."
+                  exit 1
+                fi
+                echo "Object files will be synced from ${SNAP}/${files_prefix}"
+                echo "Objects in the live bucket that are not in the snapshot will be deleted."
+              fi
+
+              if [ "${RESTORE_DATABASE}" = "true" ]; then
+                echo "Downloading ${PG_SRC}"
+                rclone_run copyto "${PG_SRC}" /tmp/restore.sql.gz
+
+                echo "Replacing database ${PGDATABASE} on ${PGHOST}:${PGPORT}"
+                # The same upgrade scales the server to 0, but the pod can still
+                # be connected for a few seconds. Retry until DROP DATABASE works.
+                # Connect to the maintenance database: DROP DATABASE cannot run
+                # against the database it drops. The chart's Postgres user is the
+                # superuser created with the cluster.
+                attempt=1
+                while [ "${attempt}" -le 30 ]; do
+                  if psql --dbname=postgres --set=ON_ERROR_STOP=1 \
+                    --set=targetdb="${PGDATABASE}" \
+                    --set=owner="${PGUSER}" <<'SQL'
+              SELECT pg_terminate_backend(pid)
+              FROM pg_stat_activity
+              WHERE datname = :'targetdb'
+                AND pid <> pg_backend_pid();
+              DROP DATABASE IF EXISTS :"targetdb";
+              CREATE DATABASE :"targetdb" OWNER :"owner";
+              SQL
+                  then
+                    break
+                  fi
+                  echo "Database is still in use (attempt ${attempt}/30). Waiting for the server to stop."
+                  attempt=$((attempt + 1))
+                  sleep 2
+                done
+                if [ "${attempt}" -gt 30 ]; then
+                  echo "Could not replace ${PGDATABASE}."
+                  exit 1
+                fi
+
+                echo "Loading dump into ${PGDATABASE}"
+                gunzip -c /tmp/restore.sql.gz | psql --dbname="${PGDATABASE}" --set=ON_ERROR_STOP=1
+                rm -f /tmp/restore.sql.gz
+              fi
+
+              if [ "${RESTORE_FILES}" = "true" ]; then
+                echo "Syncing ${SNAP}/${files_prefix} -> src:${SRC_BUCKET}"
+                rclone_run sync --stats 30s --stats-one-line "${SNAP}/${files_prefix}" "src:${SRC_BUCKET}"
+              fi
+
+              echo "Restore of ${RESTORE_SNAPSHOT} complete."
+          resources:
+            {{- toYaml .Values.backups.resources | nindent 12 }}
+{{- end }}

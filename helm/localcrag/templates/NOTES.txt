@@ -31,9 +31,24 @@ S3 endpoints:
 Backups are ENABLED:
   - Schedule: {{ .Values.backups.schedule }}
   - Retention: {{ .Values.backups.retention.keep }} snapshots
+{{- if .Values.backups.restore.enabled }}
+  - Backup CronJob is SUSPENDED while backups.restore.enabled is true.
+{{- end }}
 {{- else }}
 
 Backups are DISABLED. Set backups.enabled=true to enable automated backups.
+{{- end }}
+
+{{- if .Values.backups.restore.enabled }}
+
+Restore Job is ENABLED for snapshot {{ .Values.backups.restore.snapshot }}.
+This replaces the live database
+{{- if .Values.backups.restore.files }} and object-storage bucket{{- end }}.
+The server is scaled to 0 until you set backups.restore.enabled=false.
+Watch the Job:
+  kubectl -n {{ .Release.Namespace }} logs job/{{ printf "%s-restore-%s" (include "localcrag.fullname" .) (.Values.backups.restore.snapshot | lower) | trunc 63 | trimSuffix "-" }} --follow
+After it succeeds, set backups.restore.enabled=false and upgrade again.
+That resumes backups and scales the server back to 1.
 {{- end }}
 
 {{- if .Values.s3.migration.enabled }}

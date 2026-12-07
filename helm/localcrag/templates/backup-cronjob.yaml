@@ -9,6 +9,11 @@ metadata:
 spec:
   schedule: {{ .Values.backups.schedule | quote }}
   concurrencyPolicy: Forbid
+  {{- if .Values.backups.restore.enabled }}
+  # A restore replaces the database. Keep the CronJob from writing a new
+  # snapshot, or from pruning the one being restored, until restore is turned off.
+  suspend: true
+  {{- end }}
   successfulJobsHistoryLimit: {{ .Values.backups.jobHistory.successful }}
   failedJobsHistoryLimit: {{ .Values.backups.jobHistory.failed }}
   jobTemplate:
