@@ -1,0 +1,4 @@
+<p class="title" [class.with-image]="imageUrl">{{ title }}</p>
+@if (imageUrl) {
+  <img class="image" [src]="imageUrl" [alt]="title" />
+}

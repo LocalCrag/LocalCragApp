@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -31,6 +32,14 @@ import {
 } from '../../../enums/map-marker-type';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { MapMarker } from '../../../models/map-marker';
+import { MapsService } from '../../../services/crud/maps.service';
+import { ApiQueryParams } from '../../../utility/http/query-params';
+import { take } from 'rxjs/operators';
+import { CoordinatesReferenceMarker } from '../../shared/forms/controls/coordinates/coordinates-reference-marker';
+import {
+  MarkerFeatureProperties,
+  markerFormReferenceMarkers,
+} from './marker-reference-markers';
 
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -73,8 +82,16 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   @Input() disabledMarkerTypes: MapMarkerType[] = [];
   @Input() existingMarkers: MapMarker[] = [];
   @Input() defaultMarkerType: MapMarkerType = null;
+  /**
+   * Which markers to draw faded on the coordinate map.
+   * `null` draws only the points already on this form.
+   * `{ 'crag-id' }` is that crag's other points, `{ 'sector-id' }` that sector's,
+   * `{ 'area-id' }` that area's.
+   */
+  @Input() markerQuery: ApiQueryParams | null = null;
 
   public types = signal<MapMarkerType[]>([]);
+  public readonly referenceMarkers = signal<CoordinatesReferenceMarker[]>([]);
   public mapMarkerForm: FormGroup;
   public isOpen = signal(false);
   public marker = signal<MapMarker | undefined>(undefined);
@@ -84,7 +101,15 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   private fb = inject(FormBuilder);
   private transloco = inject(TranslocoService);
   private store = inject(Store);
+  private mapsService = inject(MapsService);
+  private cdr = inject(ChangeDetectorRef);
   private gymMode = false;
+  private loadedFeatures: {
+    geometry: { coordinates: number[] };
+    properties?: (MarkerFeatureProperties & Record<string, unknown>) | null;
+  }[] = [];
+  private loadedQueryKey: string | null = null;
+  private loadRequest = 0;
 
   typeLabel = (type: string | null): string =>
     type ? this.transloco.translate(`markerList.${type}`, {}, 'maps') : '';
@@ -97,12 +122,21 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
       .subscribe((gymMode) => {
         this.gymMode = gymMode;
         this.setTypes();
+        if (this.isOpen()) {
+          this.publishReferenceMarkers();
+        }
       });
   }
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.existingMarkers) {
       this.setTypes();
+      if (this.isOpen()) {
+        this.publishReferenceMarkers();
+      }
+    }
+    if (changes.markerQuery && this.isOpen()) {
+      this.loadReferenceMarkers(false);
     }
   }
 
@@ -169,6 +203,7 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
     this.setFormValue();
     this.isOpen.set(true);
     this.setTypes();
+    this.loadReferenceMarkers(true);
   }
 
   public close() {
@@ -191,6 +226,62 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
     } else {
       this.mapMarkerForm.markAllAsTouched();
     }
+  }
+
+  /**
+   * Loads the other points on this object when the dialog opens.
+   */
+  private loadReferenceMarkers(republishIfCached: boolean) {
+    const key =
+      this.markerQuery === null ? null : JSON.stringify(this.markerQuery);
+    if (key === null) {
+      this.loadedFeatures = [];
+      this.loadedQueryKey = null;
+      this.publishReferenceMarkers();
+      return;
+    }
+    if (this.loadedQueryKey === key) {
+      if (republishIfCached) {
+        this.publishReferenceMarkers();
+      }
+      return;
+    }
+    const request = ++this.loadRequest;
+    this.mapsService
+      .getMarkersGeoJSON(this.markerQuery ?? {})
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (collection) => {
+          if (request !== this.loadRequest) {
+            return;
+          }
+          this.loadedQueryKey = key;
+          this.loadedFeatures = collection.features;
+          this.publishReferenceMarkers();
+        },
+        error: () => {
+          if (request !== this.loadRequest) {
+            return;
+          }
+          this.loadedFeatures = [];
+          this.publishReferenceMarkers();
+        },
+      });
+  }
+
+  private publishReferenceMarkers() {
+    this.referenceMarkers.set(
+      markerFormReferenceMarkers({
+        features: this.loadedFeatures,
+        localMarkers: this.existingMarkers,
+        editing: this.marker(),
+        gymMode: this.gymMode,
+        labelForType: (type) =>
+          this.transloco.translate(`markerList.${type}`, {}, 'maps'),
+      }),
+    );
+    // The dialog body is portaled, so a signal write alone does not refresh it.
+    this.cdr.detectChanges();
   }
 
   /**

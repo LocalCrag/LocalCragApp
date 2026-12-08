@@ -16,6 +16,7 @@
           placeholder="{{ t('latPlaceholder') }}"
           lcFormControl
           data-cy="lat"
+          (blur)="framePicker()"
         />
         <small class="lc-error" *lcIfError="'invalidLat'">{{
           t("invalidLat")
@@ -32,6 +33,7 @@
           placeholder="{{ t('lngPlaceholder') }}"
           lcFormControl
           data-cy="lng"
+          (blur)="framePicker()"
         />
         <small class="lc-error" *lcIfError="'invalidLng'">{{
           t("invalidLng")
@@ -61,7 +63,36 @@
       </div>
     </div>
   </form>
-  @if (coordinatesLoadingSuccess() || coordinatesLoadingError()) {
+  @if (showPickerMap()) {
+    <div class="mt-4 flex flex-col gap-2">
+      <div
+        #pickerMap
+        class="coordinates-map"
+        role="application"
+        [attr.aria-label]="t('coordinatesMapLabel')"
+        [attr.aria-describedby]="mapHintId"
+        data-cy="coordinates-map"
+      ></div>
+      <p [id]="mapHintId" class="m-0 text-sm text-muted-foreground">
+        @if (accuracy() === null) {
+          {{ t("coordinatesMapDragHintPlaced") }}
+        } @else {
+          {{
+            t(
+              positionLoading()
+                ? "coordinatesMapDragHintImproving"
+                : "coordinatesMapDragHint",
+              { x: accuracy() }
+            )
+          }}
+        }
+      </p>
+    </div>
+  }
+  @if (
+    (coordinatesLoadingSuccess() || coordinatesLoadingError()) &&
+    !showPickerMap()
+  ) {
     <div class="mt-6">
       @if (coordinatesLoadingSuccess() && !positionLoading()) {
         <div

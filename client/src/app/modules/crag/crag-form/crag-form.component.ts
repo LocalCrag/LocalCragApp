@@ -117,6 +117,12 @@ export class CragFormComponent implements OnInit {
   public readonly crag = signal<Crag | null>(null);
   public editMode = false;
 
+  /** Other points on this crag. Null until the crag exists. */
+  referenceMarkerQuery(): { 'crag-id': string } | null {
+    const id = this.crag()?.id;
+    return id ? { 'crag-id': id } : null;
+  }
+
   private destroyRef = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private store = inject(Store);
