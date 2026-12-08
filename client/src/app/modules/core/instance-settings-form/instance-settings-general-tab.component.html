@@ -63,12 +63,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="landing-page">{{ t("landingPageLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('landingPageTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('landingPageTooltip')" />
       </div>
       <hlm-select
         formControlName="landingPage"
@@ -328,12 +323,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="soft-gating">{{ t("softGatingLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('softGatingTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('softGatingTooltip')" />
       </div>
       <hlm-select
         formControlName="softGating"
@@ -370,11 +360,9 @@
         <label for="skippedHierarchicalLayers">{{
           t("skippedHierarchicalLayersLabel")
         }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('skippedHierarchicalLayersDescription')"
-          position="right"
+        <lc-help-tip
+          class="ml-2"
+          [text]="t('skippedHierarchicalLayersDescription')"
         />
       </div>
       <hlm-select
@@ -412,12 +400,7 @@
     <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
       <div class="form-label flex items-center">
         <label for="faDefaultFormat">{{ t("faDefaultFormat") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('faDefaultFormatTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('faDefaultFormatTooltip')" />
       </div>
       <hlm-select
         formControlName="faDefaultFormat"
@@ -480,12 +463,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="rankingPastWeeks">{{ t("rankingPastWeeksLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('rankingPastWeeksTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('rankingPastWeeksTooltip')" />
       </div>
       <hlm-select
         formControlName="rankingPastWeeks"
@@ -509,12 +487,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="language">{{ t("languageLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('instanceLanguageTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('instanceLanguageTooltip')" />
       </div>
       <lc-language-select
         id="language"
@@ -526,12 +499,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="timezone">{{ t("timezoneLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('timezoneTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('timezoneTooltip')" />
       </div>
       <hlm-select
         formControlName="timezone"

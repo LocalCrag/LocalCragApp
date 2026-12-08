@@ -14,11 +14,11 @@ import {
   TranslocoService,
 } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleHelp, lucideSave } from '@ng-icons/lucide';
+import { lucideSave } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
 import { selectItemLabel } from '../select-item-label';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { LandingPage } from '../../../enums/landing-page';
@@ -42,7 +42,7 @@ import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
     HlmButton,
     HlmInput,
     HlmSelectImports,
-    HlmTooltip,
+    HelpTipComponent,
     ControlGroupDirective,
     FormControlDirective,
     IfErrorDirective,
@@ -50,7 +50,7 @@ import { RANKING_PAST_WEEKS_ALL } from '../../../models/instance-settings';
     OutdoorModeDirective,
   ],
   templateUrl: './instance-settings-general-tab.component.html',
-  providers: [provideIcons({ lucideCircleHelp, lucideSave })],
+  providers: [provideIcons({ lucideSave })],
   styleUrl: './instance-settings-general-tab.component.scss',
 })
 export class InstanceSettingsGeneralTabComponent implements OnInit {
