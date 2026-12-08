@@ -10,8 +10,8 @@ postgres:
       adminPasswordKey: POSTGRES_PASSWORD
   resources:
     requests:
-      cpu: 500m
-      memory: 500Mi
+      cpu: 50m
+      memory: 400Mi
     limits:
       memory: 1Gi
 
@@ -38,10 +38,10 @@ server:
   sentryDsn: ""
   resources:
     requests:
-      cpu: 500m
-      memory: 1Gi
-    limits:
+      cpu: 100m
       memory: 2Gi
+    limits:
+      memory: 3Gi
 
 # S3 settings used by the LocalCrag server application
 appS3:
@@ -94,10 +94,10 @@ s3:
       size: 10Gi
     resources:
       requests:
-        cpu: 250m
-        memory: 256Mi
+        cpu: 100m
+        memory: 512Mi
       limits:
-        memory: 1Gi
+        memory: 2Gi
 
   migration:
     # When true, run a Helm hook Job that mirrors appS3.bucket from MinIO to SeaweedFS.
@@ -160,10 +160,10 @@ client:
     pullPolicy: Always
   resources:
     requests:
-      cpu: 50m
-      memory: 128Mi
+      cpu: 10m
+      memory: 32Mi
     limits:
-      memory: 512Mi
+      memory: 128Mi
   ingress:
     # REQUIRED: The public hostname for the application (e.g., "localcrag.example.com")
     host: ""
@@ -199,7 +199,7 @@ backups:
   # Resources for the combined backup container.
   resources:
     requests:
-      cpu: 100m
+      cpu: 250m
       memory: 256Mi
     limits:
       memory: 1Gi

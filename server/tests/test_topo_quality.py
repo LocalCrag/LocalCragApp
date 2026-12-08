@@ -41,6 +41,7 @@ from util.topo_quality_score import (
     build_checks,
     creator_points,
     description_slots,
+    is_styled,
     score_scope,
     summarize,
     tier_for,
@@ -266,6 +267,44 @@ def test_adding_topo_image_gps_awards_points(client, moderator_token):
     )
     assert moved.status_code == 200
     assert moved.headers.get("X-Topo-Points-Delta") == "1"
+
+
+def test_is_styled_counts_every_line_style_boolean():
+    assert is_styled({}) is False
+    assert is_styled({field: False for field in STYLE_FIELDS}) is False
+    assert is_styled({"secret": True}) is False
+    for field in STYLE_FIELDS:
+        assert is_styled({field: True}) is True, field
+
+
+def test_line_style_check_counts_features_aspects_and_holds(client, member_token):
+    """A line is styled when any form boolean is set, not only the Linientyp group."""
+    line = Line.find_by_slug("super-spreader")
+    assert line.author_grade_value >= 0
+    area = line.area
+    sector = area.sector
+    crag = sector.crag
+
+    def missing_slugs():
+        rv = client.get(
+            f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}",
+            token=member_token,
+        )
+        assert rv.status_code == 200, rv.text
+        style = next(check for check in rv.json["checks"] if check["key"] == "lineStyle")
+        return {item["lineSlug"] for item in style["items"]}
+
+    for field in STYLE_FIELDS:
+        setattr(line, field, False)
+    db.session.flush()
+    assert line.slug in missing_slugs()
+
+    for field in ("highball", "athletic", "jugs"):
+        for name in STYLE_FIELDS:
+            setattr(line, name, False)
+        setattr(line, field, True)
+        db.session.flush()
+        assert line.slug not in missing_slugs(), field
 
 
 def test_adding_line_style_awards_points(client, admin_token):

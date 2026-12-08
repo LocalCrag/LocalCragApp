@@ -136,6 +136,12 @@ export class SectorFormComponent implements OnInit {
   public readonly sector = signal<Sector | null>(null);
   public editMode = false;
   public readonly parentCrag = signal<Crag | null>(null);
+
+  /** Other points on this sector. Null until the sector exists. */
+  referenceMarkerQuery(): { 'sector-id': string } | null {
+    const id = this.sector()?.id;
+    return id ? { 'sector-id': id } : null;
+  }
   public parentClosureState: ClosureState | null = null;
 
   private cragSlug: string;

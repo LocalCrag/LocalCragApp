@@ -9,6 +9,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from util.topo_quality_score import (
+    STYLE_FIELDS,
     LineRecord,
     SpotRecord,
     TopoRecord,
@@ -49,16 +50,17 @@ def backfill_creator_points(connection) -> None:
 
     lines = []
     if area_ids:
+        style_columns = ", ".join(STYLE_FIELDS)
         line_rows = connection.execute(
             sa.text(
-                """
+                f"""
                 SELECT id, name, area_id, created_by_id, time_created, description,
                        EXISTS (
                            SELECT 1 FROM videos
                            WHERE videos.line_id = lines.id AND COALESCE(videos.url, '') <> ''
                        ) AS has_video,
                        publication_status, author_grade_value, fa_name, fa_date, fa_year, routesetter, set_date,
-                       roof, overhang, vertical, slab, traverse, dihedral, compression, arete, crack, dyno, mantle
+                       {style_columns}
                 FROM lines
                 WHERE publication_status = 'published' AND area_id IN :area_ids
                 """

@@ -5,7 +5,6 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
-  NgZone,
   OnDestroy,
   ViewChild,
   inject,
@@ -176,7 +175,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
   private mobileMediaListener?: (event: MediaQueryListEvent) => void;
 
   private destroyRef = inject(DestroyRef);
-  private ngZone = inject(NgZone);
   private store = inject(Store);
   private rockExplorerService = inject(RockExplorerService);
   private galleryService = inject(GalleryService);
@@ -257,7 +255,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       ui: c.ui,
       cdr: c.cdr,
       destroyRef: c.destroyRef,
-      ngZone: c.ngZone,
       images: c.images,
       getMiscEditMode: () => c.miscEditMode,
       setMiscEditMode: (active: boolean) => {
@@ -328,7 +325,6 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
       images: c.images,
       cdr: c.cdr,
       destroyRef: c.destroyRef,
-      ngZone: c.ngZone,
       openConfirm: (options) => c.openConfirm(options),
       reloadFeatures: () => c.reloadFeatures(c.lastFilters),
       applyFeatureToPanel: (feature, formActive) =>
@@ -1052,141 +1048,135 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     if (!el) {
       return;
     }
-    // Create the map outside Angular — otherwise every pointer event (including
-    // MapLibre internals) re-enters the zone and thrash-detects the open panel.
-    this.ngZone.runOutsideAngular(() => {
-      this.map = new MaplibreMap({
-        container: el,
-        style: styleUrl,
-        center: [10, 50],
-        zoom: 5,
+    this.map = new MaplibreMap({
+      container: el,
+      style: styleUrl,
+      center: [10, 50],
+      zoom: 5,
+    });
+    this.map.addControl(new NavigationControl({}), 'top-right');
+    this.geolocateControl = new GeolocateControl({
+      positionOptions: { enableHighAccuracy: true },
+      trackUserLocation: true,
+      showAccuracyCircle: true,
+      fitBoundsOptions: { maxZoom: 30 },
+    });
+    this.map.addControl(this.geolocateControl, 'top-right');
+    if (mockGpsRecording) {
+      void this.recording.ensureMockGps().then((mock) => {
+        mock?.installNavigatorShim(() => {
+          const c = this.map?.getCenter();
+          return c ? { lat: c.lat, lng: c.lng } : undefined;
+        });
       });
-      this.map.addControl(new NavigationControl({}), 'top-right');
-      this.geolocateControl = new GeolocateControl({
-        positionOptions: { enableHighAccuracy: true },
-        trackUserLocation: true,
-        showAccuracyCircle: true,
-        fitBoundsOptions: { maxZoom: 30 },
+    }
+    this.map.on('load', () => {
+      void this.rebindMapLayers().then(() => {
+        this.fitToFeatures();
+        this.flushPendingDeepLink();
       });
-      this.map.addControl(this.geolocateControl, 'top-right');
-      if (mockGpsRecording) {
-        void this.recording.ensureMockGps().then((mock) => {
-          mock?.installNavigatorShim(() => {
-            const c = this.map?.getCenter();
-            return c ? { lat: c.lat, lng: c.lng } : undefined;
-          });
-        });
-      }
-      this.map.on('load', () => {
-        void this.rebindMapLayers().then(() => {
-          this.fitToFeatures();
-          this.flushPendingDeepLink();
-        });
-        this.map!.on('mousedown', ROCK_EXPLORER_LAYERS.draftPoints, (event) =>
-          this.mapInteraction.onDraftVertexMouseDown(event),
-        );
-        this.map!.on('mousedown', ROCK_EXPLORER_LAYERS.parking, (event) =>
-          this.mapInteraction.onParkingMarkerMouseDown(event),
-        );
-        this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.draftPoints, () => {
-          if (
-            (this.ui.isPolygonToolActive() || this.ui.drawingPath()) &&
-            this.map
-          ) {
-            this.map.getCanvas().style.cursor = 'grab';
-          }
-        });
-        this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.draftPoints, () => {
-          if (!this.mapInteraction.isDraggingVertex && this.map) {
-            this.map.getCanvas().style.cursor = this.ui.drawingPath()
-              ? 'crosshair'
-              : '';
-          }
-        });
-        this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.parking, () => {
-          if (this.mapInteraction.canDragParkingMarkers() && this.map) {
-            this.map.getCanvas().style.cursor = 'grab';
-          }
-        });
-        this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.parking, () => {
-          if (
-            !this.mapInteraction.isDraggingVertex &&
-            !this.mapInteraction.isDraggingParking &&
-            this.map &&
-            !this.mapInteraction.isMapOverlayInteractionActive
-          ) {
-            this.map.getCanvas().style.cursor = '';
-          }
-        });
-        this.map!.on(
-          'mousemove',
-          ROCK_EXPLORER_LAYERS.imageLocations,
-          (event) => this.images.onMouseMove(event),
-        );
-        this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.imageLocations, () =>
-          this.images.onMouseLeave(),
-        );
-        this.map!.on('click', ROCK_EXPLORER_LAYERS.imageLocations, (event) =>
-          this.images.onClick(event),
-        );
-        for (const clusterLayerId of [
-          ROCK_EXPLORER_LAYERS.imageClusters,
-          ROCK_EXPLORER_LAYERS.imageClusterCount,
-        ]) {
-          this.map!.on('mouseenter', clusterLayerId, () => {
-            if (this.map) {
-              this.map.getCanvas().style.cursor = 'pointer';
-            }
-          });
-          this.map!.on('mousemove', clusterLayerId, (event) =>
-            this.images.onMouseMove(event),
-          );
-          this.map!.on('mouseleave', clusterLayerId, () =>
-            this.images.onMouseLeave(),
-          );
-          this.map!.on('click', clusterLayerId, (event) =>
-            this.images.onClick(event),
-          );
+      this.map!.on('mousedown', ROCK_EXPLORER_LAYERS.draftPoints, (event) =>
+        this.mapInteraction.onDraftVertexMouseDown(event),
+      );
+      this.map!.on('mousedown', ROCK_EXPLORER_LAYERS.parking, (event) =>
+        this.mapInteraction.onParkingMarkerMouseDown(event),
+      );
+      this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.draftPoints, () => {
+        if (
+          (this.ui.isPolygonToolActive() || this.ui.drawingPath()) &&
+          this.map
+        ) {
+          this.map.getCanvas().style.cursor = 'grab';
         }
-        this.map!.on('click', (event) => {
-          if (event.originalEvent.defaultPrevented) {
-            return;
-          }
-          this.closeMapContextPopover();
-          if (!this.ignoreMapContextPopoverDocumentClick) {
-            this.closeOverlapChoices();
-          }
-          this.clearTransientContextMarker();
-          this.mapInteraction.onMapClick(event);
-        });
-        this.map!.on('contextmenu', (event) => {
-          event.preventDefault();
-          this.onMapContextMenu(event);
-        });
-        this.unbindMapLongPress?.();
-        this.unbindMapLongPress = bindMapLongPress(
-          this.map!.getCanvasContainer(),
-          (point) => this.ngZone.run(() => this.onMapLongPress(point)),
-        );
-        this.map!.on('click', ROCK_EXPLORER_LAYERS.points, (event) =>
-          this.mapInteraction.onFeatureSelectClick(event),
-        );
-        this.map!.on('click', ROCK_EXPLORER_LAYERS.polygonsFill, (event) =>
-          this.mapInteraction.onFeatureSelectClick(event),
-        );
-        this.map!.on('click', ROCK_EXPLORER_LAYERS.localDraftsFill, (event) =>
-          this.mapInteraction.onLocalDraftClick(event),
-        );
-        this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.localDraftsFill, () => {
+      });
+      this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.draftPoints, () => {
+        if (!this.mapInteraction.isDraggingVertex && this.map) {
+          this.map.getCanvas().style.cursor = this.ui.drawingPath()
+            ? 'crosshair'
+            : '';
+        }
+      });
+      this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.parking, () => {
+        if (this.mapInteraction.canDragParkingMarkers() && this.map) {
+          this.map.getCanvas().style.cursor = 'grab';
+        }
+      });
+      this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.parking, () => {
+        if (
+          !this.mapInteraction.isDraggingVertex &&
+          !this.mapInteraction.isDraggingParking &&
+          this.map &&
+          !this.mapInteraction.isMapOverlayInteractionActive
+        ) {
+          this.map.getCanvas().style.cursor = '';
+        }
+      });
+      this.map!.on('mousemove', ROCK_EXPLORER_LAYERS.imageLocations, (event) =>
+        this.images.onMouseMove(event),
+      );
+      this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.imageLocations, () =>
+        this.images.onMouseLeave(),
+      );
+      this.map!.on('click', ROCK_EXPLORER_LAYERS.imageLocations, (event) =>
+        this.images.onClick(event),
+      );
+      for (const clusterLayerId of [
+        ROCK_EXPLORER_LAYERS.imageClusters,
+        ROCK_EXPLORER_LAYERS.imageClusterCount,
+      ]) {
+        this.map!.on('mouseenter', clusterLayerId, () => {
           if (this.map) {
             this.map.getCanvas().style.cursor = 'pointer';
           }
         });
-        this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.localDraftsFill, () => {
-          if (this.map && !this.ui.isDrawToolActive()) {
-            this.map.getCanvas().style.cursor = '';
-          }
-        });
+        this.map!.on('mousemove', clusterLayerId, (event) =>
+          this.images.onMouseMove(event),
+        );
+        this.map!.on('mouseleave', clusterLayerId, () =>
+          this.images.onMouseLeave(),
+        );
+        this.map!.on('click', clusterLayerId, (event) =>
+          this.images.onClick(event),
+        );
+      }
+      this.map!.on('click', (event) => {
+        if (event.originalEvent.defaultPrevented) {
+          return;
+        }
+        this.closeMapContextPopover();
+        if (!this.ignoreMapContextPopoverDocumentClick) {
+          this.closeOverlapChoices();
+        }
+        this.clearTransientContextMarker();
+        this.mapInteraction.onMapClick(event);
+      });
+      this.map!.on('contextmenu', (event) => {
+        event.preventDefault();
+        this.onMapContextMenu(event);
+      });
+      this.unbindMapLongPress?.();
+      this.unbindMapLongPress = bindMapLongPress(
+        this.map!.getCanvasContainer(),
+        (point) => this.onMapLongPress(point),
+      );
+      this.map!.on('click', ROCK_EXPLORER_LAYERS.points, (event) =>
+        this.mapInteraction.onFeatureSelectClick(event),
+      );
+      this.map!.on('click', ROCK_EXPLORER_LAYERS.polygonsFill, (event) =>
+        this.mapInteraction.onFeatureSelectClick(event),
+      );
+      this.map!.on('click', ROCK_EXPLORER_LAYERS.localDraftsFill, (event) =>
+        this.mapInteraction.onLocalDraftClick(event),
+      );
+      this.map!.on('mouseenter', ROCK_EXPLORER_LAYERS.localDraftsFill, () => {
+        if (this.map) {
+          this.map.getCanvas().style.cursor = 'pointer';
+        }
+      });
+      this.map!.on('mouseleave', ROCK_EXPLORER_LAYERS.localDraftsFill, () => {
+        if (this.map && !this.ui.isDrawToolActive()) {
+          this.map.getCanvas().style.cursor = '';
+        }
       });
     });
   }

@@ -13,6 +13,7 @@ import { MapMarker } from '../../../models/map-marker';
 import { TRANSLOCO_SCOPE, TranslocoDirective } from '@jsverse/transloco';
 import { MapMarkerConfigDialogComponent } from '../map-marker-config-dialog/map-marker-config-dialog.component';
 import { MapMarkerType } from '../../../enums/map-marker-type';
+import { ApiQueryParams } from '../../../utility/http/query-params';
 import { Store } from '@ngrx/store';
 import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
@@ -61,6 +62,8 @@ import {
 export class MapMarkerFormArrayComponent implements ControlValueAccessor {
   @Input() disabledMarkerTypes: MapMarkerType[] = [];
   @Input() defaultMarkerType: MapMarkerType = null;
+  /** `null` draws only the points already on this form. */
+  @Input() markerQuery: ApiQueryParams | null = null;
 
   public markers = signal<MapMarker[]>([]);
   public isDisabled = signal(false);

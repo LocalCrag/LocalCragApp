@@ -23,8 +23,18 @@ from datetime import datetime
 
 from models.enums.publication_status_enum import PublicationStatusEnum
 
-# Angle and feature flags from the line form's style group.
+# Every boolean on the line form that describes the line. The form splits them
+# into features, line type (Linientyp), key aspects, and hold types. Any one
+# of them means the line style is set. Secret is a visibility option, not a style.
 STYLE_FIELDS = (
+    "variant",
+    "eliminate",
+    "highball",
+    "lowball",
+    "morpho",
+    "no_topout",
+    "bad_dropzone",
+    "child_friendly",
     "roof",
     "overhang",
     "vertical",
@@ -36,6 +46,16 @@ STYLE_FIELDS = (
     "crack",
     "dyno",
     "mantle",
+    "athletic",
+    "technical",
+    "endurance",
+    "cruxy",
+    "jugs",
+    "sloper",
+    "crimps",
+    "pockets",
+    "pinches",
+    "undercling",
 )
 
 LINE_DRAWN = 2

@@ -1,3 +1,49 @@
 input {
   width: 100%;
 }
+
+.coordinates-map {
+  width: 100%;
+  height: 16rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+}
+
+:host ::ng-deep .coordinates-reference-marker {
+  cursor: pointer;
+}
+
+:host ::ng-deep .coordinates-reference-popup {
+  /* Attribution controls are z-index 2 and otherwise paint over the tooltip. */
+  z-index: 3;
+  --coordinates-reference-popup-bg: var(--popover);
+
+  .maplibregl-popup-content {
+    padding: 0.35rem;
+    border-radius: 0.5rem;
+    background: var(--coordinates-reference-popup-bg);
+    color: var(--popover-foreground);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  }
+
+  &.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+  &.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+  &.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+    border-bottom-color: var(--coordinates-reference-popup-bg) !important;
+  }
+
+  &.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+  &.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+  &.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+    border-top-color: var(--coordinates-reference-popup-bg) !important;
+  }
+
+  &.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+    border-right-color: var(--coordinates-reference-popup-bg) !important;
+  }
+
+  &.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+    border-left-color: var(--coordinates-reference-popup-bg) !important;
+  }
+}

@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  DestroyRef,
-  NgZone,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectorRef, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Store } from '@ngrx/store';
@@ -65,7 +59,6 @@ export type RockExplorerRecordingFacadeHost = {
   images: RockExplorerImageLocations;
   cdr: ChangeDetectorRef;
   destroyRef: DestroyRef;
-  ngZone: NgZone;
   openConfirm: (options: {
     message: string;
     acceptLabel?: string;
@@ -107,7 +100,7 @@ export type RockExplorerRecordingFacadeHost = {
  * Plain class (like {@link RockExplorerImageLocations}) — instantiate with
  * `new` from the host component's constructor so root-provided services can
  * be `inject()`-ed here directly. Component-scoped concerns (map, layers,
- * ui, cdr, destroyRef, ngZone, panel/messages, and the handful of shared
+ * ui, cdr, destroyRef, panel/messages, and the handful of shared
  * behaviors below) come from `host`.
  *
  * Host wiring (not yet done — see task):
