@@ -122,12 +122,17 @@ lc-ascent-list {
     .grade {
       white-space: nowrap;
     }
+
+    a {
+      color: var(--p-text-color);
+    }
   }
 
   .ascent-location {
     min-width: 0;
     font-size: 0.65rem;
     overflow-wrap: anywhere;
+    --lc-breadcrumb-color: var(--p-text-color);
   }
 
   .ascent-comment {
