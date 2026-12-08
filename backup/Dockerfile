@@ -1,5 +1,5 @@
-# Backup image for the LocalCrag Helm CronJob.
-# pg_dump comes from the official Postgres image so the client matches
+# Backup and restore image for the LocalCrag Helm jobs.
+# pg_dump and psql come from the official Postgres image so the client matches
 # helm/localcrag/values.yaml postgres.image.tag. rclone and CA certificates
 # are installed here so the job does not apt-get on every run.
 # .github/workflows/publish-docker.yml passes POSTGRES_TAG from that file
@@ -16,5 +16,5 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 LABEL org.opencontainers.image.source="https://github.com/LocalCrag/LocalCragApp"
-LABEL org.opencontainers.image.description="Backup image for LocalCrag (pg_dump and rclone)."
+LABEL org.opencontainers.image.description="Backup and restore image for LocalCrag (pg_dump, psql, and rclone)."
 LABEL org.opencontainers.image.licenses="AGPL-3.0"

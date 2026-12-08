@@ -3,12 +3,7 @@
     <div class="mt-2 mb-2">
       <div class="form-label flex items-center">
         <h4 class="m-0">{{ t("baseLayersLabel") }}</h4>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('baseLayersDescription')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('baseLayersDescription')" />
       </div>
       <div lcControlGroup>
         <ng-container formArrayName="mapBaseLayers" lcFormArray>
@@ -199,12 +194,7 @@
     <div class="mt-2 mb-2">
       <div class="form-label flex items-center">
         <h4 class="m-0">{{ t("mapLayersLabel") }}</h4>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('mapLayersDescription')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('mapLayersDescription')" />
       </div>
     </div>
 

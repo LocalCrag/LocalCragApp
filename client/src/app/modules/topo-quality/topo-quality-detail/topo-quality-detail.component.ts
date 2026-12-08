@@ -5,13 +5,9 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { combineLatest, EMPTY } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  lucideArrowLeft,
-  lucideCircleQuestionMark,
-  lucideCircleX,
-} from '@ng-icons/lucide';
+import { lucideArrowLeft, lucideCircleX } from '@ng-icons/lucide';
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
-import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
 import {
   TopoQualityDetail,
   TopoQualityItem,
@@ -28,13 +24,11 @@ import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.co
     RouterLink,
     HlmAlert,
     HlmAlertDescription,
-    HlmTooltip,
+    HelpTipComponent,
     NgIcon,
     TopoQualityBarComponent,
   ],
-  providers: [
-    provideIcons({ lucideArrowLeft, lucideCircleQuestionMark, lucideCircleX }),
-  ],
+  providers: [provideIcons({ lucideArrowLeft, lucideCircleX })],
   templateUrl: './topo-quality-detail.component.html',
   styleUrl: './topo-quality-detail.component.scss',
 })

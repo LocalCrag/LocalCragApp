@@ -93,6 +93,7 @@ class GetMarkers(MethodView):
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [marker.lng, marker.lat]},
                 "properties": {
+                    "id": str(marker.id),
                     "name": marker.name,
                     "description": marker.description,
                     "type": marker.type.value,

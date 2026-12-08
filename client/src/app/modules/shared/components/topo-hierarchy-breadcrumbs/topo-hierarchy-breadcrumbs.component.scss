@@ -13,7 +13,7 @@
   a,
   &__segment {
     text-decoration: none;
-    color: var(--p-text-muted-color);
+    color: var(--lc-breadcrumb-color, var(--p-text-muted-color));
     cursor: pointer;
 
     &:hover {

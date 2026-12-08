@@ -195,11 +195,9 @@
               {{ t("adjustCropButtonLabel") }}
             </button>
           }
-          <ng-icon
-            name="lucideInfo"
+          <lc-help-tip
             class="focus-adjust-actions__info"
-            [hlmTooltip]="t('adjustCropTooltip')"
-            position="right"
+            [text]="t('adjustCropTooltip')"
           />
         </div>
       }

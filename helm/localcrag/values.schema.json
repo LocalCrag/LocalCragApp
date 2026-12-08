@@ -191,6 +191,28 @@
               "description": "Number of backup snapshots to retain (must be >= 1)"
             }
           }
+        },
+        "restore": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Create a one-shot Job that restores backups.restore.snapshot. Suspends the backup CronJob while true."
+            },
+            "snapshot": {
+              "type": "string",
+              "description": "Snapshot directory name written by the backup CronJob, such as 20261125T020000Z. Required when restore.enabled is true."
+            },
+            "database": {
+              "type": "boolean",
+              "description": "Replace the Postgres database from the snapshot dump."
+            },
+            "files": {
+              "type": "boolean",
+              "description": "Make the object-storage bucket match the snapshot, including older snapshots stored under minio/."
+            }
+          }
         }
       }
     }

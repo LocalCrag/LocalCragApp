@@ -299,7 +299,9 @@
     <hlm-dialog
       [state]="coordinatesDialogVisible ? 'open' : 'closed'"
       (closed)="coordinatesDialogVisible = false"
-      ><hlm-dialog-content *hlmDialogPortal class="sm:max-w-md"
+      ><hlm-dialog-content
+        *hlmDialogPortal
+        class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
         ><div hlmDialogHeader>
           <h2 hlmDialogTitle>{{ t("rockExplorer.parkingGpsDialogTitle") }}</h2>
         </div>

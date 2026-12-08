@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+.title {
+  margin: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: start;
+
+  &.with-image {
+    margin-bottom: 0.3rem;
+    text-align: center;
+  }
+}
+
+.image {
+  display: block;
+  width: 11rem;
+  height: 6rem;
+  margin-inline: auto;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 0.35rem;
+  background: var(--muted);
+}

@@ -40,12 +40,7 @@
           <label for="condicaster-api-key">{{
             t("condicasterApiKeyLabel")
           }}</label>
-          <ng-icon
-            name="lucideCircleHelp"
-            class="inline ml-2"
-            [hlmTooltip]="t('condicasterApiKeyTooltip')"
-            position="right"
-          />
+          <lc-help-tip class="ml-2" [text]="t('condicasterApiKeyTooltip')" />
         </span>
         @if (showQuotaLink) {
           <a routerLink="/condicaster-quota" class="font-medium underline">{{

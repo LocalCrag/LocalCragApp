@@ -14,121 +14,94 @@ lc-todo-list {
 
   .todo-table-container {
     container-type: inline-size;
+    width: 100%;
+    min-width: 0;
   }
 
-  // NORMAL SCREEN
-
-  .todo-table-row-normal {
-    font-size: 0.9rem;
+  .todo-row {
     display: flex;
-    flex-direction: row;
-    justify-content: center;
+    align-items: center;
     gap: 1rem;
     width: 100%;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
 
-    .todo-table-line-info {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      flex-basis: 20rem;
+  .todo-line {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
 
-      .todo-table-line-name {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 0.5rem;
-        overflow-wrap: break-word;
-        word-break: break-word;
-        hyphens: auto;
+  .todo-line-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 
-        .grade {
-          overflow-wrap: normal;
-          word-break: keep-all;
-        }
-      }
+  .todo-line-location {
+    min-width: 0;
+    font-size: 0.65rem;
+    overflow-wrap: anywhere;
+  }
 
-      .todo-table-line-location {
-        font-size: 0.65rem;
-        overflow-wrap: break-word;
-        word-break: break-word;
-        hyphens: auto;
-        max-width: 100%;
-      }
-    }
+  .todo-grade {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
 
-    .todo-table-grade {
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      flex-basis: 5rem;
+  .todo-priority {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    min-width: 0;
+  }
 
-      .grade-name {
-        display: flex;
-        flex-direction: row;
-      }
-    }
+  .todo-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
 
-    .todo-table-priority {
-      display: flex;
-      gap: 0.5rem;
-      flex-direction: row;
-      align-items: flex-start;
-      flex: 1;
-    }
-
-    .todo-actions {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-basis: 6rem;
-
-      lc-tick-button button {
-        padding: 0 0.5rem;
-      }
+    lc-tick-button button {
+      padding: 0 0.5rem;
     }
   }
 
   @container (max-width: 48rem) {
-    .todo-table-row-normal {
-      display: none;
-    }
-  }
-
-  // SMALL SCREEN
-
-  .todo-table-row-small {
-    .todo-table-row-top {
-      display: flex;
-      flex-direction: row;
-      justify-content: space-between;
+    .todo-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "line grade"
+        "priority actions";
+      align-items: center;
+      row-gap: 0.75rem;
     }
 
-    .todo-table-row-bottom {
-      display: flex;
-      flex-direction: row;
-      justify-content: space-between;
-
-      .todo-table-priority p-button,
-      button {
-        padding-left: 0;
-      }
-
-      .todo-actions {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: -0.75rem;
-
-        lc-tick-button button {
-          padding: 0 0.5rem;
-        }
-      }
+    .todo-row.is-read-only {
+      grid-template-areas:
+        "line grade"
+        "priority priority";
     }
-  }
 
-  @container (min-width: 48rem) {
-    .todo-table-row-small {
-      display: none;
+    .todo-line {
+      grid-area: line;
+    }
+
+    .todo-grade {
+      grid-area: grade;
+    }
+
+    .todo-priority {
+      grid-area: priority;
+    }
+
+    .todo-actions {
+      grid-area: actions;
+      justify-self: end;
     }
   }
 }

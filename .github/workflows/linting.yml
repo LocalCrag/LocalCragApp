@@ -111,3 +111,58 @@ jobs:
             echo "backup CronJob still stores object files under minio/"
             exit 1
           fi
+          if echo "$rendered" | grep -q 'suspend:'; then
+            echo "backup CronJob should not be suspended unless a restore is enabled"
+            exit 1
+          fi
+
+      # The restore Job is opt-in, uses the backup image, and refuses a bad snapshot.
+      - name: Assert restore job
+        run: |
+          # helm template -s errors when a template renders empty, so check the full render.
+          idle=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml)
+          if echo "$idle" | grep -q 'app.kubernetes.io/component: restore'; then
+            echo "restore Job must not render while backups.restore.enabled is false"
+            exit 1
+          fi
+
+          rendered=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/restore-values.yaml -s templates/restore-job.yaml)
+          echo "$rendered" | grep -q 'name: localcrag-restore-20261125t020000z'
+          echo "$rendered" | grep -q 'image: "ghcr.io/localcrag/localcrag-backup:'
+          echo "$rendered" | grep -q 'DROP DATABASE IF EXISTS'
+          echo "$rendered" | grep -q 'files minio'
+          server=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/restore-values.yaml -s templates/server.yaml)
+          echo "$server" | grep -q 'replicas: 0'
+          running=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml -s templates/server.yaml)
+          echo "$running" | grep -q 'replicas: 1'
+          if echo "$rendered" | grep -q 'apt-get'; then
+            echo "restore Job still installs packages at runtime"
+            exit 1
+          fi
+
+          suspended=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/restore-values.yaml -s templates/backup-cronjob.yaml)
+          echo "$suspended" | grep -q 'suspend: true'
+
+          if helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml --set backups.restore.enabled=true > /dev/null 2>/tmp/restore-fail.txt; then
+            echo "restore without a snapshot must fail helm template"
+            exit 1
+          fi
+          grep -q 'backups.restore.snapshot' /tmp/restore-fail.txt
+
+          if helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml \
+            --set backups.restore.enabled=true \
+            --set backups.restore.snapshot=not-a-snapshot > /dev/null 2>/tmp/restore-fail.txt; then
+            echo "restore with a malformed snapshot must fail helm template"
+            exit 1
+          fi
+          grep -q '20261125T020000Z' /tmp/restore-fail.txt
+
+          if helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml \
+            --set backups.restore.enabled=true \
+            --set backups.restore.snapshot=20261125T020000Z \
+            --set backups.restore.database=false \
+            --set backups.restore.files=false > /dev/null 2>/tmp/restore-fail.txt; then
+            echo "restore with database and files both false must fail helm template"
+            exit 1
+          fi
+          grep -q 'cannot both be false' /tmp/restore-fail.txt

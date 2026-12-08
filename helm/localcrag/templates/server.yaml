@@ -7,7 +7,12 @@ metadata:
     {{- include "localcrag.labels" . | nindent 4 }}
     app.kubernetes.io/component: server
 spec:
+  {{- if .Values.backups.restore.enabled }}
+  # Keep the API from connecting while the restore Job replaces the database.
+  replicas: 0
+  {{- else }}
   replicas: 1
+  {{- end }}
   selector:
     matchLabels:
       app: server
