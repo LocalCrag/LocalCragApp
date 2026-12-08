@@ -139,7 +139,7 @@
   ) {
     <div class="grid grid-cols-12">
       @for (ascent of ascents(); track ascent; let first = $first) {
-        <div class="col-span-12" data-cy="ascent-list-item">
+        <div class="col-span-12 min-w-0" data-cy="ascent-list-item">
           <lc-social-interaction-wrapper
             [reactions]="ascent.reactions"
             [targetType]="'ascent'"
@@ -151,161 +151,32 @@
             (commentClick)="openAscentComments(ascent)"
           >
             <div
-              class="flex flex-col xl:flex-row xl:items-start p-6 gap-6 ascent-table-container"
+              class="ascent-table-container p-6"
               [ngClass]="{ 'border-t border-surface': !first }"
             >
-              <!-- DISPLAY FOR LARGE SCREENS -->
-              <div class="ascent-table-row-large">
-                @if (!user) {
-                  <div class="ascent-table-user-info">
-                    <lc-user-avatar
-                      [user]="ascent.createdBy"
-                      styleClass="mr-2"
-                      size="large"
-                    />
-                    <a
-                      class="username"
-                      routerLink="{{ ascent.routerLinkCreatedBy }}"
-                      >{{ ascent.createdBy.firstname }}
-                      {{ ascent.createdBy.lastname }}</a
-                    >
-                  </div>
-                }
-                <div class="ascent-table-line-info">
-                  <div class="ascent-table-line-name">
-                    <a routerLink="{{ ascent.routerLinkLine }}">{{
-                      ascent.line.name
-                    }}</a>
-                    <div class="grade">
-                      {{ ascent.line | lineGrade }}
-                    </div>
-                  </div>
-                  <div class="ascent-table-line-location mt-1">
-                    <lc-topo-hierarchy-breadcrumbs
-                      [crag]="ascent.crag"
-                      [sector]="ascent.sector"
-                      [area]="ascent.area"
-                    ></lc-topo-hierarchy-breadcrumbs>
-                  </div>
-                </div>
-                <div class="ascent-table-comment">
-                  {{ ascent.comment }}
-                </div>
-                <div class="ascent-table-rating">
-                  <span class="inline-flex text-primary"
-                    ><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 1" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 2" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 3" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 4" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 5"
-                  /></span>
-                </div>
-                <div class="ascent-table-grade">
-                  <div class="grade">
-                    @if (ascent | upgrade) {
-                      <ng-icon name="lucideChevronsUp" class="grade-shift-up" />
-                    }
-                    @if (ascent | consensusGrade) {
-                      <ng-icon name="lucideCheck" />
-                    }
-                    @if (ascent | downgrade) {
-                      <ng-icon
-                        name="lucideChevronsDown"
-                        class="grade-shift-down"
-                      />
-                    }
-                    <div class="ml-1 grade-name">
-                      {{
-                        scalesService.gradeNameByValue(
-                          ascent.line.type,
-                          ascent.line.gradeScale,
-                          ascent.gradeValue
-                        )
-                          | async
-                          | translateSpecialGrades
-                      }}
-                      @if (ascent.soft) {
-                        <span>&nbsp;({{ t("soft") }})</span>
-                      }
-                      @if (ascent.hard) {
-                        <span>&nbsp;({{ t("hard") }})</span>
-                      }
-                    </div>
-                  </div>
-                </div>
-                <div class="ascent-table-properties">
-                  @if (ascent.fa && !gymMode()) {
-                    <span hlmBadge>{{ t("fa") }}</span>
-                  }
-                  @if (ascent.flash) {
-                    <span hlmBadge>{{ t("flash") }}</span>
-                  }
-                  @if (ascent.withKneepad) {
-                    <span hlmBadge data-cy="kneepadtag">{{
-                      t("withKneepad")
-                    }}</span>
-                  }
-                  @if (ascent.video) {
-                    <lc-ascent-video-marks
-                      [ascent]="ascent"
-                    ></lc-ascent-video-marks>
-                  }
-                </div>
-                <div class="ascent-table-date" data-cy="ascent-date">
-                  <ng-icon name="lucideCalendar" />
-                  @if (ascent.date) {
-                    {{ ascent.date | date }}
-                  } @else if (ascent.year) {
-                    {{ ascent.year }}
-                  }
-                </div>
-                <div class="ascent-actions">
-                  @if (canShowAscentActions(ascent)) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      data-cy="ascent-actions-button"
-                      [hlmDropdownMenuTrigger]="ascentMenu"
-                      (click)="openAscentActionsMenu($event, ascent)"
-                    >
-                      <ng-icon name="lucideEllipsisVertical" />
-                    </button>
-                  }
-                </div>
-              </div>
-              <!-- DISPLAY FOR MEDIUM SCREENS -->
-              <div class="ascent-table-row-medium">
-                <div class="ascent-table-user-and-name-info">
+              <div
+                class="ascent-row"
+                [class.has-user]="!user"
+                [class.has-comment]="!!ascent.comment"
+              >
+                <div class="ascent-identity">
                   @if (!user) {
-                    <lc-user-avatar
-                      [user]="ascent.createdBy"
-                      styleClass="mr-2"
-                      size="large"
-                    />
-                  }
-                  <div class="name-with-line">
-                    @if (!user) {
+                    <div class="ascent-who">
+                      <lc-user-avatar
+                        class="ascent-avatar"
+                        [user]="ascent.createdBy"
+                        size="large"
+                      />
                       <a
-                        class="username"
+                        class="ascent-username"
                         routerLink="{{ ascent.routerLinkCreatedBy }}"
                         >{{ ascent.createdBy.firstname }}
                         {{ ascent.createdBy.lastname }}</a
                       >
-                    }
-                    <div class="ascent-table-line-name">
+                    </div>
+                  }
+                  <div class="ascent-line">
+                    <div class="ascent-line-name">
                       <a routerLink="{{ ascent.routerLinkLine }}">{{
                         ascent.line.name
                       }}</a>
@@ -313,7 +184,7 @@
                         {{ ascent.line | lineGrade }}
                       </div>
                     </div>
-                    <div class="ascent-table-line-location mt-1">
+                    <div class="ascent-location">
                       <lc-topo-hierarchy-breadcrumbs
                         [crag]="ascent.crag"
                         [sector]="ascent.sector"
@@ -322,178 +193,9 @@
                     </div>
                   </div>
                 </div>
-                <div class="ascent-table-comment">
-                  {{ ascent.comment }}
-                </div>
-                <div class="ascent-table-rating">
-                  <span class="inline-flex text-primary"
-                    ><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 1" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 2" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 3" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 4" /><ng-icon
-                      name="lucideStar"
-                      class="[&_svg]:fill-current"
-                      [class.opacity-30]="(ascent.rating ?? 0) < 5"
-                  /></span>
-                </div>
-                <div class="ascent-table-grade">
-                  <div class="grade">
-                    @if (ascent | upgrade) {
-                      <ng-icon name="lucideChevronsUp" class="grade-shift-up" />
-                    }
-                    @if (ascent | consensusGrade) {
-                      <ng-icon name="lucideCheck" />
-                    }
-                    @if (ascent | downgrade) {
-                      <ng-icon
-                        name="lucideChevronsDown"
-                        class="grade-shift-down"
-                      />
-                    }
-                    <div class="ml-1 grade-name">
-                      {{
-                        scalesService.gradeNameByValue(
-                          ascent.line.type,
-                          ascent.line.gradeScale,
-                          ascent.gradeValue
-                        )
-                          | async
-                          | translateSpecialGrades
-                      }}
-                      @if (ascent.soft) {
-                        <span>&nbsp;({{ t("soft") }})</span>
-                      }
-                      @if (ascent.hard) {
-                        <span>&nbsp;({{ t("hard") }})</span>
-                      }
-                    </div>
-                  </div>
-                </div>
-                <div class="ascent-table-properties">
-                  @if (ascent.fa && !gymMode()) {
-                    <span hlmBadge>{{ t("fa") }}</span>
-                  }
-                  @if (ascent.flash) {
-                    <span hlmBadge>{{ t("flash") }}</span>
-                  }
-                  @if (ascent.withKneepad) {
-                    <span hlmBadge data-cy="kneepadtag">{{
-                      t("withKneepad")
-                    }}</span>
-                  }
-                  @if (ascent.video) {
-                    <lc-ascent-video-marks
-                      [ascent]="ascent"
-                    ></lc-ascent-video-marks>
-                  }
-                </div>
-                <div class="ascent-table-date" data-cy="ascent-date">
-                  <ng-icon name="lucideCalendar" />
-                  @if (ascent.date) {
-                    {{ ascent.date | date }}
-                  } @else if (ascent.year) {
-                    {{ ascent.year }}
-                  }
-                </div>
-                <div class="ascent-actions">
-                  @if (canShowAscentActions(ascent)) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      data-cy="ascent-actions-button"
-                      [hlmDropdownMenuTrigger]="ascentMenu"
-                      (click)="openAscentActionsMenu($event, ascent)"
-                    >
-                      <ng-icon name="lucideEllipsisVertical" />
-                    </button>
-                  }
-                </div>
-              </div>
-              <!-- DISPLAY FOR SMALL SCREENS -->
-              <div class="ascent-table-row-small">
-                <div class="ascent-table-user-and-name-info">
-                  @if (!user) {
-                    <lc-user-avatar
-                      [user]="ascent.createdBy"
-                      styleClass="mr-6"
-                      size="large"
-                    />
-                  }
-                  <div class="name-with-line">
-                    @if (!user) {
-                      <a
-                        class="username"
-                        routerLink="{{ ascent.routerLinkCreatedBy }}"
-                        >{{ ascent.createdBy.firstname }}
-                        {{ ascent.createdBy.lastname }}</a
-                      >
-                    }
-                    <div class="ascent-table-line-name">
-                      <a routerLink="{{ ascent.routerLinkLine }}">{{
-                        ascent.line.name
-                      }}</a>
-                      <div class="grade">
-                        {{ ascent.line | lineGrade }}
-                      </div>
-                    </div>
-                    <div class="ascent-table-line-location mt-1">
-                      <lc-topo-hierarchy-breadcrumbs
-                        [crag]="ascent.crag"
-                        [sector]="ascent.sector"
-                        [area]="ascent.area"
-                      ></lc-topo-hierarchy-breadcrumbs>
-                    </div>
-                  </div>
-                  <div class="ascent-actions">
-                    @if (canShowAscentActions(ascent)) {
-                      <button
-                        hlmBtn
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        data-cy="ascent-actions-button"
-                        [hlmDropdownMenuTrigger]="ascentMenu"
-                        (click)="openAscentActionsMenu($event, ascent)"
-                      >
-                        <ng-icon name="lucideEllipsisVertical" />
-                      </button>
-                    }
-                  </div>
-                </div>
-                <div class="ascent-table-comment">
-                  {{ ascent.comment }}
-                </div>
-                <div class="property-row-very-small">
-                  @if (ascent.fa && !gymMode()) {
-                    <span hlmBadge>{{ t("fa") }}</span>
-                  }
-                  @if (ascent.flash) {
-                    <span hlmBadge>{{ t("flash") }}</span>
-                  }
-                  @if (ascent.withKneepad) {
-                    <span hlmBadge data-cy="kneepadtag">{{
-                      t("withKneepad")
-                    }}</span>
-                  }
-                  @if (ascent.video) {
-                    <lc-ascent-video-marks
-                      [ascent]="ascent"
-                    ></lc-ascent-video-marks>
-                  }
-                </div>
-                <div class="ascent-table-bottom-row">
-                  <div class="ascent-table-properties">
+                <div class="ascent-comment">{{ ascent.comment }}</div>
+                <div class="ascent-meta">
+                  <div class="ascent-opinion">
                     <div class="grade">
                       @if (ascent | upgrade) {
                         <ng-icon
@@ -510,7 +212,7 @@
                           class="grade-shift-down"
                         />
                       }
-                      <div class="ml-1 grade-name">
+                      <div class="grade-name">
                         {{
                           scalesService.gradeNameByValue(
                             ascent.line.type,
@@ -528,31 +230,27 @@
                         }
                       </div>
                     </div>
+                  </div>
+                  <div class="ascent-badges">
                     @if (ascent.fa && !gymMode()) {
-                      <span hlmBadge class="property-small">{{ t("fa") }}</span>
+                      <span hlmBadge>{{ t("fa") }}</span>
                     }
                     @if (ascent.flash) {
-                      <span hlmBadge class="property-small">{{
-                        t("flash")
-                      }}</span>
+                      <span hlmBadge>{{ t("flash") }}</span>
                     }
                     @if (ascent.withKneepad) {
-                      <span
-                        hlmBadge
-                        class="property-small"
-                        data-cy="kneepadtag"
-                        >{{ t("withKneepad") }}</span
-                      >
+                      <span hlmBadge data-cy="kneepadtag">{{
+                        t("withKneepad")
+                      }}</span>
                     }
                     @if (ascent.video) {
                       <lc-ascent-video-marks
-                        class="property-small"
                         [ascent]="ascent"
                       ></lc-ascent-video-marks>
                     }
                   </div>
-                  <div class="ascent-table-rating">
-                    <span class="inline-flex text-primary"
+                  <div class="ascent-rating">
+                    <span class="inline-flex whitespace-nowrap text-primary"
                       ><ng-icon
                         name="lucideStar"
                         class="[&_svg]:fill-current"
@@ -571,7 +269,7 @@
                         [class.opacity-30]="(ascent.rating ?? 0) < 5"
                     /></span>
                   </div>
-                  <div class="ascent-table-date" data-cy="ascent-date">
+                  <div class="ascent-date" data-cy="ascent-date">
                     <ng-icon name="lucideCalendar" />
                     @if (ascent.date) {
                       {{ ascent.date | date }}
@@ -579,6 +277,21 @@
                       {{ ascent.year }}
                     }
                   </div>
+                </div>
+                <div class="ascent-actions">
+                  @if (canShowAscentActions(ascent)) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      data-cy="ascent-actions-button"
+                      [hlmDropdownMenuTrigger]="ascentMenu"
+                      (click)="openAscentActionsMenu($event, ascent)"
+                    >
+                      <ng-icon name="lucideEllipsisVertical" />
+                    </button>
+                  }
                 </div>
               </div>
             </div>

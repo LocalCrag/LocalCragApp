@@ -198,20 +198,19 @@
       ) {
         <div class="grid grid-cols-12">
           @for (todo of todos(); track todo; let first = $first) {
-            <div class="col-span-12" data-cy="todo-list-item">
+            <div class="col-span-12 min-w-0" data-cy="todo-list-item">
               <div
-                class="flex flex-col xl:flex-row xl:items-start p-6 gap-6 todo-table-container"
+                class="todo-table-container p-6"
                 [ngClass]="{ 'border-t border-surface': !first }"
               >
-                <!-- DISPLAY FOR NORMAL SCREENS -->
-                <div class="todo-table-row-normal">
-                  <div class="todo-table-line-info">
-                    <div class="todo-table-line-name font-bold">
+                <div class="todo-row" [class.is-read-only]="readOnly">
+                  <div class="todo-line">
+                    <div class="todo-line-name font-bold">
                       <a routerLink="{{ todo.routerLinkLine }}">{{
                         todo.line.name
                       }}</a>
                     </div>
-                    <div class="todo-table-line-location mt-1">
+                    <div class="todo-line-location">
                       <lc-topo-hierarchy-breadcrumbs
                         [crag]="todo.crag"
                         [sector]="todo.sector"
@@ -219,14 +218,10 @@
                       ></lc-topo-hierarchy-breadcrumbs>
                     </div>
                   </div>
-                  <div class="todo-table-grade">
-                    <div class="grade">
-                      <div class="ml-1 grade-name">
-                        {{ todo.line | lineGrade }}
-                      </div>
-                    </div>
+                  <div class="todo-grade">
+                    {{ todo.line | lineGrade }}
                   </div>
-                  <div class="todo-table-priority">
+                  <div class="todo-priority">
                     <lc-todo-priority-button
                       [todo]="todo"
                       [readOnly]="readOnly"
@@ -251,59 +246,6 @@
                       </button>
                     </div>
                   }
-                </div>
-                <!-- DISPLAY FOR SMALL SCREENS -->
-                <div class="todo-table-row-small">
-                  <div class="todo-table-row-top">
-                    <div class="todo-table-line-info">
-                      <div class="todo-table-line-name font-bold">
-                        <a routerLink="{{ todo.routerLinkLine }}">{{
-                          todo.line.name
-                        }}</a>
-                      </div>
-                      <div class="todo-table-line-location mt-1">
-                        <lc-topo-hierarchy-breadcrumbs
-                          [crag]="todo.crag"
-                          [sector]="todo.sector"
-                          [area]="todo.area"
-                        ></lc-topo-hierarchy-breadcrumbs>
-                      </div>
-                    </div>
-                    <div class="todo-table-grade">
-                      <div class="grade">
-                        <div class="ml-1 grade-name">
-                          {{ todo.line | lineGrade }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="todo-table-row-bottom">
-                    <div class="todo-table-priority">
-                      <lc-todo-priority-button
-                        [todo]="todo"
-                        [readOnly]="readOnly"
-                      ></lc-todo-priority-button>
-                    </div>
-                    @if (!readOnly) {
-                      <div class="todo-actions">
-                        <lc-tick-button
-                          [line]="todo.line"
-                          [showLabel]="false"
-                          [ticked]="false"
-                        ></lc-tick-button>
-                        <button
-                          hlmBtn
-                          type="button"
-                          variant="secondary"
-                          class="tick-button"
-                          data-cy="tick-button"
-                          (click)="deleteTodo(todo)"
-                        >
-                          <ng-icon name="lucideTrash2" />
-                        </button>
-                      </div>
-                    }
-                  </div>
                 </div>
               </div>
             </div>

@@ -129,7 +129,7 @@
                 [topoImage]="topoImage"
               ></lc-topo-image-details>
             </div>
-            <div class="flex flex-col flex-1 gap-6 w-full">
+            <div class="flex min-w-0 w-full flex-1 flex-col gap-6">
               <div class="line-table">
                 <div class="flex table-header flex-row gap-2 items-center">
                   @if (topoImage.linePaths.length === 0) {
@@ -215,118 +215,127 @@
                           ></lc-line-bool-prop-list>
                         }
                       </div>
-                      <div class="line-table-info-rating">
-                        <span
-                          class="inline-flex text-primary"
-                          aria-hidden="true"
-                        >
-                          @for (star of [1, 2, 3, 4, 5]; track star) {
-                            <ng-icon
-                              name="lucideStar"
-                              class="[&_svg]:fill-current"
-                              [class.opacity-30]="
-                                star >
-                                (displayUserRating()
-                                  ? linePath.line.userRating
-                                  : linePath.line.authorRating)
+                      <div class="line-table-meta">
+                        <div class="line-table-info-rating">
+                          <span
+                            class="inline-flex whitespace-nowrap text-primary"
+                            aria-hidden="true"
+                          >
+                            @for (star of [1, 2, 3, 4, 5]; track star) {
+                              <ng-icon
+                                name="lucideStar"
+                                class="[&_svg]:fill-current"
+                                [class.opacity-30]="
+                                  star >
+                                  (displayUserRating()
+                                    ? linePath.line.userRating
+                                    : linePath.line.authorRating)
+                                "
+                              />
+                            }
+                          </span>
+                        </div>
+                        <div class="line-table-info-actions">
+                          @if (linePath.line.closed) {
+                            <button
+                              hlmBtn
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              class="line-status-icon rounded-full"
+                              [hlmTooltip]="'closedSpotTag.closed' | transloco"
+                              [attr.aria-label]="
+                                'closedSpotTag.closed' | transloco
                               "
-                            />
+                              (click)="
+                                $event.preventDefault();
+                                $event.stopPropagation()
+                              "
+                            >
+                              <ng-icon name="lucideBan" />
+                            </button>
                           }
-                        </span>
-                      </div>
-                      <div class="line-table-info-actions">
-                        @if (linePath.line.closed) {
-                          <button
-                            hlmBtn
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            class="line-status-icon rounded-full"
-                            [hlmTooltip]="'closedSpotTag.closed' | transloco"
-                            [attr.aria-label]="
-                              'closedSpotTag.closed' | transloco
-                            "
-                            (click)="
-                              $event.preventDefault(); $event.stopPropagation()
-                            "
-                          >
-                            <ng-icon name="lucideBan" />
-                          </button>
-                        }
-                        @if (linePath.line.secret) {
-                          <button
-                            *isOutdoorMode="true"
-                            hlmBtn
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            class="line-status-icon rounded-full"
-                            [hlmTooltip]="'secretSpotTag.secret' | transloco"
-                            [attr.aria-label]="
-                              'secretSpotTag.secret' | transloco
-                            "
-                            (click)="
-                              $event.preventDefault(); $event.stopPropagation()
-                            "
-                          >
-                            <ng-icon name="lucideEyeOff" />
-                          </button>
-                        }
-                        @if (linePath.line.commentCount > 0) {
-                          <button
-                            hlmBtn
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            class="rounded-full"
-                            (click)="openComments($event, linePath.line)"
-                          >
-                            <ng-icon name="lucideMessageSquare" />
-                          </button>
-                        }
-                        @if (linePath.line.videos?.length > 0) {
-                          <button
-                            hlmBtn
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            class="rounded-full"
-                            (click)="openVideo($event, linePath.line)"
-                          >
-                            <ng-icon name="lucideVideo" />
-                          </button>
-                        }
-                        @if (
-                          linePath.line.publicationStatus === "published" ||
-                          linePath.line.publicationStatus === "archived" ||
-                          linePath.line.publicationStatus === "draft"
-                        ) {
-                          <lc-tick-button
-                            [line]="linePath.line"
-                            [ticked]="ticks().has(linePath.line.id)"
-                          ></lc-tick-button>
-                        }
-                        <ng-container *isModerator="true">
-                          <button
-                            lcLoadingButton
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            icon="lucideTrash2"
-                            class="rounded-full text-destructive"
-                            (click)="
-                              confirmDeleteLinePath($event, linePath, topoImage)
-                            "
-                            [loading]="
-                              linePath.loadingState === loadingStates.LOADING
-                            "
-                            [disabled]="
-                              linePath.loadingState === loadingStates.LOADING ||
-                              topoImage.loadingState !== loadingStates.DEFAULT
-                            "
-                            [attr.aria-label]="t('deleteLinePathButtonLabel')"
-                          ></button>
-                        </ng-container>
+                          @if (linePath.line.secret) {
+                            <button
+                              *isOutdoorMode="true"
+                              hlmBtn
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              class="line-status-icon rounded-full"
+                              [hlmTooltip]="'secretSpotTag.secret' | transloco"
+                              [attr.aria-label]="
+                                'secretSpotTag.secret' | transloco
+                              "
+                              (click)="
+                                $event.preventDefault();
+                                $event.stopPropagation()
+                              "
+                            >
+                              <ng-icon name="lucideEyeOff" />
+                            </button>
+                          }
+                          @if (linePath.line.commentCount > 0) {
+                            <button
+                              hlmBtn
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              class="rounded-full"
+                              (click)="openComments($event, linePath.line)"
+                            >
+                              <ng-icon name="lucideMessageSquare" />
+                            </button>
+                          }
+                          @if (linePath.line.videos?.length > 0) {
+                            <button
+                              hlmBtn
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              class="rounded-full"
+                              (click)="openVideo($event, linePath.line)"
+                            >
+                              <ng-icon name="lucideVideo" />
+                            </button>
+                          }
+                          @if (
+                            linePath.line.publicationStatus === "published" ||
+                            linePath.line.publicationStatus === "archived" ||
+                            linePath.line.publicationStatus === "draft"
+                          ) {
+                            <lc-tick-button
+                              [line]="linePath.line"
+                              [ticked]="ticks().has(linePath.line.id)"
+                            ></lc-tick-button>
+                          }
+                          <ng-container *isModerator="true">
+                            <button
+                              lcLoadingButton
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              icon="lucideTrash2"
+                              class="rounded-full text-destructive"
+                              (click)="
+                                confirmDeleteLinePath(
+                                  $event,
+                                  linePath,
+                                  topoImage
+                                )
+                              "
+                              [loading]="
+                                linePath.loadingState === loadingStates.LOADING
+                              "
+                              [disabled]="
+                                linePath.loadingState ===
+                                  loadingStates.LOADING ||
+                                topoImage.loadingState !== loadingStates.DEFAULT
+                              "
+                              [attr.aria-label]="t('deleteLinePathButtonLabel')"
+                            ></button>
+                          </ng-container>
+                        </div>
                       </div>
                     </a>
                   </ng-template>
