@@ -1,3 +1,17 @@
+# [1.78.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.77.0...v1.78.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **core:** fix an issue where help tooltips could not be opened on mobile devices ([#1477](https://github.com/LocalCrag/LocalCragApp/issues/1477)) ([45d28f7](https://github.com/LocalCrag/LocalCragApp/commit/45d28f76af34c7753c128f1ad9e9742cf43b6952)), closes [#1472](https://github.com/LocalCrag/LocalCragApp/issues/1472)
+* **topo-quality:** fix line style property set ([#1476](https://github.com/LocalCrag/LocalCragApp/issues/1476)) ([1f027c7](https://github.com/LocalCrag/LocalCragApp/commit/1f027c75a129158ab3d308f0249a47ac34995fab)), closes [#1474](https://github.com/LocalCrag/LocalCragApp/issues/1474)
+
+
+### Features
+
+* **backup:** implement one-shot restore functionality for snapshots ([#1469](https://github.com/LocalCrag/LocalCragApp/issues/1469)) ([dc16700](https://github.com/LocalCrag/LocalCragApp/commit/dc167004858d9a72fa37e611fb607a66d228d6e9))
+* **maps:** optimize gps selection to use a map based approach ([#1475](https://github.com/LocalCrag/LocalCragApp/issues/1475)) ([e8155ee](https://github.com/LocalCrag/LocalCragApp/commit/e8155ee196947d8682cb2ffcf5c64d3d1ee66471)), closes [#1445](https://github.com/LocalCrag/LocalCragApp/issues/1445)
+
 # [1.77.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.76.0...v1.77.0) (2026-12-06)
 
 
