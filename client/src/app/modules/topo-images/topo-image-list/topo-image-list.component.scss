@@ -1,9 +1,3 @@
-@mixin container-650 {
-  @container (max-width: 650px) {
-    @content;
-  }
-}
-
 .line-context-menu {
   .high-priority ng-icon {
     color: red;
@@ -21,6 +15,8 @@
 lc-topo-image-list {
   .line-table {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     border-top: 1px solid var(--p-content-border-color);
     border-bottom: 1px solid var(--p-content-border-color);
     padding-bottom: 0.5rem;
@@ -82,14 +78,17 @@ lc-topo-image-list {
 
   .line-table-wrapper {
     display: grid;
+    width: 100%;
+    min-width: 0;
     // One set of tracks for every line, so names, grades and actions line up.
+    // Tracks can shrink; the narrow query below stacks the same cells.
     grid-template-columns:
       2rem
       minmax(0, 1.3fr)
-      minmax(4rem, 0.7fr)
+      minmax(0, max-content)
       minmax(0, 1.6fr)
       max-content
-      max-content;
+      minmax(0, max-content);
     column-gap: 0.5rem;
     align-items: center;
 
@@ -205,13 +204,19 @@ lc-topo-image-list {
       }
     }
 
+    .line-table-meta {
+      display: contents;
+    }
+
     .line-table-info-rating,
     .line-table-info-actions {
       display: flex;
       align-items: center;
+      min-width: 0;
     }
 
     .line-table-info-actions {
+      flex-wrap: wrap;
       justify-content: flex-end;
       gap: 0.125rem;
 
@@ -240,8 +245,8 @@ lc-topo-image-list {
     }
 
     // Same cells, stacked under the name once the table is too narrow for one row.
-    @include container-650 {
-      grid-template-columns: 2rem minmax(0, 1fr) max-content;
+    @container (max-width: 40rem) {
+      grid-template-columns: 2rem minmax(0, 1fr) auto;
 
       .line-table-row {
         row-gap: 0.15rem;
@@ -270,21 +275,21 @@ lc-topo-image-list {
       .line-table-info-style {
         grid-column: 2 / -1;
         grid-row: 2;
-        font-size: 10px;
       }
 
-      .line-table-info-rating {
-        grid-column: 2;
+      .line-table-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 0.5rem;
+        grid-column: 2 / -1;
         grid-row: 3;
+        min-width: 0;
       }
 
       .line-table-info-actions {
-        // Span the name and the grade. A column of their own would be as wide
-        // as the buttons, and the short grade would leave the name wrapping
-        // beside a blank gap.
-        grid-column: 2 / -1;
-        grid-row: 3;
-        justify-self: end;
+        margin-left: auto;
       }
     }
   }
