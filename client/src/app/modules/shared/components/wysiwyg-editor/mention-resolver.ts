@@ -1,4 +1,4 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
@@ -28,7 +28,6 @@ export class MentionResolver {
   private http = inject(HttpClient);
   private api = inject(ApiService);
   private router = inject(Router);
-  private zone = inject(NgZone);
 
   private started = false;
   private cache = new Map<string, string | null>();
@@ -104,11 +103,9 @@ export class MentionResolver {
     }
     const popup = newTab ? window.open('', '_blank') : null;
     this.inflight.add(key);
-    this.zone.run(() => {
-      this.load({ type, id }).subscribe((path) => {
-        this.inflight.delete(key);
-        this.follow(mentionDestination(path), newTab, popup);
-      });
+    this.load({ type, id }).subscribe((path) => {
+      this.inflight.delete(key);
+      this.follow(mentionDestination(path), newTab, popup);
     });
   };
 
@@ -120,8 +117,6 @@ export class MentionResolver {
       tab.location.href = path;
       return;
     }
-    this.zone.run(() => {
-      void this.router.navigateByUrl(path);
-    });
+    void this.router.navigateByUrl(path);
   }
 }

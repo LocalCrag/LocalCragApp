@@ -7,6 +7,8 @@ import { Area } from './area';
 import type { TopoImage } from './topo-image';
 
 export type MapMarkerProperties = {
+  /** Present on markers returned by the map GeoJSON endpoint. */
+  id?: string;
   name: string;
   description: string;
   type: MapMarkerType;

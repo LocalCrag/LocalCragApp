@@ -1,6 +1,6 @@
 /**
- * Document-level mouse drag listeners (outside Angular's zone when registered there).
- * Prefer these over MapLibre canvas-only listeners so drags survive Zone.js.
+ * Document-level mouse drag listeners.
+ * Prefer these over MapLibre canvas-only listeners so a drag continues outside the map.
  *
  * @returns cancel function that removes both listeners
  */

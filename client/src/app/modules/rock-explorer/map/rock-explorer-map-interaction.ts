@@ -1,7 +1,6 @@
 import {
   ChangeDetectorRef,
   DestroyRef,
-  NgZone,
   Signal,
   WritableSignal,
 } from '@angular/core';
@@ -72,7 +71,6 @@ export type RockExplorerMapInteractionHost = {
   ui: RockExplorerUiService;
   cdr: ChangeDetectorRef;
   destroyRef: DestroyRef;
-  ngZone: NgZone;
   /** Gallery / draft / live-record image GPS dots on the map. */
   images: RockExplorerImageLocations;
   getMiscEditMode: () => boolean;
@@ -741,17 +739,12 @@ export class RockExplorerMapInteraction {
     this.cancelDrag = null;
   }
 
-  /**
-   * Document-level listeners registered outside NgZone — MapLibre canvas
-   * listeners alone are not enough if the map was ever touched by Zone.js.
-   */
+  /** Document-level listeners so a drag continues after the pointer leaves the map. */
   private startDocumentDragListeners(): void {
     this.cancelDragListeners();
-    this.host.ngZone.runOutsideAngular(() => {
-      this.cancelDrag = startDocumentDrag({
-        onMove: (event) => this.onDocumentDragMove(event),
-        onUp: () => this.endMapDrag(),
-      });
+    this.cancelDrag = startDocumentDrag({
+      onMove: (event) => this.onDocumentDragMove(event),
+      onUp: () => this.endMapDrag(),
     });
   }
 
