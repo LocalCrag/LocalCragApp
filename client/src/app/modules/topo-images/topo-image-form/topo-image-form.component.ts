@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   OnInit,
   QueryList,
   ViewChild,
@@ -7,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormArray,
@@ -52,6 +54,8 @@ import { ControlGroupDirective } from '../../shared/forms/control-group.directiv
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { CoordinatesComponent } from '../../shared/forms/controls/coordinates/coordinates.component';
+import { CoordinatesReferenceMarker } from '../../shared/forms/controls/coordinates/coordinates-reference-marker';
+import { topoImageReferenceMarkers } from './topo-image-reference-markers';
 import { MoveObjectDialogComponent } from '../../shared/components/move-object-dialog/move-object-dialog.component';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { AreasService } from '../../../services/crud/areas.service';
@@ -127,6 +131,10 @@ export class TopoImageFormComponent implements OnInit {
   public progressMode = signal<'determinate' | 'indeterminate'>('determinate');
   public imagesTouched = false;
   public viewerIsModerator = signal(false);
+  /** Other placed topo images in this area, loaded after the form is shown. */
+  public readonly areaReferenceMarkers = signal<CoordinatesReferenceMarker[]>(
+    [],
+  );
 
   private cragSlug: string;
   private sectorSlug: string;
@@ -143,7 +151,9 @@ export class TopoImageFormComponent implements OnInit {
   private uploadService = inject(UploadService);
   private pageTitleService = inject(PageTitleService);
   private api = inject(ApiService);
+  private destroyRef = inject(DestroyRef);
   private parentArea: Area;
+  private areaTopoImages: TopoImage[] = [];
 
   /**
    * Builds the form on component initialization.
@@ -155,6 +165,7 @@ export class TopoImageFormComponent implements OnInit {
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
     this.areaSlug = this.route.snapshot.paramMap.get('area-slug');
+    this.loadAreaTopoImages();
     const imageId = this.route.snapshot.paramMap.get('image-id');
     if (imageId) {
       this.editMode = true;
@@ -197,6 +208,7 @@ export class TopoImageFormComponent implements OnInit {
         }
         this.topoImage = topoImage;
         this.parentArea = area;
+        this.publishReferenceMarkers();
         this.setFormValue();
         this.loadingState.set(LoadingState.DEFAULT);
       });
@@ -219,6 +231,35 @@ export class TopoImageFormComponent implements OnInit {
       });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /**
+   * Loads sibling topo images without blocking the form.
+   * Markers appear on the coordinate map once the list returns.
+   */
+  private loadAreaTopoImages() {
+    if (!this.areaSlug) {
+      return;
+    }
+    this.topoImagesService
+      .getTopoImages(this.areaSlug)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (images) => {
+          this.areaTopoImages = images;
+          this.publishReferenceMarkers();
+        },
+        error: () => {
+          this.areaTopoImages = [];
+          this.publishReferenceMarkers();
+        },
+      });
+  }
+
+  private publishReferenceMarkers() {
+    this.areaReferenceMarkers.set(
+      topoImageReferenceMarkers(this.areaTopoImages, this.topoImage?.id),
+    );
   }
 
   /** t(topoImage.topoImageForm.editTopoImageTitle, topoImage.topoImageForm.addTopoImageTitle) */

@@ -135,6 +135,12 @@ export class AreaFormComponent implements OnInit {
   public readonly area = signal<Area | null>(null);
   public editMode = false;
   public readonly parentSector = signal<Sector | null>(null);
+
+  /** Other points on this area. Null until the area exists. */
+  referenceMarkerQuery(): { 'area-id': string } | null {
+    const id = this.area()?.id;
+    return id ? { 'area-id': id } : null;
+  }
   public parentClosureState: ClosureState | null = null;
 
   private cragSlug: string;

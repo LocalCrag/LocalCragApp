@@ -5,7 +5,7 @@
       (closed)="isOpen.set(false)"
       ><hlm-dialog-content
         *hlmDialogPortal
-        class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
         ><div hlmDialogHeader>
           <h2 hlmDialogTitle>
             {{ marker.id ? t("editMarker") : t("createMarker") }}
@@ -38,10 +38,10 @@
                   }
                 </hlm-select-content></hlm-select
               >
+              <small class="lc-error" *lcIfError="'required'">{{
+                "validation.required" | transloco
+              }}</small>
             </ng-container>
-            <small class="lc-error" *lcIfError="'required'">{{
-              "validation.required" | transloco
-            }}</small>
           </div>
           <div class="flex flex-col gap-2" lcControlGroup>
             <label class="form-label" for="coordinates">{{
@@ -50,6 +50,7 @@
             <lc-coordinates
               id="coordinates"
               formControlName="coordinates"
+              [referenceMarkers]="referenceMarkers()"
               lcFormControl
               data-cy="marker-form-coordinates"
               #coordinates

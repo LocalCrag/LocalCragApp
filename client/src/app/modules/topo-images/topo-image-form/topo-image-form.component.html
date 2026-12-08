@@ -76,6 +76,7 @@
               <lc-coordinates
                 id="coordinates"
                 formControlName="coordinates"
+                [referenceMarkers]="areaReferenceMarkers()"
                 lcFormControl
                 data-cy="topo-image-form-coordinates"
               ></lc-coordinates>
@@ -205,6 +206,7 @@
                       [id]="'coordinates-' + i"
                       [idPrefix]="'topo-image-' + i + '-'"
                       formControlName="coordinates"
+                      [referenceMarkers]="areaReferenceMarkers()"
                       lcFormControl
                       data-cy="topo-image-form-coordinates"
                     ></lc-coordinates>
