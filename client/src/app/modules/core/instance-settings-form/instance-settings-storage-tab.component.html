@@ -7,12 +7,7 @@
         <label for="video-uploads-enabled">{{
           t("videoUploadsEnabledLabel")
         }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('videoUploadsEnabledTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('videoUploadsEnabledTooltip')" />
       </div>
       <hlm-select
         formControlName="videoUploadsEnabled"

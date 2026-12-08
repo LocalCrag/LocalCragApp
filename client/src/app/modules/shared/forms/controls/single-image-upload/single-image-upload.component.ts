@@ -34,6 +34,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HelpTipComponent } from '../../../components/help-tip/help-tip.component';
 import { ImageEditDialogComponent } from '../image-edit-dialog/image-edit-dialog.component';
 import { FileDropZoneComponent } from '../file-drop-zone/file-drop-zone.component';
 import { splitFilesByMaxSize, uploadFormFiles } from '../upload-form-files';
@@ -69,6 +70,7 @@ import {
     NgIcon,
     HlmButton,
     HlmTooltip,
+    HelpTipComponent,
     ...HlmProgressImports,
     ...HlmDialogImports,
     ImageEditDialogComponent,
