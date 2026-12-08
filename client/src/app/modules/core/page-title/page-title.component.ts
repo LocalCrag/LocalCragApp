@@ -4,7 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { RouterLink } from '@angular/router';
 import { HlmBreadcrumbImports } from '@spartan-ng/helm/breadcrumb';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
-import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
 import {
   PageTitleService,
   PageTitleState,
@@ -35,7 +35,7 @@ import { HeroParallaxDirective } from './hero-parallax.directive';
     NgTemplateOutlet,
     HlmBreadcrumbImports,
     HlmSkeleton,
-    HlmTooltip,
+    HelpTipComponent,
     NgIcon,
     RouterLink,
     ChromeTabsComponent,

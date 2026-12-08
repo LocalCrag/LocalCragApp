@@ -185,12 +185,7 @@
 <ng-template #heading let-state>
   <span class="page-chrome__heading-text">{{ state.title }}</span>
   @if (state.info) {
-    <ng-icon
-      name="lucideCircleHelp"
-      class="page-chrome__info"
-      [hlmTooltip]="state.info"
-      position="right"
-    />
+    <lc-help-tip class="page-chrome__info" [text]="state.info" />
   }
 </ng-template>
 

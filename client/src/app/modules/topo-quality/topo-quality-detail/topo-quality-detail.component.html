@@ -30,13 +30,10 @@
         <section class="quality-check">
           <header>
             <strong>{{ t("check." + check.key) }}</strong>
-            <span
+            <lc-help-tip
               class="quality-hint-icon"
-              [hlmTooltip]="t('checkHint.' + check.key)"
-              position="top"
-            >
-              <ng-icon name="lucideCircleQuestionMark" />
-            </span>
+              [text]="t('checkHint.' + check.key)"
+            />
             @if (check.bonus) {
               <span class="quality-bonus-tag">{{ t("bonusTag") }}</span>
             }

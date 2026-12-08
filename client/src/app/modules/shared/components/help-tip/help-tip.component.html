@@ -1,0 +1,28 @@
+<hlm-popover
+  #popover="brnPopover"
+  [autoFocus]="false"
+  [sideOffset]="8"
+  (stateChanged)="onState($event)"
+>
+  <button
+    type="button"
+    class="help-tip"
+    [attr.aria-label]="text()"
+    [attr.aria-expanded]="opened() ? 'true' : 'false'"
+    aria-haspopup="dialog"
+    (pointerenter)="onPointerEnter($event)"
+    (pointerleave)="onPointerLeave($event)"
+    (click)="onClick($event)"
+  >
+    <ng-icon name="lucideCircleHelp" aria-hidden="true" />
+  </button>
+  <div
+    hlmPopoverContent
+    *hlmPopoverPortal
+    class="w-fit max-w-xs bg-foreground px-3 py-1.5 text-xs text-balance text-background"
+    (pointerenter)="onContentEnter()"
+    (pointerleave)="onContentLeave($event)"
+  >
+    {{ text() }}
+  </div>
+</hlm-popover>

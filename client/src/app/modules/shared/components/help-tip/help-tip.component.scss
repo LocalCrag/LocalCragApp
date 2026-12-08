@@ -1,0 +1,29 @@
+:host {
+  display: inline-flex;
+  vertical-align: middle;
+  color: inherit;
+}
+
+hlm-popover {
+  display: inline-flex;
+}
+
+.help-tip {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: help;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+}

@@ -17,7 +17,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
   lucideArrowUp,
-  lucideCircleHelp,
   lucideDownload,
   lucidePalette,
   lucidePlus,
@@ -28,7 +27,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmTooltip } from '@spartan-ng/helm/tooltip';
+import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
 import { joinedSelectLabels, selectItemLabel } from '../select-item-label';
 import {
   MapOverlayPaintMode,
@@ -75,7 +74,7 @@ type TileJsonOverlayMeta = {
     HlmCheckbox,
     HlmInput,
     HlmSelectImports,
-    HlmTooltip,
+    HelpTipComponent,
     FormEntryRowComponent,
     ControlGroupDirective,
     FormArrayDirective,
@@ -87,7 +86,6 @@ type TileJsonOverlayMeta = {
     provideIcons({
       lucideArrowDown,
       lucideArrowUp,
-      lucideCircleHelp,
       lucideDownload,
       lucidePalette,
       lucidePlus,

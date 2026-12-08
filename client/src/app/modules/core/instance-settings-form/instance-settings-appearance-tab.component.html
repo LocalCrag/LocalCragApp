@@ -37,12 +37,7 @@
     <div class="flex flex-col gap-2" lcControlGroup>
       <div class="form-label flex items-center">
         <label for="bg-image">{{ t("bgImageLabel") }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('bgImageTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('bgImageTooltip')" />
       </div>
       <lc-single-image-upload
         id="bg-image"
@@ -63,12 +58,7 @@
         <label for="color-lines-by-scale">{{
           t("colorLinesByScaleLabel")
         }}</label>
-        <ng-icon
-          name="lucideCircleHelp"
-          class="inline ml-2"
-          [hlmTooltip]="t('colorLinesByScaleTooltip')"
-          position="right"
-        />
+        <lc-help-tip class="ml-2" [text]="t('colorLinesByScaleTooltip')" />
       </div>
       <hlm-switch
         inputId="color-lines-by-scale"
