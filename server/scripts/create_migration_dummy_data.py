@@ -75,6 +75,7 @@ from models.passkey_credential import PasskeyCredential
 from models.permission import SUGGESTION_CREATE, Permission
 from models.post import Post
 from models.ranking import Ranking
+from models.rate_limit_hit import RateLimitHit
 from models.reaction import Reaction
 from models.recent_search import RecentSearch
 from models.region import Region
@@ -210,6 +211,7 @@ def _insert_migration_dummy_data(demo: bool):
         _create_passkeys(admin)
         _create_two_factor_challenge(admin)
         _create_release_notes()
+        _create_rate_limit_hits()
         timer.mark("remaining entities")
         if demo:
             _assign_demo_avatars(users, admin)
@@ -1211,6 +1213,18 @@ def _create_admin_messages(users, admin: User):
         db.session.add(notification)
 
 
+def _create_rate_limit_hits():
+    from util.rate_limit import hash_client_address
+
+    db.session.add(
+        RateLimitHit(
+            bucket="login",
+            client_key=hash_client_address("203.0.113.10"),
+            hit_at=datetime.datetime.now(datetime.timezone.utc),
+        )
+    )
+
+
 def _create_sessions(users):
     expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=7)
     for user in users[:20]:
@@ -1483,6 +1497,7 @@ def _assert_counts(line_count: int):
         "permissions": Permission.query.count(),
         "file_links": FileLink.query.count(),
         "secret_topo_entities": SecretTopoEntity.query.count(),
+        "rate_limit_hits": RateLimitHit.query.count(),
     }
     for name, count in counts.items():
         logger.info("%s: %s", name, count)
@@ -1501,6 +1516,7 @@ def _assert_counts(line_count: int):
         "topo_point_events": 5,
         "topo_quality_snapshots": 2,
         "topo_week_summaries": 1,
+        "rate_limit_hits": 1,
     }
     for name, count in expected.items():
         if counts[name] != count:

@@ -9,6 +9,7 @@ from marshmallow_schemas.passkey_schema import passkey_schema
 from marshmallow_schemas.user_schema import user_schema
 from messages.messages import ResponseMessage
 from models.passkey_credential import PasskeyCredential
+from models.session import Session
 from models.user import User
 from resources.auth_resources import (
     _auth_response,
@@ -18,6 +19,7 @@ from resources.auth_resources import (
 from util.auth_session import (
     create_session_for_user,
     current_user,
+    load_request_session,
     session_required,
     set_session_cookies,
 )
@@ -135,7 +137,7 @@ class PasskeyLoginVerify(MethodView):
 
 
 class PasskeySignupOptions(MethodView):
-    @limit_mail("passkey-signup-options", 10, 60 * 60)
+    @limit_mail("passkey-signup-options", 5, 60 * 60)
     def post(self):
         """
         Starts a passkey ceremony that will create an account with no password.
@@ -145,7 +147,7 @@ class PasskeySignupOptions(MethodView):
 
 
 class PasskeySignupVerify(MethodView):
-    @limit_mail("passkey-signup-verify", 10, 60 * 60)
+    @limit_mail("passkey-signup-verify", 5, 60 * 60)
     def post(self):
         """
         Creates the account after the passkey ceremony and starts a session.
@@ -174,6 +176,8 @@ class RemovePassword(MethodView):
         if PasskeyCredential.query.filter_by(user_id=user.id).count() < 1:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_PASSWORD.value)
         user.password = None
+        current = load_request_session()
+        Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
         db.session.commit()
         return user_schema.dump(user), 200

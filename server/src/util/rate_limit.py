@@ -1,19 +1,34 @@
-import time
+"""Shared rate limits for public endpoints.
+
+Counts live in Postgres so every Gunicorn worker enforces the same limit.
+The client address is the socket peer unless TRUSTED_PROXY_HOPS says how many
+reverse proxies append X-Forwarded-For. With one hop, a header of
+"spoofed, 203.0.113.5" counts as 203.0.113.5, the address the proxy added.
+The stored key is an HMAC of that address, so the table does not contain the IP.
+"""
+
+import datetime
+import hashlib
+import hmac
 from functools import wraps
 
 from flask import current_app, request
+from sqlalchemy import text
 
 from error_handling.http_exceptions.too_many_requests import TooManyRequests
+from extensions import db
 from messages.messages import ResponseMessage
+from models.rate_limit_hit import (  # noqa: F401  (registers the table for create_all)
+    RateLimitHit,
+)
 
-_hits: dict[tuple[str, str], list[float]] = {}
+# Longest configured window is one hour. Keep rows a little longer so a count
+# is never deleted while it still falls inside its window.
+_RETENTION = datetime.timedelta(hours=2)
 
 
 def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
-    """
-    Limits a view by the connecting address. Each worker keeps its own counts.
-    The forwarded-for header is ignored because the client can set it.
-    """
+    """Limit a view by client address. Skipped when MAIL_RATE_LIMIT_ENABLED is off."""
 
     def decorator(fn):
         @wraps(fn)
@@ -32,16 +47,89 @@ def limit_mail(bucket: str, max_calls: int, window_seconds: int):
     return limit_by_ip(bucket, max_calls, window_seconds)
 
 
-def reset_mail_rate_limits():
-    _hits.clear()
+def reset_mail_rate_limits() -> None:
+    """Drop every stored hit. Tests call this between cases."""
+    with db.engine.begin() as connection:
+        connection.execute(text("DELETE FROM rate_limit_hits"))
 
 
-def _enforce(bucket: str, max_calls: int, window_seconds: int):
-    now = time.monotonic()
-    key = (bucket, request.remote_addr or "")
-    recent = [stamp for stamp in _hits.get(key, ()) if now - stamp < window_seconds]
-    if len(recent) >= max_calls:
-        _hits[key] = recent
+def hash_client_address(address: str) -> str:
+    """HMAC-SHA256 of an address. The digest is 64 hex characters and not reversible."""
+    secret = current_app.config.get("SECRET_KEY") or ""
+    if isinstance(secret, str):
+        secret = secret.encode()
+    return hmac.new(secret, address.encode(), hashlib.sha256).hexdigest()
+
+
+def _client_key() -> str:
+    address = request.remote_addr or ""
+    hops = int(current_app.config.get("TRUSTED_PROXY_HOPS") or 0)
+    if hops > 0:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if len(parts) >= hops:
+            # The trusted proxy appends the peer it saw. Earlier values are the
+            # client's own header and are ignored.
+            address = parts[-hops]
+    return hash_client_address(address)
+
+
+def _enforce(bucket: str, max_calls: int, window_seconds: int) -> None:
+    now = datetime.datetime.now(datetime.timezone.utc)
+    window = datetime.timedelta(seconds=window_seconds)
+    since = now - window
+    client_key = _client_key()
+    allowed = False
+    with db.engine.begin() as connection:
+        # Serialize this bucket and client so two workers cannot both slip under the limit.
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key)::bigint)"),
+            {"lock_key": f"{bucket}:{client_key}"},
+        )
+        connection.execute(
+            text(
+                """
+                DELETE FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at < :since
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        )
+        # Drop long-expired rows for other clients without waiting on a row another
+        # worker is already cleaning up.
+        connection.execute(
+            text(
+                """
+                DELETE FROM rate_limit_hits
+                WHERE id IN (
+                    SELECT id FROM rate_limit_hits
+                    WHERE hit_at < :oldest
+                    LIMIT 200
+                    FOR UPDATE SKIP LOCKED
+                )
+                """
+            ),
+            {"oldest": now - max(window, _RETENTION)},
+        )
+        count = connection.execute(
+            text(
+                """
+                SELECT count(*) FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        ).scalar_one()
+        if count < max_calls:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
+                    VALUES (:bucket, :client_key, :hit_at)
+                    """
+                ),
+                {"bucket": bucket, "client_key": client_key, "hit_at": now},
+            )
+            allowed = True
+    if not allowed:
         raise TooManyRequests(ResponseMessage.TOO_MANY_REQUESTS.value)
-    recent.append(now)
-    _hits[key] = recent

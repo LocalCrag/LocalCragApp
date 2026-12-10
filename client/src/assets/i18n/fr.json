@@ -1024,6 +1024,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Échec de la restauration",
   "notifications.LOGIN_ERROR_TITLE": "La connexion a échoué",
   "notifications.LOGIN_ERROR_MESSAGE": "L'email et le mot de passe sont-ils corrects ?",
+  "notifications.TOO_MANY_REQUESTS_TITLE": "Trop de tentatives",
+  "notifications.TOO_MANY_REQUESTS_MESSAGE": "Patientez un moment, puis réessayez.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Connexion par clé d'accès échouée",
   "notifications.PASSKEY_LOGIN_ERROR_MESSAGE": "La clé d'accès n'a pas pu être utilisée. Réessayez ou connectez-vous avec votre mot de passe.",
   "notifications.PASSKEY_ADDED_TITLE": "Clé d'accès ajoutée",

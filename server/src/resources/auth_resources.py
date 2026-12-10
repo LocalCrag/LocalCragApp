@@ -12,6 +12,7 @@ from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from messages.marshalling_objects import AuthResponse, SimpleMessage
 from messages.messages import ResponseMessage
+from models.session import Session
 from models.user import User
 from util.auth_session import (
     clear_request_session_cache,
@@ -152,6 +153,7 @@ class ResetPassword(MethodView):
         user.password = User.generate_hash(data["newPassword"])
         user.reset_password_hash = None
         user.reset_password_hash_created = None
+        Session.revoke_all_for_user(user.id)
 
         db.session.add(user)
         db.session.commit()

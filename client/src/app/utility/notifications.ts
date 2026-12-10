@@ -145,6 +145,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.LOGIN_ERROR_TITLE'),
     message: marker('notifications.LOGIN_ERROR_MESSAGE'),
   },
+  TOO_MANY_REQUESTS: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TOO_MANY_REQUESTS_TITLE'),
+    message: marker('notifications.TOO_MANY_REQUESTS_MESSAGE'),
+  },
   PASSKEY_LOGIN_ERROR: {
     type: NotificationType.ERROR,
     title: marker('notifications.PASSKEY_LOGIN_ERROR_TITLE'),
