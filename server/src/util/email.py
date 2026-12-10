@@ -98,24 +98,27 @@ def send_generic_mail(msg):
         current_app.logger.warning("Invalid SMTP_TYPE set (%r), defaulting to 'disabled'", smtp_type)
         smtp_type = "disabled"
 
-    if smtp_type == "starttls":  # pragma: no cover
-        context = ssl.create_default_context()
-        with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
-            server.ehlo()
-            server.starttls(context=context)
-            server.ehlo()
-            server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-            server.sendmail(msg["From"], msg["To"], msg.as_string())
-    elif smtp_type == "smtps":
-        with smtplib.SMTP_SSL(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
-            server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-            server.sendmail(msg["From"], msg["To"], msg.as_string())
-            server.quit()
-    elif smtp_type == "plain":
-        with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
-            server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-            server.sendmail(msg["From"], msg["To"], msg.as_string())
-            server.quit()
+    try:
+        if smtp_type == "starttls":  # pragma: no cover
+            context = ssl.create_default_context()
+            with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
+                server.ehlo()
+                server.starttls(context=context)
+                server.ehlo()
+                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
+                server.sendmail(msg["From"], msg["To"], msg.as_string())
+        elif smtp_type == "smtps":
+            with smtplib.SMTP_SSL(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
+                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
+                server.sendmail(msg["From"], msg["To"], msg.as_string())
+                server.quit()
+        elif smtp_type == "plain":
+            with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
+                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
+                server.sendmail(msg["From"], msg["To"], msg.as_string())
+                server.quit()
+    except smtplib.SMTPException:
+        current_app.logger.exception("Failed to send mail to %s", msg["To"])
 
 
 def prepare_message(user: User, i18n_dict_source):

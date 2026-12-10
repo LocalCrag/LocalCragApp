@@ -22,6 +22,7 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.email import send_user_registered_email
+from util.rate_limit import limit_mail
 from util.webauthn_passkeys import (
     authenticate_passkey,
     authentication_options,
@@ -134,6 +135,7 @@ class PasskeyLoginVerify(MethodView):
 
 
 class PasskeySignupOptions(MethodView):
+    @limit_mail("passkey-signup-options", 10, 60 * 60)
     def post(self):
         """
         Starts a passkey ceremony that will create an account with no password.
@@ -143,6 +145,7 @@ class PasskeySignupOptions(MethodView):
 
 
 class PasskeySignupVerify(MethodView):
+    @limit_mail("passkey-signup-verify", 10, 60 * 60)
     def post(self):
         """
         Creates the account after the passkey ceremony and starts a session.

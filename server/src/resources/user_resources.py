@@ -55,6 +55,7 @@ from util.email import (
 )
 from util.password_policy import validate_new_password
 from util.password_util import generate_password
+from util.rate_limit import limit_mail
 from util.regexes import email_regex
 from util.secret_service import SecretService
 from util.webauthn_passkeys import authenticate_passkey
@@ -432,6 +433,7 @@ class CancelEmailChange(MethodView):
 
 class RegisterUser(MethodView):
 
+    @limit_mail("register", 5, 60 * 60)
     def post(self):
         user_data = parser.parse(user_registration_args, request)
         email_canonical = user_data["email"].lower()
