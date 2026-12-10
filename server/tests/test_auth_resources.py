@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytz
+from flask import current_app
 
 from app import db
 from messages.messages import ResponseMessage
@@ -122,6 +123,23 @@ def test_csrf_required_for_mutating_authenticated_request(client, admin_token):
         },
     )
     assert rv.status_code == 401
+
+
+def test_forgot_password_is_rate_limited(client, smtp_mock):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(5):
+            rv = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
+            assert rv.status_code == 200
+        limited = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
 
 
 def test_forgot_password_unknown_email_matches_success(client, smtp_mock):

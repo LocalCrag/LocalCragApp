@@ -16,6 +16,7 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
+from util.rate_limit import limit_mail
 from util.two_factor import (
     confirm_email_setup,
     confirm_totp_setup,
@@ -57,6 +58,7 @@ class LoginTwoFactor(MethodView):
 
 
 class LoginTwoFactorEmail(MethodView):
+    @limit_mail("login-two-factor-email", 5, 10 * 60)
     def post(self):
         """
         Emails a login code when the account has email two-factor authentication.
@@ -98,6 +100,7 @@ class TotpConfirm(MethodView):
 
 
 class EmailTwoFactor(MethodView):
+    @limit_mail("account-two-factor-email", 5, 10 * 60)
     @session_required()
     def post(self):
         """

@@ -1,3 +1,4 @@
+import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -138,6 +139,28 @@ def test_reserved_invalid_tld_is_not_handed_to_smtp(smtp_mock):
             send_generic_mail(fixture_domain)
             send_generic_mail(deliverable)
             assert smtp_mock.call_count == 2
+        finally:
+            app.config.update(previous)
+
+
+def test_smtp_recipient_refusal_does_not_raise(smtp_mock):
+    smtp_mock.return_value.__enter__.return_value.sendmail.side_effect = smtplib.SMTPRecipientsRefused({})
+    refused = MIMEMultipart()
+    refused["From"] = "noreply@example.com"
+    refused["To"] = "person@example.com"
+    refused["Subject"] = "refused"
+
+    with app.app_context():
+        config_keys = ("PRINT_MAILS_TO_CONSOLE", "SMTP_TYPE", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
+        previous = {key: app.config.get(key) for key in config_keys}
+        app.config["PRINT_MAILS_TO_CONSOLE"] = False
+        app.config["SMTP_TYPE"] = "smtps"
+        app.config["SMTP_HOST"] = "smtp.example.com"
+        app.config["SMTP_PORT"] = 465
+        app.config["SMTP_USER"] = "user"
+        app.config["SMTP_PASSWORD"] = "password"
+        try:
+            send_generic_mail(refused)
         finally:
             app.config.update(previous)
 

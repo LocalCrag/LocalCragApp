@@ -1,4 +1,5 @@
 import os
+from io import BytesIO
 
 import pytest
 from flask import current_app
@@ -26,6 +27,49 @@ def test_arbitrary_upload_rejects_video_extension(client, clean_test_uploads, s3
     )
     assert rv.status_code == 400
     assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"
+
+
+def test_upload_temp_file_stays_inside_temp_dir():
+    from uploader.upload_handler_utils import (
+        remove_temp_folder,
+        store_tmp_file,
+        upload_tmp_root,
+    )
+
+    storage = FileStorage(stream=BytesIO(b"%PDF-1.4"), filename="../../uploads/evil.pdf")
+    folder, path, _saved = store_tmp_file(storage, "ab" * 16)
+    try:
+        root = os.path.realpath(upload_tmp_root())
+        resolved = os.path.realpath(path)
+        assert os.path.isfile(resolved)
+        assert os.path.basename(resolved) == "upload.pdf"
+        assert os.path.commonpath([root, resolved]) == root
+        uploads = os.path.realpath("uploads")
+        assert os.path.commonpath([uploads, resolved]) != uploads
+        assert not os.path.exists(os.path.join(uploads, "evil.pdf"))
+    finally:
+        remove_temp_folder(folder)
+
+
+def test_traversal_filename_is_not_served_from_uploads(client, clean_test_uploads, s3_mock, moderator_token):
+    upload_file = (
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_pdf.pdf"), "rb"),
+            filename="../../evil.pdf",
+            content_type="application/pdf",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_file}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 201
+    file_info = rv.json[0]
+    assert file_info["originalFilename"] == "evil.pdf"
+    assert file_info["filename"].endswith(".pdf")
+    assert "/" not in file_info["filename"]
+    assert not os.path.exists("uploads/evil.pdf")
+    served = client.get("/uploads/evil.pdf")
+    assert served.status_code == 404
 
 
 def test_successful_file_upload(client, clean_test_uploads, s3_mock, moderator_token):
