@@ -12,6 +12,23 @@ from models.user import User
 from util.instance_timezone import instance_local_date
 
 
+def test_login_is_rate_limited(client):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(10):
+            rv = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+            assert rv.status_code == 401
+        limited = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_successful_login(client):
     data = {"email": "admin@localcrag.invalid.org", "password": "admin"}
     rv = client.post("/api/login", json=data)

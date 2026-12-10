@@ -23,7 +23,7 @@ from util.auth_session import (
 )
 from util.email import send_forgot_password_email
 from util.password_policy import validate_new_password
-from util.rate_limit import limit_mail
+from util.rate_limit import limit_by_ip, limit_mail
 from util.two_factor import begin_password_two_factor, user_has_two_factor
 from webargs_schemas.activate_account_args import activate_account_args
 from webargs_schemas.forgot_password_args import forgot_password_args
@@ -54,6 +54,7 @@ def _auth_response(message: str, user: User, status: int = 200):
 
 class UserLogin(MethodView):
 
+    @limit_by_ip("login", 10, 15 * 60)
     def post(self):
         """
         Logs in a user into the application.

@@ -51,7 +51,7 @@ from models.video import Video
 from util.auth_session import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME
 from util.topo_contribution import award_topo_points
 
-# Every test client shares one address, so the per-IP mail limits would trip mid-suite.
+# Every test client shares one address, so the per-IP login and mail limits would trip mid-suite.
 app.config["MAIL_RATE_LIMIT_ENABLED"] = False
 
 TestAuth = namedtuple("TestAuth", ["session_id", "csrf_token"])

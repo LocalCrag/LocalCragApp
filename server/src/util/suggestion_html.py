@@ -1,0 +1,267 @@
+"""Allowlist for HTML stored from the editor.
+
+Every saved field, including moderator edits, is reduced to the tags the editor
+produces. `sanitize_wysiwyg_html` applies this before its other cleanup.
+"""
+
+import html
+import re
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+from util.videos import provider_for_url
+
+_HTML_TAG = re.compile(r"</?[a-zA-Z]")
+_UUID = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+_MENTION_TYPES = {"line", "area", "sector", "crag", "user", "rock_explorer_feature"}
+_PASS_THROUGH = {"p", "strong", "b", "em", "i", "u", "s", "span", "ul", "ol", "li", "blockquote"}
+_VOID = {"br", "img", "iframe", "video"}
+_DROP_WITH_CONTENT = {"script", "style", "noscript", "template", "svg", "math", "object", "embed", "form"}
+_CLASSES = {
+    "lc-wysiwyg-link",
+    "lc-mention",
+    "lc-wysiwyg-bold",
+    "lc-wysiwyg-italic",
+    "lc-wysiwyg-underline",
+    "lc-wysiwyg-li",
+    "lc-wysiwyg-ol",
+    "lc-wysiwyg-ul",
+}
+_COLOR = re.compile(
+    r"^(?:#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)"
+    r"|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:0|1|0?\.\d+)\s*\)|[a-zA-Z]{3,20})$"
+)
+_ALIGN = {"left", "right", "center", "justify", "start", "end"}
+_WIDTH = re.compile(r"^(?:\d{1,4}px|100%)$")
+
+
+def restrict_suggestion_html(value):
+    """Drop markup the editor does not produce."""
+    if not value or not isinstance(value, str):
+        return value
+    if _HTML_TAG.search(value) is None:
+        return value
+    return _SuggestionSanitizer().feed_text(value)
+
+
+class _SuggestionSanitizer(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.open_tags: list[str] = []
+        self.drop = 0
+        self.button: dict[str, str] | None = None
+        self.button_text: list[str] = []
+
+    def feed_text(self, value: str) -> str:
+        self.feed(value.replace("\x00", ""))
+        self.close()
+        while self.open_tags:
+            self.parts.append(f"</{self.open_tags.pop()}>")
+        return "".join(self.parts)
+
+    def handle_starttag(self, tag, attrs):
+        self._start(tag, attrs, void=False)
+
+    def handle_startendtag(self, tag, attrs):
+        self._start(tag, attrs, void=True)
+
+    def _start(self, tag, attrs, void: bool):
+        tag = tag.lower()
+        if self.drop:
+            if tag in _DROP_WITH_CONTENT and not void:
+                self.drop += 1
+            return
+        if tag in _DROP_WITH_CONTENT:
+            if not void:
+                self.drop += 1
+            return
+        if self.button is not None:
+            return
+        attributes = {name.lower(): value or "" for name, value in attrs}
+        if tag == "button":
+            self.button = attributes
+            self.button_text = []
+            return
+        if tag == "a":
+            rendered = _anchor_attributes(attributes)
+            if rendered is None:
+                return
+            self._open(tag, rendered)
+            return
+        if tag == "br":
+            self.parts.append("<br>")
+            return
+        if tag in {"img", "iframe", "video"}:
+            rendered = _media_tag(tag, attributes)
+            if rendered:
+                self.parts.append(rendered)
+            return
+        if tag in _PASS_THROUGH:
+            self._open(tag, _common_attributes(tag, attributes))
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in _DROP_WITH_CONTENT and self.drop:
+            self.drop -= 1
+            return
+        if self.drop or tag in _VOID:
+            return
+        if tag == "button" and self.button is not None:
+            self.parts.append(_mention_or_text(self.button, "".join(self.button_text)))
+            self.button = None
+            self.button_text = []
+            return
+        if tag not in self.open_tags:
+            return
+        while self.open_tags:
+            open_tag = self.open_tags.pop()
+            self.parts.append(f"</{open_tag}>")
+            if open_tag == tag:
+                break
+
+    def handle_data(self, data):
+        if self.drop or not data:
+            return
+        if self.button is not None:
+            self.button_text.append(data)
+            return
+        self.parts.append(html.escape(data))
+
+    def _open(self, tag: str, attributes: str):
+        self.parts.append(f"<{tag}{attributes}>")
+        self.open_tags.append(tag)
+
+
+def _common_attributes(tag: str, attributes: dict[str, str]) -> str:
+    pieces = []
+    classes = _classes(attributes.get("class", ""))
+    if classes:
+        pieces.append(f' class="{classes}"')
+    style = _style(attributes.get("style", ""), tag)
+    if style:
+        pieces.append(f' style="{html.escape(style, quote=True)}"')
+    return "".join(pieces)
+
+
+def _anchor_attributes(attributes: dict[str, str]) -> str | None:
+    href = _link_href(attributes.get("href", ""))
+    if href is None:
+        return None
+    return f'{_common_attributes("a", attributes)} href="{html.escape(href, quote=True)}"'
+
+
+def _media_tag(tag: str, attributes: dict[str, str]) -> str | None:
+    src = attributes.get("src", "").strip()
+    if tag == "iframe":
+        if provider_for_url(src) is None:
+            return None
+    elif tag == "img":
+        src = _image_src(src)
+        if src is None:
+            return None
+    else:
+        src = _http_url(src)
+        if src is None:
+            return None
+    pieces = [f' src="{html.escape(src, quote=True)}"']
+    alt = attributes.get("alt", "").replace("\x00", "").strip()
+    if tag == "img" and alt:
+        pieces.append(f' alt="{html.escape(alt, quote=True)}"')
+    width = attributes.get("width", "").strip()
+    if width.isdigit() and len(width) <= 4:
+        pieces.append(f' width="{width}"')
+    style = _style(attributes.get("style", ""), tag)
+    if style:
+        pieces.append(f' style="{html.escape(style, quote=True)}"')
+    if tag == "video":
+        if "controls" in attributes:
+            pieces.append(" controls")
+        if "playsinline" in attributes:
+            pieces.append(" playsinline")
+    if tag == "iframe" and "allowfullscreen" in attributes:
+        pieces.append(" allowfullscreen")
+    return f"<{tag}{''.join(pieces)}>"
+
+
+def _classes(value: str) -> str:
+    kept = [token for token in value.split() if token in _CLASSES]
+    return " ".join(kept)
+
+
+def _style(value: str, tag: str) -> str:
+    if not value or any(token in value.lower() for token in ("url(", "expression", "!", "\\", "/*")):
+        return ""
+    kept = []
+    for declaration in value.split(";"):
+        declaration = declaration.strip()
+        if not declaration or ":" not in declaration:
+            continue
+        name, raw_value = declaration.split(":", 1)
+        name = name.strip().lower()
+        raw_value = raw_value.strip()
+        if _style_value_allowed(tag, name, raw_value):
+            kept.append(f"{name}: {raw_value}")
+    style = "; ".join(kept)
+    if style and value.strip().endswith(";"):
+        style += ";"
+    return style
+
+
+def _style_value_allowed(tag: str, name: str, value: str) -> bool:
+    if name == "color" and tag in {"p", "span", "strong", "b", "em", "i", "u", "s", "a", "li"}:
+        return _COLOR.fullmatch(value) is not None
+    if name == "text-align" and tag in {"p", "li", "blockquote"}:
+        return value.lower() in _ALIGN
+    if name == "width" and tag in {"img", "iframe", "video"}:
+        return _WIDTH.fullmatch(value.lower()) is not None
+    if name == "font-weight" and tag == "span":
+        return value.lower() in {"bold", "700"}
+    if name == "font-style" and tag == "span":
+        return value.lower() == "italic"
+    if name == "text-decoration" and tag == "span":
+        return value.lower() == "underline"
+    return False
+
+
+def _link_href(value: str) -> str | None:
+    href = value.strip()
+    if (
+        href.startswith("/")
+        and not href.startswith("//")
+        and "\\" not in href
+        and not any(char.isspace() for char in href)
+    ):
+        return href
+    return _http_url(href)
+
+
+def _image_src(value: str) -> str | None:
+    src = value.strip()
+    if src.startswith("{{BUCKET_PLACEHOLDER}}/") and ".." not in src and "\\" not in src:
+        return src
+    return _http_url(src)
+
+
+def _http_url(value: str) -> str | None:
+    parsed = urlparse(value.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    return value.strip()
+
+
+def _mention_or_text(attributes: dict[str, str], label: str) -> str:
+    mention_type = attributes.get("data-mention-type", "").strip().lower()
+    mention_id = attributes.get("data-mention-id", "").strip()
+    text = " ".join(label.split())
+    if mention_type not in _MENTION_TYPES or _UUID.fullmatch(mention_id) is None or not text:
+        return html.escape(text)
+    return (
+        '<button type="button" class="lc-wysiwyg-link lc-mention" '
+        f'data-mention-type="{html.escape(mention_type, quote=True)}" '
+        f'data-mention-id="{html.escape(mention_id, quote=True)}">'
+        f"{html.escape(text)}</button>"
+    )

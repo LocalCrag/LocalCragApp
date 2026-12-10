@@ -9,7 +9,7 @@ from messages.messages import ResponseMessage
 _hits: dict[tuple[str, str], list[float]] = {}
 
 
-def limit_mail(bucket: str, max_calls: int, window_seconds: int):
+def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
     """
     Limits a view by the connecting address. Each worker keeps its own counts.
     The forwarded-for header is ignored because the client can set it.
@@ -25,6 +25,11 @@ def limit_mail(bucket: str, max_calls: int, window_seconds: int):
         return wrapper
 
     return decorator
+
+
+def limit_mail(bucket: str, max_calls: int, window_seconds: int):
+    """Mail-sending views use the same per-address limit as other public routes."""
+    return limit_by_ip(bucket, max_calls, window_seconds)
 
 
 def reset_mail_rate_limits():
