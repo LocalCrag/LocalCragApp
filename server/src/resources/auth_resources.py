@@ -23,6 +23,7 @@ from util.auth_session import (
 )
 from util.email import send_forgot_password_email
 from util.password_policy import validate_new_password
+from util.rate_limit import limit_mail
 from util.two_factor import begin_password_two_factor, user_has_two_factor
 from webargs_schemas.activate_account_args import activate_account_args
 from webargs_schemas.forgot_password_args import forgot_password_args
@@ -109,6 +110,7 @@ class CurrentUser(MethodView):
 
 
 class ForgotPassword(MethodView):
+    @limit_mail("forgot-password", 5, 60 * 60)
     def post(self):
         """
         Sends a password reset mail when the address belongs to an account.

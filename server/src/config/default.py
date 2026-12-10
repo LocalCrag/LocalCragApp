@@ -41,3 +41,7 @@ class DefaultConfig(object):
     SENTRY_DSN = ""
     SENTRY_ENABLED = False
     LOG_LEVEL = "INFO"
+    # In-progress uploads. Empty uses a directory under the system temp dir,
+    # outside the folder served at /uploads.
+    UPLOAD_TMP_DIR = None
+    MAIL_RATE_LIMIT_ENABLED = True

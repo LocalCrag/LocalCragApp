@@ -5,6 +5,7 @@ from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.forbidden import Forbidden
 from error_handling.http_exceptions.internal_server_error import InternalServerError
 from error_handling.http_exceptions.not_found import NotFound
+from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
 
 
@@ -46,6 +47,12 @@ def setup_http_error_handlers(app):
 
     @app.errorhandler(Forbidden)
     def handle_forbidden(error):
+        response = jsonify(error.to_dict())
+        response.status_code = error.status_code
+        return response
+
+    @app.errorhandler(TooManyRequests)
+    def handle_too_many_requests(error):
         response = jsonify(error.to_dict())
         response.status_code = error.status_code
         return response
