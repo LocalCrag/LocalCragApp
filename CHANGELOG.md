@@ -1,3 +1,10 @@
+## [1.78.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.78.0...v1.78.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **core:** fix possible path traversal attack and add mail rate limits ([#1479](https://github.com/LocalCrag/LocalCragApp/issues/1479)) ([2c0b78d](https://github.com/LocalCrag/LocalCragApp/commit/2c0b78df696bd189890ffc80cdd3373e01f09aaf))
+
 # [1.78.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.77.0...v1.78.0) (2026-12-08)
 
 
