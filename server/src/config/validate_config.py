@@ -60,3 +60,12 @@ def validate_config(config):
         raise Exception("Invalid config: S3_BUCKET, S3_USER and S3_PASSWORD " "need to be set when S3_ENDPOINT is set.")
     if config["S3_ENDPOINT"] and config["S3_ADDRESSING"] not in ["virtual", "path"]:
         raise Exception("Invalid config: S3_ADDRESSING needs to be one of virtual or path.")
+
+    raw_hops = config.get("TRUSTED_PROXY_HOPS", 0)
+    try:
+        hops = int(raw_hops)
+    except (TypeError, ValueError):
+        raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be a whole number.")
+    if hops < 0:
+        raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be 0 or greater.")
+    config["TRUSTED_PROXY_HOPS"] = hops

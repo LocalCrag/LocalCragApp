@@ -12,6 +12,79 @@ from models.user import User
 from util.instance_timezone import instance_local_date
 
 
+def test_login_is_rate_limited(client):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(10):
+            rv = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+            assert rv.status_code == 401
+        limited = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
+    from models.rate_limit_hit import RateLimitHit
+    from util.rate_limit import reset_mail_rate_limits
+
+    previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        # No trusted proxy: a client-supplied X-Forwarded-For does not get its own bucket.
+        current_app.config["TRUSTED_PROXY_HOPS"] = 0
+        for index in range(10):
+            rv = client.post(
+                "/api/login",
+                json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"},
+                headers={"X-Forwarded-For": f"203.0.113.{index}"},
+            )
+            assert rv.status_code == 401
+        shared = client.post(
+            "/api/login",
+            json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"},
+            headers={"X-Forwarded-For": "198.51.100.20"},
+        )
+        assert shared.status_code == 429
+
+        # One trusted proxy: only the address it appended counts, so a spoofed prefix
+        # stays in the same bucket and a different client does not.
+        reset_mail_rate_limits()
+        current_app.config["TRUSTED_PROXY_HOPS"] = 1
+        for _ in range(10):
+            rv = client.post(
+                "/api/login",
+                json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"},
+                headers={"X-Forwarded-For": "203.0.113.5"},
+            )
+            assert rv.status_code == 401
+        spoofed = client.post(
+            "/api/login",
+            json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"},
+            headers={"X-Forwarded-For": "198.51.100.8, 203.0.113.5"},
+        )
+        assert spoofed.status_code == 429
+        other_client = client.post(
+            "/api/login",
+            json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"},
+            headers={"X-Forwarded-For": "203.0.113.9"},
+        )
+        assert other_client.status_code == 401
+        stored_keys = [row.client_key for row in db.session.query(RateLimitHit.client_key).all()]
+        assert stored_keys
+        assert all(len(key) == 64 and "." not in key for key in stored_keys)
+    finally:
+        current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_successful_login(client):
     data = {"email": "admin@localcrag.invalid.org", "password": "admin"}
     rv = client.post("/api/login", json=data)
@@ -270,6 +343,42 @@ def test_successful_change_password(client, member_token):
     assert rv.status_code == 201
     res = rv.json
     assert res["message"] == ResponseMessage.PASSWORD_CHANGED.value
+
+
+def test_change_password_keeps_this_session_and_drops_others(client, member_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    other = Session.create_for_user(member, timedelta(days=1))
+    other_id = other.id
+    db.session.commit()
+
+    rv = client.put(
+        "/api/change-password",
+        token=member_token,
+        json={"oldPassword": "member", "newPassword": "[vb+xLGgU?+Z]nXD3HmO"},
+    )
+    assert rv.status_code == 201
+    assert Session.query.filter_by(id=other_id).first() is None
+    assert Session.query.filter_by(id=member_token.session_id).first() is not None
+    still_signed_in = client.get("/api/me", token=member_token)
+    assert still_signed_in.status_code == 200
+
+
+def test_reset_password_revokes_existing_sessions(client, admin_token):
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    reset_hash = uuid4()
+    user.reset_password_hash = reset_hash
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": reset_hash, "newPassword": "wgowieuhgfwoeughweoguhwegiwhe"},
+    )
+    assert rv.status_code == 202
+    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    me = client.get("/api/me", token=admin_token)
+    assert me.status_code == 401
 
 
 def test_change_password_password_too_short(client, member_token):

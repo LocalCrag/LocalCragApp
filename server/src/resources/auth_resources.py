@@ -12,6 +12,7 @@ from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from messages.marshalling_objects import AuthResponse, SimpleMessage
 from messages.messages import ResponseMessage
+from models.session import Session
 from models.user import User
 from util.auth_session import (
     clear_request_session_cache,
@@ -23,7 +24,7 @@ from util.auth_session import (
 )
 from util.email import send_forgot_password_email
 from util.password_policy import validate_new_password
-from util.rate_limit import limit_mail
+from util.rate_limit import limit_by_ip, limit_mail
 from util.two_factor import begin_password_two_factor, user_has_two_factor
 from webargs_schemas.activate_account_args import activate_account_args
 from webargs_schemas.forgot_password_args import forgot_password_args
@@ -54,6 +55,7 @@ def _auth_response(message: str, user: User, status: int = 200):
 
 class UserLogin(MethodView):
 
+    @limit_by_ip("login", 10, 15 * 60)
     def post(self):
         """
         Logs in a user into the application.
@@ -151,6 +153,7 @@ class ResetPassword(MethodView):
         user.password = User.generate_hash(data["newPassword"])
         user.reset_password_hash = None
         user.reset_password_hash_created = None
+        Session.revoke_all_for_user(user.id)
 
         db.session.add(user)
         db.session.commit()

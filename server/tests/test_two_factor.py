@@ -174,4 +174,5 @@ def test_password_reset_still_requires_two_factor(client, admin_token):
     )
     assert reset.status_code == 202
     assert reset.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
-    assert Session.query.filter_by(user_id=user.id).count() == 1
+    # The old browser is signed out. A new session waits until the code is accepted.
+    assert Session.query.filter_by(user_id=user.id).count() == 0

@@ -1024,6 +1024,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Fehler beim Wiederherstellen",
   "notifications.LOGIN_ERROR_TITLE": "Login fehlgeschlagen",
   "notifications.LOGIN_ERROR_MESSAGE": "Sind E-Mail und Passwort korrekt?",
+  "notifications.TOO_MANY_REQUESTS_TITLE": "Zu viele Versuche",
+  "notifications.TOO_MANY_REQUESTS_MESSAGE": "Bitte warte einen Moment und versuche es erneut.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Passkey-Anmeldung fehlgeschlagen",
   "notifications.PASSKEY_LOGIN_ERROR_MESSAGE": "Der Passkey konnte nicht verwendet werden. Versuche es erneut oder melde dich mit dem Passwort an.",
   "notifications.PASSKEY_ADDED_TITLE": "Passkey hinzugefügt",

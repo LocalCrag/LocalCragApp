@@ -44,6 +44,7 @@ from util.auth_session import (
     current_user,
     get_current_user,
     get_session_identity,
+    load_request_session,
     session_required,
 )
 from util.email import (
@@ -121,6 +122,8 @@ class ChangePassword(MethodView):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
         validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
+        current = load_request_session()
+        Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
         db.session.commit()
         simple_message = SimpleMessage(ResponseMessage.PASSWORD_CHANGED.value)
@@ -473,6 +476,15 @@ class PromoteUser(MethodView):
 
         if own_user.id == user.id:
             raise Conflict(ResponseMessage.CANNOT_PROMOTE_OWN_USER.value)
+
+        # The user list only lets a superadmin change an admin. A regular admin cannot.
+        if user.admin and not own_user.superadmin:
+            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+
+        target = promotion_data["promotionTarget"]
+        # Moderators may set member or user. Moderator and admin require an admin.
+        if target in (UserPromotionEnum.MODERATOR, UserPromotionEnum.ADMIN) and not own_user.admin:
+            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
 
         # We always set multiple properties, so we can later easily check permissions by a single bool value
         if promotion_data["promotionTarget"] == UserPromotionEnum.USER:

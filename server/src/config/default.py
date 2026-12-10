@@ -45,3 +45,7 @@ class DefaultConfig(object):
     # outside the folder served at /uploads.
     UPLOAD_TMP_DIR = None
     MAIL_RATE_LIMIT_ENABLED = True
+    # How many reverse proxies append X-Forwarded-For. 0 trusts only the socket
+    # peer, which is correct when the server is reached directly. The Helm chart
+    # sets 1 because Traefik is the only proxy in front of the pod.
+    TRUSTED_PROXY_HOPS = 0

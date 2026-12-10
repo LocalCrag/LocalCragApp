@@ -697,6 +697,32 @@ def test_promote_user_to_member(client, moderator_token, admin_token):
     assert res["member"] is True
 
 
+def test_moderator_cannot_grant_staff_roles(client, moderator_token):
+    user = User.find_by_slug("user-user")
+    for target in ("MODERATOR", "ADMIN"):
+        rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": target})
+        assert rv.status_code == 401
+        assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+    stored = User.find_by_slug("user-user")
+    assert stored.moderator is False
+    assert stored.admin is False
+
+
+def test_only_superadmin_can_change_an_admin(client, admin_token, superadmin_token):
+    user = User.find_by_slug("user-user")
+    granted = client.put(f"/api/users/{user.id}/promote", token=superadmin_token, json={"promotionTarget": "ADMIN"})
+    assert granted.status_code == 200
+    assert granted.json["admin"] is True
+
+    denied = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "USER"})
+    assert denied.status_code == 401
+    assert User.find_by_slug("user-user").admin is True
+
+    cleared = client.put(f"/api/users/{user.id}/promote", token=superadmin_token, json={"promotionTarget": "USER"})
+    assert cleared.status_code == 200
+    assert cleared.json["admin"] is False
+
+
 def test_successful_get_user_grades(client):
     rv = client.get("/api/users/admin-admin/grades")
     assert rv.status_code == 200

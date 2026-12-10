@@ -1024,6 +1024,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Errore durante il ripristino",
   "notifications.LOGIN_ERROR_TITLE": "Login non riuscito",
   "notifications.LOGIN_ERROR_MESSAGE": "L'e-mail e la password sono corrette?",
+  "notifications.TOO_MANY_REQUESTS_TITLE": "Troppi tentativi",
+  "notifications.TOO_MANY_REQUESTS_MESSAGE": "Attendi un momento e riprova.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Accesso con passkey non riuscito",
   "notifications.PASSKEY_LOGIN_ERROR_MESSAGE": "Non è stato possibile usare la passkey. Riprova o accedi con la password.",
   "notifications.PASSKEY_ADDED_TITLE": "Passkey aggiunta",

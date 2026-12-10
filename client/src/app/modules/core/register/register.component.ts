@@ -170,7 +170,7 @@ export class RegisterComponent implements OnInit {
       );
       this.store.dispatch(loginSuccess({ loginResponse }));
     } catch (error) {
-      if (!isPasskeyCancellation(error)) {
+      if (!isPasskeyCancellation(error) && !isTooManyRequests(error)) {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {
@@ -246,4 +246,15 @@ export class RegisterComponent implements OnInit {
       this.registrationForm.get('emails').errors['emailsMatch']
     );
   }
+}
+
+/** The interceptor already shows the rate-limit message. */
+function isTooManyRequests(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    (error as { error?: { message?: string } }).error?.message ===
+      'TOO_MANY_REQUESTS'
+  );
 }

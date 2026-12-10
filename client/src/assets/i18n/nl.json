@@ -1024,6 +1024,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Fout in herstel",
   "notifications.LOGIN_ERROR_TITLE": "Inloggen mislukt",
   "notifications.LOGIN_ERROR_MESSAGE": "Zijn e-mail en wachtwoord correct?",
+  "notifications.TOO_MANY_REQUESTS_TITLE": "Te veel pogingen",
+  "notifications.TOO_MANY_REQUESTS_MESSAGE": "Wacht even en probeer het opnieuw.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Inloggen met passkey mislukt",
   "notifications.PASSKEY_LOGIN_ERROR_MESSAGE": "De passkey kon niet worden gebruikt. Probeer het opnieuw of log in met je wachtwoord.",
   "notifications.PASSKEY_ADDED_TITLE": "Passkey toegevoegd",
