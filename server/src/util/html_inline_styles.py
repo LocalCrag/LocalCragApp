@@ -129,5 +129,7 @@ def _strip_named_styles(style: str, names: frozenset[str]) -> tuple[str, bool]:
 
 
 def sanitize_wysiwyg_html(html: Optional[str]) -> Optional[str]:
-    """Normalize WYSIWYG HTML before persistence."""
-    return replace_live_bucket_urls_with_placeholder(strip_wysiwyg_inline_colors(html))
+    """Keep editor markup, then normalize it before persistence."""
+    from util.suggestion_html import restrict_suggestion_html
+
+    return replace_live_bucket_urls_with_placeholder(strip_wysiwyg_inline_colors(restrict_suggestion_html(html)))

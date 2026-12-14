@@ -2,7 +2,8 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 /**
- * Sanitizes HTML for use in innerHTML attributes.
+ * Stored editor HTML is allowlisted before it is saved.
+ * Angular's own sanitizer would drop the provider frames that allowlist keeps.
  */
 @Pipe({
   name: 'sanitizeHtml',

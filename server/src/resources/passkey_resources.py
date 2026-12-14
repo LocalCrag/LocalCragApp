@@ -1,28 +1,36 @@
-from flask import jsonify, request
+from flask import current_app, jsonify, make_response, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from marshmallow_schemas.passkey_schema import passkey_schema
 from marshmallow_schemas.user_schema import user_schema
 from messages.messages import ResponseMessage
 from models.passkey_credential import PasskeyCredential
+from models.session import Session
 from models.user import User
 from resources.auth_resources import (
     _auth_response,
     _reject_if_not_activated,
     record_user_login,
 )
+from resources.user_resources import (
+    _notify_admins_of_registration,
+    _registration_notice,
+)
 from util.auth_session import (
     create_session_for_user,
     current_user,
+    load_request_session,
     session_required,
     set_session_cookies,
 )
-from util.email import send_user_registered_email
+from util.email import send_create_user_email
 from util.rate_limit import limit_mail
+from util.step_up import require_step_up
 from util.webauthn_passkeys import (
     authenticate_passkey,
     authentication_options,
@@ -35,6 +43,7 @@ from webargs_schemas.passkey_args import (
     passkey_authentication_args,
     passkey_registration_args,
     passkey_rename_args,
+    step_up_args,
 )
 from webargs_schemas.user_args import user_registration_args
 
@@ -44,8 +53,15 @@ class PasskeyRegisterOptions(MethodView):
     def post(self):
         """
         Starts a WebAuthn registration ceremony for the current user.
+
+        An account with a password must send that password before the ceremony starts.
+        An account with no password proves an existing passkey when the new one is stored.
         """
-        return jsonify(registration_options(current_user))
+        user = current_user
+        if user.password is not None:
+            data = parser.parse(step_up_args, request)
+            require_step_up(user, data.get("password"), None)
+        return jsonify(registration_options(user))
 
 
 class PasskeyRegisterVerify(MethodView):
@@ -53,9 +69,14 @@ class PasskeyRegisterVerify(MethodView):
     def post(self):
         """
         Verifies a new passkey and stores it for the current user.
+
+        The session alone is not enough. The request must include the password, or an
+        assertion from a passkey already on the account when there is no password.
         """
         data = parser.parse(passkey_registration_args, request)
-        credential = register_passkey(current_user, data["credential"], data.get("name"))
+        user = current_user
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
+        credential = register_passkey(user, data["credential"], data.get("name"))
         return passkey_schema.dump(credential), 201
 
 
@@ -135,7 +156,7 @@ class PasskeyLoginVerify(MethodView):
 
 
 class PasskeySignupOptions(MethodView):
-    @limit_mail("passkey-signup-options", 10, 60 * 60)
+    @limit_mail("passkey-signup-options", 5, 60 * 60)
     def post(self):
         """
         Starts a passkey ceremony that will create an account with no password.
@@ -145,22 +166,27 @@ class PasskeySignupOptions(MethodView):
 
 
 class PasskeySignupVerify(MethodView):
-    @limit_mail("passkey-signup-verify", 10, 60 * 60)
+    @limit_mail("passkey-signup-verify", 5, 60 * 60)
     def post(self):
         """
-        Creates the account after the passkey ceremony and starts a session.
+        Creates an inactive account after the passkey ceremony and mails the activation link.
+
+        The response matches password signup. No session is started until the link is confirmed
+        with this passkey.
         """
         data = parser.parse(passkey_registration_args, request)
-        user = signup_with_passkey(data["credential"], data.get("name"))
-        admins = User.get_admins()
+        try:
+            user = signup_with_passkey(data["credential"], data.get("name"))
+        except Conflict as exc:
+            if exc.message == ResponseMessage.REGISTRATION_NOTICE.value:
+                return _registration_notice()
+            raise
+        send_create_user_email(None, user, passkey=True)
+        app = current_app._get_current_object()
+        user_id = user.id
         user_count = User.get_user_count()
-        for admin in admins:
-            send_user_registered_email(user, admin, user_count)
-        record_user_login(user)
-        session = create_session_for_user(user)
-        db.session.commit()
-        response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)
-        set_session_cookies(response, session)
+        response = make_response(_registration_notice())
+        response.call_on_close(lambda: _notify_admins_of_registration(app, user_id, user_count))
         return response
 
 
@@ -174,6 +200,8 @@ class RemovePassword(MethodView):
         if PasskeyCredential.query.filter_by(user_id=user.id).count() < 1:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_PASSWORD.value)
         user.password = None
+        current = load_request_session()
+        Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
         db.session.commit()
         return user_schema.dump(user), 200

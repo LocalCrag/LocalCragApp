@@ -1,4 +1,5 @@
-from flask import jsonify
+from flask import current_app, jsonify
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
@@ -7,6 +8,7 @@ from error_handling.http_exceptions.internal_server_error import InternalServerE
 from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
+from messages.messages import ResponseMessage
 
 
 def setup_http_error_handlers(app):
@@ -55,4 +57,17 @@ def setup_http_error_handlers(app):
     def handle_too_many_requests(error):
         response = jsonify(error.to_dict())
         response.status_code = error.status_code
+        return response
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_request_entity_too_large(_error):
+        limit = max(int(current_app.config["MAX_FILE_SIZE"]), int(current_app.config["MAX_IMAGE_SIZE"])) * 1024 * 1024
+        response = jsonify(
+            {
+                "message": ResponseMessage.FILESIZE_LIMIT_EXCEEDED.value,
+                "localCragErrCode": None,
+                "extras": limit,
+            }
+        )
+        response.status_code = 400
         return response

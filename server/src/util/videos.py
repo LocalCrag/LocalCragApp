@@ -4,6 +4,8 @@ External videos are YouTube, Vimeo, or Instagram. Line videos may also be an
 uploaded file when the instance allows it. An ascent has at most one video,
 and that video is a link.
 The client parser in `video-source.ts` mirrors the host rules here.
+A URL the browser would load from a different host than `urlparse` is rejected,
+and an iframe src is rebuilt from the video id rather than stored as submitted.
 """
 
 from __future__ import annotations
@@ -21,6 +23,9 @@ MAX_START_SECONDS = 24 * 60 * 60
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _IG_CODE = re.compile(r"^[A-Za-z0-9_-]{5,}$")
 _CLOCK = re.compile(r"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$")
+_DNS_HOST = re.compile(
+    r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*\Z"
+)
 
 
 class VideoValidationError(ValueError):
@@ -37,13 +42,40 @@ def provider_for_url(url: str | None) -> str | None:
     parsed = _parse_http_url(url)
     if parsed is None:
         return None
-    host = (parsed.hostname or "").lower()
+    host = _host(parsed)
     if _youtube_id(parsed, host):
         return "youtube"
     if _vimeo_id(parsed, host):
         return "vimeo"
     if _instagram_code(parsed, host):
         return "instagram"
+    return None
+
+
+def embed_src_for_url(url: str | None) -> str | None:
+    """Canonical iframe src for a playable link.
+
+    The returned string is built from the video id. The submitted URL is never reused,
+    so a host that `urlparse` and the browser split differently cannot be stored.
+    """
+    parsed = _parse_http_url(url)
+    if parsed is None:
+        return None
+    host = _host(parsed)
+    youtube = _youtube_id(parsed, host)
+    if youtube:
+        start = _start_from_url(parsed)
+        query = f"?start={start}" if start else ""
+        return f"https://www.youtube-nocookie.com/embed/{youtube}{query}"
+    vimeo = _vimeo_id(parsed, host)
+    if vimeo:
+        start = _start_from_url(parsed)
+        fragment = f"#t={start}s" if start else ""
+        return f"https://player.vimeo.com/video/{vimeo}{fragment}"
+    instagram = _instagram_target(parsed, host)
+    if instagram:
+        kind, code = instagram
+        return f"https://www.instagram.com/{kind}/{code}/embed"
     return None
 
 
@@ -178,12 +210,34 @@ def _clean_start(value):
 
 
 def _parse_http_url(url: str | None):
+    """Parse an http(s) URL the browser will load from the same host.
+
+    `urlparse` treats `\\` as part of the userinfo, so
+    `https://evil.com\\@www.youtube.com/...` has hostname `www.youtube.com`.
+    The browser treats `\\` as `/` and loads `evil.com`. Reject that, and reject
+    userinfo, so the stored host is the host the browser will request.
+    """
     if not url or not isinstance(url, str):
         return None
-    parsed = urlparse(url.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+    stripped = url.strip()
+    if not stripped or any(ord(char) < 0x21 or ord(char) > 0x7E or char == "\\" for char in stripped):
+        return None
+    try:
+        parsed = urlparse(stripped)
+        hostname = parsed.hostname
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not hostname:
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+    if _DNS_HOST.fullmatch(hostname.lower().rstrip(".")) is None:
         return None
     return parsed
+
+
+def _host(parsed) -> str:
+    return (parsed.hostname or "").lower().rstrip(".")
 
 
 def _is_youtube_watch_host(host: str) -> bool:
@@ -222,10 +276,41 @@ def _vimeo_id(parsed, host: str) -> str | None:
 
 
 def _instagram_code(parsed, host: str) -> str | None:
+    target = _instagram_target(parsed, host)
+    return target[1] if target else None
+
+
+def _instagram_target(parsed, host: str) -> tuple[str, str] | None:
     if host not in {"instagram.com", "www.instagram.com", "m.instagram.com"}:
         return None
     parts = [part for part in parsed.path.split("/") if part]
     for index, part in enumerate(parts):
         if part in {"p", "reel", "reels", "tv"} and index + 1 < len(parts) and _IG_CODE.match(parts[index + 1]):
-            return parts[index + 1]
+            kind = "reel" if part == "reels" else part
+            return kind, parts[index + 1]
     return None
+
+
+def _start_from_url(parsed) -> int | None:
+    query = parse_qs(parsed.query)
+    raw = (query.get("start") or query.get("t") or [None])[0]
+    if raw is None and parsed.fragment:
+        raw = (parse_qs(parsed.fragment).get("t") or [None])[0]
+    if not isinstance(raw, str):
+        return None
+    seconds = _parse_clock(raw.strip())
+    if seconds is None or seconds <= 0 or seconds > MAX_START_SECONDS:
+        return None
+    return seconds
+
+
+def _parse_clock(value: str) -> int | None:
+    if value.isdigit():
+        return int(value)
+    match = _CLOCK.fullmatch(value)
+    if match is None or not any(match.groups()):
+        return None
+    hours = int(match.group(1) or 0)
+    minutes = int(match.group(2) or 0)
+    seconds = int(match.group(3) or 0)
+    return hours * 3600 + minutes * 60 + seconds

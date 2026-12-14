@@ -35,8 +35,8 @@ class DefaultConfig(object):
     # volume server status endpoint, which reports the data disk size.
     STORAGE_CAPACITY_URL = None
     # Total size of the upload disk for every other installation, for example
-    # "100Gi". Scales the admin storage bar only. Uploads are not checked
-    # against it.
+    # "100Gi". Shown on the admin storage bar. An upload is refused when this
+    # value is set and the new file would not fit.
     STORAGE_DISK_SPACE = None
     SENTRY_DSN = ""
     SENTRY_ENABLED = False
@@ -45,3 +45,7 @@ class DefaultConfig(object):
     # outside the folder served at /uploads.
     UPLOAD_TMP_DIR = None
     MAIL_RATE_LIMIT_ENABLED = True
+    # How many reverse proxies append X-Forwarded-For. 0 trusts only the socket
+    # peer, which is correct when the server is reached directly. The Helm chart
+    # sets 1 because Traefik is the only proxy in front of the pod.
+    TRUSTED_PROXY_HOPS = 0

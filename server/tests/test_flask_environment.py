@@ -17,6 +17,11 @@ def test_is_development_mode_flask_env_development():
         assert is_development_mode(app) is True
 
 
+def test_sentry_test_is_hidden_outside_development(client):
+    rv = client.get("/api/utils/sentry-test")
+    assert rv.status_code == 404
+
+
 def test_is_development_mode_flask_debug(monkeypatch):
     monkeypatch.delenv("FLASK_ENV", raising=False)
     debug_app = Flask(__name__)

@@ -17,14 +17,23 @@ def _totp(secret: str, step: int = 0) -> str:
     return _hotp(_decode_secret(secret), int(time.time()) // 30 + step)
 
 
-def _enable_totp(client, token) -> str:
-    started = client.post("/api/account/two-factor/totp", token=token)
+def _enable_totp(client, token, password="admin") -> str:
+    refused = client.post("/api/account/two-factor/totp", json={}, token=token)
+    assert refused.status_code == 401
+    assert refused.json["message"] == "OLD_PASSWORD_INCORRECT"
+    started = client.post("/api/account/two-factor/totp", json={"password": password}, token=token)
     assert started.status_code == 200
     secret = started.json["secret"]
     assert started.json["qrCode"].startswith("data:image/png;base64,")
-    confirmed = client.post(
+    missing_password = client.post(
         "/api/account/two-factor/totp/confirm",
         json={"code": _totp(secret)},
+        token=token,
+    )
+    assert missing_password.status_code == 401
+    confirmed = client.post(
+        "/api/account/two-factor/totp/confirm",
+        json={"code": _totp(secret), "password": password},
         token=token,
     )
     assert confirmed.status_code == 200
@@ -37,7 +46,7 @@ def test_totp_is_required_for_password_login_and_skipped_for_passkeys(client, ad
     secret = _enable_totp(client, admin_token)
     rejected = client.post(
         "/api/account/two-factor/totp/confirm",
-        json={"code": "000000"},
+        json={"code": "000000", "password": "admin", "currentCode": _totp(secret, step=1)},
         token=admin_token,
     )
     assert rejected.status_code == 400
@@ -75,11 +84,15 @@ def test_totp_is_required_for_password_login_and_skipped_for_passkeys(client, ad
     user = User.find_by_email("admin@localcrag.invalid.org")
     from tests.test_passkey_resources import _passkey_for
 
-    options = client.post("/api/passkeys/register/options", json={}, token=admin_token)
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
     authenticator = _passkey_for(user)
     registered = client.post(
         "/api/passkeys/register/verify",
-        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Laptop"},
+        json={
+            "credential": authenticator.registration_credential(options.json, ORIGIN),
+            "name": "Laptop",
+            "password": "admin",
+        },
         token=admin_token,
     )
     assert registered.status_code == 201
@@ -147,6 +160,32 @@ def test_authenticator_can_fall_back_to_email(client, admin_token, mocker):
     assert by_totp.status_code == 202
 
 
+def test_login_two_factor_is_rate_limited(client, admin_token):
+    from flask import current_app
+
+    from util.rate_limit import reset_mail_rate_limits
+
+    _enable_totp(client, admin_token)
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(2):
+            logged_in = client.post(
+                "/api/login",
+                json={"email": "admin@localcrag.invalid.org", "password": "admin"},
+            )
+            challenge = logged_in.json["challengeToken"]
+            for _attempt in range(5):
+                wrong = client.post("/api/login/two-factor", json={"challengeToken": challenge, "code": "000000"})
+                assert wrong.status_code == 401
+        limited = client.post("/api/login/two-factor", json={"challengeToken": challenge, "code": "000000"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == "TOO_MANY_REQUESTS"
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_too_many_wrong_codes_invalidate_the_challenge(client, admin_token):
     secret = _enable_totp(client, admin_token)
     logged_in = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
@@ -161,8 +200,15 @@ def test_too_many_wrong_codes_invalidate_the_challenge(client, admin_token):
     assert TwoFactorChallenge.query.count() == 0
 
 
-def test_password_reset_still_requires_two_factor(client, admin_token):
-    _enable_totp(client, admin_token)
+def test_password_reset_clears_a_planted_authenticator(client, admin_token, mocker):
+    secret = _enable_totp(client, admin_token)
+    codes = mocker.patch("util.two_factor.generate_numeric_code", return_value="444444")
+    emailed = client.post("/api/account/two-factor/email", token=admin_token)
+    assert emailed.status_code == 200
+    codes.return_value = "555555"
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "444444"}, token=admin_token)
+    assert confirmed.json["emailTwoFactorEnabled"] is True
+
     user = User.find_by_email("admin@localcrag.invalid.org")
     user.reset_password_hash = str(uuid4())
     user.reset_password_hash_created = datetime.now(pytz.utc)
@@ -174,4 +220,146 @@ def test_password_reset_still_requires_two_factor(client, admin_token):
     )
     assert reset.status_code == 202
     assert reset.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
-    assert Session.query.filter_by(user_id=user.id).count() == 1
+    assert reset.json["totpEnabled"] is False
+    assert reset.json["emailTwoFactorEnabled"] is True
+    assert reset.json["emailSent"] is True
+    # The link alone does not change the password, the authenticator, or existing sessions.
+    stored = User.find_by_email(user.email)
+    assert User.verify_hash("admin", stored.password)
+    assert not User.verify_hash("Harbor-Lantern-47", stored.password)
+    assert stored.totp_secret == secret
+    assert stored.reset_password_hash is not None
+    assert Session.query.filter_by(id=admin_token.session_id).first() is not None
+    planted = client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": reset.json["challengeToken"], "code": _totp(secret)},
+    )
+    assert planted.status_code == 401
+    assert User.verify_hash("admin", User.find_by_email(user.email).password)
+    completed = client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": reset.json["challengeToken"], "code": "555555"},
+    )
+    assert completed.status_code == 202
+    stored = User.find_by_email(user.email)
+    assert stored.totp_secret is None
+    assert stored.reset_password_hash is None
+    assert User.verify_hash("Harbor-Lantern-47", stored.password)
+    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    plain = client.post("/api/login", json={"email": user.email, "password": "Harbor-Lantern-47"})
+    assert plain.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
+    assert plain.json["totpEnabled"] is False
+
+
+def test_password_reset_with_only_an_authenticator_does_not_ask_for_it(client, admin_token):
+    _enable_totp(client, admin_token)
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    user.reset_password_hash = str(uuid4())
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+    reset = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": user.reset_password_hash, "newPassword": "Harbor-Lantern-47"},
+    )
+    assert reset.status_code == 202
+    assert reset.json["message"] == "PASSWORD_RESET"
+    stored = User.find_by_email(user.email)
+    assert stored.totp_secret is None
+    assert User.verify_hash("Harbor-Lantern-47", stored.password)
+    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+
+
+def test_changing_the_password_cancels_an_unfinished_reset(client, admin_token, mocker):
+    _enable_totp(client, admin_token)
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="555555")
+    emailed = client.post("/api/account/two-factor/email", token=admin_token)
+    assert emailed.status_code == 200
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "555555"}, token=admin_token)
+    assert confirmed.json["emailTwoFactorEnabled"] is True
+
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    reset_hash = str(uuid4())
+    user.reset_password_hash = reset_hash
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+    reset = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": reset_hash, "newPassword": "Harbor-Lantern-47"},
+    )
+    assert reset.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
+    changed = client.put(
+        "/api/change-password",
+        token=admin_token,
+        json={"oldPassword": "admin", "newPassword": "River-Candle-88"},
+    )
+    assert changed.status_code == 201
+    finished = client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": reset.json["challengeToken"], "code": "555555"},
+    )
+    assert finished.status_code == 401
+    stored = User.find_by_email(user.email)
+    assert User.verify_hash("River-Candle-88", stored.password)
+    assert not User.verify_hash("Harbor-Lantern-47", stored.password)
+    again = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": reset_hash, "newPassword": "Harbor-Lantern-47"},
+    )
+    assert again.status_code == 401
+
+
+def test_replacing_the_authenticator_requires_the_current_code(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    blocked = client.post("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
+    assert blocked.status_code == 401
+    assert blocked.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == secret
+
+    current = _totp(secret, step=1)
+    started = client.post(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": current},
+        token=admin_token,
+    )
+    assert started.status_code == 200
+    new_secret = started.json["secret"]
+    rejected = client.post(
+        "/api/account/two-factor/totp/confirm",
+        json={"code": _totp(new_secret), "password": "admin"},
+        token=admin_token,
+    )
+    assert rejected.status_code == 401
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == secret
+
+    confirmed = client.post(
+        "/api/account/two-factor/totp/confirm",
+        json={"code": _totp(new_secret), "password": "admin", "currentCode": current},
+        token=admin_token,
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json["totpEnabled"] is True
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == new_secret
+
+
+def test_admin_can_clear_another_users_authenticator(client, admin_token, user_token):
+    _enable_totp(client, user_token, "user")
+    user = User.find_by_email("user@localcrag.invalid.org")
+    denied = client.delete(f"/api/users/{user.id}/authenticator", token=user_token)
+    assert denied.status_code == 401
+    assert User.find_by_email(user.email).totp_secret is not None
+
+    superadmin = User.find_by_email("superadmin@localcrag.invalid.org")
+    superadmin.totp_secret = "planted"
+    db.session.add(superadmin)
+    db.session.commit()
+    protected = client.delete(f"/api/users/{superadmin.id}/authenticator", token=admin_token)
+    assert protected.status_code == 401
+    assert User.find_by_email(superadmin.email).totp_secret == "planted"
+
+    cleared = client.delete(f"/api/users/{user.id}/authenticator", token=admin_token)
+    assert cleared.status_code == 200
+    assert cleared.json["totpEnabled"] is False
+    login = client.post("/api/login", json={"email": user.email, "password": "user"})
+    assert login.json["message"] == "LOGIN_SUCCESS"

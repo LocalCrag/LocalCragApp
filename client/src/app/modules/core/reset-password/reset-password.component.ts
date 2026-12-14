@@ -1,14 +1,13 @@
 import {
   Component,
   HostBinding,
-  OnDestroy,
   OnInit,
   ViewChild,
   inject,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, Subscription, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { LoadingState } from '../../../enums/loading-state';
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
@@ -31,6 +30,12 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { PasswordGroupComponent } from '../../shared/forms/controls/password-group/password-group.component';
 import { AsyncPipe } from '@angular/common';
 
+/**
+ * The reset id from the mail link, kept after the address bar is cleared.
+ * A full page load starts empty, so a refresh does not bring the id back.
+ */
+let pendingResetPasswordHash = '';
+
 @Component({
   selector: 'lc-reset-password',
   templateUrl: './reset-password.component.html',
@@ -45,7 +50,7 @@ import { AsyncPipe } from '@angular/common';
     TwoFactorPromptComponent,
   ],
 })
-export class ResetPasswordComponent implements OnInit, OnDestroy {
+export class ResetPasswordComponent implements OnInit {
   @HostBinding('class.auth-view') authView: boolean = true;
 
   @ViewChild(FormDirective) formDirective: FormDirective;
@@ -55,9 +60,8 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   public loadingStates = LoadingState;
   public challenge$: Observable<TwoFactorChallenge | null> = of(null);
   public resetPasswordPressed = false;
-  public routeParamSubscription: Subscription;
 
-  private resetPasswordHash: string;
+  private resetPasswordHash = '';
   private route = inject(ActivatedRoute);
   private store = inject<Store<AppState>>(Store);
   private router = inject(Router);
@@ -69,6 +73,7 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.captureResetHash();
     this.challenge$ = this.store.pipe(select(selectTwoFactorChallenge));
     // Only logged-out users can use this: Redirect to home if logged in
     this.store
@@ -82,11 +87,6 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
         }
       });
     this.buildForm();
-    this.routeParamSubscription = this.route.params
-      .pipe(take(1))
-      .subscribe((params) => {
-        this.resetPasswordHash = params['hash'];
-      });
     this.loadingState$ = this.store.pipe(
       select(selectResetPasswordLoadingState),
     );
@@ -98,10 +98,19 @@ export class ResetPasswordComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Unsubscribes from subscriptions on component destruction.
+   * Reads the reset id from the fragment or a legacy path, then drops it from the address bar.
+   * The fragment is never sent to the server. Replacing the history entry keeps it out of the back stack.
    */
-  ngOnDestroy() {
-    this.routeParamSubscription.unsubscribe();
+  private captureResetHash() {
+    const pathHash = this.route.snapshot.paramMap.get('hash');
+    const fragment = this.route.snapshot.fragment;
+    if (pathHash || fragment) {
+      pendingResetPasswordHash = pathHash || fragment || '';
+    }
+    this.resetPasswordHash = pendingResetPasswordHash;
+    if (pathHash || fragment) {
+      void this.router.navigate(['/reset-password'], { replaceUrl: true });
+    }
   }
 
   /**

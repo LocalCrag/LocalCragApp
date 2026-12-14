@@ -37,7 +37,7 @@ def test_upload_temp_file_stays_inside_temp_dir():
     )
 
     storage = FileStorage(stream=BytesIO(b"%PDF-1.4"), filename="../../uploads/evil.pdf")
-    folder, path, _saved = store_tmp_file(storage, "ab" * 16)
+    folder, path, _saved = store_tmp_file(storage, "ab" * 16, max_bytes=1024)
     try:
         root = os.path.realpath(upload_tmp_root())
         resolved = os.path.realpath(path)
@@ -54,9 +54,9 @@ def test_upload_temp_file_stays_inside_temp_dir():
 def test_traversal_filename_is_not_served_from_uploads(client, clean_test_uploads, s3_mock, moderator_token):
     upload_file = (
         FileStorage(
-            stream=open(os.path.join("../tests/assets/test_pdf.pdf"), "rb"),
-            filename="../../evil.pdf",
-            content_type="application/pdf",
+            stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
+            filename="../../evil.jpg",
+            content_type="image/jpeg",
         ),
     )
     rv = client.post(
@@ -64,15 +64,15 @@ def test_traversal_filename_is_not_served_from_uploads(client, clean_test_upload
     )
     assert rv.status_code == 201
     file_info = rv.json[0]
-    assert file_info["originalFilename"] == "evil.pdf"
-    assert file_info["filename"].endswith(".pdf")
+    assert file_info["originalFilename"] == "evil.jpg"
+    assert file_info["filename"].endswith(".jpeg")
     assert "/" not in file_info["filename"]
-    assert not os.path.exists("uploads/evil.pdf")
-    served = client.get("/uploads/evil.pdf")
+    assert not os.path.exists("uploads/evil.jpg")
+    served = client.get("/uploads/evil.jpg")
     assert served.status_code == 404
 
 
-def test_successful_file_upload(client, clean_test_uploads, s3_mock, moderator_token):
+def test_non_media_upload_is_rejected(client, clean_test_uploads, s3_mock, moderator_token):
     upload_file = (
         FileStorage(
             stream=open(os.path.join("../tests/assets/test_pdf.pdf"), "rb"),
@@ -83,23 +83,84 @@ def test_successful_file_upload(client, clean_test_uploads, s3_mock, moderator_t
     rv = client.post(
         "/api/upload", token=moderator_token, data={"upload": upload_file}, content_type="multipart/form-data"
     )
-    assert rv.status_code == 201
-    res = rv.json
-    assert isinstance(res, list)
-    assert len(res) == 1
-    file_info = res[0]
-    assert isinstance(file_info["filename"], str)
-    assert file_info["originalFilename"] == "test_pdf.pdf"
-    assert isinstance(file_info["id"], str)
-    assert s3_mock.get_object(Bucket=current_app.config["S3_BUCKET"], Key=file_info["filename"]) is not None
-    assert file_info["width"] is None
-    assert file_info["height"] is None
-    assert file_info["thumbnailXS"] is None
-    assert file_info["thumbnailS"] is None
-    assert file_info["thumbnailM"] is None
-    assert file_info["thumbnailL"] is None
-    assert file_info["thumbnailXL"] is None
-    assert file_info["fileSize"] == os.path.getsize("../tests/assets/test_pdf.pdf")
+    assert rv.status_code == 400
+    assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"
+
+
+def test_html_upload_is_rejected(client, clean_test_uploads, s3_mock, moderator_token):
+    upload_file = (
+        FileStorage(
+            stream=BytesIO(b"<html><script>alert(1)</script></html>"),
+            filename="page.html",
+            content_type="text/html",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_file}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"
+
+
+def test_upload_rejects_image_over_pixel_cap(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
+    import uploader.media_upload_handler as handler
+
+    monkeypatch.setattr(handler, "MAX_IMAGE_PIXELS", 1000)
+    upload_image = (
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
+            filename="wide.jpg",
+            content_type="image/jpeg",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_image}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == "FILESIZE_LIMIT_EXCEEDED"
+
+
+def test_upload_rejects_when_disk_is_full(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
+    monkeypatch.setitem(current_app.config, "STORAGE_DISK_SPACE", "1B")
+    upload_image = (
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
+            filename="full.jpg",
+            content_type="image/jpeg",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_image}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == "STORAGE_FULL"
+
+
+def test_request_over_max_content_length_is_rejected(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
+    monkeypatch.setitem(current_app.config, "MAX_CONTENT_LENGTH", 64)
+    upload_image = (
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
+            filename="wide.jpg",
+            content_type="image/jpeg",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_image}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == "FILESIZE_LIMIT_EXCEEDED"
+
+
+def test_store_tmp_file_removes_partial_when_over_limit():
+    from uploader.errors import FilesizeLimitExceeded
+    from uploader.upload_handler_utils import store_tmp_file, upload_tmp_root
+
+    upload_id = "cd" * 16
+    storage = FileStorage(stream=BytesIO(b"a" * 1000), filename="notes.txt")
+    with pytest.raises(FilesizeLimitExceeded):
+        store_tmp_file(storage, upload_id, max_bytes=10)
+    assert not os.path.exists(os.path.join(upload_tmp_root(), upload_id))
 
 
 def test_file_upload_too_large_file(client, clean_test_uploads, s3_mock, moderator_token):

@@ -22,3 +22,9 @@ class FilesizeLimitExceeded(Exception):
     def __init__(self, max_filesize):
         self.max_filesize = max_filesize
         super().__init__()
+
+
+class StorageFull(Exception):
+    """Raised when the upload would not fit in the configured disk."""
+
+    pass

@@ -31,7 +31,6 @@ import { Store } from '@ngrx/store';
 import { firstValueFrom, merge } from 'rxjs';
 import { AppState } from '../../../ngrx/reducers';
 import { User } from '../../../models/user';
-import { loginSuccess } from '../../../ngrx/actions/auth.actions';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { PasskeyService } from '../../../services/crud/passkey.service';
 import { UsersService } from '../../../services/crud/users.service';
@@ -135,7 +134,7 @@ export class RegisterComponent implements OnInit {
   }
 
   /**
-   * Creates an account that can sign in with the new passkey and no password.
+   * Creates an inactive passkey account and sends the same activation mail as password signup.
    */
   public async registerWithPasskey() {
     this.registerPressed = true;
@@ -160,7 +159,7 @@ export class RegisterComponent implements OnInit {
         return;
       }
       const credential = await createPasskey(options);
-      const loginResponse = await firstValueFrom(
+      await firstValueFrom(
         this.passkeys.signupVerify(
           credential,
           this.translocoService.translate(
@@ -168,9 +167,10 @@ export class RegisterComponent implements OnInit {
           ),
         ),
       );
-      this.store.dispatch(loginSuccess({ loginResponse }));
+      this.store.dispatch(toastNotification('USER_REGISTERED'));
+      await this.router.navigate(['/register-check-mailbox']);
     } catch (error) {
-      if (!isPasskeyCancellation(error)) {
+      if (!isPasskeyCancellation(error) && !isTooManyRequests(error)) {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {
@@ -246,4 +246,15 @@ export class RegisterComponent implements OnInit {
       this.registrationForm.get('emails').errors['emailsMatch']
     );
   }
+}
+
+/** The interceptor already shows the rate-limit message. */
+function isTooManyRequests(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    (error as { error?: { message?: string } }).error?.message ===
+      'TOO_MANY_REQUESTS'
+  );
 }

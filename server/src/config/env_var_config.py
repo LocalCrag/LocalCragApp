@@ -47,13 +47,15 @@ def overwrite_config_by_env_vars(app):
         "SESSION_COOKIE_SECURE",
         "UPLOAD_TMP_DIR",
         "MAIL_RATE_LIMIT_ENABLED",
+        "TRUSTED_PROXY_HOPS",
     ]
 
     bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "MAIL_RATE_LIMIT_ENABLED"}
 
     for var_name in var_names:
         raw = None
-        if os.environ.get(var_name):
+        # "0" is a real value for the proxy hop count and must not be treated as unset.
+        if os.environ.get(var_name) or (var_name == "TRUSTED_PROXY_HOPS" and os.environ.get(var_name) == "0"):
             raw = os.environ.get(var_name)
         elif var_name in legacy_var_name_mapping and os.environ.get(legacy_var_name_mapping[var_name]):
             raw = os.environ.get(legacy_var_name_mapping[var_name])

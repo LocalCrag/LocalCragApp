@@ -136,6 +136,27 @@ def test_conditions_invalid_level(client):
     assert rv.status_code == 400
 
 
+def test_conditions_reject_secret_slug(client, user_token, member_token):
+    area: Area = Area.find_by_slug("shark-attack")
+    sector: Sector = area.sector
+    crag: Crag = sector.crag
+    _clear(area, sector, crag)
+    crag.condicaster_crag_id = 33
+    area.secret = True
+    sector.secret = True
+    crag.secret = True
+    _cache(33, current_condiscore=1.1)
+    db.session.commit()
+
+    for level, slug in (("area", area.slug), ("sector", sector.slug), ("crag", crag.slug)):
+        assert client.get(f"/api/condicaster/conditions/{level}/{slug}").status_code == 401
+        assert client.get(f"/api/condicaster/conditions/{level}/{slug}", token=user_token).status_code == 401
+        rv = client.get(f"/api/condicaster/conditions/{level}/{slug}", token=member_token)
+        assert rv.status_code == 200
+        assert rv.json["condicasterCragId"] == 33
+        assert rv.json["currentCondiscore"] == 1.1
+
+
 def test_refresh_one_stores_today_and_the_next_seven_days(client, monkeypatch):
     crag: Crag = Crag.find_by_slug("brione")
     crag.condicaster_crag_id = 77

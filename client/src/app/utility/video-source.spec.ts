@@ -17,6 +17,12 @@ describe('video sources', () => {
       'instagram',
     );
     expect(providerForUrl('https://example.com/watch')).toBeNull();
+    expect(
+      providerForUrl('https://evil.com\\@www.youtube.com/embed/abcdefghijk'),
+    ).toBeNull();
+    expect(
+      providerForUrl('https://evil.com@www.youtube.com/embed/abcdefghijk'),
+    ).toBeNull();
   });
 
   it('builds embed URLs and keeps a start time', () => {

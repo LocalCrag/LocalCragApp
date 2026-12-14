@@ -259,7 +259,10 @@ def test_successful_register_user(client, member_token, smtp_mock):
     sent = [call.args[2] for call in smtp_mock.return_value.__enter__.return_value.sendmail.call_args_list]
     activation = next(_html_mail(raw) for raw in sent if "To: felix.engelmann@fengelmann.de" in raw)
     assert "chosen-password-1" not in activation
-    assert f"activate-account/{created.activation_hash}" in activation
+    assert f"activate-account#{created.activation_hash}" in activation
+    assert f"activate-account/{created.activation_hash}" not in activation
+    assert "valid for 24 hours" in activation
+    assert "resend-activation" in activation
     assert "You have created a" in activation
     assert "background-color: #eee" not in activation
 
@@ -292,7 +295,8 @@ def test_login_requires_the_activation_link(client):
 
     details = client.get(f"/api/activate-account/{activation_hash}")
     assert details.status_code == 200
-    assert details.json["email"] == email
+    assert details.json == {"hasPassword": True}
+    assert "email" not in details.json
     assert User.find_by_email(email).activated is False
 
     wrong_password = client.post(
@@ -320,6 +324,46 @@ def test_login_requires_the_activation_link(client):
     )
     assert reused.status_code == 401
     assert reused.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
+
+
+def test_activation_link_expires(client):
+    email = "expire-me@example.com"
+    password = "chosen-password-1"
+    registered = client.post(
+        "/api/users",
+        json={
+            "firstname": "Thorsten",
+            "lastname": "Test",
+            "email": email,
+            "password": password,
+        },
+    )
+    assert registered.status_code == 200
+    user = User.find_by_email(email)
+    activation_hash = str(user.activation_hash)
+    user.activation_hash_created = datetime.now(pytz.utc) - timedelta(hours=24, seconds=1)
+    db.session.add(user)
+    db.session.commit()
+
+    expired = client.get(f"/api/activate-account/{activation_hash}")
+    assert expired.status_code == 401
+    assert expired.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
+    assert "email" not in expired.json
+
+    rejected = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={"email": email, "password": password},
+    )
+    assert rejected.status_code == 401
+    assert rejected.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
+    assert User.find_by_email(email).activated is False
+
+    user.activation_hash_created = None
+    db.session.add(user)
+    db.session.commit()
+    missing_time = client.get(f"/api/activate-account/{activation_hash}")
+    assert missing_time.status_code == 401
+    assert missing_time.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
 
 
 def test_register_rejects_a_short_password(client):
@@ -529,6 +573,29 @@ def test_update_user_different_email(client, mocker, member_token):
     assert stored.new_email == "horstpopelfritze@fengelmann.de"
 
 
+def test_change_email_drops_the_password_reset_link(client):
+    user: User = User.find_by_email("admin@localcrag.invalid.org")
+    reset_hash = str(uuid4())
+    email_hash = str(uuid4())
+    user.reset_password_hash = reset_hash
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    user.new_email = "masteradmin@localcrag.invalid.org"
+    user.new_email_hash = email_hash
+    user.new_email_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.put("/api/account/change-email", json={"newEmailHash": email_hash})
+    assert rv.status_code == 200
+    stored = User.find_by_email("masteradmin@localcrag.invalid.org")
+    assert stored.reset_password_hash is None
+    reset = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": reset_hash, "newPassword": "Harbor-Lantern-47"},
+    )
+    assert reset.status_code == 401
+
+
 def test_change_email(client):
     # Manually add a hash to the user
     user: User = User.find_by_email("admin@localcrag.invalid.org")
@@ -697,6 +764,32 @@ def test_promote_user_to_member(client, moderator_token, admin_token):
     assert res["member"] is True
 
 
+def test_moderator_cannot_grant_staff_roles(client, moderator_token):
+    user = User.find_by_slug("user-user")
+    for target in ("MODERATOR", "ADMIN"):
+        rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": target})
+        assert rv.status_code == 401
+        assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+    stored = User.find_by_slug("user-user")
+    assert stored.moderator is False
+    assert stored.admin is False
+
+
+def test_only_superadmin_can_change_an_admin(client, admin_token, superadmin_token):
+    user = User.find_by_slug("user-user")
+    granted = client.put(f"/api/users/{user.id}/promote", token=superadmin_token, json={"promotionTarget": "ADMIN"})
+    assert granted.status_code == 200
+    assert granted.json["admin"] is True
+
+    denied = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "USER"})
+    assert denied.status_code == 401
+    assert User.find_by_slug("user-user").admin is True
+
+    cleared = client.put(f"/api/users/{user.id}/promote", token=superadmin_token, json={"promotionTarget": "USER"})
+    assert cleared.status_code == 200
+    assert cleared.json["admin"] is False
+
+
 def test_successful_get_user_grades(client):
     rv = client.get("/api/users/admin-admin/grades")
     assert rv.status_code == 200
@@ -742,6 +835,41 @@ def test_successful_get_user_statistics(client):
     assert "galleryImagesUploaded" in res["social"]
     assert "moderation" in res
     assert res["moderation"]["cragsCreated"] >= 0
+
+
+def test_user_statistics_excludes_secret_creations(client, user_token, member_token):
+    from models.area import Area
+    from models.crag import Crag
+    from models.line import Line
+    from models.sector import Sector
+
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    crag = Crag.find_by_slug("brione")
+    sector = Sector.find_by_slug("pampelmousse")
+    area = Area.find_by_slug("shark-attack")
+    line = Line.find_by_slug("super-spreader")
+    for entity in (crag, sector, area, line):
+        entity.created_by_id = admin.id
+    db.session.commit()
+
+    before = client.get(f"/api/users/{admin.slug}/statistics").json["moderation"]
+
+    for entity in (crag, sector, area, line):
+        entity.secret = True
+    db.session.commit()
+
+    for token in (None, user_token):
+        public = client.get(f"/api/users/{admin.slug}/statistics", token=token).json["moderation"]
+        assert public["cragsCreated"] == before["cragsCreated"] - 1
+        assert public["sectorsCreated"] == before["sectorsCreated"] - 1
+        assert public["areasCreated"] == before["areasCreated"] - 1
+        assert public["linesCreated"] == before["linesCreated"] - 1
+
+    member = client.get(f"/api/users/{admin.slug}/statistics", token=member_token).json["moderation"]
+    assert member["cragsCreated"] == before["cragsCreated"]
+    assert member["sectorsCreated"] == before["sectorsCreated"]
+    assert member["areasCreated"] == before["areasCreated"]
+    assert member["linesCreated"] == before["linesCreated"]
 
 
 def test_user_statistics_sessions_group_ranking_points(client):

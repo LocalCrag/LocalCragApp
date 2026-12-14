@@ -107,6 +107,12 @@ export class UsersService {
       .pipe(map(User.deserialize));
   }
 
+  public clearAuthenticator(user: User): Observable<User> {
+    return this.http
+      .delete(this.api.users.clearAuthenticator(user.id))
+      .pipe(map(User.deserialize));
+  }
+
   public deleteUser(user: User): Observable<null> {
     return this.http
       .delete(this.api.users.delete(user.id))

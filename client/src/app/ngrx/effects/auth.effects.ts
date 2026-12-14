@@ -129,7 +129,9 @@ export class AuthEffects {
           catchError((err) =>
             of(
               AuthActions.loginError({
-                silent: err?.error?.message === 'USER_NOT_ACTIVATED',
+                silent:
+                  err?.error?.message === 'USER_NOT_ACTIVATED' ||
+                  err?.error?.message === 'TOO_MANY_REQUESTS',
               }),
             ),
           ),

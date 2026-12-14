@@ -63,3 +63,11 @@ class Session(db.Model):
     @classmethod
     def revoke_all_for_user(cls, user_id):
         cls.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+
+    @classmethod
+    def revoke_others_for_user(cls, user_id, keep_session_id: str | None):
+        """End every session except the browser that just changed the password."""
+        query = cls.query.filter(cls.user_id == user_id)
+        if keep_session_id is not None:
+            query = query.filter(cls.id != keep_session_id)
+        query.delete(synchronize_session=False)

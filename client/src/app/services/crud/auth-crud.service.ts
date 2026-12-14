@@ -69,14 +69,24 @@ export class AuthCrudService {
   }
 
   /**
-   * The address on this unused activation link. Does not activate the account.
+   * Whether this unused activation link belongs to a password account.
+   * Does not return the address and does not activate the account.
    */
-  public activationDetails(
-    activationHash: string,
-  ): Observable<{ email: string }> {
-    return this.http.get<{ email: string }>(
+  public activationDetails(activationHash: string): Observable<{
+    hasPassword: boolean;
+  }> {
+    return this.http.get<{ hasPassword: boolean }>(
       this.api.auth.activateAccount(activationHash),
     );
+  }
+
+  /**
+   * Asks for a new activation mail. The response is the same when no mail is sent.
+   */
+  public resendActivation(email: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(this.api.auth.resendActivation(), {
+      email,
+    });
   }
 
   /**
@@ -89,6 +99,22 @@ export class AuthCrudService {
   ): Observable<PasswordAuthResult> {
     return this.http
       .post(this.api.auth.activateAccount(activationHash), { email, password })
+      .pipe(map((res) => deserializePasswordAuth(res)));
+  }
+
+  /**
+   * Activates a passkey account when the assertion matches the passkey from signup.
+   */
+  public activateWithPasskey(
+    activationHash: string,
+    email: string,
+    credential: Record<string, unknown>,
+  ): Observable<PasswordAuthResult> {
+    return this.http
+      .post(this.api.auth.activateAccount(activationHash), {
+        email,
+        credential,
+      })
       .pipe(map((res) => deserializePasswordAuth(res)));
   }
 

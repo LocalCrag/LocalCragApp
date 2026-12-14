@@ -111,7 +111,7 @@
   "postUpdateOptions": ["npmInstallTwice"],
   "constraints": {
     "npm": "11.21.3",
-    "node": "24.22.3",
+    "node": "24.24.0",
     "python": "3.15"
   },
   "schedule": ["after 3am and before 4am on monday"],
