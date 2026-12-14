@@ -38,6 +38,10 @@ def _clear(area, sector, crag):
     db.session.commit()
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def test_conditions_for_area_prefer_area(client):
     area: Area = Area.find_by_slug("shark-attack")
     sector: Sector = area.sector
@@ -50,7 +54,7 @@ def test_conditions_for_area_prefer_area(client):
         11,
         timezone="Europe/Zurich",
         current_condiscore=4.2,
-        current_valid_at=datetime(2026, 11, 22, 8, tzinfo=timezone.utc).replace(tzinfo=None),
+        current_valid_at=_now(),
         hourly_json=[{"condiscore": 4.2}],
         daily_json=[{"daytime_condiscore": 3.5}],
     )
@@ -71,7 +75,7 @@ def test_conditions_for_area_fall_back_to_sector(client):
     _clear(area, sector, crag)
     sector.condicaster_crag_id = 22
     crag.condicaster_crag_id = 33
-    _cache(22, current_condiscore=2.4)
+    _cache(22, current_condiscore=2.4, current_valid_at=_now())
     db.session.commit()
 
     rv = client.get(f"/api/condicaster/conditions/area/{area.slug}")
@@ -86,7 +90,7 @@ def test_conditions_for_area_fall_back_to_crag(client):
     crag: Crag = sector.crag
     _clear(area, sector, crag)
     crag.condicaster_crag_id = 33
-    _cache(33, current_condiscore=1.1)
+    _cache(33, current_condiscore=1.1, current_valid_at=_now())
     db.session.commit()
 
     rv = client.get(f"/api/condicaster/conditions/area/{area.slug}")
@@ -129,6 +133,48 @@ def test_conditions_for_crag_without_cache(client):
     assert rv.json["condicasterCragId"] == 66
     assert rv.json["currentCondiscore"] is None
     assert rv.json["hourly"] == []
+
+
+def test_stale_current_score_uses_todays_daytime_score(client):
+    crag: Crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 88
+    today = datetime.now(timezone.utc).date().isoformat()
+    _cache(
+        88,
+        timezone="UTC",
+        current_condiscore=4.45,
+        current_valid_at=(datetime.now(timezone.utc) - timedelta(days=6)).replace(tzinfo=None),
+        daily_json=[{"local_date": today, "daytime_condiscore": 0.14}],
+    )
+    _set_api_key()
+    db.session.commit()
+
+    rv = client.get(f"/api/condicaster/conditions/crag/{crag.slug}")
+    assert rv.status_code == 200
+    assert rv.json["currentCondiscore"] == 0.14
+    assert rv.json["currentValidAt"] is None
+
+    crag_rv = client.get(f"/api/crags/{crag.slug}")
+    assert crag_rv.status_code == 200
+    assert crag_rv.json["condiscore"] == 0.14
+
+
+def test_current_score_of_zero_is_still_returned(client):
+    crag: Crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 89
+    _cache(
+        89,
+        timezone="UTC",
+        current_condiscore=0,
+        current_valid_at=_now(),
+        daily_json=[{"local_date": datetime.now(timezone.utc).date().isoformat(), "daytime_condiscore": 0.4}],
+    )
+    db.session.commit()
+
+    rv = client.get(f"/api/condicaster/conditions/crag/{crag.slug}")
+    assert rv.status_code == 200
+    assert rv.json["currentCondiscore"] == 0
+    assert rv.json["currentValidAt"] is not None
 
 
 def test_conditions_invalid_level(client):

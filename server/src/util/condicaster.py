@@ -98,14 +98,37 @@ def condicaster_enabled() -> bool:
     return enabled
 
 
+def displayed_current_score(cache: CondicasterCache) -> float | None:
+    """Score for chips and the weather header.
+
+    The stored current hour is only today's reading when its timestamp falls on
+    the crag's local today. An older hour, such as the last successful refresh
+    several days ago, falls back to today's daytime score.
+    """
+    if _current_reading_is_today(cache):
+        return float(cache.current_condiscore)
+    today = _local_today(cache.timezone).isoformat()
+    for day in cache.daily_json or []:
+        if day.get("local_date") != today:
+            continue
+        score = day.get("daytime_condiscore")
+        if score is None:
+            return None
+        return float(score)
+    return None
+
+
+def _current_reading_is_today(cache: CondicasterCache) -> bool:
+    if cache.current_condiscore is None or cache.current_valid_at is None:
+        return False
+    return _as_local_date(cache.current_valid_at, cache.timezone) == _local_today(cache.timezone)
+
+
 def cached_scores() -> dict[int, float | None]:
-    """Request-scoped map of crag id to the cached current CondiScore."""
+    """Request-scoped map of crag id to the score shown on crag chips."""
     scores = getattr(g, "_condicaster_scores", None)
     if scores is None:
-        scores = {
-            row.condicaster_crag_id: None if row.current_condiscore is None else float(row.current_condiscore)
-            for row in CondicasterCache.query.all()
-        }
+        scores = {row.condicaster_crag_id: displayed_current_score(row) for row in CondicasterCache.query.all()}
         g._condicaster_scores = scores
     return scores
 
@@ -140,8 +163,8 @@ def conditions_payload(entity) -> dict:
     return {
         "condicasterCragId": crag_id,
         "timezone": cache.timezone,
-        "currentCondiscore": None if cache.current_condiscore is None else float(cache.current_condiscore),
-        "currentValidAt": _iso(cache.current_valid_at),
+        "currentCondiscore": displayed_current_score(cache),
+        "currentValidAt": _iso(cache.current_valid_at) if _current_reading_is_today(cache) else None,
         "hourly": cache.hourly_json or [],
         "daily": cache.daily_json or [],
         "hourlyFetchedAt": _iso(cache.hourly_fetched_at),
