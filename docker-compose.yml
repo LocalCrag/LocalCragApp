@@ -69,7 +69,7 @@ services:
         printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" > /config/s3.json
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.57
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs
     depends_on:
       seaweedfs_config:
@@ -96,7 +96,7 @@ services:
   #   docker compose --profile migration run --rm s3_migration
   s3_migration:
     profiles: [ "migration" ]
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: ${COMPOSE_PROJECT_NAME}_s3_migration
     depends_on:
       - storage
