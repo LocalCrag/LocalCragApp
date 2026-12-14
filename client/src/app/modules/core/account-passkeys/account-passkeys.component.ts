@@ -1,4 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -15,10 +17,12 @@ import { parseServerUtcDate } from '../../../utility/parse-server-utc-date';
 import {
   PasskeyCredentialSummary,
   createPasskey,
+  getPasskey,
   isPasskeyCancellation,
   isPasskeySupported,
 } from '../../../utility/webauthn';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
@@ -48,8 +52,10 @@ import {
     HlmInput,
     HlmAlert,
     HlmButton,
+    FormsModule,
     TranslocoDirective,
     DatePipe,
+    PasswordInputComponent,
   ],
   providers: [
     provideIcons({
@@ -70,6 +76,8 @@ export class AccountPasskeysComponent implements OnInit {
   public supported = isPasskeySupported();
   public loading = signal(false);
   public adding = signal(false);
+  public proving = signal(false);
+  public addPassword = '';
   public removingPassword = signal(false);
   public hasPassword = signal(true);
   public editingId = signal<string | null>(null);
@@ -131,23 +139,49 @@ export class AccountPasskeysComponent implements OnInit {
     }
   }
 
+  public cancelAdd(): void {
+    this.proving.set(false);
+    this.addPassword = '';
+  }
+
   public async add(): Promise<void> {
+    if (this.hasPassword() && !this.addPassword.trim()) {
+      this.proving.set(true);
+      return;
+    }
     this.adding.set(true);
     try {
+      const password = this.hasPassword() ? this.addPassword : null;
+      let stepUpCredential: Record<string, unknown> | null = null;
+      if (!this.hasPassword()) {
+        const loginOptions = await firstValueFrom(
+          this.passkeyService.loginOptions(),
+        );
+        stepUpCredential = await getPasskey(loginOptions);
+      }
       const options = await firstValueFrom(
-        this.passkeyService.registerOptions(),
+        this.passkeyService.registerOptions(password),
       );
       const credential = await createPasskey(options);
       const name = this.transloco.translate(
         marker('accountPasskeys.defaultName'),
       );
       await firstValueFrom(
-        this.passkeyService.registerVerify(credential, name),
+        this.passkeyService.registerVerify(credential, name, {
+          password,
+          stepUpCredential,
+        }),
       );
+      this.cancelAdd();
       this.store.dispatch(toastNotification('PASSKEY_ADDED'));
       this.load();
     } catch (error) {
-      if (!isPasskeyCancellation(error)) {
+      const message =
+        error instanceof HttpErrorResponse ? error.error?.message : null;
+      if (
+        !isPasskeyCancellation(error) &&
+        message !== 'OLD_PASSWORD_INCORRECT'
+      ) {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {

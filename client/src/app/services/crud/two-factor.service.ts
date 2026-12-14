@@ -12,6 +12,12 @@ export interface TotpSetupResponse {
   qrCode: string;
 }
 
+export interface TotpStepUp {
+  password?: string | null;
+  stepUpCredential?: Record<string, unknown> | null;
+  currentCode?: string | null;
+}
+
 /**
  * Turns authenticator and email two-factor authentication on and off.
  */
@@ -22,13 +28,22 @@ export class TwoFactorService {
   private http = inject(HttpClient);
   private api = inject(ApiService);
 
-  public startTotp(): Observable<TotpSetupResponse> {
-    return this.http.post<TotpSetupResponse>(this.api.account.totp(), {});
+  public startTotp(proof: TotpStepUp = {}): Observable<TotpSetupResponse> {
+    return this.http.post<TotpSetupResponse>(this.api.account.totp(), {
+      password: proof.password ?? null,
+      stepUpCredential: proof.stepUpCredential ?? null,
+      currentCode: proof.currentCode ?? null,
+    });
   }
 
-  public confirmTotp(code: string): Observable<User> {
+  public confirmTotp(code: string, proof: TotpStepUp = {}): Observable<User> {
     return this.http
-      .post(this.api.account.totpConfirm(), { code })
+      .post(this.api.account.totpConfirm(), {
+        code,
+        password: proof.password ?? null,
+        stepUpCredential: proof.stepUpCredential ?? null,
+        currentCode: proof.currentCode ?? null,
+      })
       .pipe(map((payload) => User.deserialize(payload)));
   }
 

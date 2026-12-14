@@ -12,6 +12,7 @@ from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from messages.marshalling_objects import AuthResponse, SimpleMessage
 from messages.messages import ResponseMessage
+from models.passkey_credential import PasskeyCredential
 from models.session import Session
 from models.user import User
 from util.auth_session import (
@@ -22,10 +23,16 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
-from util.email import send_forgot_password_email
+from util.email import send_create_user_email, send_forgot_password_email
 from util.password_policy import validate_new_password
 from util.rate_limit import limit_by_ip, limit_mail
-from util.two_factor import begin_password_two_factor, user_has_two_factor
+from util.two_factor import (
+    begin_password_two_factor,
+    begin_reset_two_factor,
+    clear_authenticator,
+    user_has_two_factor,
+)
+from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.activate_account_args import activate_account_args
 from webargs_schemas.forgot_password_args import forgot_password_args
 from webargs_schemas.login_args import login_args
@@ -134,31 +141,79 @@ class ForgotPassword(MethodView):
         return simple_message_schema.dump(simple_message), 200
 
 
+class ResendActivation(MethodView):
+    @limit_mail("resend-activation", 5, 60 * 60)
+    def post(self):
+        """
+        Sends a new activation mail when the address belongs to an account that is not active yet.
+
+        Unknown addresses and accounts that are already active get the same response and no mail.
+        The password stays as it is. A passkey account gets the passkey copy of the mail.
+        """
+        data = parser.parse(forgot_password_args, request)
+        email_canonical = data["email"].lower()
+        user = User.find_by_email(email_canonical)
+        if user and not user.activated:
+            user.activation_hash = uuid4()
+            user.activation_hash_created = datetime.now(pytz.utc)
+            db.session.add(user)
+            db.session.commit()
+            send_create_user_email(None, user, passkey=user.password is None)
+
+        simple_message = SimpleMessage(ResponseMessage.ACTIVATION_MAIL_SENT.value)
+        return simple_message_schema.dump(simple_message), 200
+
+
+def reset_link_still_valid(user: User, reset_token: str | None) -> bool:
+    """True when this reset id still belongs to the account and is younger than 24 hours."""
+    if not reset_token or user.reset_password_hash is None or user.reset_password_hash_created is None:
+        return False
+    if str(user.reset_password_hash) != str(reset_token):
+        return False
+    hash_age = datetime.now(pytz.utc) - user.reset_password_hash_created
+    return divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] <= 0.0
+
+
+def apply_password_reset(user: User, password_hash: str) -> None:
+    """
+    Stores the new password and ends the previous ways into the account.
+
+    The caller commits. The reset link is proof of the inbox, so a passkey or
+    authenticator enrolled from a stolen session does not survive and is not
+    required before this runs. Outstanding reset and email-change links are dropped.
+    """
+    user.password = password_hash
+    user.reset_password_hash = None
+    user.reset_password_hash_created = None
+    user.new_email = None
+    user.new_email_hash = None
+    user.new_email_hash_created = None
+    Session.revoke_all_for_user(user.id)
+    PasskeyCredential.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    clear_authenticator(user)
+    db.session.add(user)
+
+
 class ResetPassword(MethodView):
     def post(self):
         """
         Resets a user's password.
+
+        When email codes are on, the new password and the session revocation wait
+        until that code matches. The reset link alone does not lock the account.
         """
         data = parser.parse(reset_password_args, request)
         user = User.find_by_reset_password_hash(data["resetPasswordHash"])
-        if not user:
-            raise Unauthorized(ResponseMessage.RESET_PASSWORD_HASH_INVALID.value)
-        now = datetime.now(pytz.utc)
-        hash_age = now - user.reset_password_hash_created
-        # Hash must be younger than 24 hours
-        if divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] > 0.0:
+        if not user or not reset_link_still_valid(user, data["resetPasswordHash"]):
             raise Unauthorized(ResponseMessage.RESET_PASSWORD_HASH_INVALID.value)
         _reject_if_not_activated(user)
         validate_new_password(data["newPassword"])
-        user.password = User.generate_hash(data["newPassword"])
-        user.reset_password_hash = None
-        user.reset_password_hash_created = None
-        Session.revoke_all_for_user(user.id)
-
-        db.session.add(user)
-        db.session.commit()
-        if user_has_two_factor(user):
-            return jsonify(begin_password_two_factor(user)), 202
+        password_hash = User.generate_hash(data["newPassword"])
+        # Email codes are the second factor. An authenticator is not: the link proves
+        # the inbox, and a secret from a stolen session must not block the reset.
+        if user.email_two_factor_enabled:
+            return jsonify(begin_reset_two_factor(user, password_hash)), 202
+        apply_password_reset(user, password_hash)
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
@@ -167,10 +222,18 @@ class ResetPassword(MethodView):
         return response
 
 
+def _activation_link_still_valid(user: User) -> bool:
+    """True when the activation link is younger than 24 hours."""
+    if user.activation_hash_created is None:
+        return False
+    hash_age = datetime.now(pytz.utc) - user.activation_hash_created
+    return divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] <= 0.0
+
+
 def _user_for_activation(activation_hash):
-    """The account this unused mail link belongs to."""
+    """The account this unused mail link belongs to. Expired links count as unused and invalid."""
     user = User.find_by_activation_hash(activation_hash)
-    if not user or user.activated:
+    if not user or user.activated or not _activation_link_still_valid(user):
         raise Unauthorized(ResponseMessage.ACTIVATION_HASH_INVALID.value)
     return user
 
@@ -178,11 +241,11 @@ def _user_for_activation(activation_hash):
 class ActivateAccount(MethodView):
     def get(self, activation_hash):
         """
-        Returns the address for this link so the form can be filled in.
-        Does not activate the account.
+        Says whether this link belongs to a password account or a passkey account.
+        Does not return the address and does not activate the account.
         """
         user = _user_for_activation(activation_hash)
-        return {"email": user.email}, 200
+        return {"hasPassword": user.password is not None}, 200
 
     def post(self, activation_hash):
         """
@@ -192,9 +255,20 @@ class ActivateAccount(MethodView):
         data = parser.parse(activate_account_args, request)
         user = _user_for_activation(activation_hash)
         email = data["email"].lower()
-        password_matches = user.email == email and user.password and User.verify_hash(data["password"], user.password)
-        if not password_matches:
+        if user.email != email:
             raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+        if user.password:
+            if not data.get("password") or not User.verify_hash(data["password"], user.password):
+                raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+        else:
+            # The link proves the inbox. The passkey proves it is the same person who registered.
+            credential = data.get("credential")
+            if not credential:
+                raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+            authenticated = authenticate_passkey(credential)
+            if authenticated.id != user.id:
+                db.session.rollback()
+                raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
 
         user.activated = True
         user.activated_at = datetime.now(pytz.utc)

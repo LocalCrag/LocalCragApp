@@ -34,15 +34,17 @@ def get_max_image_size():
     return current_app.config["MAX_IMAGE_SIZE"] * 1024 * 1024
 
 
-def check_filesize_limit(file, max_filesize, temp_folder):
-    """
-    Checks the files filesize.
-    """
-    file.seek(0, os.SEEK_END)
-    size = file.tell()
-    if size > max_filesize:
-        post_upload(file, temp_folder)
-        raise FilesizeLimitExceeded(max_filesize)
+def stream_size(file: FileStorage) -> int | None:
+    """Byte length of a seekable upload stream, or None when it cannot be measured."""
+    stream = file.stream
+    try:
+        position = stream.tell()
+        stream.seek(0, os.SEEK_END)
+        size = stream.tell()
+        stream.seek(position)
+    except (OSError, AttributeError):
+        return None
+    return size
 
 
 def upload_tmp_root() -> str:
@@ -78,12 +80,15 @@ def display_filename(filename: str | None, fallback: str) -> str:
     return name[:120]
 
 
-def store_tmp_file(file: FileStorage, id: str) -> Tuple[str, str, any]:
+def store_tmp_file(file: FileStorage, id: str, max_bytes: int) -> Tuple[str, str, any]:
     """
-    Stores the file under a server-generated name inside the temporary folder.
+    Copies the upload into the temporary folder, stopping once it passes `max_bytes`.
+    The partial file is removed when the limit is hit.
     """
     if not _SAFE_UPLOAD_ID.fullmatch(id or ""):
         raise ValueError("invalid upload id")
+    if max_bytes < 0:
+        raise ValueError("invalid upload limit")
     root = os.path.realpath(upload_tmp_root())
     temp_folder = os.path.join(root, id)
     os.makedirs(temp_folder, exist_ok=True)
@@ -92,8 +97,23 @@ def store_tmp_file(file: FileStorage, id: str) -> Tuple[str, str, any]:
     temp_path = os.path.join(temp_folder, stored_name)
     resolved_path = os.path.realpath(temp_path)
     if os.path.commonpath([root, resolved_path]) != root:
+        remove_temp_folder(temp_folder)
         raise ValueError("upload path escaped the temporary directory")
-    file.save(temp_path)
+    written = 0
+    try:
+        with open(temp_path, "wb") as stored:
+            while True:
+                chunk = file.stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                if written + len(chunk) > max_bytes:
+                    raise FilesizeLimitExceeded(max_bytes)
+                stored.write(chunk)
+                written += len(chunk)
+    except Exception:
+        file.close()
+        remove_temp_folder(temp_folder)
+        raise
     return temp_folder, temp_path, file
 
 

@@ -1,6 +1,8 @@
 from datetime import datetime
 from uuid import uuid4
 
+import pytz
+
 from extensions import db
 from models.account_settings import AccountSettings
 from models.instance_settings import InstanceSettings
@@ -26,7 +28,7 @@ def create_user(user_data, created_by=None) -> User:
     new_user.email = user_data["email"].lower()
     new_user.password = User.generate_hash(password)
     new_user.activation_hash = uuid4()
-    new_user.activation_hash_created = datetime.now()
+    new_user.activation_hash_created = datetime.now(pytz.utc)
     if created_by:
         new_user.created_by_id = created_by.id
 

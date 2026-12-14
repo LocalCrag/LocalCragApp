@@ -1,5 +1,10 @@
+from datetime import datetime
 from types import SimpleNamespace
+from uuid import uuid4
 
+import pytz
+
+from extensions import db
 from messages.messages import ResponseMessage
 from models.passkey_credential import PasskeyCredential
 from models.session import Session
@@ -26,15 +31,26 @@ def test_register_passkey_requires_session(client):
 def test_register_list_login_and_delete_passkey(client, admin_token, user_token):
     user = User.find_by_email("admin@localcrag.invalid.org")
 
-    options = client.post("/api/passkeys/register/options", json={}, token=admin_token)
+    missing_password = client.post("/api/passkeys/register/options", json={}, token=admin_token)
+    assert missing_password.status_code == 401
+    assert missing_password.json["message"] == "OLD_PASSWORD_INCORRECT"
+
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
     assert options.status_code == 200
     assert options.json["rp"]["id"] == "localhost"
     assert not options.json.get("excludeCredentials")
 
     authenticator = _passkey_for(user)
+    credential = authenticator.registration_credential(options.json, ORIGIN)
+    missing_proof = client.post(
+        "/api/passkeys/register/verify",
+        json={"credential": credential, "name": "Laptop"},
+        token=admin_token,
+    )
+    assert missing_proof.status_code == 401
     registered = client.post(
         "/api/passkeys/register/verify",
-        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Laptop"},
+        json={"credential": credential, "name": "Laptop", "password": "admin"},
         token=admin_token,
     )
     assert registered.status_code == 201
@@ -96,32 +112,76 @@ def _session_auth(user: User):
     return SimpleNamespace(session_id=row.id, csrf_token=row.csrf_token)
 
 
+def _signup_passkey(client, email: str):
+    """Creates an inactive passkey account and returns the authenticator and activation hash."""
+    options = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": email},
+    )
+    assert options.status_code == 200
+    authenticator = VirtualPasskey(options.json["user"]["id"])
+    created = client.post(
+        "/api/passkeys/signup/verify",
+        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Phone"},
+    )
+    assert created.status_code == 200
+    assert created.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    assert "lc_session=" not in created.headers.get("Set-Cookie", "")
+    user = User.find_by_email(email)
+    assert user.password is None
+    assert user.activated is False
+    assert user.activation_hash is not None
+    return authenticator, str(user.activation_hash)
+
+
+def _activate_passkey(client, email: str, authenticator: VirtualPasskey, activation_hash: str):
+    denied = client.post("/api/passkeys/login/options", json={})
+    assertion = authenticator.authentication_credential(denied.json, ORIGIN)
+    blocked = client.post("/api/passkeys/login/verify", json={"credential": assertion})
+    assert blocked.status_code == 401
+    assert blocked.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
+    assert User.find_by_email(email).activated is False
+
+    details = client.get(f"/api/activate-account/{activation_hash}")
+    assert details.status_code == 200
+    assert details.json == {"hasPassword": False}
+    assert "email" not in details.json
+
+    missing_passkey = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={"email": email},
+    )
+    assert missing_passkey.status_code == 401
+    assert User.find_by_email(email).activated is False
+
+    login_options = client.post("/api/passkeys/login/options", json={})
+    activated = client.post(
+        f"/api/activate-account/{activation_hash}",
+        json={
+            "email": email,
+            "credential": authenticator.authentication_credential(login_options.json, ORIGIN),
+        },
+    )
+    assert activated.status_code == 202
+    assert activated.json["message"] == ResponseMessage.LOGIN_SUCCESS.value
+    assert activated.json["user"]["hasPassword"] is False
+    assert "lc_session=" in activated.headers.get("Set-Cookie", "")
+    user = User.find_by_email(email)
+    assert user.activated is True
+    assert user.activation_hash is None
+    return user
+
+
 def test_passkey_only_account_rename_and_password(client, admin_token):
     denied = client.put("/api/change-password", json={"newPassword": "whatever1"}, token=admin_token)
     assert denied.status_code == 401
 
     email = "passkey-only@localcrag.invalid.org"
     before = User.query.count()
-    options = client.post(
-        "/api/passkeys/signup/options",
-        json={"firstname": "Ada", "lastname": "Lovelace", "email": email},
-    )
-    assert options.status_code == 200
-    assert User.query.count() == before
+    authenticator, activation_hash = _signup_passkey(client, email)
+    assert User.query.count() == before + 1
 
-    authenticator = VirtualPasskey(options.json["user"]["id"])
-    created = client.post(
-        "/api/passkeys/signup/verify",
-        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Phone"},
-    )
-    assert created.status_code == 202
-    assert created.json["user"]["hasPassword"] is False
-    assert created.json["user"]["email"] == email
-    assert "lc_session=" in created.headers.get("Set-Cookie", "")
-
-    user = User.find_by_email(email)
-    assert user.password is None
-    assert user.activated is True
+    user = _activate_passkey(client, email, authenticator, activation_hash)
     auth = _session_auth(user)
 
     password_login = client.post("/api/login", json={"email": email, "password": "not-a-password"})
@@ -171,3 +231,61 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     )
     assert duplicate.status_code == 200
     assert duplicate.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+
+
+def test_passkey_only_account_needs_an_existing_passkey_to_add_another(client):
+    email = "second-passkey@localcrag.invalid.org"
+    authenticator, activation_hash = _signup_passkey(client, email)
+    user = _activate_passkey(client, email, authenticator, activation_hash)
+    auth = _session_auth(user)
+
+    options = client.post("/api/passkeys/register/options", json={}, token=auth)
+    assert options.status_code == 200
+    second = VirtualPasskey(options.json["user"]["id"])
+    credential = second.registration_credential(options.json, ORIGIN)
+    denied = client.post(
+        "/api/passkeys/register/verify",
+        json={"credential": credential, "name": "Tablet"},
+        token=auth,
+    )
+    assert denied.status_code == 401
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
+
+    login_options = client.post("/api/passkeys/login/options", json={})
+    step_up = authenticator.authentication_credential(login_options.json, ORIGIN)
+    registered = client.post(
+        "/api/passkeys/register/verify",
+        json={"credential": credential, "name": "Tablet", "stepUpCredential": step_up},
+        token=auth,
+    )
+    assert registered.status_code == 201
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 2
+
+
+def test_password_reset_deletes_passkeys(client):
+    email = "reset-passkey@localcrag.invalid.org"
+    authenticator, activation_hash = _signup_passkey(client, email)
+    user = _activate_passkey(client, email, authenticator, activation_hash)
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
+
+    reset_hash = uuid4()
+    user.reset_password_hash = reset_hash
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    reset = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": str(reset_hash), "newPassword": "Harbor-Lantern-47"},
+    )
+    assert reset.status_code == 202
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 0
+
+    login_options = client.post("/api/passkeys/login/options", json={})
+    assertion = authenticator.authentication_credential(login_options.json, ORIGIN)
+    denied = client.post("/api/passkeys/login/verify", json={"credential": assertion})
+    assert denied.status_code == 401
+
+    password_login = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
+    assert password_login.status_code == 202
+    assert password_login.json["user"]["hasPassword"] is True

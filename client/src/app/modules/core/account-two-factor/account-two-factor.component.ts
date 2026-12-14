@@ -23,7 +23,9 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { AppState } from '../../../ngrx/reducers';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { User } from '../../../models/user';
+import { PasskeyService } from '../../../services/crud/passkey.service';
 import { TwoFactorService } from '../../../services/crud/two-factor.service';
+import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 
 type Method = 'totp' | 'email';
@@ -54,11 +56,15 @@ export class AccountTwoFactorComponent implements OnInit {
   public emailCode = signal('');
   public emailSetup = signal(false);
   public disabling = signal<Method | null>(null);
+  public proving = signal<Method | null>(null);
   /** Banana-box target for the disable-password field. */
   public disablePassword = '';
+  /** Banana-box target for the enable-password field. Kept until the new secret is confirmed. */
+  public setupPassword = '';
   public busy = signal(false);
 
   private twoFactor = inject(TwoFactorService);
+  private passkeys = inject(PasskeyService);
   private cdr = inject(ChangeDetectorRef);
   private store = inject<Store<AppState>>(Store);
   private destroyRef = inject(DestroyRef);
@@ -76,12 +82,28 @@ export class AccountTwoFactorComponent implements OnInit {
   }
 
   public async startTotp(): Promise<void> {
+    if (this.hasPassword() && !this.setupPassword.trim()) {
+      this.proving.set('totp');
+      return;
+    }
     this.busy.set(true);
     try {
-      const setup = await firstValueFrom(this.twoFactor.startTotp());
+      const setup = await firstValueFrom(
+        this.twoFactor.startTotp({
+          password: this.hasPassword() ? this.setupPassword : null,
+          stepUpCredential: this.hasPassword()
+            ? null
+            : await this.existingPasskey(),
+        }),
+      );
       this.totpSecret.set(setup.secret);
       this.totpQr.set(this.sanitizer.bypassSecurityTrustUrl(setup.qrCode));
       this.totpCode.set('');
+      this.proving.set(null);
+    } catch (error) {
+      if (isPasskeyCancellation(error)) {
+        return;
+      }
     } finally {
       this.busy.set(false);
     }
@@ -94,13 +116,22 @@ export class AccountTwoFactorComponent implements OnInit {
     this.busy.set(true);
     try {
       const user = await firstValueFrom(
-        this.twoFactor.confirmTotp(this.totpCode().trim()),
+        this.twoFactor.confirmTotp(this.totpCode().trim(), {
+          password: this.hasPassword() ? this.setupPassword : null,
+          stepUpCredential: this.hasPassword()
+            ? null
+            : await this.existingPasskey(),
+        }),
       );
+      this.setupPassword = '';
       this.finish(user, 'TWO_FACTOR_ENABLED');
       this.totpSecret.set(null);
       this.totpQr.set(null);
-    } catch {
+    } catch (error) {
       this.busy.set(false);
+      if (isPasskeyCancellation(error)) {
+        return;
+      }
     }
   }
 
@@ -161,8 +192,15 @@ export class AccountTwoFactorComponent implements OnInit {
     this.emailSetup.set(false);
     this.emailCode.set('');
     this.disabling.set(null);
+    this.proving.set(null);
     this.disablePassword = '';
+    this.setupPassword = '';
     this.cdr.markForCheck();
+  }
+
+  private async existingPasskey(): Promise<Record<string, unknown>> {
+    const options = await firstValueFrom(this.passkeys.loginOptions());
+    return getPasskey(options);
   }
 
   private applyUser(user: User | null): void {

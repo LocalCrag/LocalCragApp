@@ -9,7 +9,7 @@ from models.notification import Notification
 from models.user import User
 from models.video import Video
 from util.notification_digest_builder import build_digest_items
-from util.videos import provider_for_url
+from util.videos import embed_src_for_url, provider_for_url
 
 
 def _line_payload(name, videos):
@@ -87,6 +87,20 @@ def test_provider_for_url_accepts_the_three_hosts():
     assert provider_for_url("https://example.com/watch") is None
     assert provider_for_url("https://notyoutube-nocookie.com/embed/dQw4w9WgXcQ") is None
     assert provider_for_url("https://evil-youtube-nocookie.com/watch?v=dQw4w9WgXcQ") is None
+    assert provider_for_url("https://evil.com\\@www.youtube.com/embed/abcdefghijk") is None
+    assert provider_for_url("https://evil.com@www.youtube.com/embed/abcdefghijk") is None
+
+
+def test_embed_src_for_url_rebuilds_the_provider_frame():
+    assert embed_src_for_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83") == (
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=83"
+    )
+    assert embed_src_for_url("https://vimeo.com/123456789") == "https://player.vimeo.com/video/123456789"
+    assert embed_src_for_url("https://www.instagram.com/reels/Abcde12345/") == (
+        "https://www.instagram.com/reel/Abcde12345/embed"
+    )
+    assert embed_src_for_url("https://evil.com\\@www.youtube.com/embed/abcdefghijk") is None
+    assert embed_src_for_url("https://www.youtube.com%5C.evil.com/embed/abcdefghijk") is None
 
 
 def test_line_accepts_vimeo_and_instagram_and_rejects_other_hosts(client, moderator_token):

@@ -15,7 +15,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import {
   TranslocoDirective,
   TranslocoPipe,
@@ -38,7 +39,10 @@ import {
   isTwoFactorChallenge,
   TwoFactorChallenge,
 } from '../../../models/two-factor-challenge';
+import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { AuthCrudService } from '../../../services/crud/auth-crud.service';
+import { PasskeyService } from '../../../services/crud/passkey.service';
+import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -47,7 +51,14 @@ import { PasswordInputComponent } from '../../shared/forms/controls/password-inp
 import { TwoFactorPromptComponent } from '../two-factor-prompt/two-factor-prompt.component';
 
 /**
- * The activation link plus the password signs the person in.
+ * The activation id from the mail link, kept after the address bar is cleared.
+ * A full page load starts empty, so a refresh does not bring the id back.
+ */
+let pendingActivationHash = '';
+
+/**
+ * The activation link plus the signup secret signs the person in.
+ * A password account re-enters that password. A passkey account confirms the passkey.
  */
 @Component({
   selector: 'lc-activate-account',
@@ -65,6 +76,7 @@ import { TwoFactorPromptComponent } from '../two-factor-prompt/two-factor-prompt
     TranslocoDirective,
     TranslocoPipe,
     TwoFactorPromptComponent,
+    RouterLink,
   ],
   templateUrl: './activate-account.component.html',
   styleUrl: './activate-account.component.scss',
@@ -78,11 +90,14 @@ export class ActivateAccountComponent implements OnInit {
   public readonly loading = signal(true);
   public readonly error = signal(false);
   public readonly submitting = signal(false);
+  public readonly passkeyAccount = signal(false);
   public readonly challenge = signal<TwoFactorChallenge | null>(null);
 
   private activationHash = '';
   private authCrud = inject(AuthCrudService);
+  private passkeys = inject(PasskeyService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private store = inject<Store<AppState>>(Store);
   private fb = inject(FormBuilder);
   private destroyRef = inject(DestroyRef);
@@ -108,28 +123,56 @@ export class ActivateAccountComponent implements OnInit {
           `${this.translocoService.translate(marker('activateAccount.activateAccountTitle'))} - ${instanceName}`,
         );
       });
-    this.activationHash = this.route.snapshot.params['hash'] ?? '';
+    this.captureActivationHash();
     if (!this.activationHash) {
       this.loading.set(false);
       this.error.set(true);
       return;
     }
-    this.authCrud.activationDetails(this.activationHash).subscribe({
-      next: (response) => {
-        this.loginForm.get('email').setValue(response.email);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loading.set(false);
-        this.error.set(true);
-      },
-    });
+    this.authCrud
+      .activationDetails(this.activationHash)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.passkeyAccount.set(!response.hasPassword);
+          if (!response.hasPassword) {
+            this.loginForm.get('password').clearValidators();
+            this.loginForm.get('password').updateValueAndValidity();
+          }
+          this.loading.set(false);
+        },
+        error: () => {
+          this.loading.set(false);
+          this.error.set(true);
+        },
+      });
+  }
+
+  /**
+   * Reads the activation id from the fragment or a legacy path, then drops it from the address bar.
+   * The fragment is never sent to the server. Replacing the history entry keeps it out of the back stack.
+   */
+  private captureActivationHash() {
+    const pathHash = this.route.snapshot.paramMap.get('hash');
+    const fragment = this.route.snapshot.fragment;
+    if (pathHash || fragment) {
+      pendingActivationHash = pathHash || fragment || '';
+    }
+    this.activationHash = pendingActivationHash;
+    if (pathHash || fragment) {
+      void this.router.navigate(['/activate-account'], { replaceUrl: true });
+    }
   }
 
   /**
    * Checks the password, activates the account, and starts the session.
+   * A passkey account confirms the passkey instead.
    */
   public login() {
+    if (this.passkeyAccount()) {
+      void this.activateWithPasskey();
+      return;
+    }
     if (!this.loginForm.valid) {
       this.formDirective.markAsTouched();
       return;
@@ -151,4 +194,49 @@ export class ActivateAccountComponent implements OnInit {
         error: () => this.submitting.set(false),
       });
   }
+
+  /**
+   * Confirms the passkey created at signup, then activates the account and signs in.
+   */
+  public async activateWithPasskey() {
+    if (this.loginForm.get('email').invalid) {
+      this.loginForm.get('email').markAsTouched();
+      return;
+    }
+    this.submitting.set(true);
+    try {
+      const options = await firstValueFrom(this.passkeys.loginOptions());
+      const credential = await getPasskey(options);
+      const email = (this.loginForm.get('email').value as string).toLowerCase();
+      const result = await firstValueFrom(
+        this.authCrud.activateWithPasskey(
+          this.activationHash,
+          email,
+          credential,
+        ),
+      );
+      if (isTwoFactorChallenge(result)) {
+        this.store.dispatch(loginTwoFactorRequired({ challenge: result }));
+        return;
+      }
+      this.store.dispatch(loginSuccess({ loginResponse: result }));
+    } catch (error) {
+      if (!isPasskeyCancellation(error) && !isTooManyRequests(error)) {
+        this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+      }
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+}
+
+/** The interceptor already shows the rate-limit message. */
+function isTooManyRequests(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    (error as { error?: { message?: string } }).error?.message ===
+      'TOO_MANY_REQUESTS'
+  );
 }

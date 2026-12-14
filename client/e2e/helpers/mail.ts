@@ -51,11 +51,12 @@ export function mailPassword(body: string): string {
 }
 
 export function mailPath(body: string, route: string): string {
-  const match = body.match(new RegExp(`${route}/([0-9a-fA-F-]{36})`));
+  const match = body.match(new RegExp(`${route}(?:/|#)([0-9a-fA-F-]{36})`));
   if (!match) {
     throw new Error(`Mail has no ${route} link`);
   }
-  return `/${route}/${match[1]}`;
+  const separator = body.includes(`${route}#${match[1]}`) ? '#' : '/';
+  return `/${route}${separator}${match[1]}`;
 }
 
 export function mailCode(body: string): string {

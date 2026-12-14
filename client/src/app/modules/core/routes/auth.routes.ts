@@ -64,6 +64,15 @@ export const authRoutes: Routes = [
     data: hidePageTitle,
   },
   {
+    path: 'resend-activation',
+    loadComponent: () =>
+      import('../resend-activation/resend-activation.component').then(
+        (m) => m.ResendActivationComponent,
+      ),
+    canActivate: [isLoggedOut],
+    data: hidePageTitle,
+  },
+  {
     path: 'forgot-password',
     loadComponent: () =>
       import('../forgot-password/forgot-password.component').then(
@@ -77,6 +86,15 @@ export const authRoutes: Routes = [
     loadComponent: () =>
       import('../forgot-password-check-mailbox/forgot-password-check-mailbox.component').then(
         (m) => m.ForgotPasswordCheckMailboxComponent,
+      ),
+    canActivate: [isLoggedOut],
+    data: hidePageTitle,
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('../reset-password/reset-password.component').then(
+        (m) => m.ResetPasswordComponent,
       ),
     canActivate: [isLoggedOut],
     data: hidePageTitle,

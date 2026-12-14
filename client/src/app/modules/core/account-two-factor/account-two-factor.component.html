@@ -74,6 +74,33 @@
               {{ t("cancel") }}
             </button>
           </div>
+        } @else if (proving() === "totp") {
+          <div class="two-factor-actions">
+            <lc-password-input
+              [(ngModel)]="setupPassword"
+              [placeholder]="t('passwordPlaceholder')"
+              autocomplete="current-password"
+              data-cy="account-totp-enable-password"
+            />
+            <button
+              hlmBtn
+              type="button"
+              (click)="startTotp()"
+              [disabled]="busy() || !setupPassword.trim()"
+              data-cy="account-totp-enable"
+            >
+              {{ t("enable") }}
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              (click)="cancelSetup()"
+            >
+              {{ t("cancel") }}
+            </button>
+          </div>
+          <p class="two-factor-meta">{{ t("passwordHintEnable") }}</p>
         } @else if (disabling() === "totp") {
           <div class="two-factor-actions">
             <lc-password-input
@@ -103,7 +130,7 @@
           <p class="two-factor-meta">{{ t("passwordHint") }}</p>
         }
       </div>
-      @if (!totpSecret() && disabling() !== "totp") {
+      @if (!totpSecret() && disabling() !== "totp" && proving() !== "totp") {
         <button
           hlmBtn
           type="button"

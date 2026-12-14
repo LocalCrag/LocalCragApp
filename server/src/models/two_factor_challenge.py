@@ -22,6 +22,9 @@ class TwoFactorChallenge(db.Model):
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
     attempts = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(pytz.utc))
+    # Set together when this challenge finishes a password reset. The account stays unchanged until the code matches.
+    pending_password_hash = db.Column(db.String(120), nullable=True)
+    reset_token = db.Column(db.String(120), nullable=True)
 
     user = db.relationship("User", back_populates="two_factor_challenges")
 

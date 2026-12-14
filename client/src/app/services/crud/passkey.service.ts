@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { LoginResponse } from '../../models/login-response';
+import { MessageResponse } from './auth-crud.service';
 import { User } from '../../models/user';
 import { ApiService } from '../core/api.service';
 import { PasskeyCredentialSummary } from '../../utility/webauthn';
@@ -32,20 +33,31 @@ export class PasskeyService {
       .pipe(map((res) => LoginResponse.deserialize(res)));
   }
 
-  public registerOptions(): Observable<Record<string, unknown>> {
+  public registerOptions(
+    password?: string | null,
+  ): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(
       this.api.auth.passkeyRegisterOptions(),
-      {},
+      { password: password ?? null },
     );
   }
 
   public registerVerify(
     credential: Record<string, unknown>,
     name: string,
+    proof?: {
+      password?: string | null;
+      stepUpCredential?: Record<string, unknown> | null;
+    },
   ): Observable<PasskeyCredentialSummary> {
     return this.http.post<PasskeyCredentialSummary>(
       this.api.auth.passkeyRegisterVerify(),
-      { credential, name },
+      {
+        credential,
+        name,
+        password: proof?.password ?? null,
+        stepUpCredential: proof?.stepUpCredential ?? null,
+      },
     );
   }
 
@@ -81,10 +93,14 @@ export class PasskeyService {
   public signupVerify(
     credential: Record<string, unknown>,
     name: string,
-  ): Observable<LoginResponse> {
-    return this.http
-      .post(this.api.auth.passkeySignupVerify(), { credential, name })
-      .pipe(map((res) => LoginResponse.deserialize(res)));
+  ): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(
+      this.api.auth.passkeySignupVerify(),
+      {
+        credential,
+        name,
+      },
+    );
   }
 
   public removePassword(): Observable<User> {
