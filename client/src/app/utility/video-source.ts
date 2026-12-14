@@ -12,6 +12,8 @@ export interface VideoEmbed {
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const INSTAGRAM_CODE = /^[A-Za-z0-9_-]{5,}$/;
+const DNS_HOST =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i;
 
 export function providerForUrl(
   url: string | null | undefined,
@@ -93,9 +95,28 @@ function parseHttpUrl(url: string | null | undefined): URL | null {
   if (!url) {
     return null;
   }
+  const trimmed = url.trim();
+  // `\` is a path separator in browsers and userinfo in Python's urlparse.
+  if (
+    !trimmed ||
+    trimmed.includes('\\') ||
+    [...trimmed].some((char) => {
+      const code = char.charCodeAt(0);
+      return code < 0x21 || code > 0x7e;
+    })
+  ) {
+    return null;
+  }
   try {
-    const parsed = new URL(url.trim());
+    const parsed = new URL(trimmed);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    const host = parsed.hostname.replace(/\.$/, '');
+    if (!DNS_HOST.test(host)) {
       return null;
     }
     return parsed;

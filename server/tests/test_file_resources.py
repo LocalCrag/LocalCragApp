@@ -134,22 +134,15 @@ def test_transform_image_noop_returns_same_file(client, user_token, s3_mock):
 
 
 def test_transform_rejects_non_image(client, user_token, s3_mock):
-    upload_file = (
-        FileStorage(
-            stream=open(os.path.join("../tests/assets/test_pdf.pdf"), "rb"),
-            filename="test_pdf.pdf",
-            content_type="application/pdf",
-        ),
-    )
-    uploaded = client.post(
-        "/api/upload",
-        token=user_token,
-        data={"upload": upload_file},
-        content_type="multipart/form-data",
-    )
-    assert uploaded.status_code == 201
+    owner = User.find_by_email("user@localcrag.invalid.org")
+    row = File()
+    row.filename = "manual.pdf"
+    row.original_filename = "manual.pdf"
+    row.created_by_id = owner.id
+    db.session.add(row)
+    db.session.commit()
     rv = client.post(
-        f"/api/files/{uploaded.json[0]['id']}/transform",
+        f"/api/files/{row.id}/transform",
         token=user_token,
         json={"rotation": 90},
     )

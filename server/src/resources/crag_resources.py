@@ -226,18 +226,20 @@ class GetCragSeason(MethodView):
         """
         Get the number of ascents for a crag for each month of the year.
         """
-        crag_id = Crag.get_id_by_slug(crag_slug)
+        crag: Crag = Crag.find_by_slug(crag_slug)
+        check_secret_spot_permission(crag)
 
-        # Query for all ascent dates for the crag
-        ascents = (
+        # Query for all ascent dates for the crag. Secret lines stay out of the
+        # public chart even when the crag itself is visible.
+        query = (
             db.session.query(Ascent.date)
             .join(Line)
             .join(Area)
             .join(Sector)
             .filter(Ascent.date.isnot(None))
-            .filter(Sector.crag_id == crag_id)
-            .all()
+            .filter(Sector.crag_id == crag.id)
         )
+        ascents = SecretService.apply_line_filter(query).all()
 
         # Initialize dictionary to store counts
         season_counts = {i: 0 for i in range(1, 13)}

@@ -227,6 +227,8 @@ def test_forgot_password_unknown_email_matches_success(client, smtp_mock):
 
 
 def test_forgot_password_successful(client, smtp_mock):
+    from email import message_from_string
+
     data = {
         "email": "admin@localcrag.invalid.org",
     }
@@ -237,6 +239,127 @@ def test_forgot_password_successful(client, smtp_mock):
     assert smtp_mock.return_value.__enter__.return_value.login.call_count == 1
     assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 1
     assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 1
+    raw = smtp_mock.return_value.__enter__.return_value.sendmail.call_args[0][2]
+    mail = message_from_string(raw)
+    html_part = mail.get_payload()[0]
+    html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
+    assert "reset-password#" in html
+    assert "reset-password/" not in html
+
+
+def test_resend_activation_unknown_email_matches_success(client, smtp_mock):
+    rv = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
+    assert rv.status_code == 200
+    assert rv.json["message"] == ResponseMessage.ACTIVATION_MAIL_SENT.value
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+
+
+def test_resend_activation_ignores_an_active_account(client, smtp_mock):
+    rv = client.post("/api/resend-activation", json={"email": "admin@localcrag.invalid.org"})
+    assert rv.status_code == 200
+    assert rv.json["message"] == ResponseMessage.ACTIVATION_MAIL_SENT.value
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+    assert User.find_by_email("admin@localcrag.invalid.org").activation_hash is None
+
+
+def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_mock):
+    from email import message_from_string
+
+    email = "resend-me@example.com"
+    password = "chosen-password-1"
+    registered = client.post(
+        "/api/users",
+        json={
+            "firstname": "Ada",
+            "lastname": "Resend",
+            "email": email,
+            "password": password,
+        },
+    )
+    assert registered.status_code == 200
+    user = User.find_by_email(email)
+    old_hash = str(user.activation_hash)
+    password_hash = user.password
+
+    rv = client.post("/api/resend-activation", json={"email": email.upper()})
+    assert rv.status_code == 200
+    assert rv.json["message"] == ResponseMessage.ACTIVATION_MAIL_SENT.value
+
+    stored = User.find_by_email(email)
+    assert stored.password == password_hash
+    assert User.verify_hash(password, stored.password)
+    assert stored.activated is False
+    assert str(stored.activation_hash) != old_hash
+
+    old = client.get(f"/api/activate-account/{old_hash}")
+    assert old.status_code == 401
+    details = client.get(f"/api/activate-account/{stored.activation_hash}")
+    assert details.status_code == 200
+    assert details.json == {"hasPassword": True}
+
+    raw = smtp_mock.return_value.__enter__.return_value.sendmail.call_args[0][2]
+    mail = message_from_string(raw)
+    html_part = mail.get_payload()[0]
+    html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
+    assert f"activate-account#{stored.activation_hash}" in html
+    assert f"activate-account/{stored.activation_hash}" not in html
+    assert "valid for 24 hours" in html
+    assert "resend-activation" in html
+    assert "password you chose during registration" in html
+    assert password not in html
+    assert "background-color: #eee" not in html
+
+
+def test_resend_activation_for_a_passkey_account(client, smtp_mock):
+    from email import message_from_string
+
+    email = "resend-passkey@example.com"
+    registered = client.post(
+        "/api/users",
+        json={
+            "firstname": "Ada",
+            "lastname": "Passkey",
+            "email": email,
+            "password": "chosen-password-1",
+        },
+    )
+    assert registered.status_code == 200
+    user = User.find_by_email(email)
+    user.password = None
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.post("/api/resend-activation", json={"email": email})
+    assert rv.status_code == 200
+    assert rv.json["message"] == ResponseMessage.ACTIVATION_MAIL_SENT.value
+    stored = User.find_by_email(email)
+    assert stored.password is None
+
+    raw = smtp_mock.return_value.__enter__.return_value.sendmail.call_args[0][2]
+    mail = message_from_string(raw)
+    html_part = mail.get_payload()[0]
+    html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
+    assert "with a passkey" in html
+    assert f"activate-account#{stored.activation_hash}" in html
+    details = client.get(f"/api/activate-account/{stored.activation_hash}")
+    assert details.json == {"hasPassword": False}
+
+
+def test_resend_activation_is_rate_limited(client, smtp_mock):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(5):
+            rv = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
+            assert rv.status_code == 200
+        limited = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
 
 
 def test_reset_password_hash_not_found(client):
@@ -343,6 +466,39 @@ def test_successful_change_password(client, member_token):
     assert rv.status_code == 201
     res = rv.json
     assert res["message"] == ResponseMessage.PASSWORD_CHANGED.value
+
+
+def test_change_password_drops_reset_and_email_links(client, member_token):
+    user = User.find_by_email("member@localcrag.invalid.org")
+    reset_hash = str(uuid4())
+    email_hash = str(uuid4())
+    user.reset_password_hash = reset_hash
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    user.new_email = "moved-member@example.com"
+    user.new_email_hash = email_hash
+    user.new_email_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.put(
+        "/api/change-password",
+        token=member_token,
+        json={"oldPassword": "member", "newPassword": "[vb+xLGgU?+Z]nXD3HmO"},
+    )
+    assert rv.status_code == 201
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.reset_password_hash is None
+    assert stored.new_email is None
+    assert stored.new_email_hash is None
+
+    reset = client.post(
+        "/api/reset-password",
+        json={"resetPasswordHash": reset_hash, "newPassword": "Harbor-Lantern-47"},
+    )
+    assert reset.status_code == 401
+    change = client.put("/api/account/change-email", json={"newEmailHash": email_hash})
+    assert change.status_code == 401
+    assert User.find_by_email("moved-member@example.com") is None
 
 
 def test_change_password_keeps_this_session_and_drops_others(client, member_token):

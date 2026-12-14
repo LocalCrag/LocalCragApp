@@ -61,7 +61,7 @@ s3:
 
   # Total size of the upload disk, shown on the admin storage bar when the
   # backend is not SeaweedFS. Example: 10Gi. SeaweedFS reports its own disk.
-  # Uploads are not rejected against this value.
+  # An upload is refused when the new file would not fit.
   diskSpace: ""
 
   # DESTRUCTIVE WHEN DISABLED. Setting this to false uninstalls the MinIO

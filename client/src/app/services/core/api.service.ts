@@ -16,6 +16,7 @@ export class ApiService {
     logout: (): string => `${this.apiHost}logout`,
     me: (): string => `${this.apiHost}me`,
     forgotPassword: (): string => `${this.apiHost}forgot-password`,
+    resendActivation: (): string => `${this.apiHost}resend-activation`,
     resetPassword: (): string => `${this.apiHost}reset-password`,
     activateAccount: (activationHash: string): string =>
       `${this.apiHost}activate-account/${activationHash}`,
@@ -135,6 +136,8 @@ export class ApiService {
       `${this.apiHost}users/${id}/resend-user-create-mail`,
     delete: (id: string): string => `${this.apiHost}users/${id}`,
     promoteUser: (id: string): string => `${this.apiHost}users/${id}/promote`,
+    clearAuthenticator: (id: string): string =>
+      `${this.apiHost}users/${id}/authenticator`,
     setSuggestionsEnabled: (id: string): string =>
       `${this.apiHost}users/${id}/suggestion-permission`,
     getGrades: (slug: string): string => `${this.apiHost}users/${slug}/grades`,

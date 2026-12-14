@@ -122,11 +122,11 @@ def parse_disk_space(value) -> int | None:
 
 
 def storage_capacity_bytes() -> int | None:
-    """Disk size for the admin bar.
+    """Disk size for the admin bar and the upload quota.
 
     Kubernetes with SeaweedFS reports the data disk. Other installations can
-    set ``STORAGE_DISK_SPACE``. Neither value is consulted when a file is
-    uploaded; the object store accepts or rejects that write itself.
+    set ``STORAGE_DISK_SPACE``. When neither is available, uploads are not
+    refused for lack of space.
     """
     url = current_app.config.get("STORAGE_CAPACITY_URL")
     if url:
@@ -142,3 +142,22 @@ def storage_capacity_bytes() -> int | None:
     if current_app.config.get("STORAGE_DISK_SPACE") and configured is None:
         logger.warning("STORAGE_DISK_SPACE %r is not a disk size", current_app.config.get("STORAGE_DISK_SPACE"))
     return configured
+
+
+def assert_storage_room(additional_bytes: int, reserved_bytes: int = 0) -> None:
+    """Refuse an upload that would pass the configured disk size.
+
+    `reserved_bytes` counts files already accepted in this request, which are
+    not in the database until the request commits.
+    """
+    from uploader.errors import StorageFull
+
+    capacity = storage_capacity_bytes()
+    if not capacity or additional_bytes < 0:
+        return
+    from extensions import db
+    from models.file import File
+
+    used = db.session.query(sa.func.coalesce(sa.func.sum(File.file_size), 0)).scalar()
+    if int(used or 0) + max(reserved_bytes, 0) + additional_bytes > capacity:
+        raise StorageFull()

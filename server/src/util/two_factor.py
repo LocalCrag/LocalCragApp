@@ -7,6 +7,7 @@ import struct
 import time
 import urllib.parse
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 import pytz
 import qrcode
@@ -138,10 +139,27 @@ def confirm_totp_setup(user: User, code: str) -> None:
     db.session.commit()
 
 
-def disable_totp(user: User) -> None:
+def clear_authenticator(user: User) -> None:
+    """Removes the authenticator secret. The caller commits."""
     user.totp_secret = None
     user.totp_pending_secret = None
     user.totp_last_counter = None
+
+
+def require_current_totp(user: User, code: str | None) -> None:
+    """
+    A new authenticator secret may replace the current one only with a live code
+    from that current secret. The counter is left unchanged so the same code can
+    still be presented when the new secret is confirmed.
+    """
+    if not user.totp_secret:
+        return
+    if match_totp(user.totp_secret, code or "", user.totp_last_counter) is None:
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+
+
+def disable_totp(user: User) -> None:
+    clear_authenticator(user)
     db.session.add(user)
     db.session.commit()
 
@@ -174,6 +192,20 @@ def disable_email_two_factor(user: User) -> None:
     user.email_two_factor_setup_expires = None
     db.session.add(user)
     db.session.commit()
+
+
+class VerifiedSecondFactor(NamedTuple):
+    user: User
+    pending_password_hash: str | None = None
+    reset_token: str | None = None
+
+
+def discard_password_reset_challenges(user_id) -> None:
+    """Drops unfinished password resets. The caller commits."""
+    TwoFactorChallenge.query.filter(
+        TwoFactorChallenge.user_id == user_id,
+        TwoFactorChallenge.pending_password_hash.isnot(None),
+    ).delete(synchronize_session=False)
 
 
 def begin_password_two_factor(user: User) -> dict:
@@ -209,6 +241,54 @@ def begin_password_two_factor(user: User) -> dict:
     }
 
 
+def begin_reset_two_factor(user: User, password_hash: str) -> dict:
+    """
+    Emails a code and keeps the candidate password on the challenge.
+
+    The account, its sessions, and the reset link stay as they are until the code matches.
+    An authenticator code is not accepted, so a secret enrolled from a stolen session
+    cannot finish the reset.
+    """
+    now = _now()
+    discard_password_reset_challenges(user.id)
+    code = generate_numeric_code()
+    challenge = TwoFactorChallenge(
+        id=TwoFactorChallenge.generate_id(),
+        user_id=user.id,
+        expires_at=now + CHALLENGE_TTL,
+        attempts=0,
+        email_code_hash=hash_code(code),
+        email_code_expires_at=now + EMAIL_CODE_TTL,
+        pending_password_hash=password_hash,
+        reset_token=str(user.reset_password_hash),
+    )
+    db.session.add(challenge)
+    db.session.commit()
+    send_two_factor_email(user, code)
+    return {
+        "message": ResponseMessage.LOGIN_TWO_FACTOR_REQUIRED.value,
+        "challengeToken": challenge.id,
+        "totpEnabled": False,
+        "emailTwoFactorEnabled": True,
+        "emailSent": True,
+    }
+
+
+def _record_failed_attempt(challenge: TwoFactorChallenge) -> None:
+    """
+    Adds one failed guess only when the stored count is still under the cap.
+
+    The WHERE clause is the cap. A caller that already holds the row lock cannot
+    overwrite a count another transaction committed.
+    """
+    updated = TwoFactorChallenge.query.filter(
+        TwoFactorChallenge.id == challenge.id,
+        TwoFactorChallenge.attempts < MAX_ATTEMPTS,
+    ).update({TwoFactorChallenge.attempts: TwoFactorChallenge.attempts + 1}, synchronize_session="fetch")
+    if not updated:
+        challenge.attempts = MAX_ATTEMPTS
+
+
 def _load_challenge(token: str) -> TwoFactorChallenge:
     challenge = TwoFactorChallenge.query.filter_by(id=token).first()
     if challenge is None or _aware(challenge.expires_at) < _now():
@@ -232,25 +312,44 @@ def send_login_email_code(token: str) -> None:
     send_two_factor_email(user, code)
 
 
-def verify_login_code(token: str, code: str) -> User:
-    challenge = _load_challenge(token)
+def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
+    """
+    Checks one code against a challenge.
+
+    The row is locked for the whole check. A second request waits until this one
+    commits, so parallel guesses cannot all read the same attempt count. The
+    failure path then increments only while attempts is still below the cap.
+    A password-reset challenge accepts only the emailed code.
+    """
+    challenge = TwoFactorChallenge.query.filter_by(id=token).populate_existing().with_for_update().first()
+    if challenge is None or _aware(challenge.expires_at) < _now():
+        if challenge is not None:
+            db.session.delete(challenge)
+            db.session.commit()
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CHALLENGE_INVALID.value)
+    if challenge.attempts >= MAX_ATTEMPTS:
+        db.session.delete(challenge)
+        db.session.commit()
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CHALLENGE_INVALID.value)
+
     user = challenge.user
-    counter = match_totp(user.totp_secret, code, user.totp_last_counter)
+    pending_reset = challenge.pending_password_hash is not None
+    counter = None if pending_reset else match_totp(user.totp_secret, code, user.totp_last_counter)
     email_ok = False
     if counter is None and user.email_two_factor_enabled and challenge.email_code_hash:
         expires = _aware(challenge.email_code_expires_at)
         email_ok = expires is not None and expires >= _now() and code_matches(challenge.email_code_hash, code)
     if counter is None and not email_ok:
-        challenge.attempts += 1
+        _record_failed_attempt(challenge)
         if challenge.attempts >= MAX_ATTEMPTS:
             db.session.delete(challenge)
             db.session.commit()
             raise Unauthorized(ResponseMessage.TWO_FACTOR_CHALLENGE_INVALID.value)
-        db.session.add(challenge)
         db.session.commit()
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
     if counter is not None:
         user.totp_last_counter = counter
         db.session.add(user)
+    verified = VerifiedSecondFactor(user, challenge.pending_password_hash, challenge.reset_token)
     db.session.delete(challenge)
-    return user
+    return verified

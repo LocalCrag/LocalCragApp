@@ -164,7 +164,9 @@ def send_forgot_password_email(user: User):
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, reset_password_mail)
     msg["To"] = user.email
-    action_link = _frontend_url(f"reset-password/{user.reset_password_hash}")
+    # The fragment is not sent to the server and is removed from the address bar on arrival,
+    # so the reset id does not sit in access logs or browser history.
+    action_link = _frontend_url(f"reset-password#{user.reset_password_hash}")
     template = render_template(
         "reset-password-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
@@ -235,20 +237,25 @@ def send_email_change_notice(user: User):
     send_generic_mail(msg)
 
 
-def send_create_user_email(password: str | None, created_user: User):
+def send_create_user_email(password: str | None, created_user: User, *, passkey: bool = False):
     """
     Sends the activation mail. password is included only when the account was created
     with a generated password. A password the person chose is never written into the mail.
+    passkey selects the copy for an account that signs in with a passkey instead.
     """
     msg, i18n_keyword_arg_dict = prepare_message(created_user, create_user_mail)
     msg["To"] = created_user.email
-    action_link = _frontend_url(f"activate-account/{created_user.activation_hash}")
+    # The fragment is not sent to the server and is removed from the address bar on arrival,
+    # so the activation id does not sit in access logs or browser history.
+    action_link = _frontend_url(f"activate-account#{created_user.activation_hash}")
     template = render_template(
         "create-user-mail.html",
         firstname=created_user.firstname,
         lastname=created_user.lastname,
         action_link=action_link,
+        resend_link=_frontend_url("resend-activation"),
         password=password,
+        passkey=passkey,
         email=created_user.email,
         frontend_host=current_app.config["FRONTEND_HOST"],
         **i18n_keyword_arg_dict,

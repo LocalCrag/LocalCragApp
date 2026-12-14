@@ -4,6 +4,16 @@
       <h3>{{ t("title") }}</h3>
 
       {{ t("description") }}
+
+      <a
+        hlmBtn
+        variant="ghost"
+        class="link-button"
+        routerLink="/resend-activation"
+        data-cy="register-resend-activation"
+      >
+        {{ t("resend") }}
+      </a>
     </div>
   </div>
 </ng-container>

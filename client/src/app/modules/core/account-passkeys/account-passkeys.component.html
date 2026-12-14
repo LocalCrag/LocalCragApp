@@ -122,16 +122,40 @@
       <div hlmAlert class="passkey-hint">{{ t("lastPasskeyHint") }}</div>
     }
 
-    <button
-      hlmBtn
-      type="button"
-      class="passkey-add"
-      (click)="add()"
-      [disabled]="adding()"
-      data-cy="account-passkey-add"
-    >
-      <ng-icon name="lucidePlus" /> {{ t("add") }}
-    </button>
+    @if (proving()) {
+      <div class="passkey-proof">
+        <lc-password-input
+          [(ngModel)]="addPassword"
+          [placeholder]="t('passwordPlaceholder')"
+          autocomplete="current-password"
+          data-cy="account-passkey-password"
+        />
+        <button
+          hlmBtn
+          type="button"
+          (click)="add()"
+          [disabled]="adding() || !addPassword.trim()"
+          data-cy="account-passkey-add-confirm"
+        >
+          {{ t("add") }}
+        </button>
+        <button hlmBtn type="button" variant="ghost" (click)="cancelAdd()">
+          {{ t("cancelRename") }}
+        </button>
+        <p class="passkey-panel-copy">{{ t("passwordHint") }}</p>
+      </div>
+    } @else {
+      <button
+        hlmBtn
+        type="button"
+        class="passkey-add"
+        (click)="add()"
+        [disabled]="adding()"
+        data-cy="account-passkey-add"
+      >
+        <ng-icon name="lucidePlus" /> {{ t("add") }}
+      </button>
+    }
 
     @if (!hasPassword()) {
       <div class="passkey-panel">

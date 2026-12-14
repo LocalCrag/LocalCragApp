@@ -1,5 +1,11 @@
+import datetime
+
+from extensions import db
+from models.ascent import Ascent
 from models.crag import Crag
 from models.enums.map_marker_type_enum import MapMarkerType
+from models.line import Line
+from models.user import User
 
 
 def test_successful_create_crag(client, moderator_token, any_file):
@@ -237,6 +243,44 @@ def test_crag_season(client):
         assert month in map(str, range(1, 13))
     # All percentages have to add up to 1
     assert sum(res.values()) == 1
+
+
+def test_crag_season_rejects_secret_crag(client, user_token, member_token):
+    crag = Crag.find_by_slug("brione")
+    crag.secret = True
+    db.session.commit()
+
+    assert client.get("/api/crags/brione/season").status_code == 401
+    assert client.get("/api/crags/brione/season", token=user_token).status_code == 401
+
+    rv = client.get("/api/crags/brione/season", token=member_token)
+    assert rv.status_code == 200
+    assert sum(rv.json.values()) == 1
+
+
+def test_crag_season_excludes_secret_line_ascents(client, member_token):
+    line = Line.find_by_slug("super-spreader")
+    line.secret = True
+    member = User.find_by_email("member@localcrag.invalid.org")
+    vessel = Line.find_by_slug("the-vessel")
+    ascent = Ascent()
+    ascent.grade_value = 20
+    ascent.date = datetime.date(2024, 1, 10)
+    ascent.ascent_date = datetime.date(2024, 1, 10)
+    ascent.created_by_id = member.id
+    ascent.line_id = vessel.id
+    db.session.add(ascent)
+    db.session.commit()
+
+    rv = client.get("/api/crags/brione/season")
+    assert rv.status_code == 200
+    assert rv.json["1"] == 1
+    assert rv.json["4"] == 0
+
+    rv = client.get("/api/crags/brione/season", token=member_token)
+    assert rv.status_code == 200
+    assert rv.json["1"] == 0.5
+    assert rv.json["4"] == 0.5
 
 
 def test_find_crags_by_name_requires_moderator(client, member_token):
