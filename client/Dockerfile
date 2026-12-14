@@ -11,7 +11,7 @@ ARG APP_VERSION=
 RUN node -e 'const fs=require("fs"); const v=process.env.APP_VERSION; if (v) fs.writeFileSync("src/environments/build-info.ts", "export const buildVersion: string | null = " + JSON.stringify(v) + ";\n");'
 RUN npm run build
 
-FROM nginx:1.31.9-alpine
+FROM nginx:1.31.11-alpine
 COPY --from=builder /app/dist/client/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/nginx.conf.template
 

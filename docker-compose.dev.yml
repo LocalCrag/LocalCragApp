@@ -21,7 +21,7 @@ services:
         printf '%s\n' '{"identities":[{"name":"anonymous","actions":["Read"]},{"name":"localcrag","credentials":[{"accessKey":"localcrag","secretKey":"password"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' > /config/s3.json
 
   storage:
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.57
     depends_on:
       storage_config:
         condition: service_completed_successfully
