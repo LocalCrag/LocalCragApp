@@ -35,8 +35,8 @@ class DefaultConfig(object):
     # volume server status endpoint, which reports the data disk size.
     STORAGE_CAPACITY_URL = None
     # Total size of the upload disk for every other installation, for example
-    # "100Gi". Scales the admin storage bar only. Uploads are not checked
-    # against it.
+    # "100Gi". Shown on the admin storage bar. An upload is refused when this
+    # value is set and the new file would not fit.
     STORAGE_DISK_SPACE = None
     SENTRY_DSN = ""
     SENTRY_ENABLED = False

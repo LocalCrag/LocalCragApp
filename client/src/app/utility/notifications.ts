@@ -200,6 +200,16 @@ export const NOTIFICATIONS = {
     title: marker('notifications.TWO_FACTOR_DISABLED_TITLE'),
     message: marker('notifications.TWO_FACTOR_DISABLED_MESSAGE'),
   },
+  AUTHENTICATOR_CLEARED: {
+    type: NotificationType.SUCCESS,
+    title: marker('notifications.AUTHENTICATOR_CLEARED_TITLE'),
+    message: marker('notifications.AUTHENTICATOR_CLEARED_MESSAGE'),
+  },
+  OLD_PASSWORD_INCORRECT: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.OLD_PASSWORD_INCORRECT_TITLE'),
+    message: marker('notifications.OLD_PASSWORD_INCORRECT_MESSAGE'),
+  },
   TWO_FACTOR_EMAIL_SENT: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.TWO_FACTOR_EMAIL_SENT_TITLE'),
@@ -637,6 +647,21 @@ export const NOTIFICATIONS = {
     type: NotificationType.ERROR,
     title: marker('notifications.IMAGE_TOO_LARGE_TITLE'),
     message: marker('notifications.IMAGE_TOO_LARGE_MESSAGE'),
+  },
+  INVALID_FILETYPE_UPLOADED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.INVALID_FILETYPE_UPLOADED_TITLE'),
+    message: marker('notifications.INVALID_FILETYPE_UPLOADED_MESSAGE'),
+  },
+  FILESIZE_LIMIT_EXCEEDED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.FILESIZE_LIMIT_EXCEEDED_TITLE'),
+    message: marker('notifications.FILESIZE_LIMIT_EXCEEDED_MESSAGE'),
+  },
+  STORAGE_FULL: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.STORAGE_FULL_TITLE'),
+    message: marker('notifications.STORAGE_FULL_MESSAGE'),
   },
 } satisfies { [key: string]: NotificationDefinition };
 

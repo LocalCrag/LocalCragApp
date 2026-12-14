@@ -14,6 +14,7 @@ from util.condicaster import (
     search_crags,
     search_locations,
 )
+from util.security_util import check_secret_spot_permission
 
 
 class GetCondicasterConditions(MethodView):
@@ -28,6 +29,7 @@ class GetCondicasterConditions(MethodView):
         entity = resolve_entity(level, slug)
         if entity is None:
             raise NotFound()
+        check_secret_spot_permission(entity)
 
         return jsonify(conditions_payload(entity)), 200
 

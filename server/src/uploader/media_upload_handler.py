@@ -10,20 +10,24 @@ from werkzeug.datastructures import FileStorage
 
 from models.file import File
 from uploader.do_s3 import get_s3_client, upload_file
-from uploader.errors import InvalidFiletypeUploaded, InvalidImageTransform
+from uploader.errors import (
+    FilesizeLimitExceeded,
+    InvalidFiletypeUploaded,
+    InvalidImageTransform,
+)
 from uploader.image_gps import extract_gps_from_image
 from uploader.image_transform import apply_rotation_and_crop, is_identity_transform
 from uploader.upload_handler_utils import (
-    check_filesize_limit,
     display_filename,
     get_image_bytes,
     get_max_file_size,
     get_max_image_size,
     payload_size,
     post_upload,
-    safe_filename_extension,
     store_tmp_file,
+    stream_size,
 )
+from util.storage_usage import assert_storage_room
 
 allowed_image_mime_types = ["image/jpeg", "image/png", "image/gif", "image/bmp"]
 allowed_video_mime_types = {
@@ -32,6 +36,18 @@ allowed_video_mime_types = {
     "video/quicktime": "mov",
     "video/ogg": "ogg",
 }
+_IMAGE_CONTENT_TYPES = {
+    "JPEG": "image/jpeg",
+    "PNG": "image/png",
+    "GIF": "image/gif",
+    "BMP": "image/bmp",
+}
+# A 48 megapixel phone photo still fits. Pillow raises only above twice its own
+# ceiling, so that ceiling is set to half of this cap and the dimensions are
+# checked again before any pixel is decoded.
+MAX_IMAGE_PIXELS = 50_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS // 2
+_SNIFF_BYTES = 8192
 
 image_sizes = {
     "xl": 2000,
@@ -42,46 +58,64 @@ image_sizes = {
 }
 
 
-def handle_file_upload(file: FileStorage) -> File:
+def handle_file_upload(file: FileStorage, reserved_bytes: int = 0) -> File:
     """
-    Processes an uploaded media file.
-    :param args: Request arguments.
-    :return: Created media model.
+    Processes an uploaded image or video.
+    `reserved_bytes` is the size of files already accepted in this request.
     """
-    # Save file in tmp folder
-    id = uuid.uuid4().hex
-    temp_folder, temp_path, file = store_tmp_file(file, id)
-
-    # Get mime type before choosing the size limit. Videos can be larger than images.
-    mime_type = magic.Magic(mime=True).from_file(temp_path)
-
-    # Call the handler for the appropriate file type
-    file_object = None
+    upload_id = uuid.uuid4().hex
+    mime_type = _sniff_mime(file)
     if mime_type in allowed_video_mime_types:
         if not _video_uploads_enabled():
-            post_upload(file, temp_folder)
             raise InvalidFiletypeUploaded()
-        check_filesize_limit(file, get_max_file_size(), temp_folder)
-        file_object = handle_video_upload(
-            temp_path, file, id, allowed_video_mime_types[mime_type], content_type=mime_type
-        )
+        max_bytes = get_max_file_size()
     elif mime_type in allowed_image_mime_types:
-        check_filesize_limit(file, get_max_image_size(), temp_folder)
-        file_object = handle_image_upload(temp_path, file, id)
+        max_bytes = get_max_image_size()
     else:
-        check_filesize_limit(file, get_max_image_size(), temp_folder)
-        try:
-            file_object = handle_arbitrary_file_upload(file, id)
-        except InvalidFiletypeUploaded:
-            post_upload(file, temp_folder)
-            raise
+        raise InvalidFiletypeUploaded()
 
-    # Clean up
-    post_upload(file, temp_folder)
-    return file_object
+    size = stream_size(file)
+    if size is not None and size > max_bytes:
+        raise FilesizeLimitExceeded(max_bytes)
+
+    temp_folder, temp_path, file = store_tmp_file(file, upload_id, max_bytes)
+    try:
+        if mime_type in allowed_video_mime_types:
+            return handle_video_upload(
+                temp_path,
+                file,
+                upload_id,
+                allowed_video_mime_types[mime_type],
+                content_type=mime_type,
+                reserved_bytes=reserved_bytes,
+            )
+        return handle_image_upload(temp_path, file, upload_id, reserved_bytes=reserved_bytes)
+    finally:
+        post_upload(file, temp_folder)
 
 
-def handle_image_upload(path: str, file, qquuid):
+def _sniff_mime(file: FileStorage) -> str:
+    """Media type from the start of the body. The stream is left at the beginning."""
+    header = file.stream.read(_SNIFF_BYTES)
+    file.stream.seek(0)
+    if not header:
+        return "application/x-empty"
+    return magic.Magic(mime=True).from_buffer(header)
+
+
+def open_uploaded_image(source) -> Image.Image:
+    """Opens an image and refuses one whose header expands past the pixel cap."""
+    try:
+        img = Image.open(source)
+    except Image.DecompressionBombError as exc:
+        raise FilesizeLimitExceeded(get_max_image_size()) from exc
+    if img.width * img.height > MAX_IMAGE_PIXELS:
+        img.close()
+        raise FilesizeLimitExceeded(get_max_image_size())
+    return img
+
+
+def handle_image_upload(path: str, file, qquuid, reserved_bytes: int = 0):
     """
     Processes an uploaded image.
     :param path: Current path of the image.
@@ -89,30 +123,32 @@ def handle_image_upload(path: str, file, qquuid):
     :param qquuid: Identifier for the image, generated by the uploader.
     :return: Media object representing the image.
     """
-    img = Image.open(path)
+    img = open_uploaded_image(path)
 
     # GPS is stripped when the image is re-encoded. The coordinates stay on the
     # upload response only, and are stored later if the uploader publishes them.
     lat, lng = extract_gps_from_image(img)
 
     ImageOps.exif_transpose(img, in_place=True)
-    file_object = persist_processed_image(img, file.filename, qquuid)
+    file_object = persist_processed_image(img, file.filename, qquuid, reserved_bytes=reserved_bytes)
     file_object.upload_exif_lat = lat
     file_object.upload_exif_lng = lng
     return file_object
 
 
-def persist_processed_image(img, original_filename: str, qquuid: str) -> File:
+def persist_processed_image(img, original_filename: str, qquuid: str, reserved_bytes: int = 0) -> File:
     """
     Stores an image and its thumbnails. `img.format` selects the file extension.
     Thumbnails are resized from the previous size, matching the original upload path.
+    Objects are written only after the encoded bytes fit in the remaining disk.
     """
     s3_client = get_s3_client()
     extension = img.format.lower()
+    content_type = _IMAGE_CONTENT_TYPES.get(img.format, "application/octet-stream")
     filename = "{}.{}".format(qquuid, extension)
     original_bytes = get_image_bytes(img)
+    pending = [(filename, original_bytes)]
     file_size = payload_size(original_bytes)
-    upload_file(s3_client, original_bytes, filename)
 
     file_object = File()
     file_object.filename = filename[:120]  # Max length of db field
@@ -137,8 +173,12 @@ def persist_processed_image(img, original_filename: str, qquuid: str) -> File:
         setattr(file_object, "thumbnail_{}".format(size_key), True)
         filename = "{}_{}.{}".format(qquuid, size_key, extension)
         thumbnail_bytes = get_image_bytes(img)
+        pending.append((filename, thumbnail_bytes))
         file_size += payload_size(thumbnail_bytes)
-        upload_file(s3_client, thumbnail_bytes, filename)
+
+    assert_storage_room(file_size, reserved_bytes)
+    for name, payload in pending:
+        upload_file(s3_client, payload, name, content_type=content_type)
 
     file_object.file_size = file_size
     return file_object
@@ -175,17 +215,20 @@ def _load_stored_image(filename: str) -> Image.Image:
     try:
         client = get_s3_client()
         stored = client.get_object(Bucket=current_app.config["S3_BUCKET"], Key=filename)
-        img = Image.open(io.BytesIO(stored["Body"].read()))
+        img = open_uploaded_image(io.BytesIO(stored["Body"].read()))
         img.load()
         return img
-    except (ClientError, UnidentifiedImageError, OSError) as exc:
+    except (ClientError, UnidentifiedImageError, OSError, FilesizeLimitExceeded) as exc:
         raise InvalidImageTransform() from exc
 
 
-def handle_video_upload(path: str, file, qquuid: str, extension: str, content_type: str) -> File:
+def handle_video_upload(
+    path: str, file, qquuid: str, extension: str, content_type: str, reserved_bytes: int = 0
+) -> File:
     """Stores an uploaded video without image thumbnails."""
     s3_client = get_s3_client()
     filename = f"{qquuid}.{extension}"
+    assert_storage_room(os.path.getsize(path), reserved_bytes)
     with open(path, "rb") as stored:
         upload_file(s3_client, stored, filename, content_type=content_type)
     file_entity = File()
@@ -199,36 +242,3 @@ def _video_uploads_enabled() -> bool:
     from util.videos import video_uploads_enabled
 
     return video_uploads_enabled()
-
-
-def _is_reserved_video_extension(extension: str) -> bool:
-    from util.videos import VIDEO_EXTENSIONS
-
-    return f".{extension.lower()}" in VIDEO_EXTENSIONS
-
-
-def handle_arbitrary_file_upload(file, qquuid) -> File:
-    """
-    Processes an uploaded file of any type.
-    :param file: Uploaded file object.
-    :param qquuid: Identifier for the image, generated by the uploader.
-    :return: Created file model.
-    """
-    extension = safe_filename_extension(file.filename)
-    # A real video is stored by handle_video_upload after libmagic accepts it.
-    # Keeping a video extension here would let a non-video payload be attached as a video.
-    if extension and _is_reserved_video_extension(extension):
-        raise InvalidFiletypeUploaded()
-
-    stored_name = "{}.{}".format(qquuid, extension) if extension else qquuid
-    s3_client = get_s3_client()
-    file_entity = File()
-    file_entity.filename = stored_name
-    file_entity.original_filename = display_filename(file.filename, stored_name)
-    file.stream.seek(0, os.SEEK_END)
-    file_entity.file_size = file.stream.tell()
-
-    # Move file to uploads folder destination
-    file.stream.seek(0)
-    upload_file(s3_client, file.stream, stored_name)
-    return file_entity

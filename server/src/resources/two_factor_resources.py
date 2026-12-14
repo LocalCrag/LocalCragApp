@@ -9,19 +9,26 @@ from marshmallow_schemas.user_schema import user_schema
 from messages.marshalling_objects import SimpleMessage
 from messages.messages import ResponseMessage
 from models.user import User
-from resources.auth_resources import _auth_response, record_user_login
+from resources.auth_resources import (
+    _auth_response,
+    apply_password_reset,
+    record_user_login,
+    reset_link_still_valid,
+)
 from util.auth_session import (
     create_session_for_user,
     current_user,
     session_required,
     set_session_cookies,
 )
-from util.rate_limit import limit_mail
+from util.rate_limit import limit_by_ip, limit_mail
+from util.step_up import require_step_up
 from util.two_factor import (
     confirm_email_setup,
     confirm_totp_setup,
     disable_email_two_factor,
     disable_totp,
+    require_current_totp,
     send_login_email_code,
     start_email_setup,
     start_totp_setup,
@@ -31,6 +38,7 @@ from webargs_schemas.two_factor_args import (
     two_factor_code_args,
     two_factor_disable_args,
     two_factor_login_args,
+    two_factor_setup_args,
     two_factor_token_args,
 )
 
@@ -43,12 +51,23 @@ def _require_password(user: User, password: str | None):
 
 
 class LoginTwoFactor(MethodView):
+    @limit_by_ip("login-two-factor", 10, 15 * 60)
     def post(self):
         """
-        Completes a password login with an authenticator or email code.
+        Completes a password login, or a password reset, with an authenticator or email code.
+
+        Ten calls per fifteen minutes per address, the same budget as password login.
+        The challenge itself still allows only five wrong codes. A reset stores the
+        new password only after this code matches, and only while the reset link is still valid.
         """
         data = parser.parse(two_factor_login_args, request)
-        user = verify_login_code(data["challengeToken"], data["code"])
+        verified = verify_login_code(data["challengeToken"], data["code"])
+        user = verified.user
+        if verified.pending_password_hash:
+            if not reset_link_still_valid(user, verified.reset_token):
+                db.session.commit()
+                raise Unauthorized(ResponseMessage.RESET_PASSWORD_HASH_INVALID.value)
+            apply_password_reset(user, verified.pending_password_hash)
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
@@ -74,8 +93,15 @@ class TotpTwoFactor(MethodView):
     def post(self):
         """
         Starts authenticator setup and returns a secret plus a QR code.
+
+        Requires the password, or an existing passkey when the account has none.
+        Replacing an authenticator also requires a code from the current secret.
         """
-        return jsonify(start_totp_setup(current_user)), 200
+        data = parser.parse(two_factor_setup_args, request)
+        user = current_user
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
+        require_current_totp(user, data.get("currentCode"))
+        return jsonify(start_totp_setup(user)), 200
 
     @session_required()
     def delete(self):
@@ -93,10 +119,16 @@ class TotpConfirm(MethodView):
     def post(self):
         """
         Turns the authenticator on after a valid code.
+
+        Requires the same password or existing passkey as setup. Replacing the
+        current secret also requires a code from that secret.
         """
         data = parser.parse(two_factor_code_args, request)
-        confirm_totp_setup(current_user, data["code"])
-        return user_schema.dump(current_user), 200
+        user = current_user
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
+        require_current_totp(user, data.get("currentCode"))
+        confirm_totp_setup(user, data["code"])
+        return user_schema.dump(user), 200
 
 
 class EmailTwoFactor(MethodView):

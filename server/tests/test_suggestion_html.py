@@ -31,8 +31,19 @@ def test_suggestion_html_drops_event_handlers_and_script_urls():
 
 def test_suggestion_html_keeps_a_known_video_and_drops_other_frames():
     kept = restrict_suggestion_html('<iframe src="https://www.youtube.com/embed/abcdefghijk" allowfullscreen></iframe>')
-    assert kept == '<iframe src="https://www.youtube.com/embed/abcdefghijk" allowfullscreen>'
+    assert kept == (
+        '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" '
+        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" '
+        'allow="fullscreen" allowfullscreen>'
+    )
     assert restrict_suggestion_html('<iframe src="https://evil.example/embed"></iframe>') == ""
+    confused = "https://evil.com\\@www.youtube.com/embed/abcdefghijk"
+    assert restrict_suggestion_html(f'<iframe src="{confused}"></iframe>') == ""
+    assert (
+        restrict_suggestion_html('<iframe src="https://www.youtube.com/watch?v=abcdefghijk&start=83"></iframe>')
+        == '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk?start=83" '
+        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation">'
+    )
 
 
 def test_saved_html_drops_event_handlers_for_every_author(monkeypatch):

@@ -1,3 +1,4 @@
+import uuid
 from typing import List
 
 from flask import jsonify, request
@@ -161,6 +162,16 @@ class GetMarkers(MethodView):
         return jsonify(markers_geo_json), 200
 
 
+def _marker_id_key(value) -> str | None:
+    """Return a canonical marker id, or None when the value is empty or not a UUID."""
+    if value is None or value == "":
+        return None
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
 def create_or_update_markers(markers_json: List[dict], parent_entity) -> List[MapMarker]:
     """
     Creates or updates a list of map markers. Markers that are no longer in the list are deleted.
@@ -187,15 +198,29 @@ def create_or_update_markers(markers_json: List[dict], parent_entity) -> List[Ma
         if crag_markers_count > 1:
             raise BadRequest("Crags can only have one CRAG type map marker.")
 
-    # Create or update markers
-    current_markers: List[MapMarker] = parent_entity.map_markers
-    new_markers = []
+    # A client id may only update a pin already on this crag, sector, area, or topo image.
+    # Loading MapMarker by id alone would let a suggestion move another spot's pin.
+    current_markers: List[MapMarker] = list(parent_entity.map_markers)
+    owned_markers = {}
+    for marker in current_markers:
+        marker_key = _marker_id_key(marker.id)
+        if marker_key is not None:
+            owned_markers[marker_key] = marker
+
+    markers_to_save = []
     for marker_json in markers_json:
         validate_marker_type(marker_json, parent_entity)
-        if "id" in marker_json and marker_json["id"]:
-            marker = MapMarker.query.filter_by(id=marker_json["id"]).first()
+        supplied_id = marker_json.get("id")
+        if supplied_id:
+            marker = owned_markers.get(_marker_id_key(supplied_id))
+            if marker is None:
+                raise BadRequest("Map marker does not belong to this spot.")
         else:
             marker = MapMarker()
+        markers_to_save.append((marker, marker_json))
+
+    new_markers = []
+    for marker, marker_json in markers_to_save:
         marker.lat = marker_json["lat"]
         marker.lng = marker_json["lng"]
         marker.name = marker_json["name"]

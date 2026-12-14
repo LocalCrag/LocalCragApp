@@ -125,6 +125,18 @@
   margin-top: 1rem;
 }
 
+.passkey-proof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.passkey-proof .passkey-panel-copy {
+  flex-basis: 100%;
+}
+
 .passkey-panel {
   display: flex;
   align-items: center;

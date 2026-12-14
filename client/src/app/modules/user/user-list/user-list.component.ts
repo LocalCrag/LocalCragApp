@@ -422,6 +422,16 @@ export class UserListComponent implements OnInit {
         },
       },
       {
+        icon: 'pi pi-fw pi-shield',
+        label: this.translocoService.translate(
+          marker('usersMenu.clearAuthenticator'),
+        ),
+        visible: this.isAdmin && user.totpEnabled,
+        command: () => {
+          this.confirmClearAuthenticator(user);
+        },
+      },
+      {
         icon: 'pi pi-fw pi-send',
         label: this.translocoService.translate(
           marker('usersMenu.resendUserCreatedMail'),
@@ -445,6 +455,31 @@ export class UserListComponent implements OnInit {
   resendUserCreatedMail(user: User) {
     this.usersService.resendUserCreateMail(user).subscribe(() => {
       this.store.dispatch(toastNotification('CREATE_USER_MAIL_SENT'));
+    });
+  }
+
+  confirmClearAuthenticator(user: User) {
+    this.confirmDialog.open({
+      title: this.translocoService.translate(
+        marker('users.askClearAuthenticatorTitle'),
+      ),
+      message: this.translocoService.translate(
+        marker('users.askClearAuthenticator'),
+        { username: user.fullname },
+      ),
+      acceptLabel: this.translocoService.translate(
+        marker('users.yesClearAuthenticator'),
+      ),
+      rejectLabel: this.translocoService.translate(
+        marker('users.noDontDelete'),
+      ),
+      destructive: true,
+      accept: () => {
+        this.usersService.clearAuthenticator(user).subscribe(() => {
+          this.store.dispatch(toastNotification('AUTHENTICATOR_CLEARED'));
+          this.refreshData();
+        });
+      },
     });
   }
 
