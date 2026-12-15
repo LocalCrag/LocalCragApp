@@ -1,6 +1,7 @@
 import {
   isPersistedLinePath,
   isSingleAnchorLinePath,
+  linePathBadgeText,
   linePathShowsCanvasPath,
   minLinePathCoordinates,
 } from './line-path-anchors';
@@ -28,5 +29,12 @@ describe('line path anchors', () => {
   it('draws a line only when the path has a segment', () => {
     expect(linePathShowsCanvasPath([10, 20])).toBe(false);
     expect(linePathShowsCanvasPath([10, 20, 30, 40])).toBe(true);
+  });
+
+  it('writes the number in a single-anchor square when line numbers are shown', () => {
+    expect(linePathBadgeText([10, 20], '4', true)).toBe('4');
+    expect(linePathBadgeText([10, 20], 'V2', true)).toBe('V2');
+    expect(linePathBadgeText([10, 20], '4', false)).toBe('');
+    expect(linePathBadgeText([10, 20, 30, 40], '4', true)).toBe('4');
   });
 });

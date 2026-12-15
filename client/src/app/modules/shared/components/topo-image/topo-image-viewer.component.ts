@@ -114,13 +114,15 @@ export class TopoImageViewerComponent
             visible: this.tabuHoldsVisibility === 'always',
           });
           this.drawLine(linePath, 1, paints[index]);
-          // A single anchor is a blank color badge. Other paths show numbers when asked.
+          // A single anchor is always a color square. Other paths show a
+          // numbered square only when this view asks for line numbers.
           if (this.showLineNumbers || isSingleAnchorLinePath(linePath.path)) {
             labeledPaths.push(linePath);
             labelPaints.push(paints[index]);
             const labelText = this.canvasLabelText(
               linePath,
               displayNumbers.get(linePath) ?? '1',
+              this.showLineNumbers,
             );
             labels.push(this.getLineLabel(linePath, labelText));
           }
