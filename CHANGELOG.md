@@ -1,3 +1,11 @@
+## [1.79.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.79.0...v1.79.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **condicaster:** fix condicaster displaying stale data ([#1488](https://github.com/LocalCrag/LocalCragApp/issues/1488)) ([f9a2c24](https://github.com/LocalCrag/LocalCragApp/commit/f9a2c24d75801265f103f4a8b4d360ea5b9fdd1c))
+* **topo:** show missing line numbers for single point line paths in topo image list ([#1489](https://github.com/LocalCrag/LocalCragApp/issues/1489)) ([2cde7e8](https://github.com/LocalCrag/LocalCragApp/commit/2cde7e8395080bd1242d7a57ac27b6885fb2ca88)), closes [#1481](https://github.com/LocalCrag/LocalCragApp/issues/1481)
+
 # [1.79.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.78.1...v1.79.0) (2026-12-14)
 
 
