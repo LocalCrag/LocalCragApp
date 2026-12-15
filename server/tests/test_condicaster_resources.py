@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from email.utils import formatdate
 from zoneinfo import ZoneInfo
 
 from extensions import db
@@ -9,7 +10,10 @@ from models.instance_settings import InstanceSettings
 from models.sector import Sector
 from util.condicaster import (
     CondicasterError,
+    CondicasterRateLimited,
     _in_quiet_hours,
+    _job_request,
+    _retry_after_seconds,
     quota_overview,
     refresh_one,
     requests_per_entry,
@@ -834,6 +838,69 @@ def test_new_link_is_blocked_when_the_quota_cannot_be_read(client, moderator_tok
 
     assert rv.status_code == 400
     assert rv.json["message"] == "CONDICASTER_QUOTA_UNAVAILABLE"
+
+
+def test_retry_after_reads_a_delay_and_an_http_date():
+    assert _retry_after_seconds({"Retry-After": "12"}) == 12
+    assert _retry_after_seconds({"Retry-After": "  "}) is None
+    assert _retry_after_seconds({"Retry-After": "not-a-date"}) is None
+    moment = datetime.now(timezone.utc) + timedelta(seconds=30)
+    header = formatdate(moment.timestamp(), usegmt=True)
+    wait = _retry_after_seconds({"Retry-After": header})
+    assert wait is not None
+    assert 25 <= wait <= 35
+
+
+def test_job_request_waits_for_retry_after(monkeypatch):
+    calls = []
+    slept = []
+
+    def fake_request(path, api_key=None):
+        calls.append(path)
+        if len(calls) == 1:
+            raise CondicasterRateLimited(retry_after=4)
+        return {"ok": True}
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    assert _job_request("/api/v1/developer/usage") == {"ok": True}
+    assert slept == [4]
+
+
+def test_job_request_uses_a_short_wait_when_retry_after_is_missing(monkeypatch):
+    calls = []
+    slept = []
+
+    def fake_request(path, api_key=None):
+        calls.append(path)
+        if len(calls) == 1:
+            raise CondicasterRateLimited()
+        return {"ok": True}
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    assert _job_request("/api/v1/crags/1/conditions") == {"ok": True}
+    assert slept == [2]
+
+
+def test_job_request_does_not_wait_out_a_long_retry_after(monkeypatch):
+    slept = []
+
+    def fake_request(path, api_key=None):
+        raise CondicasterRateLimited(retry_after=3600)
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    try:
+        _job_request("/api/v1/crags/1/conditions")
+    except CondicasterRateLimited as exc:
+        assert exc.retry_after == 3600
+    else:
+        raise AssertionError("expected the rate limit to stop the job")
+    assert slept == []
 
 
 def test_new_link_is_allowed_when_condicaster_is_off(client, moderator_token):
