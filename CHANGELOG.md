@@ -1,3 +1,16 @@
+# [1.79.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.78.1...v1.79.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **core:** revoke sessions on password change ([#1480](https://github.com/LocalCrag/LocalCragApp/issues/1480)) ([c695402](https://github.com/LocalCrag/LocalCragApp/commit/c6954029731bb74e35d90bb7180ad141eb8fef49))
+* **deps:** update frontend (non-major) ([#1483](https://github.com/LocalCrag/LocalCragApp/issues/1483)) ([01b611d](https://github.com/LocalCrag/LocalCragApp/commit/01b611dcdfc9c583074d6160da18bb61a227725c)), closes [#8203](https://github.com/LocalCrag/LocalCragApp/issues/8203)
+
+
+### Features
+
+* **core:** support passkey-only accounts and activation/reset improvements ([#1487](https://github.com/LocalCrag/LocalCragApp/issues/1487)) ([baf40ed](https://github.com/LocalCrag/LocalCragApp/commit/baf40eda7d6cbe7fa727271383d92638b94d1f7f))
+
 ## [1.78.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.78.0...v1.78.1) (2026-12-10)
 
 
