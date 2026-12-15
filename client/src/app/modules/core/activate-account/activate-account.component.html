@@ -11,10 +11,21 @@
         <div hlmAlert variant="destructive" data-cy="activate-account-error">
           {{ t("invalidLink") }}
         </div>
+        <a
+          hlmBtn
+          variant="ghost"
+          class="link-button"
+          routerLink="/resend-activation"
+          data-cy="activate-account-resend"
+        >
+          {{ t("requestNewLink") }}
+        </a>
       }
 
       @if (!loading() && !error()) {
-        <p data-cy="activate-account-prompt">{{ t("description") }}</p>
+        <p data-cy="activate-account-prompt">
+          {{ passkeyAccount() ? t("passkeyDescription") : t("description") }}
+        </p>
 
         @if (challenge()) {
           <lc-two-factor-prompt></lc-two-factor-prompt>
@@ -38,30 +49,44 @@
               }}</small>
             </div>
 
-            <div class="card-container block" lcControlGroup>
-              <lc-password-input
-                formControlName="password"
-                autocomplete="current-password"
-                lcFormControl
-                placeholder="{{ 'login.passwordPlaceholder' | transloco }}"
-                data-cy="login-form-password"
-              />
-              <small class="lc-error" *lcIfError="'required'">{{
-                "validation.required" | transloco
-              }}</small>
-              <small class="lc-error" *lcIfError="'maxlength'">{{
-                "validation.maxLength" | transloco: { max: 120 }
-              }}</small>
-            </div>
+            @if (!passkeyAccount()) {
+              <div class="card-container block" lcControlGroup>
+                <lc-password-input
+                  formControlName="password"
+                  autocomplete="current-password"
+                  lcFormControl
+                  placeholder="{{ 'login.passwordPlaceholder' | transloco }}"
+                  data-cy="login-form-password"
+                />
+                <small class="lc-error" *lcIfError="'required'">{{
+                  "validation.required" | transloco
+                }}</small>
+                <small class="lc-error" *lcIfError="'maxlength'">{{
+                  "validation.maxLength" | transloco: { max: 120 }
+                }}</small>
+              </div>
+            }
 
-            <button
-              hlmBtn
-              type="submit"
-              data-cy="login-form-submit"
-              [disabled]="submitting()"
-            >
-              {{ t("signIn") }}
-            </button>
+            @if (passkeyAccount()) {
+              <button
+                hlmBtn
+                type="button"
+                data-cy="activate-account-passkey"
+                [disabled]="submitting()"
+                (click)="activateWithPasskey()"
+              >
+                {{ t("activateWithPasskey") }}
+              </button>
+            } @else {
+              <button
+                hlmBtn
+                type="submit"
+                data-cy="login-form-submit"
+                [disabled]="submitting()"
+              >
+                {{ t("signIn") }}
+              </button>
+            }
           </form>
         }
       }

@@ -48,6 +48,7 @@ from resources.auth_resources import (
     ActivateAccount,
     CurrentUser,
     ForgotPassword,
+    ResendActivation,
     ResetPassword,
     UserLogin,
     UserLogout,
@@ -253,6 +254,7 @@ from resources.user_resources import (
     CancelEmailChange,
     ChangeEmail,
     ChangePassword,
+    ClearUserAuthenticator,
     DeleteUser,
     GetModerators,
     GetUser,
@@ -415,6 +417,7 @@ def configure_api(app):
     auth_bp.add_url_rule("/logout", view_func=UserLogout.as_view("logout_api"))
     auth_bp.add_url_rule("/me", view_func=CurrentUser.as_view("current_user_api"))
     auth_bp.add_url_rule("/forgot-password", view_func=ForgotPassword.as_view("forgot_password_api"))
+    auth_bp.add_url_rule("/resend-activation", view_func=ResendActivation.as_view("resend_activation_api"))
     auth_bp.add_url_rule("/reset-password", view_func=ResetPassword.as_view("reset_password_api"))
     auth_bp.add_url_rule(
         "/activate-account/<string:activation_hash>",
@@ -459,6 +462,10 @@ def configure_api(app):
     user_bp.add_url_rule("/<string:user_id>", view_func=DeleteUser.as_view("delete_user"))
     user_bp.add_url_rule("/<string:user_slug>", view_func=GetUser.as_view("get_user"))
     user_bp.add_url_rule("/<string:user_id>/promote", view_func=PromoteUser.as_view("promote_user"))
+    user_bp.add_url_rule(
+        "/<string:user_id>/authenticator",
+        view_func=ClearUserAuthenticator.as_view("clear_user_authenticator"),
+    )
     user_bp.add_url_rule(
         "/<string:user_id>/suggestion-permission",
         view_func=UpdateSuggestionPermission.as_view("update_suggestion_permission"),

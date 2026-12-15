@@ -69,3 +69,20 @@ def validate_config(config):
     if hops < 0:
         raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be 0 or greater.")
     config["TRUSTED_PROXY_HOPS"] = hops
+
+    # Largest allowed upload, plus one megabyte for the multipart wrapper.
+    # Werkzeug refuses a larger Content-Length before the body is read.
+    max_body_mb = max(_positive_megabytes(config, "MAX_FILE_SIZE"), _positive_megabytes(config, "MAX_IMAGE_SIZE"))
+    config["MAX_CONTENT_LENGTH"] = (max_body_mb + 1) * 1024 * 1024
+
+
+def _positive_megabytes(config, key):
+    raw = config.get(key)
+    try:
+        size = int(raw)
+    except (TypeError, ValueError):
+        raise Exception(f"Invalid config: {key} must be a whole number of megabytes.")
+    if size < 1:
+        raise Exception(f"Invalid config: {key} must be at least 1.")
+    config[key] = size
+    return size

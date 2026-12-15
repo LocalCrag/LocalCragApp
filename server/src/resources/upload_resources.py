@@ -1,15 +1,18 @@
 from flask import request
 from flask.views import MethodView
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
 from marshmallow_schemas.file_schema import uploaded_files_schema
 from messages.messages import ResponseMessage
-from uploader.errors import FilesizeLimitExceeded, InvalidFiletypeUploaded
+from uploader.errors import FilesizeLimitExceeded, InvalidFiletypeUploaded, StorageFull
 from uploader.media_upload_handler import handle_file_upload
+from uploader.upload_handler_utils import get_max_file_size, get_max_image_size
 from util.auth_session import (
     session_required,
 )
+from util.videos import video_uploads_enabled
 
 
 class UploadFile(MethodView):
@@ -22,9 +25,11 @@ class UploadFile(MethodView):
         try:
             files = []
             camera_gps = []
+            reserved_bytes = 0
             file_payloads = request.files.getlist("upload")
             for file_payload in file_payloads:
-                file = handle_file_upload(file_payload)
+                file = handle_file_upload(file_payload, reserved_bytes=reserved_bytes)
+                reserved_bytes += file.file_size or 0
                 camera_gps.append(
                     (
                         getattr(file, "upload_exif_lat", None),
@@ -44,3 +49,8 @@ class UploadFile(MethodView):
             raise BadRequest(ResponseMessage.INVALID_FILETYPE_UPLOADED.value)
         except FilesizeLimitExceeded as e:
             raise BadRequest(ResponseMessage.FILESIZE_LIMIT_EXCEEDED.value, extras=e.max_filesize)
+        except StorageFull:
+            raise BadRequest(ResponseMessage.STORAGE_FULL.value)
+        except RequestEntityTooLarge:
+            limit = get_max_file_size() if video_uploads_enabled() else get_max_image_size()
+            raise BadRequest(ResponseMessage.FILESIZE_LIMIT_EXCEEDED.value, extras=limit)

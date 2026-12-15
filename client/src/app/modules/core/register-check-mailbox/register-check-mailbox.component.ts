@@ -1,13 +1,15 @@
 import { Component, HostBinding, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Title } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 
 @Component({
   selector: 'lc-register-check-mailbox',
-  imports: [TranslocoDirective],
+  imports: [TranslocoDirective, RouterLink, HlmButton],
   templateUrl: './register-check-mailbox.component.html',
   styleUrl: './register-check-mailbox.component.scss',
 })

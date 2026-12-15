@@ -59,6 +59,7 @@ from util.password_util import generate_password
 from util.rate_limit import limit_mail
 from util.regexes import email_regex
 from util.secret_service import SecretService
+from util.two_factor import clear_authenticator, discard_password_reset_challenges
 from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.change_password_args import change_password_args
 from webargs_schemas.get_users_args import get_users_args
@@ -122,6 +123,9 @@ class ChangePassword(MethodView):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
         validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
+        # A link issued before this change must not set another password or move the address.
+        _drop_reset_link(user)
+        _clear_pending_email(user)
         current = load_request_session()
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
@@ -294,7 +298,7 @@ class ResendUserCreateMail(MethodView):
         password = generate_password()
         user.password = User.generate_hash(password)
         user.activation_hash = uuid4()
-        user.activation_hash_created = datetime.now()
+        user.activation_hash_created = datetime.now(pytz.utc)
         db.session.add(user)
         db.session.commit()
         send_create_user_email(password, user)
@@ -324,6 +328,27 @@ class DeleteUser(MethodView):  # pragma: no cover
         db.session.delete(user_to_delete)
         db.session.commit()
         return jsonify(None), 204
+
+
+class ClearUserAuthenticator(MethodView):
+    @session_required(admin=True)
+    def delete(self, user_id):
+        """
+        Removes another account's authenticator secret.
+
+        A stolen session can no longer enroll one, and password reset clears one
+        that was already stored. This is the path for an admin to do the same
+        without resetting the password. A regular admin cannot clear an admin.
+        """
+        user: User = User.find_by_id(user_id)
+        actor = User.find_by_email(get_session_identity())
+        if user.id != actor.id:
+            if user.superadmin or (user.admin and not actor.superadmin):
+                raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        clear_authenticator(user)
+        db.session.add(user)
+        db.session.commit()
+        return user_schema.dump(user), 200
 
 
 def _email_belongs_to_someone_else(email, user) -> bool:
@@ -373,6 +398,13 @@ def _clear_pending_email(user: User):
     user.new_email_hash_created = None
 
 
+def _drop_reset_link(user: User):
+    """Retires the reset link and any reset that is waiting on an email code."""
+    user.reset_password_hash = None
+    user.reset_password_hash_created = None
+    discard_password_reset_challenges(user.id)
+
+
 def _require_email_change_proof(user: User, user_data: dict):
     """Password, or a passkey when the account has no password."""
     if user.password is not None:
@@ -415,6 +447,8 @@ class ChangeEmail(MethodView):
         user = _user_for_email_hash(data["newEmailHash"])
         user.email = user.new_email
         _clear_pending_email(user)
+        # The reset link was mailed to the previous inbox.
+        _drop_reset_link(user)
         Session.revoke_all_for_user(user.id)
         db.session.add(user)
         db.session.commit()
@@ -672,14 +706,18 @@ class GetUserStatistics(MethodView):
             db.session.query(func.count(GalleryImage.id)).filter(GalleryImage.created_by_id == user_id).scalar()
         )
 
+        crags_created = Crag.query.filter(Crag.created_by_id == user_id)
+        sectors_created = Sector.query.filter(Sector.created_by_id == user_id)
+        areas_created = Area.query.filter(Area.created_by_id == user_id)
+        lines_created = Line.query.filter(
+            Line.created_by_id == user_id,
+            Line.publication_status.in_((PublicationStatusEnum.PUBLISHED, PublicationStatusEnum.ARCHIVED)),
+        )
         moderation = {
-            "cragsCreated": Crag.query.filter(Crag.created_by_id == user_id).count(),
-            "sectorsCreated": Sector.query.filter(Sector.created_by_id == user_id).count(),
-            "areasCreated": Area.query.filter(Area.created_by_id == user_id).count(),
-            "linesCreated": Line.query.filter(
-                Line.created_by_id == user_id,
-                Line.publication_status.in_((PublicationStatusEnum.PUBLISHED, PublicationStatusEnum.ARCHIVED)),
-            ).count(),
+            "cragsCreated": SecretService.apply_topo_entity_filter(crags_created, Crag).count(),
+            "sectorsCreated": SecretService.apply_topo_entity_filter(sectors_created, Sector).count(),
+            "areasCreated": SecretService.apply_topo_entity_filter(areas_created, Area).count(),
+            "linesCreated": SecretService.apply_line_filter(lines_created).count(),
             "postsWritten": Post.query.filter(Post.created_by_id == user_id).count(),
         }
 

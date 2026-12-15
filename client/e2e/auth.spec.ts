@@ -52,6 +52,7 @@ test.describe('Auth', () => {
       '/forgot-password',
       '/forgot-password-check-mailbox',
       '/register-check-mailbox',
+      '/resend-activation',
     ]) {
       await page.goto(path);
       await expect(page).not.toHaveURL(new RegExp(`${path}$`));
@@ -107,7 +108,7 @@ test.describe('Auth', () => {
     const body = await waitForMailContaining(
       offset,
       lastname,
-      'activate-account/',
+      'activate-account#',
     );
     expect(body).not.toContain(password);
     expect(body).not.toContain('background-color: #eee');
@@ -125,12 +126,10 @@ test.describe('Auth', () => {
     await page.goto(activatePath);
     await expect(
       page.getByText(
-        'Enter your password to activate your account and sign in.',
+        'Enter the email address and password for this account to activate it and sign in.',
       ),
     ).toBeVisible();
-    await expect(page.locator('[data-cy="login-form-email"]')).toHaveValue(
-      email,
-    );
+    await page.locator('[data-cy="login-form-email"]').fill(email);
     await expectNoSession(page);
     await fillPassword(page, 'login-form-password', password);
     const loginResponsePromise = page.waitForResponse(
@@ -177,11 +176,13 @@ test.describe('Auth', () => {
 
     await preparePage(page);
     await page.goto(resetPath);
+    await expect(page).toHaveURL(/\/reset-password$/);
     await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
     await fillPassword(page, 'reset-password-confirm', 'reset-e2e-2');
     await page.locator('[data-cy="reset-password-submit"]').click();
     await expect(page.getByText("Passwords don't match.")).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`${resetPath}$`));
+    await expect(page).toHaveURL(/\/reset-password$/);
+    await expect(page).not.toHaveURL(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 
     await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
     await fillPassword(page, 'reset-password-confirm', 'reset-e2e-11');
@@ -203,10 +204,11 @@ test.describe('Auth', () => {
   test('an invalid reset link does not sign in', async ({ page }) => {
     await preparePage(page);
     await page.goto('/reset-password/00000000-0000-0000-0000-000000000000');
+    await expect(page).toHaveURL(/\/reset-password$/);
     await fillPassword(page, 'reset-password-new', 'reset-e2e-11');
     await fillPassword(page, 'reset-password-confirm', 'reset-e2e-11');
     await page.locator('[data-cy="reset-password-submit"]').click();
-    await expect(page).toHaveURL(/00000000-0000-0000-0000-000000000000/);
+    await expect(page).not.toHaveURL(/00000000-0000-0000-0000-000000000000/);
     await expectNoSession(page);
   });
 
@@ -339,7 +341,7 @@ test.describe('Auth', () => {
     await test.step('email code login', () =>
       signInWithEmailedCode(page, email, password));
     const secret = await test.step('enable authenticator', () =>
-      enableAuthenticator(page));
+      enableAuthenticator(page, password));
     await test.step('logout after authenticator', () => logout(page));
 
     await test.step('authenticator login', () =>
@@ -373,6 +375,7 @@ test.describe('Auth', () => {
   test('signs up and signs in with a passkey', async ({ page }) => {
     await installVirtualAuthenticator(page);
     const email = `e2e-passkey-${Date.now()}@example.com`;
+    const offset = mailLogOffset();
     await preparePage(page);
     await page.goto('/register');
     await fillRegister(page, {
@@ -382,7 +385,25 @@ test.describe('Auth', () => {
       emailConfirm: email,
     });
     await page.locator('[data-cy="register-form-passkey"]').click();
-    await expect(page).not.toHaveURL(/\/register/);
+    await expect(page).toHaveURL(/\/register-check-mailbox$/);
+    await expectNoSession(page);
+
+    const activatePath = mailPath(
+      await waitForMailContaining(offset, 'Pass Key', 'activate-account#'),
+      'activate-account',
+    );
+    await page.goto(activatePath);
+    await expect(
+      page.locator('[data-cy="activate-account-passkey"]'),
+    ).toBeVisible();
+    await page.locator('[data-cy="login-form-email"]').fill(email);
+    const activated = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/activate-account/') &&
+        response.request().method() === 'POST',
+    );
+    await page.locator('[data-cy="activate-account-passkey"]').click();
+    expect((await activated).status()).toBe(202);
     await expectSession(page);
     await logout(page);
     await signInWithSavedPasskey(page);
@@ -414,6 +435,10 @@ test.describe('Auth', () => {
 
     await page.goto('/account');
     await page.locator('[data-cy="account-passkey-add"]').click();
+    await page
+      .locator('[data-cy="account-passkey-password"] input')
+      .fill(password);
+    await page.locator('[data-cy="account-passkey-add-confirm"]').click();
     await expect(
       page.locator('[data-cy="account-passkey-remove-password"]'),
     ).toBeVisible();
@@ -478,11 +503,11 @@ async function activateFromMail(
   password: string,
 ): Promise<void> {
   const activatePath = mailPath(
-    await waitForMailContaining(offset, name, 'activate-account/'),
+    await waitForMailContaining(offset, name, 'activate-account#'),
     'activate-account',
   );
   await page.goto(activatePath);
-  await expect(page.locator('[data-cy="login-form-email"]')).toHaveValue(email);
+  await page.locator('[data-cy="login-form-email"]').fill(email);
   await fillPassword(page, 'login-form-password', password);
   const loginResponsePromise = page.waitForResponse(
     (response) =>
@@ -558,9 +583,16 @@ async function enableEmailTwoFactor(page: Page): Promise<void> {
   );
 }
 
-async function enableAuthenticator(page: Page): Promise<string> {
+async function enableAuthenticator(
+  page: Page,
+  password: string,
+): Promise<string> {
   await page.goto('/account');
   await page.locator('[data-cy="account-totp-toggle"]').click();
+  await page
+    .locator('[data-cy="account-totp-enable-password"] input')
+    .fill(password);
+  await page.locator('[data-cy="account-totp-enable"]').click();
   const secret = (
     await page.locator('[data-cy="account-totp-secret"]').innerText()
   ).trim();

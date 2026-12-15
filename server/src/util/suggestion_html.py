@@ -9,7 +9,7 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-from util.videos import provider_for_url
+from util.videos import embed_src_for_url
 
 _HTML_TAG = re.compile(r"</?[a-zA-Z]")
 _UUID = re.compile(
@@ -36,6 +36,8 @@ _COLOR = re.compile(
 )
 _ALIGN = {"left", "right", "center", "justify", "start", "end"}
 _WIDTH = re.compile(r"^(?:\d{1,4}px|100%)$")
+# Scripts and same-origin so the player runs. No top navigation, so the frame cannot replace this page.
+_IFRAME_SANDBOX = "allow-scripts allow-same-origin allow-popups allow-presentation"
 
 
 def restrict_suggestion_html(value):
@@ -155,19 +157,22 @@ def _anchor_attributes(attributes: dict[str, str]) -> str | None:
 
 
 def _media_tag(tag: str, attributes: dict[str, str]) -> str | None:
-    src = attributes.get("src", "").strip()
+    raw_src = attributes.get("src", "").strip()
     if tag == "iframe":
-        if provider_for_url(src) is None:
+        src = embed_src_for_url(raw_src)
+        if src is None:
             return None
     elif tag == "img":
-        src = _image_src(src)
+        src = _image_src(raw_src)
         if src is None:
             return None
     else:
-        src = _http_url(src)
+        src = _http_url(raw_src)
         if src is None:
             return None
     pieces = [f' src="{html.escape(src, quote=True)}"']
+    if tag == "iframe":
+        pieces.append(f' sandbox="{_IFRAME_SANDBOX}"')
     alt = attributes.get("alt", "").replace("\x00", "").strip()
     if tag == "img" and alt:
         pieces.append(f' alt="{html.escape(alt, quote=True)}"')
@@ -183,6 +188,7 @@ def _media_tag(tag: str, attributes: dict[str, str]) -> str | None:
         if "playsinline" in attributes:
             pieces.append(" playsinline")
     if tag == "iframe" and "allowfullscreen" in attributes:
+        pieces.append(' allow="fullscreen"')
         pieces.append(" allowfullscreen")
     return f"<{tag}{''.join(pieces)}>"
 

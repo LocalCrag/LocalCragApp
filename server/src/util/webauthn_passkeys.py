@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import pytz
 from flask import current_app
@@ -340,7 +341,10 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
 
 def signup_with_passkey(credential: dict, name: str | None) -> User:
     """
-    Verifies a signup ceremony and creates the user together with the passkey.
+    Verifies a signup ceremony and creates an inactive user together with the passkey.
+
+    The account stays unusable until the activation link is confirmed with this passkey,
+    the same inbox proof password signup already requires.
     """
     credential = _credential_dict(credential)
     challenge = _challenge_from_credential(credential)
@@ -368,8 +372,9 @@ def signup_with_passkey(credential: dict, name: str | None) -> User:
     new_user.lastname = consumed.signup_lastname
     new_user.email = consumed.signup_email
     new_user.password = None
-    new_user.activated = True
-    new_user.activated_at = datetime.now(pytz.utc)
+    new_user.activated = False
+    new_user.activation_hash = uuid4()
+    new_user.activation_hash_created = datetime.now(pytz.utc)
     db.session.add(new_user)
     db.session.flush()
 
