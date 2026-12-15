@@ -8,8 +8,9 @@
       ) {
         <p class="condicaster__empty">{{ t("condicaster.empty") }}</p>
       } @else if (conditions(); as conditions) {
+        @let score = headerScore();
         <header class="condicaster__header">
-          @if (headerScore(); as score) {
+          @if (score !== null) {
             <div class="condicaster__now">
               <p
                 class="condicaster__now-score"
@@ -45,7 +46,7 @@
           }
         </header>
 
-        @if (headerScore(); as score) {
+        @if (score !== null) {
           <div
             class="condicaster__meter condicaster__meter--standalone"
             aria-hidden="true"

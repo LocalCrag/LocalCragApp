@@ -47,7 +47,7 @@ import {
   stageScaleToFit,
   topoPreviewMaxSize,
 } from '../../../../utility/topo/topo-image-preview';
-import { isSingleAnchorLinePath } from '../../../../utility/topo/line-path-anchors';
+import { linePathBadgeText } from '../../../../utility/topo/line-path-anchors';
 
 /**
  * Shared Konva canvas lifecycle and drawing helpers for topo image components.
@@ -244,9 +244,16 @@ export abstract class TopoImageCanvasBase implements OnInit, OnDestroy {
     );
   }
 
-  /** A single anchor keeps the color badge and leaves the number off. */
-  protected canvasLabelText(linePath: LinePath, numberText: string): string {
-    return isSingleAnchorLinePath(linePath.path) ? '' : numberText;
+  /**
+   * A single anchor is a color square. The number is written in it when this
+   * view shows line numbers. The editor always does.
+   */
+  protected canvasLabelText(
+    linePath: LinePath,
+    numberText: string,
+    showNumber = true,
+  ): string {
+    return linePathBadgeText(linePath.path, numberText, showNumber);
   }
 
   /**

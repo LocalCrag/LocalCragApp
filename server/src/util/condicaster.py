@@ -10,6 +10,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 from flask import current_app, g
@@ -39,6 +40,12 @@ QUIET_START_HOUR = 23
 QUIET_END_HOUR = 5
 # Leave room for the next hour's hourly fetches after a larger refresh.
 DAILY_QUOTA_RESERVE = 24
+# A 429 with a short Retry-After is the burst limit. Wait and try the same
+# request again. A wait longer than this is the daily allowance resetting,
+# which the hourly job must not sleep through.
+_RATE_LIMIT_WAIT_CAP = 120
+_RATE_LIMIT_RETRIES = 3
+_RATE_LIMIT_DEFAULT_WAIT = 2
 
 
 class CondicasterError(Exception):
@@ -48,8 +55,9 @@ class CondicasterError(Exception):
 
 
 class CondicasterRateLimited(CondicasterError):
-    def __init__(self):
+    def __init__(self, retry_after: float | None = None):
         super().__init__(429)
+        self.retry_after = retry_after
 
 
 class CondicasterQuotaExceeded(Exception):
@@ -98,14 +106,37 @@ def condicaster_enabled() -> bool:
     return enabled
 
 
+def displayed_current_score(cache: CondicasterCache) -> float | None:
+    """Score for chips and the weather header.
+
+    The stored current hour is only today's reading when its timestamp falls on
+    the crag's local today. An older hour, such as the last successful refresh
+    several days ago, falls back to today's daytime score.
+    """
+    if _current_reading_is_today(cache):
+        return float(cache.current_condiscore)
+    today = _local_today(cache.timezone).isoformat()
+    for day in cache.daily_json or []:
+        if day.get("local_date") != today:
+            continue
+        score = day.get("daytime_condiscore")
+        if score is None:
+            return None
+        return float(score)
+    return None
+
+
+def _current_reading_is_today(cache: CondicasterCache) -> bool:
+    if cache.current_condiscore is None or cache.current_valid_at is None:
+        return False
+    return _as_local_date(cache.current_valid_at, cache.timezone) == _local_today(cache.timezone)
+
+
 def cached_scores() -> dict[int, float | None]:
-    """Request-scoped map of crag id to the cached current CondiScore."""
+    """Request-scoped map of crag id to the score shown on crag chips."""
     scores = getattr(g, "_condicaster_scores", None)
     if scores is None:
-        scores = {
-            row.condicaster_crag_id: None if row.current_condiscore is None else float(row.current_condiscore)
-            for row in CondicasterCache.query.all()
-        }
+        scores = {row.condicaster_crag_id: displayed_current_score(row) for row in CondicasterCache.query.all()}
         g._condicaster_scores = scores
     return scores
 
@@ -140,8 +171,8 @@ def conditions_payload(entity) -> dict:
     return {
         "condicasterCragId": crag_id,
         "timezone": cache.timezone,
-        "currentCondiscore": None if cache.current_condiscore is None else float(cache.current_condiscore),
-        "currentValidAt": _iso(cache.current_valid_at),
+        "currentCondiscore": displayed_current_score(cache),
+        "currentValidAt": _iso(cache.current_valid_at) if _current_reading_is_today(cache) else None,
         "hourly": cache.hourly_json or [],
         "daily": cache.daily_json or [],
         "hourlyFetchedAt": _iso(cache.hourly_fetched_at),
@@ -291,7 +322,7 @@ def refresh_one(crag_id: int) -> None:
         logger.info("CondiCaster hourly refresh skipped for %s: quiet hours.", crag_id)
     else:
         try:
-            hourly = _request(f"/api/v1/crags/{crag_id}/conditions?date={local_date.isoformat()}&resolution=hourly")
+            hourly = _job_request(f"/api/v1/crags/{crag_id}/conditions?date={local_date.isoformat()}&resolution=hourly")
         except CondicasterRateLimited:
             db.session.rollback()
             raise
@@ -305,7 +336,9 @@ def refresh_one(crag_id: int) -> None:
         if corrected != local_date:
             local_date = corrected
             try:
-                hourly = _request(f"/api/v1/crags/{crag_id}/conditions?date={local_date.isoformat()}&resolution=hourly")
+                hourly = _job_request(
+                    f"/api/v1/crags/{crag_id}/conditions?date={local_date.isoformat()}&resolution=hourly"
+                )
             except CondicasterRateLimited:
                 db.session.rollback()
                 raise
@@ -327,7 +360,9 @@ def refresh_one(crag_id: int) -> None:
             for offset in range(FORECAST_DAYS):
                 day = local_date + timedelta(days=offset)
                 try:
-                    payload = _request(f"/api/v1/crags/{crag_id}/conditions?date={day.isoformat()}&resolution=daily")
+                    payload = _job_request(
+                        f"/api/v1/crags/{crag_id}/conditions?date={day.isoformat()}&resolution=daily"
+                    )
                 except CondicasterRateLimited:
                     if days:
                         _store_days(cache, days, local_date)
@@ -591,7 +626,7 @@ def _refresh_forecast_hourly(cache: CondicasterCache, crag_id: int, local_date: 
     for offset in range(1, HOURLY_FORECAST_DAYS + 1):
         day = local_date + timedelta(days=offset)
         try:
-            payload = _request(f"/api/v1/crags/{crag_id}/conditions?date={day.isoformat()}&resolution=hourly")
+            payload = _job_request(f"/api/v1/crags/{crag_id}/conditions?date={day.isoformat()}&resolution=hourly")
         except CondicasterRateLimited:
             _store_forecast_hours(cache, collected, local_date, complete=False)
             raise
@@ -765,7 +800,7 @@ def _daily_quota_allows() -> bool:
 
 def _quota_allows(requests_needed: int) -> bool:
     try:
-        usage = _request("/api/v1/developer/usage")
+        usage = _job_request("/api/v1/developer/usage")
     except CondicasterError:
         return False
     remaining = usage.get("remaining")
@@ -784,7 +819,7 @@ def _public_json(path: str):
             return json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
-            raise CondicasterRateLimited() from None
+            raise _rate_limited(exc) from None
         raise CondicasterError(exc.code) from None
     except urllib.error.URLError as exc:
         raise CondicasterError(0) from exc
@@ -820,10 +855,56 @@ def _request(path: str, api_key: str | None = None) -> dict:
             return json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
-            raise CondicasterRateLimited() from None
+            raise _rate_limited(exc) from None
         raise CondicasterError(exc.code) from None
     except urllib.error.URLError as exc:
         raise CondicasterError(0) from exc
+
+
+def _job_request(path: str) -> dict:
+    """Fetch for the refresh job, waiting out a short CondiCaster 429."""
+    for attempt in range(_RATE_LIMIT_RETRIES + 1):
+        try:
+            return _request(path)
+        except CondicasterRateLimited as exc:
+            wait = _RATE_LIMIT_DEFAULT_WAIT if exc.retry_after is None else exc.retry_after
+            if wait > _RATE_LIMIT_WAIT_CAP or attempt == _RATE_LIMIT_RETRIES:
+                raise
+            logger.info(
+                "CondiCaster rate limit. Waiting %s seconds before retrying.",
+                round(wait, 1),
+            )
+            time.sleep(wait)
+    raise CondicasterRateLimited()
+
+
+def _rate_limited(exc: urllib.error.HTTPError) -> CondicasterRateLimited:
+    return CondicasterRateLimited(_retry_after_seconds(exc.headers))
+
+
+def _retry_after_seconds(headers) -> float | None:
+    """Seconds from a Retry-After delay or HTTP date. None when it is absent or unreadable."""
+    if headers is None:
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        return max(0.0, float(text))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError, OSError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
 
 
 def _api_key() -> str:
