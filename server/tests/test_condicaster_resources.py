@@ -195,7 +195,7 @@ def test_conditions_reject_secret_slug(client, user_token, member_token):
     area.secret = True
     sector.secret = True
     crag.secret = True
-    _cache(33, current_condiscore=1.1)
+    _cache(33, current_condiscore=1.1, current_valid_at=_now())
     db.session.commit()
 
     for level, slug in (("area", area.slug), ("sector", sector.slug), ("crag", crag.slug)):
