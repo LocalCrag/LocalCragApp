@@ -30,7 +30,7 @@ export function isPersistedLinePath(
 }
 
 /**
- * A single anchor places a blank color badge. A line is drawn once there is a segment.
+ * A single anchor does not draw a line. A line is drawn once there is a segment.
  */
 export function linePathShowsCanvasPath(
   path: number[] | null | undefined,
@@ -38,4 +38,20 @@ export function linePathShowsCanvasPath(
   return (
     Array.isArray(path) && path.length >= MIN_OUTDOOR_LINE_PATH_COORDINATES
   );
+}
+
+/**
+ * Text inside a line's color square.
+ * A single anchor stays a blank square unless the view shows line numbers.
+ * Longer paths keep the number they were given.
+ */
+export function linePathBadgeText(
+  path: number[] | null | undefined,
+  numberText: string,
+  showNumber: boolean,
+): string {
+  if (isSingleAnchorLinePath(path) && !showNumber) {
+    return '';
+  }
+  return numberText;
 }
