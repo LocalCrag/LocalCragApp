@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from email.utils import formatdate
 from zoneinfo import ZoneInfo
 
 from extensions import db
@@ -9,7 +10,10 @@ from models.instance_settings import InstanceSettings
 from models.sector import Sector
 from util.condicaster import (
     CondicasterError,
+    CondicasterRateLimited,
     _in_quiet_hours,
+    _job_request,
+    _retry_after_seconds,
     quota_overview,
     refresh_one,
     requests_per_entry,
@@ -38,6 +42,10 @@ def _clear(area, sector, crag):
     db.session.commit()
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def test_conditions_for_area_prefer_area(client):
     area: Area = Area.find_by_slug("shark-attack")
     sector: Sector = area.sector
@@ -50,7 +58,7 @@ def test_conditions_for_area_prefer_area(client):
         11,
         timezone="Europe/Zurich",
         current_condiscore=4.2,
-        current_valid_at=datetime(2026, 11, 22, 8, tzinfo=timezone.utc).replace(tzinfo=None),
+        current_valid_at=_now(),
         hourly_json=[{"condiscore": 4.2}],
         daily_json=[{"daytime_condiscore": 3.5}],
     )
@@ -71,7 +79,7 @@ def test_conditions_for_area_fall_back_to_sector(client):
     _clear(area, sector, crag)
     sector.condicaster_crag_id = 22
     crag.condicaster_crag_id = 33
-    _cache(22, current_condiscore=2.4)
+    _cache(22, current_condiscore=2.4, current_valid_at=_now())
     db.session.commit()
 
     rv = client.get(f"/api/condicaster/conditions/area/{area.slug}")
@@ -86,7 +94,7 @@ def test_conditions_for_area_fall_back_to_crag(client):
     crag: Crag = sector.crag
     _clear(area, sector, crag)
     crag.condicaster_crag_id = 33
-    _cache(33, current_condiscore=1.1)
+    _cache(33, current_condiscore=1.1, current_valid_at=_now())
     db.session.commit()
 
     rv = client.get(f"/api/condicaster/conditions/area/{area.slug}")
@@ -131,6 +139,48 @@ def test_conditions_for_crag_without_cache(client):
     assert rv.json["hourly"] == []
 
 
+def test_stale_current_score_uses_todays_daytime_score(client):
+    crag: Crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 88
+    today = datetime.now(timezone.utc).date().isoformat()
+    _cache(
+        88,
+        timezone="UTC",
+        current_condiscore=4.45,
+        current_valid_at=(datetime.now(timezone.utc) - timedelta(days=6)).replace(tzinfo=None),
+        daily_json=[{"local_date": today, "daytime_condiscore": 0.14}],
+    )
+    _set_api_key()
+    db.session.commit()
+
+    rv = client.get(f"/api/condicaster/conditions/crag/{crag.slug}")
+    assert rv.status_code == 200
+    assert rv.json["currentCondiscore"] == 0.14
+    assert rv.json["currentValidAt"] is None
+
+    crag_rv = client.get(f"/api/crags/{crag.slug}")
+    assert crag_rv.status_code == 200
+    assert crag_rv.json["condiscore"] == 0.14
+
+
+def test_current_score_of_zero_is_still_returned(client):
+    crag: Crag = Crag.find_by_slug("brione")
+    crag.condicaster_crag_id = 89
+    _cache(
+        89,
+        timezone="UTC",
+        current_condiscore=0,
+        current_valid_at=_now(),
+        daily_json=[{"local_date": datetime.now(timezone.utc).date().isoformat(), "daytime_condiscore": 0.4}],
+    )
+    db.session.commit()
+
+    rv = client.get(f"/api/condicaster/conditions/crag/{crag.slug}")
+    assert rv.status_code == 200
+    assert rv.json["currentCondiscore"] == 0
+    assert rv.json["currentValidAt"] is not None
+
+
 def test_conditions_invalid_level(client):
     rv = client.get("/api/condicaster/conditions/nope/brione")
     assert rv.status_code == 400
@@ -145,7 +195,7 @@ def test_conditions_reject_secret_slug(client, user_token, member_token):
     area.secret = True
     sector.secret = True
     crag.secret = True
-    _cache(33, current_condiscore=1.1)
+    _cache(33, current_condiscore=1.1, current_valid_at=_now())
     db.session.commit()
 
     for level, slug in (("area", area.slug), ("sector", sector.slug), ("crag", crag.slug)):
@@ -809,6 +859,69 @@ def test_new_link_is_blocked_when_the_quota_cannot_be_read(client, moderator_tok
 
     assert rv.status_code == 400
     assert rv.json["message"] == "CONDICASTER_QUOTA_UNAVAILABLE"
+
+
+def test_retry_after_reads_a_delay_and_an_http_date():
+    assert _retry_after_seconds({"Retry-After": "12"}) == 12
+    assert _retry_after_seconds({"Retry-After": "  "}) is None
+    assert _retry_after_seconds({"Retry-After": "not-a-date"}) is None
+    moment = datetime.now(timezone.utc) + timedelta(seconds=30)
+    header = formatdate(moment.timestamp(), usegmt=True)
+    wait = _retry_after_seconds({"Retry-After": header})
+    assert wait is not None
+    assert 25 <= wait <= 35
+
+
+def test_job_request_waits_for_retry_after(monkeypatch):
+    calls = []
+    slept = []
+
+    def fake_request(path, api_key=None):
+        calls.append(path)
+        if len(calls) == 1:
+            raise CondicasterRateLimited(retry_after=4)
+        return {"ok": True}
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    assert _job_request("/api/v1/developer/usage") == {"ok": True}
+    assert slept == [4]
+
+
+def test_job_request_uses_a_short_wait_when_retry_after_is_missing(monkeypatch):
+    calls = []
+    slept = []
+
+    def fake_request(path, api_key=None):
+        calls.append(path)
+        if len(calls) == 1:
+            raise CondicasterRateLimited()
+        return {"ok": True}
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    assert _job_request("/api/v1/crags/1/conditions") == {"ok": True}
+    assert slept == [2]
+
+
+def test_job_request_does_not_wait_out_a_long_retry_after(monkeypatch):
+    slept = []
+
+    def fake_request(path, api_key=None):
+        raise CondicasterRateLimited(retry_after=3600)
+
+    monkeypatch.setattr("util.condicaster._request", fake_request)
+    monkeypatch.setattr("util.condicaster.time.sleep", lambda seconds: slept.append(seconds))
+
+    try:
+        _job_request("/api/v1/crags/1/conditions")
+    except CondicasterRateLimited as exc:
+        assert exc.retry_after == 3600
+    else:
+        raise AssertionError("expected the rate limit to stop the job")
+    assert slept == []
 
 
 def test_new_link_is_allowed_when_condicaster_is_off(client, moderator_token):

@@ -189,17 +189,36 @@ export class CondicasterComponent implements OnInit {
     ).format(new Date(Date.UTC(year, month - 1, day)));
   }
 
-  /** Today's reading stays on the current hour. Any other day uses that day's forecast. */
+  /**
+   * Today uses the current hour when that reading is actually from today.
+   * A score left over from an earlier day must not be labeled as today.
+   * Any other day uses that day's daytime forecast.
+   */
   protected headerScore(): number | null {
     const conditions = this.conditions();
-    if (this.isSelectedToday() && conditions?.currentCondiscore != null) {
-      return conditions.currentCondiscore;
+    if (this.isSelectedToday() && this.currentScoreIsToday(conditions)) {
+      return conditions?.currentCondiscore ?? null;
     }
-    return (
-      this.selectedDay()?.daytime_condiscore ??
-      conditions?.currentCondiscore ??
-      null
-    );
+    return this.selectedDay()?.daytime_condiscore ?? null;
+  }
+
+  private currentScoreIsToday(
+    conditions: CondicasterConditions | null,
+  ): boolean {
+    if (conditions?.currentCondiscore == null || !conditions.currentValidAt) {
+      return false;
+    }
+    const validAt = new Date(conditions.currentValidAt);
+    if (Number.isNaN(validAt.getTime())) {
+      return false;
+    }
+    const validDay = new Intl.DateTimeFormat('en-CA', {
+      timeZone: this.timeZone(),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(validAt);
+    return validDay === this.todayKey();
   }
 
   private selectedDay(): CondicasterDay | null {
