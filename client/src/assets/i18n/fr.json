@@ -221,6 +221,7 @@
   "rockExplorer.mapStyle.overlaysShow": "Afficher",
   "rockExplorer.mapStyle.overlaysExpandLayers": "Afficher ou masquer les couches sources",
   "rockExplorer.moreTools": "Plus",
+  "rockExplorer.moreClose": "Fermer",
   "rockExplorer.fields.potential": "Potentiel",
   "rockExplorer.fields.rockQuality": "Qualité du rocher",
   "rockExplorer.fields.rockType": "Type de roche",
