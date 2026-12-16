@@ -1,3 +1,16 @@
+# [1.80.0](https://github.com/LocalCrag/LocalCragApp/compare/v1.79.1...v1.80.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **core:** prevent moderators from modifying existing moderators ([#1492](https://github.com/LocalCrag/LocalCragApp/issues/1492)) ([d3b82eb](https://github.com/LocalCrag/LocalCragApp/commit/d3b82eb6a1d51f365d0a83ccf08f9994e0ce2c54))
+* **rock-explorer:** fix Rock Explorer More panel clipping and UX on mobile ([#1491](https://github.com/LocalCrag/LocalCragApp/issues/1491)) ([3c6e0b0](https://github.com/LocalCrag/LocalCragApp/commit/3c6e0b0efeae127459f0092fef4cc01e59bee10c))
+
+
+### Features
+
+* **core:** show date of last password change in account settings ([#1490](https://github.com/LocalCrag/LocalCragApp/issues/1490)) ([6a2d8fd](https://github.com/LocalCrag/LocalCragApp/commit/6a2d8fd6b2600ef1057a045bde802f57f67a0aac))
+
 ## [1.79.1](https://github.com/LocalCrag/LocalCragApp/compare/v1.79.0...v1.79.1) (2026-12-15)
 
 
