@@ -61,7 +61,6 @@ import {
   lucideMoon,
   lucideSearch,
   lucideSettings,
-  lucideShield,
   lucideSlidersHorizontal,
   lucideSun,
   lucideTriangleAlert,
@@ -112,7 +111,6 @@ import { AuthMenuTriggerDirective } from './auth-menu-trigger.directive';
       lucideMoon,
       lucideSearch,
       lucideSettings,
-      lucideShield,
       lucideSlidersHorizontal,
       lucideSun,
       lucideTriangleAlert,
@@ -420,13 +418,6 @@ export class MenuComponent implements OnInit, AfterViewInit {
               icon: 'lucideUserPen',
               label: this.translocoService.translate(marker('menu.account')),
               routerLink: '/account',
-            },
-            {
-              icon: 'lucideShield',
-              label: this.translocoService.translate(
-                marker('menu.changePassword'),
-              ),
-              routerLink: '/change-password',
             },
             {
               id: 'auth-menu-logout',

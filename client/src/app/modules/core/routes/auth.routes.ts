@@ -14,15 +14,6 @@ export const authRoutes: Routes = [
     data: hidePageTitle,
   },
   {
-    path: 'change-password',
-    loadComponent: () =>
-      import('../change-password/change-password.component').then(
-        (m) => m.ChangePasswordComponent,
-      ),
-    canActivate: [isLoggedIn],
-    data: hidePageTitle,
-  },
-  {
     path: 'register',
     loadComponent: () =>
       import('../register/register.component').then((m) => m.RegisterComponent),

@@ -3,7 +3,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  HostListener,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -104,6 +106,21 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
   readonly ui = inject(RockExplorerUiService);
   /** Overlay ids with expanded vector source-layer lists. */
   readonly expandedOverlayIds = signal<ReadonlySet<string>>(new Set());
+  /** Mobile "More" sheet. */
+  readonly overflowOpen = signal(false);
+  /** Live toolbar box, so the More sheet keeps a tappable strip of map. */
+  readonly toolbarHeight = signal(120);
+  readonly rockTop = signal(56);
+  readonly overflowMaxHeight = computed(() => {
+    // Toolbar offset, the gap under it, and a strip of map that stays tappable.
+    const reserved = this.rockTop() + this.toolbarHeight() + 100;
+    return `max(8rem, calc(100dvh - ${reserved}px))`;
+  });
+
+  @HostListener('document:keydown.escape')
+  closeOverflowOnEscape(): void {
+    this.overflowOpen.set(false);
+  }
 
   public filterForm = inject(FormBuilder).group({
     potential: [null as string | null],
@@ -143,9 +160,14 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
       return;
     }
     const syncToolbarHeight = () => {
+      const height = toolbar.offsetHeight;
+      this.toolbarHeight.set(height);
+      this.rockTop.set(
+        Math.max(0, Math.round(mapHost.getBoundingClientRect().top)),
+      );
       mapHost.style.setProperty(
         '--rock-explorer-toolbar-height',
-        `${toolbar.offsetHeight}px`,
+        `${height}px`,
       );
     };
     syncToolbarHeight();

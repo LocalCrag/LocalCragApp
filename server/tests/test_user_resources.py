@@ -23,6 +23,7 @@ _PRIVATE_USER_FIELDS = {
     "suggestionsEnabled",
     "activated",
     "activatedAt",
+    "passwordChangedAt",
     "lastLoginAt",
     "lastSeenAt",
     "hasPassword",
@@ -49,6 +50,7 @@ def test_successful_get_own_user(client, member_token):
     assert res["moderator"] == member.moderator
     assert res["member"] == member.member
     assert res["activatedAt"] == member.activated_at
+    assert res["passwordChangedAt"] is None
     assert res["avatar"] == member.avatar
 
 
@@ -773,6 +775,27 @@ def test_moderator_cannot_grant_staff_roles(client, moderator_token):
     stored = User.find_by_slug("user-user")
     assert stored.moderator is False
     assert stored.admin is False
+
+
+def test_moderator_cannot_change_an_existing_moderator(client, moderator_token, admin_token):
+    user = User.find_by_slug("user-user")
+    promoted = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "MODERATOR"})
+    assert promoted.status_code == 200
+
+    for target in ("USER", "MEMBER"):
+        rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": target})
+        assert rv.status_code == 401
+        assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+
+    stored = User.find_by_slug("user-user")
+    assert stored.admin is False
+    assert stored.moderator is True
+    assert stored.member is True
+
+    demoted = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "USER"})
+    assert demoted.status_code == 200
+    assert demoted.json["moderator"] is False
+    assert demoted.json["member"] is False
 
 
 def test_only_superadmin_can_change_an_admin(client, admin_token, superadmin_token):

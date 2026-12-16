@@ -1,8 +1,10 @@
 import secrets
 from base64 import b64decode, b64encode
+from datetime import datetime
 from hashlib import pbkdf2_hmac
 from typing import Optional, Self
 
+import pytz
 from sqlalchemy.dialects.postgresql import UUID
 
 from extensions import db
@@ -41,6 +43,8 @@ class User(HasSlug, IsSearchable, BaseEntity):
     activation_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     last_login_at = db.Column(db.DateTime(), nullable=True)
     last_seen_at = db.Column(db.DateTime(), nullable=True)
+    # Empty for accounts that existed before this was recorded. The UI then shows activated_at.
+    password_changed_at = db.Column(db.DateTime(), nullable=True)
     reset_password_hash = db.Column(db.String(120), nullable=True, default=None)
     reset_password_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     avatar_id = db.Column(UUID(), db.ForeignKey("files.id", name="fk_user_avatar_id"), nullable=True)
@@ -55,6 +59,10 @@ class User(HasSlug, IsSearchable, BaseEntity):
     passkeys = db.relationship("PasskeyCredential", back_populates="user", cascade="all,delete")
     webauthn_challenges = db.relationship("WebAuthnChallenge", back_populates="user", cascade="all,delete")
     two_factor_challenges = db.relationship("TwoFactorChallenge", back_populates="user", cascade="all,delete")
+
+    def mark_password_changed(self) -> None:
+        """Records this password change. Older accounts stay empty until one happens."""
+        self.password_changed_at = datetime.now(pytz.utc)
 
     @staticmethod
     def generate_hash(password):

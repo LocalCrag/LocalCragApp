@@ -183,6 +183,7 @@ def apply_password_reset(user: User, password_hash: str) -> None:
     required before this runs. Outstanding reset and email-change links are dropped.
     """
     user.password = password_hash
+    user.mark_password_changed()
     user.reset_password_hash = None
     user.reset_password_hash_created = None
     user.new_email = None

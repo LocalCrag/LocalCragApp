@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -22,6 +21,7 @@ import {
   isPasskeySupported,
 } from '../../../utility/webauthn';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -29,6 +29,7 @@ import { HlmSeparator } from '@spartan-ng/helm/separator';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { openChangePasswordDialog } from '../change-password/change-password.component';
 import {
   lucideCheck,
   lucideCloud,
@@ -84,7 +85,7 @@ export class AccountPasskeysComponent implements OnInit {
   public draftName = '';
   private passkeyService = inject(PasskeyService);
   private confirmDialog = inject(ConfirmDialogService);
-  private router = inject(Router);
+  private dialogs = inject(HlmDialogService);
   private transloco = inject(TranslocoService);
   private store = inject<Store<AppState>>(Store);
   private destroyRef = inject(DestroyRef);
@@ -110,7 +111,7 @@ export class AccountPasskeysComponent implements OnInit {
   }
 
   public setPassword(): void {
-    void this.router.navigate(['/change-password']);
+    openChangePasswordDialog(this.dialogs);
   }
 
   public startRename(passkey: PasskeyCredentialSummary): void {
