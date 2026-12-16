@@ -21,6 +21,8 @@ export class User extends HasSlug(AbstractModel) {
   member: boolean;
   suggestionsEnabled: boolean;
   activatedAt: Date;
+  /** Set after a password change or reset. Empty until then, including for older accounts. */
+  passwordChangedAt: Date | null;
   lastSeenAt: Date | null;
   ascentCount: number;
   commentCount: number;
@@ -59,6 +61,7 @@ export class User extends HasSlug(AbstractModel) {
     user.member = payload.member;
     user.suggestionsEnabled = payload.suggestionsEnabled !== false;
     user.activatedAt = parseServerUtcDate(payload.activatedAt);
+    user.passwordChangedAt = parseServerUtcDate(payload.passwordChangedAt);
     user.lastSeenAt = parseServerUtcDate(payload.lastSeenAt);
     user.ascentCount = payload.ascentCount ?? 0;
     user.commentCount = payload.commentCount ?? 0;

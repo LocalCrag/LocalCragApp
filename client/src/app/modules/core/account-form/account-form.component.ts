@@ -46,6 +46,7 @@ import { DeleteOwnUserDialogComponent } from '../delete-own-user-dialog/delete-o
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AccountSettingsFormComponent } from '../account-settings-form/account-settings-form.component';
+import { AccountPasswordComponent } from '../account-password/account-password.component';
 import { AccountPasskeysComponent } from '../account-passkeys/account-passkeys.component';
 import { AccountTwoFactorComponent } from '../account-two-factor/account-two-factor.component';
 import { UserRoleTagComponent } from '../../shared/components/user-role-tag/user-role-tag.component';
@@ -79,6 +80,7 @@ import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
     IfErrorDirective,
     HasPermissionDirective,
     AccountSettingsFormComponent,
+    AccountPasswordComponent,
     AccountPasskeysComponent,
     AccountTwoFactorComponent,
     UserRoleTagComponent,

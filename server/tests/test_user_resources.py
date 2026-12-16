@@ -23,6 +23,7 @@ _PRIVATE_USER_FIELDS = {
     "suggestionsEnabled",
     "activated",
     "activatedAt",
+    "passwordChangedAt",
     "lastLoginAt",
     "lastSeenAt",
     "hasPassword",
@@ -49,6 +50,7 @@ def test_successful_get_own_user(client, member_token):
     assert res["moderator"] == member.moderator
     assert res["member"] == member.member
     assert res["activatedAt"] == member.activated_at
+    assert res["passwordChangedAt"] is None
     assert res["avatar"] == member.avatar
 
 

@@ -1,6 +1,5 @@
 import {
   Component,
-  HostBinding,
   OnInit,
   signal,
   ViewChild,
@@ -23,20 +22,23 @@ import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { PasswordGroupComponent } from '../../shared/forms/controls/password-group/password-group.component';
-import { Router } from '@angular/router';
-import { Title } from '@angular/platform-browser';
-import { marker } from '@jsverse/transloco-keys-manager/marker';
-import {
-  TranslocoDirective,
-  TranslocoPipe,
-  TranslocoService,
-} from '@jsverse/transloco';
-import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
+import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
+
+/** Opens the password form over the account page. */
+export function openChangePasswordDialog(
+  dialogs: HlmDialogService,
+): BrnDialogRef {
+  return dialogs.open(ChangePasswordComponent, {
+    contentClass: 'sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto',
+  });
+}
 
 /**
  * A component that shows a form for changing the user's password.
@@ -46,6 +48,9 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   templateUrl: './change-password.component.html',
   styleUrls: ['./change-password.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  host: {
+    class: 'change-password-dialog',
+  },
   imports: [
     ReactiveFormsModule,
     HlmButton,
@@ -60,9 +65,9 @@ import { IfErrorDirective } from '../../shared/forms/if-error.directive';
   ],
 })
 export class ChangePasswordComponent implements OnInit {
-  @HostBinding('class.auth-view') authView: boolean = true;
-
   @ViewChild(FormDirective) formDirective: FormDirective;
+
+  private readonly dialogRef = inject(BrnDialogRef);
 
   public changePasswordForm: FormGroup;
   public readonly loading = signal(false);
@@ -71,21 +76,13 @@ export class ChangePasswordComponent implements OnInit {
   public readonly strengthUserInputs = signal<string[]>([]);
 
   private authCrudService = inject(AuthCrudService);
-  private title = inject(Title);
-  private translocoService = inject(TranslocoService);
   private store = inject<Store<AppState>>(Store);
-  private router = inject(Router);
   private fb = inject(FormBuilder);
 
   /**
    * Builds the form on component initialization.
    */
   ngOnInit() {
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('changePasswordBrowserTitle'))} - ${instanceName}`,
-      );
-    });
     this.buildForm();
     this.store
       .select(selectCurrentUser)
@@ -97,7 +94,7 @@ export class ChangePasswordComponent implements OnInit {
             (value): value is string => !!value,
           ),
         );
-        if (!this.hasPassword) {
+        if (!this.hasPassword()) {
           const oldPassword = this.changePasswordForm.get('oldPassword');
           oldPassword.clearValidators();
           oldPassword.updateValueAndValidity();
@@ -122,21 +119,20 @@ export class ChangePasswordComponent implements OnInit {
         .subscribe({
           next: () => {
             this.loading.set(false);
-            if (!this.hasPassword()) {
-              this.store
-                .select(selectCurrentUser)
-                .pipe(take(1))
-                .subscribe((user) => {
-                  if (!user) {
-                    return;
-                  }
-                  const updated = Object.assign(new User(), user);
-                  updated.hasPassword = true;
-                  this.store.dispatch(updateAccountSettings({ user: updated }));
-                });
-            }
+            this.store
+              .select(selectCurrentUser)
+              .pipe(take(1))
+              .subscribe((user) => {
+                if (!user) {
+                  return;
+                }
+                const updated = Object.assign(new User(), user);
+                updated.hasPassword = true;
+                updated.passwordChangedAt = new Date();
+                this.store.dispatch(updateAccountSettings({ user: updated }));
+              });
             this.store.dispatch(toastNotification('CHANGE_PASSWORD_SUCCESS'));
-            this.router.navigate(['']);
+            this.dialogRef.close();
           },
           error: () => {
             this.loading.set(false);

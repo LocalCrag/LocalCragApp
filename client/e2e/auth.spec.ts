@@ -67,11 +67,9 @@ test.describe('Auth', () => {
 
   test('sends a signed-out visitor to login', async ({ page }) => {
     await preparePage(page);
-    for (const path of ['/account', '/change-password']) {
-      await page.goto(path);
-      await expect(page).toHaveURL(/\/login/);
-      await expectNoSession(page);
-    }
+    await page.goto('/account');
+    await expect(page).toHaveURL(/\/login/);
+    await expectNoSession(page);
   });
 
   test('register form requires matching email addresses', async ({ page }) => {
@@ -561,14 +559,13 @@ async function changePassword(
   oldPassword: string,
   newPassword: string,
 ): Promise<void> {
-  await page.goto('/change-password');
+  await page.goto('/account');
+  await page.locator('[data-cy="account-change-password"]').click();
   await fillPassword(page, 'change-password-old', oldPassword);
   await fillPassword(page, 'change-password-new', newPassword);
   await fillPassword(page, 'change-password-confirm', newPassword);
   await page.locator('[data-cy="change-password-submit"]').click();
-  // The form redirects home on success. Leave that navigation finished
-  // before the caller opens the account menu.
-  await expect(page).not.toHaveURL(/\/change-password/);
+  await expect(page.locator('[data-cy="change-password-submit"]')).toBeHidden();
 }
 
 async function enableEmailTwoFactor(page: Page): Promise<void> {
