@@ -1,5 +1,8 @@
 <div *transloco="let t">
-  <div class="rock-explorer__toolbar">
+  <div
+    class="rock-explorer__toolbar"
+    [class.rock-explorer__toolbar--overflow]="overflowOpen()"
+  >
     @if (!ui.isDrawToolActive() && !ui.recordModeActive()) {
       @if (!ui.isMobileViewport()) {
         <button
@@ -442,9 +445,10 @@
       <button
         hlmBtn
         type="button"
-        variant="secondary"
+        [variant]="overflowOpen() ? 'default' : 'secondary'"
         class="rock-explorer__filter-btn"
-        (click)="overflowPopover.toggle()"
+        [attr.aria-expanded]="overflowOpen()"
+        (click)="overflowOpen.set(!overflowOpen())"
       >
         <ng-icon name="lucideEllipsisVertical" />
         <span class="rock-explorer__filter-label-group">
@@ -457,9 +461,36 @@
           }
         </span>
       </button>
-      <hlm-popover #overflowPopover="brnPopover"
-        ><div hlmPopoverContent *hlmPopoverPortal class="w-auto">
-          <div class="rock-explorer__overflow">
+      @if (overflowOpen()) {
+        <button
+          type="button"
+          class="rock-explorer__overflow-backdrop"
+          (click)="overflowOpen.set(false)"
+          [attr.aria-label]="t('rockExplorer.moreClose')"
+        ></button>
+        <div
+          class="rock-explorer__overflow"
+          role="dialog"
+          [attr.aria-label]="t('rockExplorer.moreTools')"
+          [style.max-height]="overflowMaxHeight()"
+        >
+          <div class="rock-explorer__overflow-header">
+            <span class="rock-explorer__overflow-title">{{
+              t("rockExplorer.moreTools")
+            }}</span>
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="rounded-full"
+              (click)="overflowOpen.set(false)"
+              [attr.aria-label]="t('rockExplorer.moreClose')"
+            >
+              <ng-icon name="lucideX" />
+            </button>
+          </div>
+          <div class="rock-explorer__overflow-body">
             <button
               hlmBtn
               type="button"
@@ -468,7 +499,7 @@
                 ui.dispatch({
                   type: ui.listPanelOpen() ? 'closeListPanel' : 'openListPanel',
                 });
-                overflowPopover.close()
+                overflowOpen.set(false)
               "
             >
               <ng-icon name="lucideTable" /> {{ t("rockExplorer.listTitle") }}
@@ -477,12 +508,15 @@
               hlmBtn
               type="button"
               variant="secondary"
-              (click)="openLocationSearch(); overflowPopover.close()"
+              (click)="openLocationSearch(); overflowOpen.set(false)"
             >
               <ng-icon name="lucideSearch" />
               {{ t("rockExplorer.locationSearchGo") }}
             </button>
-            <div [formGroup]="filterForm">
+            <div
+              class="rock-explorer__overflow-filters"
+              [formGroup]="filterForm"
+            >
               <hlm-select
                 formControlName="potential"
                 [itemToString]="ui.potentialLabel"
@@ -558,7 +592,7 @@
                   hlmBtn
                   type="button"
                   variant="secondary"
-                  (click)="clearFilters(); overflowPopover.close()"
+                  (click)="clearFilters(); overflowOpen.set(false)"
                   [disabled]="!hasActiveFilters"
                 >
                   {{ t("rockExplorer.clearFilters") }}
@@ -738,8 +772,9 @@
                 }
               </div>
             }
-          </div></div
-      ></hlm-popover>
+          </div>
+        </div>
+      }
     }
   </div>
 

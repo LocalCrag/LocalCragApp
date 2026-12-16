@@ -221,6 +221,7 @@
   "rockExplorer.mapStyle.overlaysShow": "Show",
   "rockExplorer.mapStyle.overlaysExpandLayers": "Show or hide source layers",
   "rockExplorer.moreTools": "More",
+  "rockExplorer.moreClose": "Close more",
   "rockExplorer.fields.potential": "Potential",
   "rockExplorer.fields.rockQuality": "Rock quality",
   "rockExplorer.fields.rockType": "Rock type",
