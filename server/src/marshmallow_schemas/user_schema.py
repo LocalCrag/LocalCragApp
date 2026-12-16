@@ -43,6 +43,7 @@ class UserSchema(BaseEntitySchema):
     suggestionsEnabled = fields.Method("get_suggestions_enabled")
     activated = fields.Boolean()
     activatedAt = fields.DateTime(attribute="activated_at")
+    passwordChangedAt = fields.DateTime(attribute="password_changed_at")
     lastLoginAt = fields.DateTime(attribute="last_login_at")
     lastSeenAt = fields.DateTime(attribute="last_seen_at")
     hasPassword = fields.Method("get_has_password")
