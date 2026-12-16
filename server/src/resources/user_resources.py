@@ -517,8 +517,10 @@ class PromoteUser(MethodView):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
 
         target = promotion_data["promotionTarget"]
-        # Moderators may set member or user. Moderator and admin require an admin.
-        if target in (UserPromotionEnum.MODERATOR, UserPromotionEnum.ADMIN) and not own_user.admin:
+        # Moderators may set USER or MEMBER, and only on accounts below moderator.
+        # Granting moderator or admin, or changing an existing moderator, requires an admin.
+        staff_target = target in (UserPromotionEnum.MODERATOR, UserPromotionEnum.ADMIN)
+        if not own_user.admin and (user.moderator or staff_target):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
 
         # We always set multiple properties, so we can later easily check permissions by a single bool value
