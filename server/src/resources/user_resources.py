@@ -123,6 +123,7 @@ class ChangePassword(MethodView):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
         validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
+        user.mark_password_changed()
         # A link issued before this change must not set another password or move the address.
         _drop_reset_link(user)
         _clear_pending_email(user)

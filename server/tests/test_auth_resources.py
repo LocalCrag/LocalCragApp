@@ -423,6 +423,9 @@ def test_reset_password_success(client):
     assert res["user"]["timeCreated"] is not None
     assert res["user"]["timeUpdated"] is not None
     assert res["user"]["avatar"] is None
+    assert res["user"]["passwordChangedAt"] is not None
+    stored = User.find_by_email("admin@localcrag.invalid.org")
+    assert stored.password_changed_at is not None
     assert any("lc_session=" in c for c in rv.headers.getlist("Set-Cookie"))
 
 
@@ -466,6 +469,10 @@ def test_successful_change_password(client, member_token):
     assert rv.status_code == 201
     res = rv.json
     assert res["message"] == ResponseMessage.PASSWORD_CHANGED.value
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.password_changed_at is not None
+    me = client.get("/api/users/member-member", token=member_token)
+    assert me.json["passwordChangedAt"] is not None
 
 
 def test_change_password_drops_reset_and_email_links(client, member_token):

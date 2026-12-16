@@ -229,6 +229,7 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     assert not User.verify_hash("Harbor-Lantern-47", stored.password)
     assert stored.totp_secret == secret
     assert stored.reset_password_hash is not None
+    assert stored.password_changed_at is None
     assert Session.query.filter_by(id=admin_token.session_id).first() is not None
     planted = client.post(
         "/api/login/two-factor",
@@ -245,6 +246,7 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     assert stored.totp_secret is None
     assert stored.reset_password_hash is None
     assert User.verify_hash("Harbor-Lantern-47", stored.password)
+    assert stored.password_changed_at is not None
     assert Session.query.filter_by(id=admin_token.session_id).first() is None
     plain = client.post("/api/login", json={"email": user.email, "password": "Harbor-Lantern-47"})
     assert plain.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
