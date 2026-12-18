@@ -13,7 +13,7 @@ from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
-from helpers.user_helpers import create_user
+from helpers.user_helpers import account_blocking_signup, create_user
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from marshmallow_schemas.user_schema import (
     paginated_users_schema,
@@ -482,7 +482,7 @@ class RegisterUser(MethodView):
         password = user_data.get("password") or ""
         validate_new_password(password)
 
-        existing_user = User.find_by_email(email_canonical)
+        existing_user = account_blocking_signup(email_canonical)
         if existing_user:
             # Same password-hash cost as creating an account.
             User.generate_hash(password)
@@ -511,6 +511,10 @@ class PromoteUser(MethodView):
 
         if own_user.id == user.id:
             raise Conflict(ResponseMessage.CANNOT_PROMOTE_OWN_USER.value)
+
+        # A new signup replaces an unactivated account, so a role given before activation would not last.
+        if not user.activated:
+            raise BadRequest(ResponseMessage.USER_NOT_ACTIVATED.value)
 
         # The user list only lets a superadmin change an admin. A regular admin cannot.
         if user.admin and not own_user.superadmin:

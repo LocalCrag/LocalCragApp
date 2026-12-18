@@ -289,3 +289,49 @@ def test_password_reset_deletes_passkeys(client):
     password_login = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
     assert password_login.status_code == 202
     assert password_login.json["user"]["hasPassword"] is True
+
+
+def test_passkey_signup_replaces_an_unactivated_account(client, smtp_mock):
+    email = "passkey-squatted@example.com"
+    squatter_authenticator, squatter_hash = _signup_passkey(client, email)
+    squatter = User.find_by_email(email)
+    squatter_id = squatter.id
+    db.session.expire_all()
+
+    owner_authenticator, owner_hash = _signup_passkey(client, email)
+    db.session.expire_all()
+    owner = User.find_by_email(email)
+    assert owner.id != squatter_id
+    assert db.session.get(User, squatter_id) is None
+    assert PasskeyCredential.query.filter_by(user_id=squatter_id).count() == 0
+    assert User.query.filter_by(email=email).count() == 1
+
+    # The squatter's passkey and link are gone with the old account.
+    options = client.post("/api/passkeys/login/options", json={})
+    stale = client.post(
+        "/api/passkeys/login/verify",
+        json={"credential": squatter_authenticator.authentication_credential(options.json, ORIGIN)},
+    )
+    assert stale.status_code == 401
+    assert client.get(f"/api/activate-account/{squatter_hash}").status_code == 401
+
+    activated = _activate_passkey(client, email, owner_authenticator, owner_hash)
+    assert activated.id == owner.id
+
+
+def test_password_signup_replaces_an_unactivated_passkey_account(client, smtp_mock):
+    email = "mixed-squatted@example.com"
+    _signup_passkey(client, email)
+    squatter_id = User.find_by_email(email).id
+    db.session.expire_all()
+
+    rv = client.post(
+        "/api/users",
+        json={"firstname": "Owner", "lastname": "Test", "email": email, "password": "owner-password-1"},
+    )
+    assert rv.status_code == 200
+    db.session.expire_all()
+    owner = User.find_by_email(email)
+    assert owner.id != squatter_id
+    assert owner.password is not None
+    assert PasskeyCredential.query.filter_by(user_id=squatter_id).count() == 0

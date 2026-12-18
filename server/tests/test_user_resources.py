@@ -979,3 +979,65 @@ def test_user_statistics_shared_ranks_on_tied_scores(client):
     assert admin_stats["globalRankByLineType"]["BOULDER"] == 1
     assert member_stats["globalRankByLineType"]["BOULDER"] == 1
     assert other_stats["globalRankByLineType"]["BOULDER"] == 3
+
+
+def _register(client, email, password="chosen-password-1", firstname="Thorsten"):
+    return client.post(
+        "/api/users",
+        json={"firstname": firstname, "lastname": "Test", "email": email, "password": password},
+    )
+
+
+def test_register_replaces_an_unactivated_account(client, smtp_mock):
+    email = "squatted@example.com"
+    assert _register(client, email, "squatter-password-1", firstname="Squatter").status_code == 200
+    squatter = User.find_by_email(email)
+    squatter_id = squatter.id
+    squatter_hash = str(squatter.activation_hash)
+
+    assert _register(client, email, "owner-password-1", firstname="Owner").status_code == 200
+    db.session.expire_all()
+    owner = User.find_by_email(email)
+    assert owner.id != squatter_id
+    assert owner.firstname == "Owner"
+    assert owner.activated is False
+    assert User.query.filter_by(email=email).count() == 1
+    assert db.session.get(User, squatter_id) is None
+    assert User.verify_hash("owner-password-1", owner.password)
+
+    # The squatter's link no longer works, the new one does.
+    stale = client.post(
+        f"/api/activate-account/{squatter_hash}",
+        json={"email": email, "password": "squatter-password-1"},
+    )
+    assert stale.status_code == 401
+    activated = client.post(
+        f"/api/activate-account/{owner.activation_hash}",
+        json={"email": email, "password": "owner-password-1"},
+    )
+    assert activated.status_code == 202
+
+
+def test_register_keeps_the_unactivated_superadmin(client, mocker, smtp_mock):
+    notice = mocker.patch("resources.user_resources.send_registration_attempt_email")
+    superadmin = User.query.filter_by(superadmin=True).first()
+    superadmin.activated = False
+    db.session.add(superadmin)
+    db.session.commit()
+
+    assert _register(client, superadmin.email, "other-password-1").status_code == 200
+    db.session.expire_all()
+    assert User.find_by_email(superadmin.email).id == superadmin.id
+    notice.assert_called_once()
+
+
+def test_promote_rejects_an_unactivated_user(client, admin_token, smtp_mock):
+    email = "not-yet-active@example.com"
+    assert _register(client, email).status_code == 200
+    pending = User.find_by_email(email)
+
+    rv = client.put(f"/api/users/{pending.id}/promote", token=admin_token, json={"promotionTarget": "MEMBER"})
+    assert rv.status_code == 400
+    assert rv.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
+    db.session.expire_all()
+    assert User.find_by_email(email).member is False

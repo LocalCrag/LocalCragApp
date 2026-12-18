@@ -11,6 +11,34 @@ from util.email import send_create_user_email
 from util.password_util import generate_password
 
 
+def _signup_can_replace(user: User) -> bool:
+    """An account nobody activated can be taken over by a new signup.
+
+    The superadmin from the bootstrap stays even before activation. Other roles cannot
+    be given before activation, so they never block a signup.
+    """
+    return not (user.activated or user.superadmin)
+
+
+def account_blocking_signup(email: str, replace: bool = True) -> User | None:
+    """
+    Returns the account that keeps a new signup from using this address, or None.
+
+    Anyone can sign up with an address they do not own, and that account can never be
+    activated by the real owner. A new signup therefore replaces an unactivated account.
+    With ``replace`` the old account is deleted (not committed), otherwise it is only ignored.
+    """
+    existing = User.find_by_email(email.lower())
+    if existing is None:
+        return None
+    if not _signup_can_replace(existing):
+        return existing
+    if replace:
+        db.session.delete(existing)
+        db.session.flush()
+    return None
+
+
 def create_user(user_data, created_by=None) -> User:
     """
     Creates a new user.
