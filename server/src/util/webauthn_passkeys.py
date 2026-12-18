@@ -39,6 +39,7 @@ from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
+from helpers.user_helpers import account_blocking_signup
 from messages.messages import ResponseMessage
 from models.account_settings import AccountSettings
 from models.instance_settings import InstanceSettings
@@ -307,8 +308,10 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
     email = (email or "").strip().lower()
     if not firstname or not lastname or not re.match(email_regex, email):
         raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
-    if User.find_by_email(email):
-        send_registration_attempt_email(User.find_by_email(email))
+    # The unactivated account is only removed once the passkey ceremony finishes.
+    existing = account_blocking_signup(email, replace=False)
+    if existing:
+        send_registration_attempt_email(existing)
         return {"message": ResponseMessage.REGISTRATION_NOTICE.value}
 
     user_id = uuid.uuid4()
@@ -361,7 +364,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> User:
     except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
 
-    existing = User.find_by_email(consumed.signup_email)
+    existing = account_blocking_signup(consumed.signup_email)
     if existing:
         send_registration_attempt_email(existing)
         raise Conflict(ResponseMessage.REGISTRATION_NOTICE.value)
