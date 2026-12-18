@@ -27,9 +27,25 @@ export function applyMatomoTrackerSettings(
   if (!settings.matomoTrackerUrl || !settings.matomoSiteId) {
     return;
   }
+  const trackerUrl = httpsTrackerUrl(settings.matomoTrackerUrl);
+  if (!trackerUrl) {
+    return;
+  }
   initializer.initializeTracker({
-    trackerUrl: settings.matomoTrackerUrl,
+    trackerUrl,
     siteId: settings.matomoSiteId,
   });
   state.initialized = true;
+}
+
+/**
+ * The tracker loads `<trackerUrl>/matomo.js` as a script, so only an https URL is used.
+ */
+function httpsTrackerUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'https:' ? url.trim() : null;
+  } catch {
+    return null;
+  }
 }

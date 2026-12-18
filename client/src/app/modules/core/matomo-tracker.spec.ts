@@ -40,6 +40,24 @@ describe('applyMatomoTrackerSettings', () => {
     expect(state.initialized).toBe(false);
   });
 
+  it('skips initialization when the tracker url is not https', () => {
+    for (const matomoTrackerUrl of [
+      'http://matomo.example',
+      'javascript:alert(1)',
+      '//attacker.example',
+      'matomo.example',
+    ]) {
+      applyMatomoTrackerSettings(
+        { matomoTrackerUrl, matomoSiteId: '1' },
+        initializer,
+        state,
+      );
+    }
+
+    expect(calls).toEqual([]);
+    expect(state.initialized).toBe(false);
+  });
+
   it('initializes the tracker once when settings include a url and site id', () => {
     applyMatomoTrackerSettings(
       {

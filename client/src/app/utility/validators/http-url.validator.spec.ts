@@ -1,5 +1,5 @@
 import { FormControl } from '@angular/forms';
-import { httpUrlValidator } from './http-url.validator';
+import { httpsUrlValidator, httpUrlValidator } from './http-url.validator';
 
 describe('httpUrlValidator', () => {
   it('should accept correct URLs', () => {
@@ -54,5 +54,28 @@ describe('httpUrlValidator', () => {
         invalidHttpUrl: true,
       }),
     );
+  });
+});
+
+describe('httpsUrlValidator', () => {
+  it('accepts https URLs and empty values', () => {
+    expect(
+      httpsUrlValidator()(new FormControl('https://matomo.localcrag.de')),
+    ).toBeNull();
+    expect(httpsUrlValidator()(new FormControl(''))).toBeNull();
+    expect(httpsUrlValidator()(new FormControl(null))).toBeNull();
+  });
+
+  it('rejects other schemes and URLs without TLD', () => {
+    for (const value of [
+      'http://matomo.localcrag.de',
+      'javascript:alert(1)',
+      'https://matomo',
+      'matomo.localcrag.de',
+    ]) {
+      expect(httpsUrlValidator()(new FormControl(value))).toEqual({
+        invalidHttpsUrl: true,
+      });
+    }
   });
 });

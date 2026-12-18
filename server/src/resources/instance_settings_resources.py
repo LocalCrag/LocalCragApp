@@ -1,4 +1,5 @@
 from copy import deepcopy
+from urllib.parse import urlparse
 
 from flask import current_app, request
 from flask.views import MethodView
@@ -7,6 +8,7 @@ from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
+from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.instance_settings_schema import instance_settings_schema
 from messages.messages import ResponseMessage
@@ -23,9 +25,10 @@ from scheduler_jobs.delete_unattached_files import (
     reschedule_unattached_file_cleanup_job,
 )
 from scheduler_jobs.topo_quality_week import reschedule_topo_quality_week_job
-from util.auth_session import session_required
+from util.auth_session import get_current_user, session_required
 from util.scheduled_closure import request_closure_materialization
 from util.storage_usage import category_bytes, storage_capacity_bytes
+from util.validators import http_url_validator
 from webargs_schemas.instance_settings_args import (
     instance_settings_schema_cls,
 )
@@ -245,15 +248,47 @@ class GetInstanceSettings(MethodView):
         return instance_settings_response, 200
 
 
+# The tracker URL becomes a script tag on every page of a visitor who accepted analytics.
+ADMIN_ONLY_SETTINGS = ("matomoTrackerUrl", "matomoSiteId")
+
+
+def check_admin_only_settings(current_payload: dict, patch_payload: dict) -> None:
+    """
+    Rejects a change to an admin-only setting by a non-admin and a tracker URL that is not https.
+
+    Resending the stored value is allowed, so a moderator can still save the rest of the tab,
+    and a value stored before these checks existed does not block unrelated saves.
+    """
+    changed = {
+        key for key in ADMIN_ONLY_SETTINGS if key in patch_payload and patch_payload[key] != current_payload.get(key)
+    }
+    if not changed:
+        return
+    if not get_current_user().admin:
+        raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+    if "matomoTrackerUrl" in changed:
+        _validate_tracker_url(patch_payload["matomoTrackerUrl"])
+
+
+def _validate_tracker_url(url) -> None:
+    if url is None or url.strip() == "":
+        return
+    try:
+        http_url_validator(url)
+    except ValidationError as error:
+        raise BadRequest(error.messages[0]) from error
+    if urlparse(url.strip()).scheme != "https":
+        raise BadRequest("The Matomo tracker URL must start with https://")
+
+
 class UpdateInstanceSettings(MethodView):
     @session_required(moderator=True)
     def patch(self):
         patch_payload = parser.parse(instance_settings_schema_cls(partial=True), request)
         instance_settings: InstanceSettings = InstanceSettings.return_it()
-        merged_payload = merge_instance_settings_patch(
-            instance_settings_request_payload(instance_settings),
-            patch_payload,
-        )
+        current_payload = instance_settings_request_payload(instance_settings)
+        check_admin_only_settings(current_payload, patch_payload)
+        merged_payload = merge_instance_settings_patch(current_payload, patch_payload)
         instance_settings_data = load_instance_settings_payload(merged_payload)
         update_instance_settings_from_payload(instance_settings, instance_settings_data)
 

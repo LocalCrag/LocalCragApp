@@ -35,4 +35,6 @@ export class InstanceSettingsAnalyticsTabComponent {
   @Input({ required: true }) save!: () => void;
   @Input() loading = false;
   @Input() showQuotaLink = false;
+  /** Matomo settings are admin-only. Moderators see them read-only. */
+  @Input() matomoLocked = false;
 }

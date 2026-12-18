@@ -26,6 +26,7 @@
     @if (activeTab === "analytics") {
       <lc-instance-settings-analytics-tab
         [group]="analyticsGroup()"
+        [matomoLocked]="!isAdmin()"
         [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveAnalyticsTab"
         [showQuotaLink]="
