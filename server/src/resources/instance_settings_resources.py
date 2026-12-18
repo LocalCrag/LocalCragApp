@@ -1,4 +1,5 @@
 from copy import deepcopy
+from urllib.parse import urlparse
 
 from flask import current_app, request
 from flask.views import MethodView
@@ -26,6 +27,7 @@ from scheduler_jobs.topo_quality_week import reschedule_topo_quality_week_job
 from util.auth_session import session_required
 from util.scheduled_closure import request_closure_materialization
 from util.storage_usage import category_bytes, storage_capacity_bytes
+from util.validators import http_url_validator
 from webargs_schemas.instance_settings_args import (
     instance_settings_schema_cls,
 )
@@ -245,15 +247,39 @@ class GetInstanceSettings(MethodView):
         return instance_settings_response, 200
 
 
+def check_tracker_url_change(current_payload: dict, patch_payload: dict) -> None:
+    """
+    A new Matomo tracker URL must be https, because the client loads a script from it.
+
+    A value stored before this check existed is not validated again, so it does not
+    block unrelated saves.
+    """
+    if "matomoTrackerUrl" not in patch_payload:
+        return
+    if patch_payload["matomoTrackerUrl"] == current_payload.get("matomoTrackerUrl"):
+        return
+    _validate_tracker_url(patch_payload["matomoTrackerUrl"])
+
+
+def _validate_tracker_url(url) -> None:
+    if url is None or url.strip() == "":
+        return
+    try:
+        http_url_validator(url)
+    except ValidationError as error:
+        raise BadRequest(error.messages[0]) from error
+    if urlparse(url.strip()).scheme != "https":
+        raise BadRequest("The Matomo tracker URL must start with https://")
+
+
 class UpdateInstanceSettings(MethodView):
-    @session_required(moderator=True)
+    @session_required(admin=True)
     def patch(self):
         patch_payload = parser.parse(instance_settings_schema_cls(partial=True), request)
         instance_settings: InstanceSettings = InstanceSettings.return_it()
-        merged_payload = merge_instance_settings_patch(
-            instance_settings_request_payload(instance_settings),
-            patch_payload,
-        )
+        current_payload = instance_settings_request_payload(instance_settings)
+        check_tracker_url_change(current_payload, patch_payload)
+        merged_payload = merge_instance_settings_patch(current_payload, patch_payload)
         instance_settings_data = load_instance_settings_payload(merged_payload)
         update_instance_settings_from_payload(instance_settings, instance_settings_data)
 

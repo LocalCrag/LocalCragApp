@@ -2,7 +2,11 @@ from flask import has_request_context
 
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from messages.messages import ResponseMessage
-from util.auth_session import get_current_user, request_user_is_moderator
+from util.auth_session import (
+    get_current_user,
+    request_user_is_admin,
+    request_user_is_moderator,
+)
 from util.secret_service import SecretService
 
 
@@ -11,6 +15,13 @@ def current_user_is_moderator() -> bool:
     if not has_request_context():
         return False
     return request_user_is_moderator()
+
+
+def current_user_is_admin() -> bool:
+    """Return whether the current request is authenticated as an admin."""
+    if not has_request_context():
+        return False
+    return request_user_is_admin()
 
 
 def current_user_is_member() -> bool:

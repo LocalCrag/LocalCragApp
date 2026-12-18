@@ -4,7 +4,7 @@ from marshmallow_enum import EnumField
 from extensions import ma
 from marshmallow_schemas.file_schema import file_schema
 from models.enums.starting_position_enum import StartingPositionEnum
-from util.security_util import current_user_is_moderator
+from util.security_util import current_user_is_admin
 
 
 class InstanceSettingsSchema(ma.SQLAlchemySchema):
@@ -49,8 +49,8 @@ class InstanceSettingsSchema(ma.SQLAlchemySchema):
     rankingPastWeeks = fields.Integer(attribute="ranking_past_weeks", allow_none=True)
 
     def get_condicaster_api_key(self, obj):
-        # Visitors use this payload too. Only moderators editing settings see the key.
-        if not current_user_is_moderator():
+        # Visitors use this payload too. Only admins edit the settings, so only they see the key.
+        if not current_user_is_admin():
             return None
         return obj.condicaster_api_key
 

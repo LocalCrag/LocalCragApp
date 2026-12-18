@@ -11,7 +11,7 @@ export const adminRoutes: Routes = [
       import('../instance-settings-form/instance-settings-form.component').then(
         (m) => m.InstanceSettingsFormComponent,
       ),
-    canActivate: [isModerator],
+    canActivate: [isAdmin],
   },
   {
     path: 'condicaster-quota',

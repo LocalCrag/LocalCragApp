@@ -345,13 +345,6 @@ export class MenuComponent implements OnInit, AfterViewInit {
                 label: this.translocoService.translate(marker('menu.scales')),
                 routerLink: '/scales',
               },
-              {
-                icon: 'lucideSettings',
-                label: this.translocoService.translate(
-                  marker('menu.instanceSettings'),
-                ),
-                routerLink: '/instance-settings',
-              },
             ];
 
             if (!gymMode) {
@@ -389,6 +382,13 @@ export class MenuComponent implements OnInit, AfterViewInit {
                   marker('menu.adminMessages'),
                 ),
                 routerLink: '/admin-messages',
+              });
+              systemItems.push({
+                icon: 'lucideSettings',
+                label: this.translocoService.translate(
+                  marker('menu.instanceSettings'),
+                ),
+                routerLink: '/instance-settings',
               });
             }
 

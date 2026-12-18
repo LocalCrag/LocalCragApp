@@ -41,6 +41,7 @@ import { InstanceSettingsAppearanceTabComponent } from './instance-settings-appe
 import { InstanceSettingsAnalyticsTabComponent } from './instance-settings-analytics-tab.component';
 import { InstanceSettingsMapsTabComponent } from './instance-settings-maps-tab.component';
 import { InstanceSettingsStorageTabComponent } from './instance-settings-storage-tab.component';
+import { httpsUrlValidator } from '../../../utility/validators/http-url.validator';
 import { createGeneralFormGroup } from './instance-settings-general-form';
 import {
   createMapsFormGroup,
@@ -190,7 +191,10 @@ export class InstanceSettingsFormComponent implements OnInit {
         darkBarChartAccentColor: [null],
       }),
       analytics: this.fb.group({
-        matomoTrackerUrl: [null, [Validators.maxLength(120)]],
+        matomoTrackerUrl: [
+          null,
+          [Validators.maxLength(120), httpsUrlValidator()],
+        ],
         matomoSiteId: [null, [Validators.maxLength(120)]],
         condicasterApiKey: [null, [Validators.maxLength(512)]],
       }),
