@@ -35,6 +35,15 @@ ACCOUNT_MAX_ATTEMPTS = 10
 ACCOUNT_WINDOW_SECONDS = 60 * 60
 
 
+CODE_MAIL_MAX = 5
+CODE_MAIL_WINDOW_SECONDS = 10 * 60
+
+
+def _limit_code_mails(user: User) -> None:
+    """Login code mails per user, whether a login or a resend asks for them."""
+    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS)
+
+
 def _reject_if_account_locked(user: User) -> None:
     """While the user's code attempts are used up, no new challenge or mail is started."""
     if account_limit_reached(ACCOUNT_BUCKET, str(user.id), ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS):
@@ -238,6 +247,7 @@ def begin_password_two_factor(user: User) -> dict:
     )
     email_sent = False
     if user.email_two_factor_enabled and not user.totp_secret:
+        _limit_code_mails(user)
         code = generate_numeric_code()
         challenge.email_code_hash = hash_code(code)
         challenge.email_code_expires_at = now + EMAIL_CODE_TTL
@@ -321,6 +331,7 @@ def send_login_email_code(token: str) -> None:
     _reject_if_account_locked(user)
     if not user.email_two_factor_enabled:
         raise BadRequest(ResponseMessage.TWO_FACTOR_NOT_AVAILABLE.value)
+    _limit_code_mails(user)
     code = generate_numeric_code()
     challenge.email_code_hash = hash_code(code)
     challenge.email_code_expires_at = _now() + EMAIL_CODE_TTL

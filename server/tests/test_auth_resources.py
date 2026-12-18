@@ -732,3 +732,57 @@ def test_login_hashes_for_unknown_and_passwordless_accounts(client, mocker):
     assert passwordless.status_code == 401
     assert passwordless.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
     assert verify.call_count == 2
+
+
+def test_mails_to_one_address_are_limited_across_clients(client, smtp_mock):
+    def run():
+        for index in range(5):
+            rv = client.post(
+                "/api/forgot-password",
+                json={"email": "admin@localcrag.invalid.org"},
+                headers={"X-Forwarded-For": f"203.0.113.{index}"},
+            )
+            assert rv.status_code == 200
+        limited = client.post(
+            "/api/forgot-password",
+            json={"email": "ADMIN@localcrag.invalid.org"},
+            headers={"X-Forwarded-For": "198.51.100.1"},
+        )
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # Another recipient is not affected.
+        other = client.post(
+            "/api/forgot-password",
+            json={"email": "moderator@localcrag.invalid.org"},
+            headers={"X-Forwarded-For": "198.51.100.2"},
+        )
+        assert other.status_code == 200
+
+    _with_rate_limits(run)
+
+
+def test_password_and_passkey_signup_share_the_recipient_limit(client, smtp_mock):
+    def run():
+        email = "flooded@example.com"
+        for index in range(3):
+            rv = client.post(
+                "/api/users",
+                json={"firstname": "A", "lastname": "B", "email": email, "password": "chosen-password-1"},
+                headers={"X-Forwarded-For": f"203.0.113.{index}"},
+            )
+            assert rv.status_code == 200
+        for index in range(2):
+            rv = client.post(
+                "/api/passkeys/signup/options",
+                json={"firstname": "A", "lastname": "B", "email": email},
+                headers={"X-Forwarded-For": f"192.0.2.{index}"},
+            )
+            assert rv.status_code == 200
+        limited = client.post(
+            "/api/users",
+            json={"firstname": "A", "lastname": "B", "email": email, "password": "chosen-password-1"},
+            headers={"X-Forwarded-For": "198.51.100.1"},
+        )
+        assert limited.status_code == 429
+
+    _with_rate_limits(run)

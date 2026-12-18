@@ -169,7 +169,9 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}_server
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     ports:
-      - "5000:5000"
+      # Loopback only. The client container reaches the API over the compose network,
+      # and a public port would let anyone skip nginx and send their own X-Forwarded-For.
+      - "127.0.0.1:5000:5000"
     environment:
       SQLALCHEMY_DATABASE_URI: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database/${POSTGRES_DB}"
       S3_PASSWORD: ${S3_PASSWORD}
@@ -194,6 +196,9 @@ services:
       FRONTEND_HOST: ${FRONTEND_HOST}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENABLED: ${SENTRY_ENABLED:-}
+      # The client container's nginx sets X-Forwarded-For to the one client address
+      # it resolved, so the API trusts exactly that hop for its rate limits.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:5000/api/health" ]
       interval: 30s

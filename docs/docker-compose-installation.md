@@ -147,6 +147,8 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        # Needed for the per-client rate limits (login, password reset, sign-up).
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
 
@@ -169,6 +171,14 @@ server {
 ```
 
 Also make sure that there are no other Nginx configuration files that conflict with this setup.
+
+#### Client addresses for rate limits
+
+Login, password reset, sign-up and the two-factor mails are rate-limited per client address. The `client` container accepts the client address from `X-Forwarded-For` only when the request comes from a loopback or private address (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`). That covers a reverse proxy on the same server, like the Nginx example above. It passes exactly that one address on to the API, which is why `TRUSTED_PROXY_HOPS` defaults to `1` in `docker-compose.yml`. Leave it at `1`.
+
+- Your reverse proxy must send `X-Forwarded-For`. Nginx needs the `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` line shown above. Caddy and Traefik send it by default. Without it, every visitor shares one limit, and a few requests can block password reset for everyone.
+- A proxy or CDN that reaches the server from a public address is not trusted. Its visitors then also share one limit.
+- The API port 5000 is bound to `127.0.0.1`. Do not publish it, because a direct caller could send its own `X-Forwarded-For`.
 
 
 #### Enable the Nginx Configuration

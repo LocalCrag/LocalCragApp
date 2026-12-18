@@ -47,6 +47,23 @@ def limit_mail(bucket: str, max_calls: int, window_seconds: int):
     return limit_by_ip(bucket, max_calls, window_seconds)
 
 
+# Mails to one address, whichever clients ask for them. Sign-up by password and by passkey
+# share a bucket because both mail the same address.
+MAIL_RECIPIENT_MAX = 5
+MAIL_RECIPIENT_WINDOW = 60 * 60
+
+
+def limit_mail_recipient(bucket: str, recipient: str) -> None:
+    """
+    Limits mails to one recipient across all client addresses.
+
+    The per-address limit does not stop someone using many addresses to flood one
+    inbox. The key is the address whether or not an account exists, so the limit
+    does not reveal registered addresses.
+    """
+    limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW)
+
+
 def reset_mail_rate_limits() -> None:
     """Drop every stored hit. Tests call this between cases."""
     with db.engine.begin() as connection:

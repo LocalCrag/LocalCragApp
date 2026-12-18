@@ -32,6 +32,7 @@ from util.rate_limit import (
     limit_by_account,
     limit_by_ip,
     limit_mail,
+    limit_mail_recipient,
 )
 from util.two_factor import (
     begin_password_two_factor,
@@ -152,6 +153,7 @@ class ForgotPassword(MethodView):
         """
         data = parser.parse(forgot_password_args, request)
         email_canonical = data["email"].lower()
+        limit_mail_recipient("forgot-password-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and user.activated:
             user.reset_password_hash = uuid4()
@@ -175,6 +177,7 @@ class ResendActivation(MethodView):
         """
         data = parser.parse(forgot_password_args, request)
         email_canonical = data["email"].lower()
+        limit_mail_recipient("resend-activation-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and not user.activated:
             user.activation_hash = uuid4()
