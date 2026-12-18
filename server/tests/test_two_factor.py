@@ -494,3 +494,30 @@ def test_locked_user_gets_no_more_code_mails(client, admin_token, mocker):
         assert mails.call_count == 2
 
     _with_rate_limits(run)
+
+
+def test_login_code_mails_are_limited_per_user(client, admin_token, mocker):
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
+    assert confirmed.status_code == 200
+    mails = mocker.patch("util.two_factor.send_two_factor_email")
+    addresses = _Addresses()
+
+    def run():
+        challenge = _password_login(client, addresses).json["challengeToken"]
+        for _ in range(4):
+            resent = client.post(
+                "/api/login/two-factor/email", json={"challengeToken": challenge}, headers=addresses.next()
+            )
+            assert resent.status_code == 200
+        assert mails.call_count == 5
+        limited = client.post(
+            "/api/login/two-factor/email", json={"challengeToken": challenge}, headers=addresses.next()
+        )
+        assert limited.status_code == 429
+        # A new login would mail again, so it is refused as well.
+        assert _password_login(client, addresses).status_code == 429
+        assert mails.call_count == 5
+
+    _with_rate_limits(run)
