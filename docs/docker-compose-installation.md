@@ -57,7 +57,9 @@ LocalCrag keeps uploaded images in an S3-compatible object store. The Compose se
 | `storage` (MinIO) | 9000 (S3), 9001 (console) | Discontinued upstream. Still the default so existing installations keep serving their data. |
 | `seaweedfs` | 8333 (S3), 8888 (filer UI, loopback only) | The replacement. |
 
-Only the S3 ports belong on a public reverse proxy. The SeaweedFS filer UI on 8888 has no authentication and accepts uploads and deletes, which is why Compose binds it to `127.0.0.1` — reach it through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 your-server`) rather than proxying it. The S3 port itself is safe to publish: anonymous callers only get read access, and writes require the `S3_USER` / `S3_PASSWORD` credentials.
+Only the S3 ports belong on a public reverse proxy. The SeaweedFS filer UI on 8888 has no authentication and accepts uploads and deletes, which is why Compose binds it to `127.0.0.1` — reach it through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 your-server`) rather than proxying it. The S3 port itself is safe to publish: anonymous callers can only download objects, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials.
+
+> **MinIO installations from before this change:** the `storage` service used to run `mc anonymous set public`, which also let anonymous callers upload, delete and list objects. Pull the current `docker-compose.yml` and restart the service (`docker compose up -d storage`). Its start script replaces the bucket policy with a download-only one on every start. To check, run `docker exec <project>_minio mc anonymous get-json minio/<bucket>`: the only action listed should be `s3:GetObject`.
 
 Which one the application actually uses is decided by `S3_ENDPOINT` in your `.env`. It defaults to MinIO. **If you are setting up a brand new instance**, put `S3_ENDPOINT=http://seaweedfs:8333` in your `.env` before the first start and point your reverse proxy at port 8333 — you then never touch MinIO at all.
 
