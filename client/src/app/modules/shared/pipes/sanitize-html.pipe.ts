@@ -1,9 +1,13 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { sanitizeRichText } from '../../../utility/rich-text-sanitizer';
 
 /**
- * Stored editor HTML is allowlisted before it is saved.
- * Angular's own sanitizer would drop the provider frames that allowlist keeps.
+ * Renders stored editor HTML after reducing it to the editor's allowlist.
+ *
+ * Angular's own sanitizer would drop the styles, mention buttons and provider
+ * frames that the allowlist keeps, so the cleaned result is marked as trusted.
+ * Never mark the raw value as trusted.
  */
 @Pipe({
   name: 'sanitizeHtml',
@@ -11,7 +15,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 export class SanitizeHtmlPipe implements PipeTransform {
   private _sanitizer = inject(DomSanitizer);
 
-  transform(value: string): SafeHtml {
-    return this._sanitizer.bypassSecurityTrustHtml(value);
+  transform(value: string | null | undefined): SafeHtml {
+    return this._sanitizer.bypassSecurityTrustHtml(sanitizeRichText(value));
   }
 }
