@@ -41,7 +41,6 @@ import { InstanceSettingsAppearanceTabComponent } from './instance-settings-appe
 import { InstanceSettingsAnalyticsTabComponent } from './instance-settings-analytics-tab.component';
 import { InstanceSettingsMapsTabComponent } from './instance-settings-maps-tab.component';
 import { InstanceSettingsStorageTabComponent } from './instance-settings-storage-tab.component';
-import { selectIsAdmin } from '../../../ngrx/selectors/auth.selectors';
 import { httpsUrlValidator } from '../../../utility/validators/http-url.validator';
 import { createGeneralFormGroup } from './instance-settings-general-form';
 import {
@@ -92,7 +91,6 @@ export class InstanceSettingsFormComponent implements OnInit {
   private translocoService = inject(TranslocoService);
   private pageTitleService = inject(PageTitleService);
   private destroyRef = inject(DestroyRef);
-  public readonly isAdmin = this.store.selectSignal(selectIsAdmin);
 
   ngOnInit() {
     this.pageTitleService.setTitle(
@@ -206,11 +204,6 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   private setFormValue() {
     this.instanceSettingsForm.enable();
-    // The tracker URL loads a script for every visitor, so only admins may change it.
-    if (!this.isAdmin()) {
-      this.analyticsGroup().get('matomoTrackerUrl').disable();
-      this.analyticsGroup().get('matomoSiteId').disable();
-    }
     populateMapsFormGroup(this.fb, this.mapsGroup(), this.instanceSettings);
     this.instanceSettingsForm.patchValue({
       general: {

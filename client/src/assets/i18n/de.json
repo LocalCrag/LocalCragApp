@@ -689,7 +689,6 @@
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "Site ID",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "z.B. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "Die Tracker-URL muss mit https:// beginnen.",
-  "instanceSettings.instanceSettingsForm.matomoAdminOnly": "Nur Admins können die Matomo-Einstellungen ändern.",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyLabel": "CondiCaster-API-Schlüssel",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyPlaceholder": "Leer lassen, um Bedingungen zu deaktivieren",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyTooltip": "Der Server nutzt den Schlüssel, um Kletterbedingungen zu aktualisieren und CondiCaster-Spots zu suchen. Besucher erhalten den Schlüssel nicht.",

@@ -26,9 +26,8 @@ def _base_post_data(instance_settings=None, **overrides):
         "barChartAccentColor": "rgb(250, 204, 21)",
         "darkBarChartColor": "rgb(248, 113, 113)",
         "darkBarChartAccentColor": "rgb(253, 224, 71)",
-        # Admin-only. Defaults to the stored values so a moderator payload leaves them unchanged.
-        "matomoTrackerUrl": instance_settings.matomo_tracker_url,
-        "matomoSiteId": instance_settings.matomo_site_id,
+        "matomoTrackerUrl": "https://matomo-example-2.localcrag.cloud",
+        "matomoSiteId": "2",
         "mapBaseLayers": [],
         "mapOverlays": [],
         "gymMode": True,
@@ -93,7 +92,7 @@ def test_successful_get_instance_settings(client):
     assert res["condicasterEnabled"] is False
 
 
-def test_condicaster_api_key_is_hidden_from_visitors(client, moderator_token):
+def test_condicaster_api_key_is_hidden_from_visitors(client, admin_token, moderator_token):
     instance_settings = InstanceSettings.return_it()
     instance_settings.condicaster_api_key = "secret-key"
     db.session.commit()
@@ -105,12 +104,16 @@ def test_condicaster_api_key_is_hidden_from_visitors(client, moderator_token):
 
     moderator = client.get("/api/instance-settings", token=moderator_token)
     assert moderator.status_code == 200
-    assert moderator.json["condicasterApiKey"] == "secret-key"
+    assert moderator.json["condicasterApiKey"] is None
     assert moderator.json["condicasterEnabled"] is True
+
+    admin = client.get("/api/instance-settings", token=admin_token)
+    assert admin.status_code == 200
+    assert admin.json["condicasterApiKey"] == "secret-key"
 
     cleared = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"condicasterApiKey": "  "},
     )
     assert cleared.status_code == 200
@@ -119,7 +122,7 @@ def test_condicaster_api_key_is_hidden_from_visitors(client, moderator_token):
     assert InstanceSettings.return_it().condicaster_api_key is None
 
 
-def test_condicaster_api_key_is_saved_after_the_quota_can_be_read(client, moderator_token, monkeypatch):
+def test_condicaster_api_key_is_saved_after_the_quota_can_be_read(client, admin_token, monkeypatch):
     calls = []
 
     def fake_request(path, api_key=None):
@@ -129,7 +132,7 @@ def test_condicaster_api_key_is_saved_after_the_quota_can_be_read(client, modera
     monkeypatch.setattr("util.condicaster._request", fake_request)
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"condicasterApiKey": "  live-key  "},
     )
 
@@ -140,7 +143,7 @@ def test_condicaster_api_key_is_saved_after_the_quota_can_be_read(client, modera
     assert InstanceSettings.return_it().condicaster_api_key == "live-key"
 
 
-def test_condicaster_api_key_is_rejected_when_the_quota_cannot_be_read(client, moderator_token, monkeypatch):
+def test_condicaster_api_key_is_rejected_when_the_quota_cannot_be_read(client, admin_token, monkeypatch):
     from util.condicaster import CondicasterError
 
     def fake_request(path, api_key=None):
@@ -149,7 +152,7 @@ def test_condicaster_api_key_is_rejected_when_the_quota_cannot_be_read(client, m
     monkeypatch.setattr("util.condicaster._request", fake_request)
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"condicasterApiKey": "bad-key"},
     )
 
@@ -164,7 +167,7 @@ def test_successful_patch_instance_settings(client, admin_token, any_file):
     rv = client.patch(
         "/api/instance-settings",
         token=admin_token,
-        json=_base_post_data(matomoTrackerUrl="https://matomo-example-2.localcrag.cloud", matomoSiteId="2"),
+        json=_base_post_data(),
     )
     assert rv.status_code == 200, rv.json
 
@@ -215,10 +218,10 @@ def test_successful_patch_instance_settings(client, admin_token, any_file):
     assert res["softGating"] is False
 
 
-def test_soft_gating_can_be_enabled(client, moderator_token):
+def test_soft_gating_can_be_enabled(client, admin_token):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"softGating": True},
     )
     assert rv.status_code == 200, rv.json
@@ -257,7 +260,7 @@ def test_successful_patch_nullable_instance_settings_fields(client, admin_token,
     assert rv.json["rankingPastWeeks"] is None
 
 
-def test_successful_patch_map_overlays(client, moderator_token, any_file):
+def test_successful_patch_map_overlays(client, admin_token, any_file):
     layers = [
         {
             "id": "dgm-hillshade",
@@ -309,7 +312,7 @@ def test_successful_patch_map_overlays(client, moderator_token, any_file):
             ],
         },
     ]
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapOverlays": layers})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapOverlays": layers})
     assert rv.status_code == 200, rv.json
     assert rv.json["mapOverlays"] == layers
 
@@ -318,7 +321,7 @@ def test_successful_patch_map_overlays(client, moderator_token, any_file):
     assert rv.json["mapOverlays"] == layers
 
 
-def test_patch_map_overlays_preserves_existing_base_layers(client, moderator_token, any_file):
+def test_patch_map_overlays_preserves_existing_base_layers(client, admin_token, any_file):
     base_layers = [
         {
             "id": "basemap-col",
@@ -331,7 +334,7 @@ def test_patch_map_overlays_preserves_existing_base_layers(client, moderator_tok
     ]
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json=_base_post_data(
             logoImage=str(any_file.id),
             faviconImage=str(any_file.id),
@@ -353,13 +356,13 @@ def test_patch_map_overlays_preserves_existing_base_layers(client, moderator_tok
             "layers": [],
         }
     ]
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapOverlays": overlays})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapOverlays": overlays})
     assert rv.status_code == 200, rv.json
     assert rv.json["mapBaseLayers"] == base_layers
     assert rv.json["mapOverlays"] == overlays
 
 
-def test_successful_patch_categorical_vector_overlay(client, moderator_token, any_file):
+def test_successful_patch_categorical_vector_overlay(client, admin_token, any_file):
     layers = [
         {
             "id": "guek300",
@@ -385,12 +388,12 @@ def test_successful_patch_categorical_vector_overlay(client, moderator_token, an
             ],
         }
     ]
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapOverlays": layers})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapOverlays": layers})
     assert rv.status_code == 200, rv.json
     assert rv.json["mapOverlays"] == layers
 
 
-def test_reject_categorical_vector_overlay_without_property(client, moderator_token, any_file):
+def test_reject_categorical_vector_overlay_without_property(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -417,11 +420,11 @@ def test_reject_categorical_vector_overlay_without_property(client, moderator_to
             }
         ],
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapOverlays": post_data["mapOverlays"]})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapOverlays": post_data["mapOverlays"]})
     assert rv.status_code == 400
 
 
-def test_reject_vector_overlay_without_source_layer(client, moderator_token, any_file):
+def test_reject_vector_overlay_without_source_layer(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -438,11 +441,11 @@ def test_reject_vector_overlay_without_source_layer(client, moderator_token, any
             }
         ],
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 400
 
 
-def test_successful_patch_map_base_layers(client, moderator_token, any_file):
+def test_successful_patch_map_base_layers(client, admin_token, any_file):
     layers = [
         {
             "id": "basemap-col",
@@ -461,7 +464,7 @@ def test_successful_patch_map_base_layers(client, moderator_token, any_file):
             "defaultOverlayIds": [],
         },
     ]
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapBaseLayers": layers})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapBaseLayers": layers})
     assert rv.status_code == 200, rv.json
     assert rv.json["mapBaseLayers"] == layers
 
@@ -470,7 +473,7 @@ def test_successful_patch_map_base_layers(client, moderator_token, any_file):
     assert rv.json["mapBaseLayers"] == layers
 
 
-def test_patch_map_base_layers_preserves_existing_overlays(client, moderator_token, any_file):
+def test_patch_map_base_layers_preserves_existing_overlays(client, admin_token, any_file):
     overlays = [
         {
             "id": "dgm-hillshade",
@@ -485,7 +488,7 @@ def test_patch_map_base_layers_preserves_existing_overlays(client, moderator_tok
     ]
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json=_base_post_data(
             logoImage=str(any_file.id),
             faviconImage=str(any_file.id),
@@ -505,13 +508,13 @@ def test_patch_map_base_layers_preserves_existing_overlays(client, moderator_tok
             "defaultOverlayIds": ["dgm-hillshade"],
         }
     ]
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mapBaseLayers": base_layers})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapBaseLayers": base_layers})
     assert rv.status_code == 200, rv.json
     assert rv.json["mapOverlays"] == overlays
     assert rv.json["mapBaseLayers"] == base_layers
 
 
-def test_reject_map_base_layers_without_topo_default(client, moderator_token, any_file):
+def test_reject_map_base_layers_without_topo_default(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -527,13 +530,11 @@ def test_reject_map_base_layers_without_topo_default(client, moderator_token, an
             }
         ],
     )
-    rv = client.patch(
-        "/api/instance-settings", token=moderator_token, json={"mapBaseLayers": post_data["mapBaseLayers"]}
-    )
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapBaseLayers": post_data["mapBaseLayers"]})
     assert rv.status_code == 400, rv.json
 
 
-def test_reject_map_base_layers_without_rock_explorer_default(client, moderator_token, any_file):
+def test_reject_map_base_layers_without_rock_explorer_default(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -549,13 +550,11 @@ def test_reject_map_base_layers_without_rock_explorer_default(client, moderator_
             }
         ],
     )
-    rv = client.patch(
-        "/api/instance-settings", token=moderator_token, json={"mapBaseLayers": post_data["mapBaseLayers"]}
-    )
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mapBaseLayers": post_data["mapBaseLayers"]})
     assert rv.status_code == 400, rv.json
 
 
-def test_reject_invalid_map_base_layer_url(client, moderator_token, any_file):
+def test_reject_invalid_map_base_layer_url(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -571,11 +570,11 @@ def test_reject_invalid_map_base_layer_url(client, moderator_token, any_file):
             }
         ],
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 400, rv.json
 
 
-def test_reject_invalid_map_overlay_url(client, moderator_token, any_file):
+def test_reject_invalid_map_overlay_url(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -592,11 +591,11 @@ def test_reject_invalid_map_overlay_url(client, moderator_token, any_file):
             }
         ],
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 400, rv.json
 
 
-def test_reject_tiles_url_missing_xyz(client, moderator_token, any_file):
+def test_reject_tiles_url_missing_xyz(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -613,11 +612,11 @@ def test_reject_tiles_url_missing_xyz(client, moderator_token, any_file):
             }
         ],
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 400, rv.json
 
 
-def test_successful_change_skipped_hierarchical_layers(client, moderator_token, any_file):
+def test_successful_change_skipped_hierarchical_layers(client, admin_token, any_file):
     # Clean database
     crags = Crag.query.all()
     for crag in crags:
@@ -633,7 +632,7 @@ def test_successful_change_skipped_hierarchical_layers(client, moderator_token, 
         language="en",
         timezone="UTC",
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 200
 
     crag = Crag.find_by_slug("_default")
@@ -643,10 +642,10 @@ def test_successful_change_skipped_hierarchical_layers(client, moderator_token, 
     assert sector is not None
 
 
-def test_successful_patch_landing_page(client, moderator_token):
+def test_successful_patch_landing_page(client, admin_token):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.TOPO.value},
     )
     assert rv.status_code == 200, rv.json
@@ -656,10 +655,10 @@ def test_successful_patch_landing_page(client, moderator_token):
     assert instance_settings.landing_page == LandingPageEnum.TOPO
 
 
-def test_successful_patch_menu_page_landing_page(client, moderator_token):
+def test_successful_patch_menu_page_landing_page(client, admin_token):
     rv = client.post(
         "/api/menu-pages",
-        token=moderator_token,
+        token=admin_token,
         json={"title": "Landing Target", "text": "<p>Welcome</p>"},
     )
     assert rv.status_code == 201, rv.json
@@ -667,7 +666,7 @@ def test_successful_patch_menu_page_landing_page(client, moderator_token):
 
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.MENU_PAGE.value, "landingPageSlug": slug},
     )
     assert rv.status_code == 200, rv.json
@@ -676,7 +675,7 @@ def test_successful_patch_menu_page_landing_page(client, moderator_token):
 
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.TOPO.value},
     )
     assert rv.status_code == 200, rv.json
@@ -684,40 +683,40 @@ def test_successful_patch_menu_page_landing_page(client, moderator_token):
     assert rv.json["landingPageSlug"] is None
 
 
-def test_reject_menu_page_landing_without_slug(client, moderator_token):
+def test_reject_menu_page_landing_without_slug(client, admin_token):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.MENU_PAGE.value, "landingPageSlug": None},
     )
     assert rv.status_code == 400, rv.json
 
 
-def test_reject_unknown_menu_page_landing(client, moderator_token):
+def test_reject_unknown_menu_page_landing(client, admin_token):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.MENU_PAGE.value, "landingPageSlug": "missing-page"},
     )
     assert rv.status_code == 400, rv.json
 
 
-def test_deleting_landing_menu_page_falls_back_to_news(client, moderator_token):
+def test_deleting_landing_menu_page_falls_back_to_news(client, admin_token):
     rv = client.post(
         "/api/menu-pages",
-        token=moderator_token,
+        token=admin_token,
         json={"title": "Temporary Landing", "text": "<p>Temporary</p>"},
     )
     assert rv.status_code == 201, rv.json
     slug = rv.json["slug"]
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": LandingPageEnum.MENU_PAGE.value, "landingPageSlug": slug},
     )
     assert rv.status_code == 200, rv.json
 
-    rv = client.delete(f"/api/menu-pages/{slug}", token=moderator_token)
+    rv = client.delete(f"/api/menu-pages/{slug}", token=admin_token)
     assert rv.status_code == 204, rv.json
 
     rv = client.get("/api/instance-settings")
@@ -726,26 +725,26 @@ def test_deleting_landing_menu_page_falls_back_to_news(client, moderator_token):
     assert rv.json["landingPageSlug"] is None
 
 
-def test_reject_unknown_landing_page(client, moderator_token):
+def test_reject_unknown_landing_page(client, admin_token):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"landingPage": "https://example.invalid"},
     )
     assert rv.status_code == 400, rv.json
 
 
-def test_successful_patch_timezone(client, moderator_token, any_file):
+def test_successful_patch_timezone(client, admin_token, any_file):
     rv = client.patch(
         "/api/instance-settings",
-        token=moderator_token,
+        token=admin_token,
         json={"timezone": "UTC"},
     )
     assert rv.status_code == 200, rv.json
     assert rv.json["timezone"] == "UTC"
 
 
-def test_error_conflict_skipped_hierarchical_layers(client, moderator_token, any_file):
+def test_error_conflict_skipped_hierarchical_layers(client, admin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         faviconImage=str(any_file.id),
@@ -756,52 +755,31 @@ def test_error_conflict_skipped_hierarchical_layers(client, moderator_token, any
         language="en",
         timezone="UTC",
     )
-    rv = client.patch("/api/instance-settings", token=moderator_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
     assert rv.status_code == 409, rv.json
 
 
-def test_matomo_settings_are_admin_only(client, admin_token, moderator_token):
-    instance_settings = InstanceSettings.return_it()
-    instance_settings.matomo_tracker_url = "https://matomo.localcrag.example"
-    instance_settings.matomo_site_id = "1"
-    db.session.add(instance_settings)
-    db.session.commit()
-
-    for patch in (
-        {"matomoTrackerUrl": "https://attacker.example"},
-        {"matomoSiteId": "2"},
-        {"matomoTrackerUrl": None},
-    ):
-        rv = client.patch("/api/instance-settings", token=moderator_token, json=patch)
-        assert rv.status_code == 401, patch
-
-    # The analytics tab resends the stored values together with other fields.
-    unchanged = client.patch(
-        "/api/instance-settings",
-        token=moderator_token,
-        json={"matomoTrackerUrl": "https://matomo.localcrag.example", "matomoSiteId": "1", "condicasterApiKey": None},
-    )
-    assert unchanged.status_code == 200, unchanged.json
-
-    changed = client.patch(
-        "/api/instance-settings",
-        token=admin_token,
-        json={"matomoTrackerUrl": "https://stats.localcrag.example", "matomoSiteId": "2"},
-    )
-    assert changed.status_code == 200, changed.json
-    assert changed.json["matomoTrackerUrl"] == "https://stats.localcrag.example"
-    assert changed.json["matomoSiteId"] == "2"
+def test_instance_settings_are_admin_only(client, moderator_token):
+    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mailGreeting": "Cheers"})
+    assert rv.status_code == 401
+    assert InstanceSettings.return_it().mail_greeting != "Cheers"
 
 
-def test_matomo_tracker_url_must_be_https(client, admin_token, moderator_token):
+def test_matomo_tracker_url_must_be_https(client, admin_token):
     for url in ("http://matomo.localcrag.example", "javascript:alert(1)", "//attacker.example", "matomo"):
         rv = client.patch("/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": url})
         assert rv.status_code == 400, url
+
+    rv = client.patch(
+        "/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": "https://stats.localcrag.example"}
+    )
+    assert rv.status_code == 200, rv.json
+    assert rv.json["matomoTrackerUrl"] == "https://stats.localcrag.example"
 
     # A value stored before the check does not block unrelated saves.
     instance_settings = InstanceSettings.return_it()
     instance_settings.matomo_tracker_url = "http://legacy.localcrag.example"
     db.session.add(instance_settings)
     db.session.commit()
-    rv = client.patch("/api/instance-settings", token=moderator_token, json={"mailGreeting": "Cheers"})
+    rv = client.patch("/api/instance-settings", token=admin_token, json={"mailGreeting": "Cheers"})
     assert rv.status_code == 200, rv.json
