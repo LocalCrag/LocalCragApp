@@ -86,6 +86,24 @@ def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: 
         _enforce(bucket, max_calls, window_seconds, client_key=_account_key(account))
 
 
+def account_limit_reached(bucket: str, account: str, max_calls: int, window_seconds: int) -> bool:
+    """Whether an account already used up its attempts, without counting a new one."""
+    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+        return False
+    since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=window_seconds)
+    with db.engine.begin() as connection:
+        count = connection.execute(
+            text(
+                """
+                SELECT count(*) FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
+                """
+            ),
+            {"bucket": bucket, "client_key": _account_key(account), "since": since},
+        ).scalar_one()
+    return count >= max_calls
+
+
 def clear_account_limit(bucket: str, account: str) -> None:
     """Forgets the counted attempts for an account, for example after a successful login."""
     with db.engine.begin() as connection:
