@@ -512,6 +512,10 @@ class PromoteUser(MethodView):
         if own_user.id == user.id:
             raise Conflict(ResponseMessage.CANNOT_PROMOTE_OWN_USER.value)
 
+        # A new signup replaces an unactivated account, so a role given before activation would not last.
+        if not user.activated:
+            raise BadRequest(ResponseMessage.USER_NOT_ACTIVATED.value)
+
         # The user list only lets a superadmin change an admin. A regular admin cannot.
         if user.admin and not own_user.superadmin:
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)

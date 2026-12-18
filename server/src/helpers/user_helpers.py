@@ -12,12 +12,12 @@ from util.password_util import generate_password
 
 
 def _signup_can_replace(user: User) -> bool:
-    """An account nobody activated and nobody gave a role can be taken over by a new signup.
+    """An account nobody activated can be taken over by a new signup.
 
-    The superadmin from the bootstrap and accounts a moderator already promoted stay,
-    even before activation.
+    The superadmin from the bootstrap stays even before activation. Other roles cannot
+    be given before activation, so they never block a signup.
     """
-    return not (user.activated or user.superadmin or user.admin or user.moderator or user.member)
+    return not (user.activated or user.superadmin)
 
 
 def account_blocking_signup(email: str, replace: bool = True) -> User | None:

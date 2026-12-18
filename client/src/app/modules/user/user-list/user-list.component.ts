@@ -417,6 +417,7 @@ export class UserListComponent implements OnInit {
         label: this.translocoService.translate(
           marker('usersMenu.rightsAndRoles'),
         ),
+        visible: user.activated,
         command: () => {
           this.openRightsDialog(user);
         },

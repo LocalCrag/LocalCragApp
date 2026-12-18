@@ -1018,25 +1018,26 @@ def test_register_replaces_an_unactivated_account(client, smtp_mock):
     assert activated.status_code == 202
 
 
-def test_register_keeps_activated_and_promoted_accounts(client, mocker, smtp_mock):
+def test_register_keeps_the_unactivated_superadmin(client, mocker, smtp_mock):
     notice = mocker.patch("resources.user_resources.send_registration_attempt_email")
-    email = "promoted-before-activation@example.com"
-    assert _register(client, email).status_code == 200
-    pending = User.find_by_email(email)
-    pending.member = True
-    db.session.add(pending)
-    db.session.commit()
-    pending_id = pending.id
-
-    assert _register(client, email, "other-password-1", firstname="Other").status_code == 200
-    db.session.expire_all()
-    assert User.find_by_email(email).id == pending_id
-
     superadmin = User.query.filter_by(superadmin=True).first()
     superadmin.activated = False
     db.session.add(superadmin)
     db.session.commit()
+
     assert _register(client, superadmin.email, "other-password-1").status_code == 200
     db.session.expire_all()
     assert User.find_by_email(superadmin.email).id == superadmin.id
-    assert notice.call_count == 2
+    notice.assert_called_once()
+
+
+def test_promote_rejects_an_unactivated_user(client, admin_token, smtp_mock):
+    email = "not-yet-active@example.com"
+    assert _register(client, email).status_code == 200
+    pending = User.find_by_email(email)
+
+    rv = client.put(f"/api/users/{pending.id}/promote", token=admin_token, json={"promotionTarget": "MEMBER"})
+    assert rv.status_code == 400
+    assert rv.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
+    db.session.expire_all()
+    assert User.find_by_email(email).member is False
