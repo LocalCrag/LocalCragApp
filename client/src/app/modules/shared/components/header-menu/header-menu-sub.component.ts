@@ -22,6 +22,8 @@ import {
   sharedLucideIcons,
 } from '../../utils/prime-icon';
 
+import { openExternalUrl } from '../../../../utility/open-external-url';
+
 @Component({
   selector: 'lc-header-menu-sub',
   imports: [NgClass, NgIcon],
@@ -79,7 +81,7 @@ export class HeaderMenuSubComponent implements OnInit, OnDestroy {
       this.router.navigate([item.item.routerLink]);
     }
     if (item.item.url) {
-      window.open(item.item.url, item.item.target || '_blank');
+      openExternalUrl(item.item.url, item.item.target || '_blank');
     }
     this.headerMenuService.deactivateCurrent();
     this.headerMenuService.collapseMobileMenu();

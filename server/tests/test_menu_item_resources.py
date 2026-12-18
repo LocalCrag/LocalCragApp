@@ -35,7 +35,7 @@ def test_successful_create_url_menu_item(client, moderator_token):
         "type": "URL",
         "position": "TOP",
         "menuPage": None,
-        "url": "test-url",
+        "url": "https://example.org/test",
         "title": "title test",
         "icon": "test",
     }
@@ -48,7 +48,7 @@ def test_successful_create_url_menu_item(client, moderator_token):
     assert res["orderIndex"] == 4
     assert res["icon"] == "test"
     assert res["title"] == "title test"
-    assert res["url"] == "test-url"
+    assert res["url"] == "https://example.org/test"
     assert res["menuPage"] is None
     assert res["id"] is not None
 
@@ -423,3 +423,41 @@ def test_get_crag_menu_structure_excludes_closed_with_filter(client):
         for sector in crag["sectors"]:
             filtered_areas.extend([a["slug"] for a in sector["areas"]])
     assert "shark-attack" not in filtered_areas
+
+
+def test_url_menu_item_requires_an_http_url(client, moderator_token):
+    def create(url):
+        return client.post(
+            "/api/menu-items",
+            token=moderator_token,
+            json={
+                "type": "URL",
+                "position": "TOP",
+                "menuPage": None,
+                "icon": "pi-link",
+                "title": "Link",
+                "url": url,
+            },
+        )
+
+    for url in ("javascript:alert(document.cookie)", " JavaScript:alert(1)", "data:text/html,x", "/news", "", None):
+        rv = create(url)
+        assert rv.status_code == 400, url
+
+    rv = create("  https://example.org/page  ")
+    assert rv.status_code == 201
+    assert rv.json["url"] == "https://example.org/page"
+
+    edited = client.put(
+        f"/api/menu-items/{rv.json['id']}",
+        token=moderator_token,
+        json={
+            "type": "URL",
+            "position": "TOP",
+            "menuPage": None,
+            "icon": "pi-link",
+            "title": "Link",
+            "url": "javascript:alert(1)",
+        },
+    )
+    assert edited.status_code == 400
