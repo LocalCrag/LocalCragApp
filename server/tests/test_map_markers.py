@@ -360,3 +360,60 @@ def test_marker_save_rejects_an_id_from_another_spot(client, moderator_token, me
     )
     assert garbage_id.status_code == 400
     assert garbage_id.json["message"] == "Map marker does not belong to this spot."
+
+
+def test_marker_type_rules_apply_per_spot(client, moderator_token, member_token, any_file):
+    sector_wrong_type = client.put(
+        "/api/sectors/pampelmousse",
+        token=moderator_token,
+        json=_sector_body("Pampelmousse", [_marker(1.0, 2.0, MapMarkerType.CRAG.value)]),
+    )
+    assert sector_wrong_type.status_code == 400
+    assert sector_wrong_type.json["message"] == "Map marker type 'CRAG' is not allowed for sectors."
+
+    two_sector_pins = client.put(
+        "/api/sectors/pampelmousse",
+        token=moderator_token,
+        json=_sector_body(
+            "Pampelmousse",
+            [_marker(1.0, 2.0, MapMarkerType.SECTOR.value), _marker(3.0, 4.0, MapMarkerType.SECTOR.value)],
+        ),
+    )
+    assert two_sector_pins.status_code == 400
+    assert two_sector_pins.json["message"] == "Sectors can only have one SECTOR type map marker."
+
+    area_wrong_type = client.put(
+        "/api/areas/shark-attack",
+        token=moderator_token,
+        json=_area_body("Shark Attack", [_marker(1.0, 2.0, MapMarkerType.SECTOR.value)]),
+    )
+    assert area_wrong_type.status_code == 400
+
+    topo_wrong_type = client.post(
+        "/api/areas/shark-attack/topo-images",
+        token=member_token,
+        json=_topo_body(any_file.id, [_marker(1.0, 2.0, MapMarkerType.PARKING.value)]),
+    )
+    assert topo_wrong_type.status_code == 400
+    assert topo_wrong_type.json["message"] == "Map marker type 'PARKING' is not allowed for topo images."
+
+    two_topo_pins = client.post(
+        "/api/areas/shark-attack/topo-images",
+        token=member_token,
+        json=_topo_body(
+            any_file.id,
+            [_marker(1.0, 2.0, MapMarkerType.TOPO_IMAGE.value), _marker(3.0, 4.0, MapMarkerType.TOPO_IMAGE.value)],
+        ),
+    )
+    assert two_topo_pins.status_code == 400
+    assert two_topo_pins.json["message"] == "Topo images can only have one map marker."
+
+    sector_with_parking = client.put(
+        "/api/sectors/pampelmousse",
+        token=moderator_token,
+        json=_sector_body(
+            "Pampelmousse",
+            [_marker(1.0, 2.0, MapMarkerType.SECTOR.value), _marker(3.0, 4.0, MapMarkerType.PARKING.value)],
+        ),
+    )
+    assert sector_with_parking.status_code == 200, sector_with_parking.text

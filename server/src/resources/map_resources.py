@@ -177,23 +177,23 @@ def create_or_update_markers(markers_json: List[dict], parent_entity) -> List[Ma
     Creates or updates a list of map markers. Markers that are no longer in the list are deleted.
     """
     # Topo images can only have one marker
-    if parent_entity is TopoImage and len(markers_json) > 1:
+    if isinstance(parent_entity, TopoImage) and len(markers_json) > 1:
         raise BadRequest("Topo images can only have one map marker.")
 
     # Areas can only have one AREA type map marker
-    if parent_entity is Area:
+    if isinstance(parent_entity, Area):
         area_markers_count = sum(1 for marker in markers_json if marker["type"] == MapMarkerType.AREA)
         if area_markers_count > 1:
             raise BadRequest("Areas can only have one AREA type map marker.")
 
     # Sectors can only have one SECTOR type map marker
-    if parent_entity is Sector:
+    if isinstance(parent_entity, Sector):
         sector_markers_count = sum(1 for marker in markers_json if marker["type"] == MapMarkerType.SECTOR)
         if sector_markers_count > 1:
             raise BadRequest("Sectors can only have one SECTOR type map marker.")
 
     # Crags can only have one CRAG type map marker
-    if parent_entity is Crag:
+    if isinstance(parent_entity, Crag):
         crag_markers_count = sum(1 for marker in markers_json if marker["type"] == MapMarkerType.CRAG)
         if crag_markers_count > 1:
             raise BadRequest("Crags can only have one CRAG type map marker.")
@@ -244,11 +244,11 @@ def validate_marker_type(marker_json: dict, parent_entity):
     """
     Validates the type of a map marker based on the parent entity.
     """
-    if parent_entity is Crag and marker_json["type"] in disabled_marker_types_crag:
-        raise BadRequest(f"Map marker type '{marker_json['type']}' is not allowed for crags.")
-    if parent_entity is Sector and marker_json["type"] in disabled_marker_types_sector:
-        raise BadRequest(f"Map marker type '{marker_json['type']}' is not allowed for sectors.")
-    if parent_entity is Area and marker_json["type"] in disabled_marker_types_area:
-        raise BadRequest(f"Map marker type '{marker_json['type']}' is not allowed for areas.")
-    if parent_entity is TopoImage and marker_json["type"] in disabled_marker_types_topo_image:
-        raise BadRequest(f"Map marker type '{marker_json['type']}' is not allowed for topo images.")
+    if isinstance(parent_entity, Crag) and marker_json["type"] in disabled_marker_types_crag:
+        raise BadRequest(f"Map marker type '{marker_json['type'].value}' is not allowed for crags.")
+    if isinstance(parent_entity, Sector) and marker_json["type"] in disabled_marker_types_sector:
+        raise BadRequest(f"Map marker type '{marker_json['type'].value}' is not allowed for sectors.")
+    if isinstance(parent_entity, Area) and marker_json["type"] in disabled_marker_types_area:
+        raise BadRequest(f"Map marker type '{marker_json['type'].value}' is not allowed for areas.")
+    if isinstance(parent_entity, TopoImage) and marker_json["type"] in disabled_marker_types_topo_image:
+        raise BadRequest(f"Map marker type '{marker_json['type'].value}' is not allowed for topo images.")
