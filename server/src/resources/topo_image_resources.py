@@ -232,7 +232,9 @@ class GetTopoImages(MethodView):
         if order_direction not in ("asc", "desc"):
             raise BadRequest("Invalid order by query parameters")
 
-        area_id = Area.get_id_by_slug(area_slug)
+        area = Area.find_by_slug(area_slug)
+        check_secret_spot_permission(area)
+        area_id = area.id
         viewer = optional_request_user()
         status_filter = (
             TopoImage.publication_status == PublicationStatusEnum.ARCHIVED
@@ -283,14 +285,11 @@ class GetTopoImage(MethodView):
         @param image_id: ID of the topo image to return.
         """
         topo_image: TopoImage = TopoImage.find_by_id(image_id)
+        check_secret_spot_permission(topo_image.area)
         viewer = optional_request_user()
         assert_can_view_publication(topo_image, viewer)
-        payload = topo_image_schema.dump(topo_image)
-        replace_open_fa_suggestion_lines(payload.get("linePaths") or [], viewer)
-        payload["linePaths"] = [
-            lp for lp in payload["linePaths"] if line_path_listed(payload.get("publicationStatus"), lp["line"], viewer)
-        ]
-        return payload, 200
+        # Same filtering as the area list, including secret lines on a public area.
+        return _dump_listed_topo_images([topo_image], viewer)[0], 200
 
 
 class UpdateTopoImageOrder(MethodView):

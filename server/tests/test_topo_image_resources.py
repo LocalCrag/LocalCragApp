@@ -6,6 +6,10 @@ from models.file import File
 from models.line import Line
 from models.line_path import LinePath
 from models.topo_image import TopoImage
+from util.propagating_boolean_attrs import (
+    update_area_propagating_boolean_attr,
+    update_line_propagating_boolean_attr,
+)
 
 
 def _append_line_path_to_topo_image(client, topo_image_id, line_id, path, moderator_token):
@@ -347,3 +351,35 @@ def test_archived_topo_images_are_paginated(client):
     assert empty_live_page.status_code == 200
     assert empty_live_page.json["items"] == []
     assert empty_live_page.json["hasNext"] is False
+
+
+def test_get_topo_image_hides_secret_lines(client, member_token):
+    topo_image = TopoImage.query.first()
+    secret_line = topo_image.line_paths[0].line
+    secret_line_id = str(secret_line.id)
+    update_line_propagating_boolean_attr(secret_line, True, "secret")
+    db.session.commit()
+
+    anonymous = client.get(f"/api/topo-images/{topo_image.id}")
+    assert anonymous.status_code == 200
+    assert secret_line_id not in [line_path["line"]["id"] for line_path in anonymous.json["linePaths"]]
+
+    member = client.get(f"/api/topo-images/{topo_image.id}", token=member_token)
+    assert member.status_code == 200
+    assert secret_line_id in [line_path["line"]["id"] for line_path in member.json["linePaths"]]
+
+
+def test_topo_images_of_a_secret_area_require_secret_access(client, member_token):
+    area = Area.find_by_slug("shark-attack")
+    topo_image_id = str(area.topo_images[0].id)
+    update_area_propagating_boolean_attr(area, True, "secret")
+    db.session.commit()
+
+    assert client.get(f"/api/topo-images/{topo_image_id}").status_code == 401
+    assert client.get("/api/areas/shark-attack/topo-images").status_code == 401
+    assert client.get("/api/areas/shark-attack/topo-images?archived=1&page=1").status_code == 401
+
+    assert client.get(f"/api/topo-images/{topo_image_id}", token=member_token).status_code == 200
+    listed = client.get("/api/areas/shark-attack/topo-images", token=member_token)
+    assert listed.status_code == 200
+    assert len(listed.json) == 2
