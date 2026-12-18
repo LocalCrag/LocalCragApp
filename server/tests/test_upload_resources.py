@@ -535,3 +535,37 @@ def test_successful_upload_small_bmp(client, clean_test_uploads, s3_mock, modera
         s3_mock.get_object(
             Bucket=current_app.config["S3_BUCKET"], Key="{}_xl.{}".format(filename_parts[0], filename_parts[1])
         )
+
+
+def test_open_uploaded_image_only_tries_accepted_decoders():
+    from PIL import Image
+
+    from uploader.errors import InvalidFiletypeUploaded
+    from uploader.media_upload_handler import open_uploaded_image
+
+    tiff = BytesIO()
+    Image.new("RGB", (4, 4)).save(tiff, format="TIFF")
+    tiff.seek(0)
+    with pytest.raises(InvalidFiletypeUploaded):
+        open_uploaded_image(tiff)
+
+    png = BytesIO()
+    Image.new("RGB", (4, 4)).save(png, format="PNG")
+    png.seek(0)
+    assert open_uploaded_image(png).format == "PNG"
+
+
+def test_upload_rejects_an_image_pillow_cannot_open(client, clean_test_uploads, s3_mock, moderator_token):
+    # Sniffed as JPEG from its header, but no accepted decoder can read it.
+    upload_file = (
+        FileStorage(
+            stream=BytesIO(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00" + b"\x00" * 64),
+            filename="broken.jpg",
+            content_type="image/jpeg",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_file}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 400
+    assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"

@@ -4,7 +4,6 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-pillow = "==12.*"
 flask = "==3.*"
 flask-sqlalchemy = "==3.*"
 python-dateutil = "==2.*"
@@ -32,6 +31,7 @@ apscheduler = "==3.*"
 html2text = "==2024.*"
 webauthn = "<3,>=2.6"
 qrcode = "<9,>=8"
+pillow = "*"
 
 [dev-packages]
 flake8 = "==7.*"
