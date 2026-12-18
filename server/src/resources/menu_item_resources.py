@@ -1,5 +1,6 @@
 from flask import jsonify, request
 from flask.views import MethodView
+from marshmallow import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import joinedload
 from webargs.flaskparser import parser
@@ -15,7 +16,7 @@ from util.auth_session import (
     session_required,
 )
 from util.secret_service import SecretService
-from util.validators import validate_order_payload
+from util.validators import http_url_validator, validate_order_payload
 from webargs_schemas.menu_item_args import menu_item_args
 
 # These tools are moderator-only. Their menu links stay out of the public header and footer.
@@ -263,7 +264,15 @@ def _apply_type_fields(menu_item: MenuItem, data):
         menu_item.icon = data["icon"]
         menu_item.menu_page_id = data["menuPage"]
     elif data["type"] == MenuItemTypeEnum.URL:
-        menu_item.url = data["url"]
+        # The client opens this link with window.open, so only http(s) may be stored.
+        url = (data.get("url") or "").strip()
+        try:
+            if not url:
+                raise ValidationError("A link menu item needs a URL.")
+            http_url_validator(url)
+        except ValidationError as exc:
+            raise BadRequest(exc.messages[0]) from exc
+        menu_item.url = url
         menu_item.icon = data["icon"]
         menu_item.title = data["title"]
 
