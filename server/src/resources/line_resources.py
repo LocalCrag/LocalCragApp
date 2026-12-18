@@ -185,24 +185,27 @@ def _primary_topo_sort_subqueries():
 
 
 class GetLinesForLineEditor(MethodView):
-
+    @session_required()
     def get(self, area_slug):
         """
         Returns all lines of an area which is needed for the line select in the line editor.
         """
-        viewer = optional_request_user()
-        query = Line.query.join(Area).filter(
-            Area.slug == area_slug,
+        viewer = get_current_user()
+        area = Area.find_by_slug(area_slug)
+        check_secret_spot_permission(area)
+        query = Line.query.filter(
+            Line.area_id == area.id,
             publication_visibility_clause(Line, viewer, include_covered_projects=True),
         )
-        if viewer is not None and viewer.moderator:
+        query = SecretService.apply_line_filter(query)
+        if viewer.moderator:
             query = query.filter(
                 or_(
                     Line.publication_status != PublicationStatusEnum.DRAFT,
                     and_(Line.publication_status == PublicationStatusEnum.DRAFT, Line.created_by_id == viewer.id),
                 )
             )
-        elif viewer is not None:
+        else:
             query = query.filter(
                 Line.publication_status == PublicationStatusEnum.DRAFT,
                 Line.created_by_id == viewer.id,

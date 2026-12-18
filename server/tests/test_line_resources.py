@@ -13,6 +13,10 @@ from models.line import Line
 from models.line_path import LinePath
 from models.topo_image import TopoImage
 from models.user import User
+from util.propagating_boolean_attrs import (
+    update_area_propagating_boolean_attr,
+    update_line_propagating_boolean_attr,
+)
 
 
 def _boulder_line_payload(name, author_grade, assumed_min=None, assumed_max=None):
@@ -1511,11 +1515,48 @@ def test_edit_line_change_grade_to_project_if_line_has_ascents(client, moderator
     assert rv.status_code == 400
 
 
-def test_successful_get_lines_for_line_editor(client):
-    rv = client.get("/api/lines/for-line-editor/shark-attack")
+def test_successful_get_lines_for_line_editor(client, moderator_token):
+    rv = client.get("/api/lines/for-line-editor/shark-attack", token=moderator_token)
     assert rv.status_code == 200
     res = rv.json
     assert len(res) == 2
+
+
+def test_lines_for_line_editor_require_a_session(client):
+    rv = client.get("/api/lines/for-line-editor/shark-attack")
+    assert rv.status_code == 401
+
+
+def test_lines_for_line_editor_hide_secret_lines(client, user_token):
+    user = User.query.filter_by(email="user@localcrag.invalid.org").one()
+    area = Area.find_by_slug("shark-attack")
+    line = Line.query.filter_by(area_id=area.id).first()
+    line.publication_status = PublicationStatusEnum.DRAFT
+    line.created_by_id = user.id
+    db.session.add(line)
+    db.session.commit()
+
+    visible = client.get("/api/lines/for-line-editor/shark-attack", token=user_token)
+    assert visible.status_code == 200
+    assert [item["id"] for item in visible.json] == [str(line.id)]
+
+    update_line_propagating_boolean_attr(line, True, "secret")
+    db.session.commit()
+
+    hidden = client.get("/api/lines/for-line-editor/shark-attack", token=user_token)
+    assert hidden.status_code == 200
+    assert hidden.json == []
+
+
+def test_lines_for_line_editor_respect_secret_areas(client, moderator_token, user_token):
+    area = Area.find_by_slug("shark-attack")
+    update_area_propagating_boolean_attr(area, True, "secret")
+    db.session.commit()
+
+    assert client.get("/api/lines/for-line-editor/shark-attack", token=user_token).status_code == 401
+    rv = client.get("/api/lines/for-line-editor/shark-attack", token=moderator_token)
+    assert rv.status_code == 200
+    assert len(rv.json) == 2
 
 
 def test_create_line_with_fa_date_only(client, moderator_token):

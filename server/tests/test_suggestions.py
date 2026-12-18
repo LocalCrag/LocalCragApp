@@ -484,8 +484,10 @@ def test_moderator_can_edit_tabu_area_owned_by_someone_else(client, moderator_to
     assert row.created_by_id == owner_id
 
 
-def test_member_line_editor_lists_only_own_drafts(client, member_token, user_token):
-    published = client.get("/api/lines/for-line-editor/shark-attack")
+def test_member_line_editor_lists_only_own_drafts(client, member_token, user_token, moderator_token):
+    anonymous = client.get("/api/lines/for-line-editor/shark-attack")
+    assert anonymous.status_code == 401
+    published = client.get("/api/lines/for-line-editor/shark-attack", token=moderator_token)
     assert published.status_code == 200
     assert len(published.json) >= 1
 
