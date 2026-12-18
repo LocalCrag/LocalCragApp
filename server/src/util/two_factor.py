@@ -12,8 +12,10 @@ from typing import NamedTuple
 import pytz
 import qrcode
 from flask import current_app
+from sqlalchemy import or_
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from messages.messages import ResponseMessage
@@ -21,10 +23,22 @@ from models.instance_settings import InstanceSettings
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.email import send_two_factor_email
+from util.rate_limit import account_limit_reached, clear_account_limit, limit_by_account
 
 CHALLENGE_TTL = timedelta(minutes=10)
 EMAIL_CODE_TTL = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
+# A new challenge starts with a fresh MAX_ATTEMPTS, so codes are also counted per user
+# across all challenges. A correct code clears the count.
+ACCOUNT_BUCKET = "two-factor-account"
+ACCOUNT_MAX_ATTEMPTS = 10
+ACCOUNT_WINDOW_SECONDS = 60 * 60
+
+
+def _reject_if_account_locked(user: User) -> None:
+    """While the user's code attempts are used up, no new challenge or mail is started."""
+    if account_limit_reached(ACCOUNT_BUCKET, str(user.id), ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS):
+        raise TooManyRequests(ResponseMessage.TOO_MANY_REQUESTS.value)
 
 
 def user_has_two_factor(user: User) -> bool:
@@ -209,11 +223,13 @@ def discard_password_reset_challenges(user_id) -> None:
 
 
 def begin_password_two_factor(user: User) -> dict:
+    _reject_if_account_locked(user)
     now = _now()
+    # One open login challenge per user. Expired rows go too. Password-reset challenges stay.
     TwoFactorChallenge.query.filter(
         TwoFactorChallenge.user_id == user.id,
-        TwoFactorChallenge.expires_at < now,
-    ).delete()
+        or_(TwoFactorChallenge.expires_at < now, TwoFactorChallenge.pending_password_hash.is_(None)),
+    ).delete(synchronize_session=False)
     challenge = TwoFactorChallenge(
         id=TwoFactorChallenge.generate_id(),
         user_id=user.id,
@@ -302,6 +318,7 @@ def _load_challenge(token: str) -> TwoFactorChallenge:
 def send_login_email_code(token: str) -> None:
     challenge = _load_challenge(token)
     user = challenge.user
+    _reject_if_account_locked(user)
     if not user.email_two_factor_enabled:
         raise BadRequest(ResponseMessage.TWO_FACTOR_NOT_AVAILABLE.value)
     code = generate_numeric_code()
@@ -333,6 +350,8 @@ def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CHALLENGE_INVALID.value)
 
     user = challenge.user
+    # Counted before the code is checked, so parallel guesses on several challenges add up.
+    limit_by_account(ACCOUNT_BUCKET, str(user.id), ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS)
     pending_reset = challenge.pending_password_hash is not None
     counter = None if pending_reset else match_totp(user.totp_secret, code, user.totp_last_counter)
     email_ok = False
@@ -350,6 +369,7 @@ def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
     if counter is not None:
         user.totp_last_counter = counter
         db.session.add(user)
+    clear_account_limit(ACCOUNT_BUCKET, str(user.id))
     verified = VerifiedSecondFactor(user, challenge.pending_password_hash, challenge.reset_token)
     db.session.delete(challenge)
     return verified

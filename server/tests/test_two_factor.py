@@ -365,3 +365,132 @@ def test_admin_can_clear_another_users_authenticator(client, admin_token, user_t
     assert cleared.json["totpEnabled"] is False
     login = client.post("/api/login", json={"email": user.email, "password": "user"})
     assert login.json["message"] == "LOGIN_SUCCESS"
+
+
+class _Addresses:
+    """Hands out a new client address per request, so only the per-user limit applies."""
+
+    def __init__(self):
+        self.index = 0
+
+    def next(self):
+        self.index += 1
+        return {"X-Forwarded-For": f"203.0.113.{self.index}"}
+
+
+def _with_rate_limits(test):
+    from flask import current_app
+
+    from util.rate_limit import reset_mail_rate_limits
+
+    previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["TRUSTED_PROXY_HOPS"] = 1
+    reset_mail_rate_limits()
+    try:
+        test()
+    finally:
+        current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def _password_login(client, addresses):
+    return client.post(
+        "/api/login",
+        json={"email": "admin@localcrag.invalid.org", "password": "admin"},
+        headers=addresses.next(),
+    )
+
+
+def _code(client, addresses, challenge, code="000000"):
+    return client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": challenge, "code": code},
+        headers=addresses.next(),
+    )
+
+
+def test_wrong_codes_count_per_user_across_challenges(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    addresses = _Addresses()
+
+    def run():
+        for _ in range(2):
+            challenge = _password_login(client, addresses).json["challengeToken"]
+            for _attempt in range(4):
+                assert _code(client, addresses, challenge).status_code == 401
+        # Eight wrong codes so far. A third challenge still starts, with its own five attempts.
+        challenge = _password_login(client, addresses).json["challengeToken"]
+        for _attempt in range(2):
+            assert _code(client, addresses, challenge).status_code == 401
+        # Ten for the user: even the right code on the open challenge is refused.
+        refused = _code(client, addresses, challenge, _totp(secret, step=1))
+        assert refused.status_code == 429
+        assert refused.json["message"] == "TOO_MANY_REQUESTS"
+        # A fresh challenge would bring five new guesses, so none is started.
+        TwoFactorChallenge.query.delete()
+        db.session.commit()
+        locked = _password_login(client, addresses)
+        assert locked.status_code == 429
+        assert TwoFactorChallenge.query.count() == 0
+
+    _with_rate_limits(run)
+
+
+def test_correct_code_clears_the_user_count(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    addresses = _Addresses()
+
+    def run():
+        challenge = _password_login(client, addresses).json["challengeToken"]
+        for _attempt in range(4):
+            assert _code(client, addresses, challenge).status_code == 401
+        second = _password_login(client, addresses).json["challengeToken"]
+        for _attempt in range(4):
+            assert _code(client, addresses, second).status_code == 401
+        assert _code(client, addresses, second, _totp(secret, step=1)).status_code == 202
+
+        third = _password_login(client, addresses).json["challengeToken"]
+        for _attempt in range(4):
+            assert _code(client, addresses, third).status_code == 401
+        assert _password_login(client, addresses).status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_a_new_login_replaces_the_open_challenge(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    first = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
+    second = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
+    assert TwoFactorChallenge.query.count() == 1
+    stale = client.post(
+        "/api/login/two-factor", json={"challengeToken": first.json["challengeToken"], "code": _totp(secret, step=1)}
+    )
+    assert stale.status_code == 401
+    assert stale.json["message"] == "TWO_FACTOR_CHALLENGE_INVALID"
+    current = client.post(
+        "/api/login/two-factor", json={"challengeToken": second.json["challengeToken"], "code": _totp(secret, step=1)}
+    )
+    assert current.status_code == 202
+
+
+def test_locked_user_gets_no_more_code_mails(client, admin_token, mocker):
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
+    assert confirmed.status_code == 200
+    mails = mocker.patch("util.two_factor.send_two_factor_email")
+    addresses = _Addresses()
+
+    def run():
+        for _ in range(2):
+            challenge = _password_login(client, addresses).json["challengeToken"]
+            for _attempt in range(5):
+                assert _code(client, addresses, challenge, "111111").status_code == 401
+        assert mails.call_count == 2
+        locked = _password_login(client, addresses)
+        assert locked.status_code == 429
+        assert mails.call_count == 2
+
+    _with_rate_limits(run)
