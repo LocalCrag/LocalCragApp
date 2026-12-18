@@ -74,11 +74,37 @@ def _client_key() -> str:
     return hash_client_address(address)
 
 
-def _enforce(bucket: str, max_calls: int, window_seconds: int) -> None:
+def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int) -> None:
+    """
+    Counts one attempt for an account, whichever address it comes from.
+
+    Guessing one account's password from many addresses passes the per-address limit,
+    so login also counts by account. The key is an HMAC of the account name, so unknown
+    and known accounts behave the same. Skipped when MAIL_RATE_LIMIT_ENABLED is off.
+    """
+    if current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+        _enforce(bucket, max_calls, window_seconds, client_key=_account_key(account))
+
+
+def clear_account_limit(bucket: str, account: str) -> None:
+    """Forgets the counted attempts for an account, for example after a successful login."""
+    with db.engine.begin() as connection:
+        connection.execute(
+            text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
+            {"bucket": bucket, "client_key": _account_key(account)},
+        )
+
+
+def _account_key(account: str) -> str:
+    return hash_client_address(f"account:{account.strip().lower()}")
+
+
+def _enforce(bucket: str, max_calls: int, window_seconds: int, client_key: str | None = None) -> None:
     now = datetime.datetime.now(datetime.timezone.utc)
     window = datetime.timedelta(seconds=window_seconds)
     since = now - window
-    client_key = _client_key()
+    if client_key is None:
+        client_key = _client_key()
     allowed = False
     with db.engine.begin() as connection:
         # Serialize this bucket and client so two workers cannot both slip under the limit.
