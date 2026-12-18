@@ -645,3 +645,90 @@ def test_passlib_compatibility():
     hash2 = "$pbkdf2-sha256$29000$bo3xvtc6pzTm/F9L6V2LMQ$9voplTQmhlXiJakG38j/e5QMOGZmfA5xbQtE2Xf5XKE"
     assert User.verify_hash("abc", hash1), "Hashing compatilibity error"
     assert User.verify_hash("⚡🏜️🦥", hash2), "Unicode hashing compatibility error"
+
+
+def _login_from(client, address, email="admin@localcrag.invalid.org", password="wrongpw"):
+    return client.post(
+        "/api/login",
+        json={"email": email, "password": password},
+        headers={"X-Forwarded-For": address},
+    )
+
+
+def _with_rate_limits(test):
+    """Runs a test with the limiter on and one trusted proxy, so each address gets its own bucket."""
+    from util.rate_limit import reset_mail_rate_limits
+
+    previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["TRUSTED_PROXY_HOPS"] = 1
+    reset_mail_rate_limits()
+    try:
+        test()
+    finally:
+        current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_login_limits_attempts_per_account_across_addresses(client):
+    def run():
+        for index in range(20):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        # A fresh address does not help, not even with the right password.
+        locked = _login_from(client, "198.51.100.1", password="admin")
+        assert locked.status_code == 429
+        assert locked.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # The same holds for an address without an account, so the limit reveals nothing.
+        for index in range(20):
+            assert _login_from(client, f"203.0.113.{index}", email="nobody@localcrag.invalid.org").status_code == 401
+        assert _login_from(client, "198.51.100.2", email="nobody@localcrag.invalid.org").status_code == 429
+        # Other accounts are not affected.
+        other = _login_from(client, "198.51.100.3", email="moderator@localcrag.invalid.org")
+        assert other.status_code == 401
+
+    _with_rate_limits(run)
+
+
+def test_successful_login_clears_the_account_count(client):
+    def run():
+        for index in range(19):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        for index in range(20):
+            assert _login_from(client, f"192.0.2.{index}").status_code == 401
+        assert _login_from(client, "198.51.100.2").status_code == 429
+
+    _with_rate_limits(run)
+
+
+def test_password_reset_clears_the_account_count(client):
+    from resources.auth_resources import apply_password_reset
+
+    def run():
+        for index in range(20):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 429
+        user = User.find_by_email("admin@localcrag.invalid.org")
+        apply_password_reset(user, User.generate_hash("a-new-password-1"))
+        db.session.commit()
+        assert _login_from(client, "198.51.100.2", password="a-new-password-1").status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_login_hashes_for_unknown_and_passwordless_accounts(client, mocker):
+    verify = mocker.spy(User, "verify_hash")
+
+    unknown = client.post("/api/login", json={"email": "nobody@localcrag.invalid.org", "password": "admin"})
+    assert unknown.status_code == 401
+    assert verify.call_count == 1
+
+    user = User.find_by_email("user@localcrag.invalid.org")
+    user.password = None
+    db.session.add(user)
+    db.session.commit()
+    passwordless = client.post("/api/login", json={"email": "user@localcrag.invalid.org", "password": "admin"})
+    assert passwordless.status_code == 401
+    assert passwordless.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
+    assert verify.call_count == 2

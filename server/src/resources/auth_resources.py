@@ -1,4 +1,6 @@
+import secrets
 from datetime import datetime
+from functools import lru_cache
 from uuid import uuid4
 
 import pytz
@@ -25,7 +27,12 @@ from util.auth_session import (
 )
 from util.email import send_create_user_email, send_forgot_password_email
 from util.password_policy import validate_new_password
-from util.rate_limit import limit_by_ip, limit_mail
+from util.rate_limit import (
+    clear_account_limit,
+    limit_by_account,
+    limit_by_ip,
+    limit_mail,
+)
 from util.two_factor import (
     begin_password_two_factor,
     begin_reset_two_factor,
@@ -60,6 +67,18 @@ def _auth_response(message: str, user: User, status: int = 200):
     return response
 
 
+# Failed or not, every password attempt counts against the account. A successful
+# login or a password reset clears the count.
+LOGIN_ACCOUNT_BUCKET = "login-account"
+LOGIN_ACCOUNT_MAX_ATTEMPTS = 20
+LOGIN_ACCOUNT_WINDOW = 60 * 60
+
+
+@lru_cache(maxsize=1)
+def _dummy_password_hash() -> str:
+    return User.generate_hash(secrets.token_urlsafe(32))
+
+
 class UserLogin(MethodView):
 
     @limit_by_ip("login", 10, 15 * 60)
@@ -69,12 +88,16 @@ class UserLogin(MethodView):
         """
         data = parser.parse(login_args, request)
         email_canonical = data["email"].lower()
+        # Counted before the hash runs, so a locked account costs no hashing.
+        limit_by_account(LOGIN_ACCOUNT_BUCKET, email_canonical, LOGIN_ACCOUNT_MAX_ATTEMPTS, LOGIN_ACCOUNT_WINDOW)
         current_user = User.find_by_email(email_canonical)
 
-        if not current_user:
-            raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
-
-        if current_user.password and User.verify_hash(data["password"], current_user.password):
+        # Unknown addresses and passkey-only accounts hash against a dummy value,
+        # so the response time does not tell them apart from a wrong password.
+        stored_hash = current_user.password if current_user and current_user.password else _dummy_password_hash()
+        password_matches = User.verify_hash(data["password"], stored_hash)
+        if current_user and current_user.password and password_matches:
+            clear_account_limit(LOGIN_ACCOUNT_BUCKET, email_canonical)
             _reject_if_not_activated(current_user)
             if user_has_two_factor(current_user):
                 db.session.commit()
@@ -190,6 +213,7 @@ def apply_password_reset(user: User, password_hash: str) -> None:
     user.new_email_hash = None
     user.new_email_hash_created = None
     Session.revoke_all_for_user(user.id)
+    clear_account_limit(LOGIN_ACCOUNT_BUCKET, user.email)
     PasskeyCredential.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     clear_authenticator(user)
     db.session.add(user)
