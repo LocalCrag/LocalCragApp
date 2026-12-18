@@ -8,8 +8,8 @@ services:
       POSTGRES_DB: localcrag
       POSTGRES_PASSWORD: password
 
-  # The "anonymous" identity keeps uploaded files publicly readable, which is
-  # what `mc anonymous set public` did under MinIO.
+  # The "anonymous" identity may only read, which keeps uploaded files
+  # publicly readable for image URLs.
   storage_config:
     image: busybox:1.38
     volumes:
