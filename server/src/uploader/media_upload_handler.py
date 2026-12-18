@@ -42,6 +42,7 @@ _IMAGE_CONTENT_TYPES = {
     "GIF": "image/gif",
     "BMP": "image/bmp",
 }
+_IMAGE_FORMATS = tuple(_IMAGE_CONTENT_TYPES)
 # A 48 megapixel phone photo still fits. Pillow raises only above twice its own
 # ceiling, so that ceiling is set to half of this cap and the dimensions are
 # checked again before any pixel is decoded.
@@ -104,11 +105,18 @@ def _sniff_mime(file: FileStorage) -> str:
 
 
 def open_uploaded_image(source) -> Image.Image:
-    """Opens an image and refuses one whose header expands past the pixel cap."""
+    """
+    Opens an image and refuses one whose header expands past the pixel cap.
+
+    Only the decoders for the accepted formats are tried, so a file that the type sniffing
+    lets through cannot reach any other Pillow plugin.
+    """
     try:
-        img = Image.open(source)
+        img = Image.open(source, formats=_IMAGE_FORMATS)
     except Image.DecompressionBombError as exc:
         raise FilesizeLimitExceeded(get_max_image_size()) from exc
+    except UnidentifiedImageError as exc:
+        raise InvalidFiletypeUploaded() from exc
     if img.width * img.height > MAX_IMAGE_PIXELS:
         img.close()
         raise FilesizeLimitExceeded(get_max_image_size())
@@ -218,7 +226,7 @@ def _load_stored_image(filename: str) -> Image.Image:
         img = open_uploaded_image(io.BytesIO(stored["Body"].read()))
         img.load()
         return img
-    except (ClientError, UnidentifiedImageError, OSError, FilesizeLimitExceeded) as exc:
+    except (ClientError, UnidentifiedImageError, OSError, FilesizeLimitExceeded, InvalidFiletypeUploaded) as exc:
         raise InvalidImageTransform() from exc
 
 
