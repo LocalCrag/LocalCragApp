@@ -30,6 +30,7 @@ from util.moderator_task_notifications import (
     notify_task_created,
 )
 from util.moderator_task_scope import HIERARCHY_TYPES, filter_tasks_by_scope
+from util.pagination import pagination_args
 from webargs_schemas.moderator_task_args import (
     moderator_task_args,
     moderator_task_update_args,
@@ -131,8 +132,7 @@ class GetModeratorTasks(MethodView):
     @session_required(moderator=True)
     def get(self):
         scope_type, scope_id = _resolve_scope_from_request()
-        page = int(request.args.get("page") or 1)
-        per_page = int(request.args.get("per_page") or 10)
+        page, per_page = pagination_args(default_per_page=10)
         query = select(ModeratorTask)
         query = filter_tasks_by_scope(query, scope_type, scope_id)
         query = _apply_task_list_filters(query)
