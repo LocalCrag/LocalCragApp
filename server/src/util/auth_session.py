@@ -56,7 +56,7 @@ def _csrf_cookie_kwargs():
 
 
 def set_session_cookies(response, session: Session):
-    response.set_cookie(SESSION_COOKIE_NAME, session.id, **_cookie_kwargs())
+    response.set_cookie(SESSION_COOKIE_NAME, session.cookie_value, **_cookie_kwargs())
     csrf_kwargs = _csrf_cookie_kwargs()
     response.set_cookie(CSRF_COOKIE_NAME, session.csrf_token, **csrf_kwargs)
     return response

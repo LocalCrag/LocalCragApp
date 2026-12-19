@@ -9,7 +9,9 @@ from messages.messages import ResponseMessage
 from models.enums.map_marker_type_enum import MapMarkerType
 from models.session import Session
 from models.user import User
+from tests.link_tokens import mailed_token
 from util.instance_timezone import instance_local_date
+from util.token_hash import hash_token
 
 
 def test_login_is_rate_limited(client):
@@ -166,7 +168,7 @@ def test_successful_logout(client, admin_token):
     assert rv.status_code == 200
     res = rv.json
     assert res["message"] == ResponseMessage.ACCESS_TOKEN_REVOKED.value
-    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is None
 
 
 def test_logout_without_session(client):
@@ -278,6 +280,7 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     )
     assert registered.status_code == 200
     user = User.find_by_email(email)
+    old_token = mailed_token(smtp_mock, email, "activate-account#")
     old_hash = str(user.activation_hash)
     password_hash = user.password
 
@@ -291,9 +294,12 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     assert stored.activated is False
     assert str(stored.activation_hash) != old_hash
 
-    old = client.get(f"/api/activate-account/{old_hash}")
+    token = mailed_token(smtp_mock, email, "activate-account#")
+    assert token != old_token
+    assert stored.activation_hash == hash_token(token)
+    old = client.get(f"/api/activate-account/{old_token}")
     assert old.status_code == 401
-    details = client.get(f"/api/activate-account/{stored.activation_hash}")
+    details = client.get(f"/api/activate-account/{token}")
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}
 
@@ -301,8 +307,8 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     mail = message_from_string(raw)
     html_part = mail.get_payload()[0]
     html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
-    assert f"activate-account#{stored.activation_hash}" in html
-    assert f"activate-account/{stored.activation_hash}" not in html
+    assert f"activate-account#{token}" in html
+    assert f"activate-account/{token}" not in html
     assert "valid for 24 hours" in html
     assert "resend-activation" in html
     assert "password you chose during registration" in html
@@ -340,8 +346,9 @@ def test_resend_activation_for_a_passkey_account(client, smtp_mock):
     html_part = mail.get_payload()[0]
     html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
     assert "with a passkey" in html
-    assert f"activate-account#{stored.activation_hash}" in html
-    details = client.get(f"/api/activate-account/{stored.activation_hash}")
+    token = mailed_token(smtp_mock, email, "activate-account#")
+    assert stored.activation_hash == hash_token(token)
+    details = client.get(f"/api/activate-account/{token}")
     assert details.json == {"hasPassword": False}
 
 
@@ -374,7 +381,7 @@ def test_reset_password_hash_expired(client):
     # Manually add a hash with expired date to the user
     user = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc) - timedelta(hours=24, seconds=1)
     db.session.add(user)
     db.session.commit()
@@ -390,7 +397,7 @@ def test_reset_password_password_too_short(client):
     # Manually add a hash to the user
     user = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -406,7 +413,7 @@ def test_reset_password_success(client):
     # Manually add a hash to the user
     user = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -447,7 +454,7 @@ def test_logged_out_session_rejected(client, member_token):
     stale_csrf = member_token.csrf_token
     rv = client.post("/api/logout", token=member_token)
     assert rv.status_code == 200
-    assert Session.query.filter_by(id=stale_session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(stale_session_id)).first() is None
 
     client.set_cookie(SESSION_COOKIE_NAME, stale_session_id)
     client.set_cookie(CSRF_COOKIE_NAME, stale_csrf)
@@ -479,10 +486,10 @@ def test_change_password_drops_reset_and_email_links(client, member_token):
     user = User.find_by_email("member@localcrag.invalid.org")
     reset_hash = str(uuid4())
     email_hash = str(uuid4())
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     user.new_email = "moved-member@example.com"
-    user.new_email_hash = email_hash
+    user.new_email_hash = hash_token(email_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -521,7 +528,7 @@ def test_change_password_keeps_this_session_and_drops_others(client, member_toke
     )
     assert rv.status_code == 201
     assert Session.query.filter_by(id=other_id).first() is None
-    assert Session.query.filter_by(id=member_token.session_id).first() is not None
+    assert Session.query.filter_by(id=hash_token(member_token.session_id)).first() is not None
     still_signed_in = client.get("/api/me", token=member_token)
     assert still_signed_in.status_code == 200
 
@@ -529,7 +536,7 @@ def test_change_password_keeps_this_session_and_drops_others(client, member_toke
 def test_reset_password_revokes_existing_sessions(client, admin_token):
     user = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -539,7 +546,7 @@ def test_reset_password_revokes_existing_sessions(client, admin_token):
         json={"resetPasswordHash": reset_hash, "newPassword": "wgowieuhgfwoeughweoguhwegiwhe"},
     )
     assert rv.status_code == 202
-    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is None
     me = client.get("/api/me", token=admin_token)
     assert me.status_code == 401
 
@@ -548,15 +555,9 @@ def test_change_password_keeps_only_the_current_session(client, member_token, ad
     from types import SimpleNamespace
 
     member = User.find_by_email("member@localcrag.invalid.org")
-    other = Session(
-        id=Session.generate_id(),
-        user_id=member.id,
-        csrf_token=Session.generate_csrf_token(),
-        expires_at=datetime.now(pytz.utc) + timedelta(days=1),
-    )
-    db.session.add(other)
+    other = Session.create_for_user(member, timedelta(days=1))
     db.session.commit()
-    other_auth = SimpleNamespace(session_id=other.id, csrf_token=other.csrf_token)
+    other_auth = SimpleNamespace(session_id=other.cookie_value, csrf_token=other.csrf_token)
     assert client.get("/api/me", token=other_auth).status_code == 200
 
     rv = client.put(
@@ -569,7 +570,7 @@ def test_change_password_keeps_only_the_current_session(client, member_token, ad
     # The session that changed the password stays, every other one of this user ends.
     assert client.get("/api/me", token=member_token).status_code == 200
     assert client.get("/api/me", token=other_auth).status_code == 401
-    assert Session.query.filter_by(id=other_auth.session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(other_auth.session_id)).first() is None
     # Other users are not affected.
     assert client.get("/api/me", token=admin_token).status_code == 200
 

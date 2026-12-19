@@ -8,7 +8,6 @@ import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from urllib.parse import urlparse
-from uuid import uuid4
 
 import pytz
 from flask import current_app
@@ -53,6 +52,7 @@ from models.webauthn_challenge import (
 )
 from util.email import send_registration_attempt_email
 from util.regexes import email_regex
+from util.token_hash import new_link_token
 
 CHALLENGE_TTL = timedelta(minutes=5)
 # Conditional UI keeps an authentication ceremony open while the login form is visible.
@@ -339,12 +339,13 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
     return options_to_json_dict(options)
 
 
-def signup_with_passkey(credential: dict, name: str | None) -> User:
+def signup_with_passkey(credential: dict, name: str | None) -> tuple[User, str]:
     """
     Verifies a signup ceremony and creates an inactive user together with the passkey.
 
     The account stays unusable until the activation link is confirmed with this passkey,
-    the same inbox proof password signup already requires.
+    the same inbox proof password signup already requires. Returns the user and the
+    activation token for the mail. Only the token's hash is stored.
     """
     credential = _credential_dict(credential)
     challenge = _challenge_from_credential(credential)
@@ -373,7 +374,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> User:
     new_user.email = consumed.signup_email
     new_user.password = None
     new_user.activated = False
-    new_user.activation_hash = uuid4()
+    token, new_user.activation_hash = new_link_token()
     new_user.activation_hash_created = datetime.now(pytz.utc)
     db.session.add(new_user)
     db.session.flush()
@@ -388,7 +389,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> User:
     except IntegrityError as exc:
         db.session.rollback()
         raise Conflict(ResponseMessage.USER_ALREADY_EXISTS.value) from exc
-    return new_user
+    return new_user, token
 
 
 def _passkey_from_verification(user: User, verified, credential: dict, name: str | None) -> PasskeyCredential:

@@ -24,6 +24,7 @@ from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.email import send_two_factor_email
 from util.rate_limit import account_limit_reached, clear_account_limit, limit_by_account
+from util.token_hash import hash_token
 
 CHALLENGE_TTL = timedelta(minutes=10)
 EMAIL_CODE_TTL = timedelta(minutes=10)
@@ -239,8 +240,9 @@ def begin_password_two_factor(user: User) -> dict:
         TwoFactorChallenge.user_id == user.id,
         or_(TwoFactorChallenge.expires_at < now, TwoFactorChallenge.pending_password_hash.is_(None)),
     ).delete(synchronize_session=False)
+    token = TwoFactorChallenge.generate_id()
     challenge = TwoFactorChallenge(
-        id=TwoFactorChallenge.generate_id(),
+        id=hash_token(token),
         user_id=user.id,
         expires_at=now + CHALLENGE_TTL,
         attempts=0,
@@ -260,7 +262,7 @@ def begin_password_two_factor(user: User) -> dict:
         send_two_factor_email(user, code)
     return {
         "message": ResponseMessage.LOGIN_TWO_FACTOR_REQUIRED.value,
-        "challengeToken": challenge.id,
+        "challengeToken": token,
         "totpEnabled": user.totp_secret is not None,
         "emailTwoFactorEnabled": bool(user.email_two_factor_enabled),
         "emailSent": email_sent,
@@ -278,8 +280,9 @@ def begin_reset_two_factor(user: User, password_hash: str) -> dict:
     now = _now()
     discard_password_reset_challenges(user.id)
     code = generate_numeric_code()
+    token = TwoFactorChallenge.generate_id()
     challenge = TwoFactorChallenge(
-        id=TwoFactorChallenge.generate_id(),
+        id=hash_token(token),
         user_id=user.id,
         expires_at=now + CHALLENGE_TTL,
         attempts=0,
@@ -293,7 +296,7 @@ def begin_reset_two_factor(user: User, password_hash: str) -> dict:
     send_two_factor_email(user, code)
     return {
         "message": ResponseMessage.LOGIN_TWO_FACTOR_REQUIRED.value,
-        "challengeToken": challenge.id,
+        "challengeToken": token,
         "totpEnabled": False,
         "emailTwoFactorEnabled": True,
         "emailSent": True,
@@ -316,7 +319,7 @@ def _record_failed_attempt(challenge: TwoFactorChallenge) -> None:
 
 
 def _load_challenge(token: str) -> TwoFactorChallenge:
-    challenge = TwoFactorChallenge.query.filter_by(id=token).first()
+    challenge = TwoFactorChallenge.query.filter_by(id=hash_token(token)).first()
     if challenge is None or _aware(challenge.expires_at) < _now():
         if challenge is not None:
             db.session.delete(challenge)
@@ -349,7 +352,7 @@ def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
     failure path then increments only while attempts is still below the cap.
     A password-reset challenge accepts only the emailed code.
     """
-    challenge = TwoFactorChallenge.query.filter_by(id=token).populate_existing().with_for_update().first()
+    challenge = TwoFactorChallenge.query.filter_by(id=hash_token(token)).populate_existing().with_for_update().first()
     if challenge is None or _aware(challenge.expires_at) < _now():
         if challenge is not None:
             db.session.delete(challenge)

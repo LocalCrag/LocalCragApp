@@ -13,6 +13,8 @@ from models.comment import Comment
 from models.gallery_image import GalleryImage
 from models.reaction import Reaction
 from models.user import User
+from tests.link_tokens import mailed_token, set_activation_token
+from util.token_hash import hash_token
 
 _PRIVATE_USER_FIELDS = {
     "email",
@@ -261,8 +263,10 @@ def test_successful_register_user(client, member_token, smtp_mock):
     sent = [call.args[2] for call in smtp_mock.return_value.__enter__.return_value.sendmail.call_args_list]
     activation = next(_html_mail(raw) for raw in sent if "To: felix.engelmann@fengelmann.de" in raw)
     assert "chosen-password-1" not in activation
-    assert f"activate-account#{created.activation_hash}" in activation
-    assert f"activate-account/{created.activation_hash}" not in activation
+    token = mailed_token(smtp_mock, "felix.engelmann@fengelmann.de", "activate-account#")
+    assert created.activation_hash == hash_token(token)
+    assert f"activate-account#{token}" in activation
+    assert f"activate-account/{token}" not in activation
     assert "valid for 24 hours" in activation
     assert "resend-activation" in activation
     assert "You have created a" in activation
@@ -283,7 +287,7 @@ def test_login_requires_the_activation_link(client):
     )
     assert registered.status_code == 200
     user = User.find_by_email(email)
-    activation_hash = str(user.activation_hash)
+    activation_hash = set_activation_token(user)
     assert user.activated is False
 
     denied = client.post("/api/login", json={"email": email, "password": password})
@@ -342,7 +346,7 @@ def test_activation_link_expires(client):
     )
     assert registered.status_code == 200
     user = User.find_by_email(email)
-    activation_hash = str(user.activation_hash)
+    activation_hash = set_activation_token(user)
     user.activation_hash_created = datetime.now(pytz.utc) - timedelta(hours=24, seconds=1)
     db.session.add(user)
     db.session.commit()
@@ -579,10 +583,10 @@ def test_change_email_drops_the_password_reset_link(client):
     user: User = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = str(uuid4())
     email_hash = str(uuid4())
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = email_hash
+    user.new_email_hash = hash_token(email_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -603,7 +607,7 @@ def test_change_email(client):
     user: User = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
     user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = reset_hash
+    user.new_email_hash = hash_token(reset_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
 
@@ -639,7 +643,7 @@ def test_cancel_email_change(client):
     user: User = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
     user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = reset_hash
+    user.new_email_hash = hash_token(reset_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -657,7 +661,7 @@ def test_change_email_invalid_token(client):
     user: User = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
     user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = reset_hash
+    user.new_email_hash = hash_token(reset_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
 
@@ -673,7 +677,7 @@ def test_change_email_expired_token(client):
     user: User = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = uuid4()
     user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = reset_hash
+    user.new_email_hash = hash_token(reset_hash)
     user.new_email_hash_created = datetime.now(pytz.utc) - timedelta(days=1)
     db.session.add(user)
 
@@ -993,7 +997,7 @@ def test_register_replaces_an_unactivated_account(client, smtp_mock):
     assert _register(client, email, "squatter-password-1", firstname="Squatter").status_code == 200
     squatter = User.find_by_email(email)
     squatter_id = squatter.id
-    squatter_hash = str(squatter.activation_hash)
+    squatter_hash = mailed_token(smtp_mock, email, "activate-account#")
 
     assert _register(client, email, "owner-password-1", firstname="Owner").status_code == 200
     db.session.expire_all()
@@ -1012,7 +1016,7 @@ def test_register_replaces_an_unactivated_account(client, smtp_mock):
     )
     assert stale.status_code == 401
     activated = client.post(
-        f"/api/activate-account/{owner.activation_hash}",
+        f"/api/activate-account/{mailed_token(smtp_mock, email, 'activate-account#')}",
         json={"email": email, "password": "owner-password-1"},
     )
     assert activated.status_code == 202

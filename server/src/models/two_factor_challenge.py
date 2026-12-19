@@ -10,7 +10,7 @@ from extensions import db
 class TwoFactorChallenge(db.Model):
     """
     Single-use challenge issued after a correct password when two-factor authentication is on.
-    The client receives the id. Email codes are stored only as a salted hash.
+    The client receives a token and the id is its SHA-256. Email codes are stored only as a salted hash.
     """
 
     __tablename__ = "two_factor_challenges"
