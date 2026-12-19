@@ -1,13 +1,14 @@
 from flask.views import MethodView
 
-from util.flask_environment import development_only
+from util.auth_session import session_required
 
 
 class SentryTest(MethodView):
 
-    @development_only
+    @session_required(admin=True)
     def get(self):
         """
-        Route to test sentry logging.
+        Route to test sentry logging. Admins only, so anonymous callers cannot flood the logs
+        and the Sentry quota, while a deployed instance can still be checked.
         """
         raise Exception("This is a test exception to test sentry logging.")
