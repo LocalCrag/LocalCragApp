@@ -28,8 +28,11 @@ services:
     volumes:
       - storage:/data
     ports:
-      - "9000:9000"  # Stored Files
-      - "9001:9001"  # Web UI
+      # Loopback only, like every published port here: a reverse proxy on this host serves
+      # the S3 port. The console login is the storage root account, so never proxy 9001;
+      # reach it over an SSH tunnel (ssh -L 9001:127.0.0.1:9001 your-server).
+      - "127.0.0.1:9000:9000"  # Stored Files
+      - "127.0.0.1:9001:9001"  # Web UI
     command: [ "server", "/data", "--console-address", ":9001" ]
     entrypoint: |  # Adopted from https://stackoverflow.com/a/78580294
       /bin/sh -c '
@@ -83,7 +86,7 @@ services:
       - seaweedfs:/data
       - seaweedfs_config:/config:ro
     ports:
-      - "8333:8333"  # Stored Files
+      - "127.0.0.1:8333:8333"  # Stored Files, served through the reverse proxy
       # Filer UI, bound to loopback on purpose: it has no authentication and
       # allows uploads and deletes. Reach it over an SSH tunnel, never directly.
       - "127.0.0.1:8888:8888"
@@ -214,7 +217,9 @@ services:
     depends_on:
       - server
     ports:
-      - "4200:4200"
+      # Loopback only. The reverse proxy on this host terminates HTTPS and forwards here;
+      # the client's nginx trusts X-Forwarded-For only from such a local proxy.
+      - "127.0.0.1:4200:4200"
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:4200" ]
       interval: 30s

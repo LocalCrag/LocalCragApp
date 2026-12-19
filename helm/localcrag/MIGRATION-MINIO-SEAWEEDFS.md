@@ -6,7 +6,8 @@ Removing MinIO is a separate, opt-in step (`s3.minioEnabled: false`, step 5) so 
 
 ## Prerequisites
 
-- The existing Secret still contains `rootUser` / `rootPassword`.
+- The existing Secret still contains `rootUser` / `rootPassword`. These stay the storage admin account, used by the backup, restore and migration jobs.
+- Before switching to SeaweedFS (step 4), add `appS3User` / `appS3Password` to the Secret: the server's own SeaweedFS account, limited to the app bucket. Pick values different from `rootUser` / `rootPassword`, for example `openssl rand -hex 24` for the password. The upgrade to `backend: seaweedfs` fails with a message naming the missing key until they are there.
 - `kubectl` access to the release namespace.
 
 Do not treat an older backup as your restore point. Backups taken by earlier chart versions no longer work, so the backup you rely on has to be taken **after** the upgrade in step 1 — see step 2.
@@ -109,7 +110,7 @@ If the server is still at zero replicas after the upgrade:
 kubectl -n <namespace> scale deployment/localcrag-server --replicas=1
 ```
 
-The storage console Ingress keeps pointing at the MinIO console, which requires a login. SeaweedFS's filer UI is never exposed through the Ingress: it has no authentication at all, so anyone knowing the URL could upload and delete objects. To browse SeaweedFS, forward the port to your machine for as long as you need it:
+If you published the MinIO console with `s3.ingress.consoleEnabled: true`, that Ingress keeps pointing at MinIO. SeaweedFS's filer UI is never exposed through the Ingress: it has no authentication at all, so anyone knowing the URL could upload and delete objects. To browse SeaweedFS, forward the port to your machine for as long as you need it:
 
 ```bash
 kubectl -n <namespace> port-forward deployment/localcrag-seaweedfs 8888:8888
@@ -140,7 +141,7 @@ The chart refuses the combination that would be an obvious mistake: setting `min
 
 Two side effects to expect:
 
-- The storage console disappears. It was the MinIO console, and SeaweedFS has no authenticated replacement, so `s3.ingress.consoleHost` is no longer required and its Ingress rule and TLS entry are dropped. Browse SeaweedFS with the `port-forward` above.
+- The storage console disappears. It was the MinIO console, and SeaweedFS has no authenticated replacement, so `s3.ingress.consoleEnabled` and `consoleHost` no longer do anything and any console Ingress rule and TLS entry are dropped. Browse SeaweedFS with the `port-forward` above.
 - If you deploy with Argo CD, nothing is actually deleted unless pruning is enabled. Without it the app simply reports OutOfSync with the leftover MinIO objects. Sync with `--prune`, or set `syncPolicy.automated.prune: true`.
 
 You can skip this step entirely — a future chart release removes MinIO unconditionally.

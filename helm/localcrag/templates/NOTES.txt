@@ -21,7 +21,7 @@ Your application will be available at:
 
 S3 endpoints:
   - API: https://{{ .Values.s3.ingress.s3Host }}
-{{- if include "localcrag.minio.installed" . }}
+{{- if include "localcrag.s3.console.published" . }}
   - Console: https://{{ .Values.s3.ingress.consoleHost }}
 {{- end }}
 {{- end }}
