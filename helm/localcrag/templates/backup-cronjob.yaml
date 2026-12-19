@@ -25,7 +25,10 @@ spec:
             {{- include "localcrag.selectorLabels" . | nindent 12 }}
             app.kubernetes.io/component: backup
         spec:
-          restartPolicy: OnFailure
+          # A retry runs in a new pod, so a failed attempt keeps its log. With OnFailure the
+          # container restarted in place, and that restart used up backoffLimit: the job
+          # then deleted the running pod, without any error in the log.
+          restartPolicy: Never
           securityContext:
             {{- include "localcrag.podSecurityContext" . | nindent 12 }}
           {{- if .Values.backups.serviceAccountName }}
@@ -169,6 +172,8 @@ spec:
                       --transfers 4 \
                       "$@"
                   }
+
+                  {{- include "localcrag.jobs.waitForDependencies" . | nindent 18 }}
 
                   echo "--- Bundled backup snapshot: ${TS} ---"
 
