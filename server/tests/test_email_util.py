@@ -252,3 +252,32 @@ def test_notification_digest_email_footer_uses_receiver_language(client, smtp_mo
     assert "Benachrichtigungs-E-Mails deaktivieren" in html
     assert "Turn off notification emails" not in html
     assert "/account#notification-mails" in html
+
+
+def test_smtps_verifies_the_server_certificate(smtp_mock):
+    import ssl
+
+    deliverable = MIMEMultipart()
+    deliverable["From"] = "noreply@example.com"
+    deliverable["To"] = "person@example.com"
+    deliverable["Subject"] = "verified"
+
+    with app.app_context():
+        config_keys = ("PRINT_MAILS_TO_CONSOLE", "SMTP_TYPE", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
+        previous = {key: app.config.get(key) for key in config_keys}
+        app.config["PRINT_MAILS_TO_CONSOLE"] = False
+        app.config["SMTP_TYPE"] = "smtps"
+        app.config["SMTP_HOST"] = "smtp.example.com"
+        app.config["SMTP_PORT"] = 465
+        app.config["SMTP_USER"] = "user"
+        app.config["SMTP_PASSWORD"] = "password"
+        try:
+            send_generic_mail(deliverable)
+        finally:
+            app.config.update(previous)
+
+    assert smtp_mock.call_count == 1
+    context = smtp_mock.call_args.kwargs.get("context")
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
