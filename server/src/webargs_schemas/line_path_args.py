@@ -1,6 +1,6 @@
 from typing import List
 
-from marshmallow import ValidationError
+from marshmallow import ValidationError, validate
 from webargs import fields
 
 from models.instance_settings import InstanceSettings
@@ -24,9 +24,17 @@ def validate_path(path: List[float]) -> bool:
         raise ValidationError("All path values must be in the interval 0-100.")
 
 
+# Climbing topos have a handful of forbidden holds. The caps keep one save from storing thousands.
+# The sync resource checks them so it can answer with an error the editor can show.
+MAX_TABU_AREAS_PER_IMAGE = 50
+MAX_TABU_POLYGON_VALUES = 200
+# The id column holds 64 characters.
+MAX_TABU_AREA_ID_LENGTH = 64
+
+
 def validate_tabu_polygon(polygon: List[float]) -> bool:
     """
-    Checks a tabu-hold polygon: at least 3 points (6 values), even length, values in 0-100.
+    Checks a tabu-hold polygon: at least 3 points, even length, values in 0-100.
     """
     if len(polygon) < 6:
         raise ValidationError("Tabu area path must contain at least three points (6 values).")
@@ -48,7 +56,7 @@ def validate_tabu_areas(tabu_areas: List[dict]) -> bool:
 
 
 tabu_area_item_args = {
-    "id": fields.String(required=True, allow_none=False),
+    "id": fields.String(required=True, allow_none=False, validate=validate.Length(min=1, max=MAX_TABU_AREA_ID_LENGTH)),
     "path": fields.List(fields.Float, required=True, allow_none=False, validate=validate_tabu_polygon),
 }
 

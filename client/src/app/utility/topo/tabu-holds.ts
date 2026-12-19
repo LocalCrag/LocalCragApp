@@ -1,6 +1,27 @@
 import { polygonRingSelfIntersects } from '../geometry/polygon-self-intersection';
 
 export const MIN_TABU_POLYGON_VALUES = 6;
+/** Server limits for one topo image (`MAX_TABU_AREAS_PER_IMAGE`, `MAX_TABU_POLYGON_VALUES`). */
+export const MAX_TABU_AREAS_PER_IMAGE = 50;
+export const MAX_TABU_POLYGON_VALUES = 200;
+
+/**
+ * Returns the notification for a click that would add a corner past the server limits, or null.
+ * @param inProgress Corners of the polygon being drawn (x, y pairs).
+ * @param catalogSize Number of tabu areas the image already holds.
+ */
+export function tabuCornerLimitError(
+  inProgress: number[],
+  catalogSize: number,
+): 'TOO_MANY_TABU_AREAS' | 'TABU_AREA_TOO_LARGE' | null {
+  if (inProgress.length === 0 && catalogSize >= MAX_TABU_AREAS_PER_IMAGE) {
+    return 'TOO_MANY_TABU_AREAS';
+  }
+  if (inProgress.length >= MAX_TABU_POLYGON_VALUES) {
+    return 'TABU_AREA_TOO_LARGE';
+  }
+  return null;
+}
 
 export const TABU_HOLD_FILL = 'rgba(198, 40, 40, 0.6)';
 export const TABU_HOLD_STROKE = '#c62828';

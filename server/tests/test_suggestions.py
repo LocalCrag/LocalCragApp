@@ -19,6 +19,10 @@ from models.topo_image import TopoImage
 from models.topo_point_event import TopoPointEvent
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
+from webargs_schemas.line_path_args import (
+    MAX_TABU_AREAS_PER_IMAGE,
+    MAX_TABU_POLYGON_VALUES,
+)
 
 
 def _create_draft_line(client, token, name="Suggested Boulder"):
@@ -1055,3 +1059,76 @@ def test_open_fa_suggestion_replaces_the_project_on_the_topo(client, member_toke
     assert hidden.status_code == 404
     listed_again = client.get("/api/lines?area_slug=shark-attack&per_page=100").json
     assert "Hidden Project" in {item["name"] for item in listed_again["items"]}
+
+
+def _member_draft_on_image(client, member_token):
+    created = _create_draft_line(client, member_token, "Tabu Draft")
+    assert created.status_code == 201, created.text
+    line = Line.find_by_slug(created.json["slug"])
+    topo_image = TopoImage.query.filter_by(area_id=line.area_id).order_by(TopoImage.order_index.asc()).first()
+    return line, topo_image
+
+
+def test_member_tabu_area_no_draft_uses_is_not_stored(client, member_token):
+    line, topo_image = _member_draft_on_image(client, member_token)
+    before = TabuArea.query.filter_by(topo_image_id=topo_image.id).count()
+
+    dropped = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=member_token,
+        json={
+            "tabuAreas": [{"id": "stray-new", "path": [30.0, 30.0, 50.0, 30.0, 50.0, 50.0]}],
+            "linePaths": [{"line": str(line.id), "path": [10.0, 20.0, 30.0, 40.0], "tabuAreaIds": []}],
+        },
+    )
+    assert dropped.status_code == 200, dropped.text
+    assert TabuArea.query.filter_by(topo_image_id=topo_image.id).count() == before
+
+    used = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=member_token,
+        json={
+            "tabuAreas": [{"id": "used-new", "path": [30.0, 30.0, 50.0, 30.0, 50.0, 50.0]}],
+            "linePaths": [{"line": str(line.id), "path": [10.0, 20.0, 30.0, 40.0], "tabuAreaIds": ["used-new"]}],
+        },
+    )
+    assert used.status_code == 200, used.text
+    assert TabuArea.query.filter_by(topo_image_id=topo_image.id, id="used-new").count() == 1
+
+
+def test_tabu_areas_are_capped(client, member_token, moderator_token):
+    line, topo_image = _member_draft_on_image(client, member_token)
+    many = [
+        {"id": f"tabu-{index}", "path": [1.0, 1.0, 2.0, 1.0, 2.0, 2.0]} for index in range(MAX_TABU_AREAS_PER_IMAGE + 1)
+    ]
+    member = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=member_token,
+        json={
+            "tabuAreas": many,
+            "linePaths": [
+                {"line": str(line.id), "path": [10.0, 20.0, 30.0, 40.0], "tabuAreaIds": [a["id"] for a in many]}
+            ],
+        },
+    )
+    assert member.status_code == 400, member.text
+    assert member.json["message"] == "TOO_MANY_TABU_AREAS"
+    moderator = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths", token=moderator_token, json={"tabuAreas": many, "linePaths": []}
+    )
+    assert moderator.status_code == 400, moderator.text
+    assert moderator.json["message"] == "TOO_MANY_TABU_AREAS"
+
+    long_id = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=moderator_token,
+        json={"tabuAreas": [{"id": "x" * 65, "path": [1.0, 1.0, 2.0, 1.0, 2.0, 2.0]}], "linePaths": []},
+    )
+    assert long_id.status_code == 400, long_id.text
+    huge_polygon = client.put(
+        f"/api/topo-images/{topo_image.id}/line-paths",
+        token=moderator_token,
+        json={"tabuAreas": [{"id": "huge", "path": [1.0] * (MAX_TABU_POLYGON_VALUES + 2)}], "linePaths": []},
+    )
+    assert huge_polygon.status_code == 400, huge_polygon.text
+    assert huge_polygon.json["message"] == "TABU_AREA_TOO_LARGE"
