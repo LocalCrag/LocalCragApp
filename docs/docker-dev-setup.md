@@ -42,4 +42,8 @@ docker compose -f docker-compose.dev.yml down
 docker compose -f docker-compose.dev.yml down -v
 ```
 
+## Postgres 18
+
+The dev database runs Postgres 18, which keeps its data in a subdirectory of the `database` volume (`18/docker`). A volume from an earlier Postgres is not upgraded: run `docker compose -f docker-compose.dev.yml down -v` once, and the database is rebuilt on the next start.
+
 For the broader local toolchain (native setup, Husky, object storage standalone, etc.), see [dev-tooling.md](./dev-tooling.md).

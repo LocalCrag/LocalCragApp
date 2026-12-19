@@ -1,6 +1,33 @@
 postgres:
   image:
-    tag: "17.7"
+    tag: "18.7"
+  # Postgres 18 keeps its data in /var/lib/postgresql/18/docker on the volume; Postgres 17
+  # (chart releases before LocalCrag 2.0) used /var/lib/postgresql/data/pgdata. This init
+  # container moves existing data over with pg_upgrade on the first start, copying it, so
+  # the Postgres 17 directory stays as a fallback. On fresh installs and once upgraded it
+  # does nothing. Image and script: postgres-upgrade/ in the LocalCrag repository.
+  initContainers:
+    - name: postgres-upgrade
+      image: ghcr.io/localcrag/localcrag-postgres-upgrade:17-to-18
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: OLD_PGDATA
+          value: /var/lib/postgresql/pgdata
+        - name: NEW_PGDATA
+          value: /var/lib/postgresql/18/docker
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql
   auth:
     username: localcrag
     database: localcrag

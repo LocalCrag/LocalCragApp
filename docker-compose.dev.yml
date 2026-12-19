@@ -1,8 +1,8 @@
 services:
   database:
-    image: postgres
+    image: postgres:18.7
     volumes:
-      - database:/var/lib/postgresql/data
+      - database:/var/lib/postgresql
     environment:
       POSTGRES_USER: localcrag
       POSTGRES_DB: localcrag

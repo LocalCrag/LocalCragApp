@@ -20,7 +20,7 @@ jobs:
         shardTotal: [2]
     services:
       test_db:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

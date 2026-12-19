@@ -120,3 +120,12 @@ jobs:
               backup
             docker push $IMAGE_NAME:$TAG
           fi
+
+      # Used once to upgrade Postgres 17 data to 18 (helm values.yaml postgres.initContainers,
+      # docker-compose.yml database_upgrade). Its tag names the upgrade path, not the app
+      # version, so the chart on next and in releases can point at the same image.
+      - name: Build and push Postgres upgrade Docker image
+        run: |
+          IMAGE_NAME=ghcr.io/localcrag/localcrag-postgres-upgrade
+          docker build -t $IMAGE_NAME:17-to-18 -f postgres-upgrade/Dockerfile postgres-upgrade
+          docker push $IMAGE_NAME:17-to-18

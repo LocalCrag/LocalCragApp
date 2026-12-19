@@ -30,6 +30,14 @@ The server does not connect to Postgres as the superuser `POSTGRES_USER`. On eve
 
 **Upgrading an existing installation:** add `POSTGRES_APP_PASSWORD` (and optionally `POSTGRES_APP_USER`) to `.env` before `docker compose up -d`. Compose refuses to start without it. The first start hands the existing tables to the new role; nothing else needs to be done.
 
+### Postgres 18
+
+LocalCrag 2.0 runs Postgres 18. Postgres 17 kept its data in the `database` volume; Postgres 18 uses the new `postgresql` volume. On the first start after the upgrade, the one-shot `database_upgrade` service copies the data over with `pg_upgrade`, before the database starts. On fresh installs, and on every later start, it does nothing.
+
+- Postgres must have shut down cleanly before the upgrade, which `docker compose down` or `docker compose up -d` after `git pull` does.
+- The disk needs room for a second copy of the database. Uploads are not part of it.
+- The `database` volume stays as it was. If the upgrade fails, `docker compose logs database_upgrade` says why, and LocalCrag 1.80.0 still starts from the old volume, with the data as it was before the upgrade. Once the new version has run well for a while, delete it with `docker volume rm <COMPOSE_PROJECT_NAME>_database`.
+
 ### Updates
 
 `docker-compose.yml` runs the LocalCrag version it belongs to: every release updates the image tags in it. To update, pull the repository and restart:
