@@ -5,6 +5,7 @@ from models.enums.todo_priority_enum import TodoPriorityEnum
 from models.line import Line
 from models.user import User
 from tests.test_suggestions import _create_draft_line
+from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
 
 def test_successful_add_todo(client, user_token):
@@ -415,3 +416,16 @@ def test_todo_on_hidden_line_matches_line_visibility(client, member_token, user_
     archived_todo = client.post("/api/todos", token=user_token, json={"line": str(archived.id)})
     assert archived_todo.status_code == 400
     assert archived_todo.json["message"] == "Archived lines cannot be added as todos."
+
+
+def test_add_todo_on_secret_line_needs_secret_access(client, user_token, member_token):
+    line_id = str(Line.get_id_by_slug("the-vessel"))
+    update_crag_propagating_boolean_attr(Crag.find_by_slug("brione"), True, "secret")
+    db.session.commit()
+
+    rv = client.post("/api/todos", token=user_token, json={"line": line_id})
+    assert rv.status_code == 404
+    assert "the-vessel" not in rv.text
+
+    rv = client.post("/api/todos", token=member_token, json={"line": line_id})
+    assert rv.status_code == 201
