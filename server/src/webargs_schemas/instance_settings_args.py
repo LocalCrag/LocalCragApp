@@ -5,7 +5,11 @@ from models.enums.fa_default_format_enum import FaDefaultFormatEnum
 from models.enums.landing_page_enum import LandingPageEnum
 from models.enums.starting_position_enum import StartingPositionEnum
 from util.instance_timezone import validate_timezone
-from util.validators import color_validator, validate_language
+from util.validators import (
+    color_validator,
+    validate_language,
+    validate_single_line_text,
+)
 
 
 def _validate_map_layer_url(url: str) -> None:
@@ -124,9 +128,9 @@ _map_overlay_item = {
 
 
 instance_settings_args = {
-    "instanceName": fields.Str(required=True, validate=validate.Length(max=120)),
-    "copyrightOwner": fields.Str(required=True, validate=validate.Length(max=120)),
-    "mailGreeting": fields.Str(required=True, validate=validate.Length(max=120)),
+    "instanceName": fields.Str(required=True, validate=[validate.Length(max=120), validate_single_line_text]),
+    "copyrightOwner": fields.Str(required=True, validate=[validate.Length(max=120), validate_single_line_text]),
+    "mailGreeting": fields.Str(required=True, validate=[validate.Length(max=120), validate_single_line_text]),
     "gymMode": fields.Boolean(required=True),
     "landingPage": fields.Enum(LandingPageEnum, required=True, allow_none=False),
     "landingPageSlug": fields.Str(

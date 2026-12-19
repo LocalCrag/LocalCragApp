@@ -1,3 +1,5 @@
+import pytest
+
 from extensions import db
 from models.crag import Crag
 from models.enums.fa_default_format_enum import FaDefaultFormatEnum
@@ -783,3 +785,29 @@ def test_matomo_tracker_url_must_be_https(client, admin_token):
     db.session.commit()
     rv = client.patch("/api/instance-settings", token=admin_token, json={"mailGreeting": "Cheers"})
     assert rv.status_code == 200, rv.json
+
+
+@pytest.mark.parametrize("field", ["instanceName", "copyrightOwner", "mailGreeting"])
+@pytest.mark.parametrize("value", ["Crag\nBcc: x@example.com", "Crag\r", "Crag\u2028Name", "Crag\x00"])
+def test_mail_texts_reject_line_breaks_and_control_characters(client, admin_token, field, value):
+    before = InstanceSettings.return_it().instance_name
+    rv = client.patch("/api/instance-settings", token=admin_token, json={field: value})
+    assert rv.status_code == 400, rv.json
+    assert InstanceSettings.return_it().instance_name == before
+
+
+def test_mail_still_goes_out_with_a_stored_line_break(client, smtp_mock):
+    from email import message_from_string
+
+    settings = InstanceSettings.return_it()
+    settings.instance_name = "Glees\nBcc: x@example.com"
+    db.session.add(settings)
+    db.session.commit()
+
+    rv = client.post("/api/forgot-password", json={"email": "admin@localcrag.invalid.org"})
+    assert rv.status_code == 200
+    sendmail = smtp_mock.return_value.__enter__.return_value.sendmail
+    assert sendmail.call_count == 1
+    mail = message_from_string(sendmail.call_args[0][2])
+    assert "Bcc" not in mail.keys()
+    assert "\n" not in mail["Subject"]

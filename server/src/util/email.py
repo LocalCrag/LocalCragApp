@@ -30,6 +30,7 @@ from util.email_helpers import NOTIFICATION_MAIL_SETTINGS_PATH
 from util.email_helpers import build_comment_action_link as _build_comment_action_link
 from util.email_helpers import frontend_url as _frontend_url
 from util.notification_digest_builder import build_digest_items
+from util.validators import has_control_characters
 
 
 def build_i18n_keyword_arg_dict(locale, i18n_source_dict):
@@ -45,12 +46,19 @@ def build_i18n_keyword_arg_dict(locale, i18n_source_dict):
     return i18n_keyword_arg_dict
 
 
+def _single_line(value):
+    """Settings saved before control characters were rejected must not break the subject header."""
+    if not isinstance(value, str):
+        return value
+    return " ".join("".join(" " if has_control_characters(char) else char for char in value).split())
+
+
 def _instance_branding():
     settings = InstanceSettings.return_it()
     return {
-        "instance_name": settings.instance_name,
-        "copyright_owner": settings.copyright_owner,
-        "mail_greeting": settings.mail_greeting,
+        "instance_name": _single_line(settings.instance_name),
+        "copyright_owner": _single_line(settings.copyright_owner),
+        "mail_greeting": _single_line(settings.mail_greeting),
     }
 
 
