@@ -1,9 +1,12 @@
 from extensions import db
 from models.area import Area
+from models.crag import Crag
 from models.file import File
 from models.gallery_image import GalleryImage
 from models.secret_topo_entity import SecretTopoEntity
 from models.user import User
+from tests.test_suggestions import _create_draft_line
+from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
 
 def _gallery_put_payload(tags, description=None, lat=None, lng=None):
@@ -440,3 +443,47 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
         json=_gallery_put_payload([feature_tag], lat=50.1, lng=None),
     )
     assert rv.status_code == 400
+
+
+def _gallery_file_id():
+    return str(File.query.filter_by(original_filename="Love it or leave it.JPG").first().id)
+
+
+def test_gallery_tags_need_secret_access(client, user_token, member_token):
+    crag = Crag.find_by_slug("brione")
+    update_crag_propagating_boolean_attr(crag, True, "secret")
+    db.session.commit()
+    post_data = {"fileId": _gallery_file_id(), "tags": [{"objectType": "Crag", "objectId": str(crag.id)}]}
+
+    rv = client.post("/api/gallery", token=user_token, json=post_data)
+    assert rv.status_code == 404
+    assert "brione" not in rv.text.lower()
+
+    rv = client.post("/api/gallery", token=member_token, json=post_data)
+    assert rv.status_code == 201
+
+
+def test_gallery_tags_hide_other_users_draft_lines(client, user_token, member_token):
+    created = _create_draft_line(client, member_token)
+    assert created.status_code == 201, created.text
+    post_data = {"fileId": _gallery_file_id(), "tags": [{"objectType": "Line", "objectId": created.json["id"]}]}
+
+    rv = client.post("/api/gallery", token=user_token, json=post_data)
+    assert rv.status_code == 404
+    assert created.json["slug"] not in rv.text
+
+    rv = client.post("/api/gallery", token=member_token, json=post_data)
+    assert rv.status_code == 201
+
+
+def test_gallery_image_keeps_existing_tags_when_target_turns_secret(client, user_token):
+    crag = Crag.find_by_slug("brione")
+    tags = [{"objectType": "Crag", "objectId": str(crag.id)}]
+    created = client.post("/api/gallery", token=user_token, json={"fileId": _gallery_file_id(), "tags": tags})
+    assert created.status_code == 201
+
+    update_crag_propagating_boolean_attr(crag, True, "secret")
+    db.session.commit()
+
+    rv = client.put(f"/api/gallery/{created.json['id']}", token=user_token, json=_gallery_put_payload(tags, "New"))
+    assert rv.status_code == 200

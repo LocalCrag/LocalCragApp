@@ -33,6 +33,7 @@ from util.auth_session import (
 from util.notifications import create_notification_for_user
 from util.reactions import get_reactions_by_user
 from util.secret_service import SecretService
+from util.security_util import check_secret_spot_permission
 from util.suggestions import can_view_publication
 from util.validators import cross_validate_grade
 from util.videos import (
@@ -234,6 +235,7 @@ class CreateAscent(MethodView):
         created_by = User.find_by_email(get_session_identity())
 
         line: Line = Line.find_by_id(ascent_data["line"])
+        check_secret_spot_permission(line)
         if line.publication_status not in (PublicationStatusEnum.PUBLISHED, PublicationStatusEnum.ARCHIVED):
             if not can_view_publication(line, created_by):
                 raise NotFound()

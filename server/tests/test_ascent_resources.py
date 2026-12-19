@@ -7,6 +7,7 @@ from models.line import Line
 from models.notification import Notification
 from models.user import User
 from util.notification_digest_builder import build_digest_items
+from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 from util.voting import update_grades_and_rating
 
 
@@ -680,3 +681,30 @@ def test_get_ascents_filters_flash_fa_kneepad(client, member_token):
     rv = client.get("/api/ascents?page=1&flash=1&fa=1")
     assert rv.status_code == 200
     assert rv.json["items"] == []
+
+
+def test_create_ascent_on_secret_line_needs_secret_access(client, user_token, member_token):
+    line = Line.find_by_slug("the-vessel")
+    update_crag_propagating_boolean_attr(Crag.find_by_slug("brione"), True, "secret")
+    db.session.commit()
+    ascent_data = {
+        "flash": False,
+        "fa": False,
+        "soft": False,
+        "hard": False,
+        "withKneepad": False,
+        "rating": 3,
+        "comment": None,
+        "year": 2024,
+        "gradeValue": 11,
+        "line": str(line.id),
+        "date": None,
+    }
+
+    rv = client.post("/api/ascents", token=user_token, json=ascent_data)
+    assert rv.status_code == 404
+    assert "the-vessel" not in rv.text
+    assert Ascent.query.filter_by(line_id=line.id).count() == 0
+
+    rv = client.post("/api/ascents", token=member_token, json=ascent_data)
+    assert rv.status_code == 201
