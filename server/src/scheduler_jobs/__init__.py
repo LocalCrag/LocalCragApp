@@ -12,6 +12,7 @@ def register_jobs(app, scheduler: BackgroundScheduler) -> list[str]:
         condicaster,
         delete_unattached_files,
         notification_digests,
+        purge_unactivated_accounts,
         topo_quality_week,
     )
 
@@ -22,4 +23,5 @@ def register_jobs(app, scheduler: BackgroundScheduler) -> list[str]:
         closure_materialization.register(app, scheduler),
         delete_unattached_files.register(app, scheduler),
         topo_quality_week.register(app, scheduler),
+        purge_unactivated_accounts.register(app, scheduler),
     ]
