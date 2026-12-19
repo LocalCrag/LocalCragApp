@@ -20,8 +20,13 @@ ENV SERVER_PORT=5000
 
 EXPOSE 4200
 
+# Run as the image's unprivileged nginx user (numeric, so Kubernetes runAsNonRoot can
+# verify it). Port 4200 needs no privileges, and nothing is written outside /tmp, so the
+# root filesystem can be read-only.
+USER 101
+
 # Use envsubst to replace environment variables in nginx config at startup
-CMD ["/bin/sh", "-c", "envsubst '${SERVER_HOST} ${SERVER_PORT}' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf && nginx -g 'daemon off;'"]
+CMD ["/bin/sh", "-c", "envsubst '${SERVER_HOST} ${SERVER_PORT}' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && nginx -c /tmp/nginx.conf -g 'daemon off;'"]
 
 LABEL org.opencontainers.image.source=https://github.com/LocalCrag/LocalCragApp
 LABEL org.opencontainers.image.description="Client for LocalCrag, a climbing crag database and guidebook platform."

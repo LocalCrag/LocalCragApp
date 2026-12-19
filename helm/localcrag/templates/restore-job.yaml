@@ -28,6 +28,8 @@ spec:
         app.kubernetes.io/component: restore
     spec:
       restartPolicy: Never
+      securityContext:
+        {{- include "localcrag.podSecurityContext" . | nindent 8 }}
       {{- if .Values.backups.serviceAccountName }}
       serviceAccountName: {{ .Values.backups.serviceAccountName | quote }}
       {{- end }}
@@ -35,6 +37,8 @@ spec:
         - name: restore
           image: "{{ .Values.backups.image.repository }}:{{ .Values.backups.image.tag }}"
           imagePullPolicy: {{ .Values.backups.image.pullPolicy }}
+          securityContext:
+            {{- include "localcrag.containerSecurityContext" . | nindent 12 }}
           env:
             - name: RESTORE_SNAPSHOT
               value: {{ $snapshot | quote }}

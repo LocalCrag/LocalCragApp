@@ -1,0 +1,17 @@
+# Only the application belongs in the image: no tests, dev tooling or local files.
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.idea
+.flake8
+pytest.ini
+pyproject.toml
+node_modules
+package.json
+package-lock.json
+tests
+scripts
+uploads
+# Local config files can hold secrets; production configures through environment variables.
+src/config/*.cfg
+!src/config/template.cfg

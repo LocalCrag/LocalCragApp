@@ -23,10 +23,14 @@ spec:
         app.kubernetes.io/component: s3-bucket-policy
     spec:
       restartPolicy: Never
+      securityContext:
+        {{- include "localcrag.podSecurityContext" . | nindent 8 }}
       containers:
         - name: bucket-policy
           image: {{ printf "%s:%s" (dig "mcImage" "repository" "quay.io/minio/mc" .Values.s3) (dig "mcImage" "tag" "RELEASE.2024-11-21T17-21-54Z" .Values.s3) | quote }}
           imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "localcrag.containerSecurityContext" . | nindent 12 }}
           env:
             - name: MINIO_URL
               value: {{ printf "http://%s:9000" (include "localcrag.minio.fullname" .) | quote }}

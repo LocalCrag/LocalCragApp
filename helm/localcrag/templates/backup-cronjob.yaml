@@ -26,6 +26,8 @@ spec:
             app.kubernetes.io/component: backup
         spec:
           restartPolicy: OnFailure
+          securityContext:
+            {{- include "localcrag.podSecurityContext" . | nindent 12 }}
           {{- if .Values.backups.serviceAccountName }}
           serviceAccountName: {{ .Values.backups.serviceAccountName | quote }}
           {{- end }}
@@ -33,6 +35,8 @@ spec:
             - name: backup
               image: "{{ .Values.backups.image.repository }}:{{ .Values.backups.image.tag }}"
               imagePullPolicy: {{ .Values.backups.image.pullPolicy }}
+              securityContext:
+                {{- include "localcrag.containerSecurityContext" . | nindent 16 }}
               env:
                 - name: BACKUP_RETENTION_KEEP
                   value: {{ default 3 .Values.backups.retention.keep | int | quote }}
