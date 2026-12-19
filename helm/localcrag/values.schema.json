@@ -113,9 +113,13 @@
               "minLength": 1,
               "description": "Public hostname for S3 API access"
             },
+            "consoleEnabled": {
+              "type": "boolean",
+              "description": "Publish the MinIO console on consoleHost. Off by default; its login is the storage root account"
+            },
             "consoleHost": {
               "type": "string",
-              "description": "Public hostname for the MinIO console. Required while s3.minioEnabled is true; unused once MinIO is removed"
+              "description": "Public hostname for the MinIO console. Required when consoleEnabled is true; unused once MinIO is removed"
             }
           }
         }

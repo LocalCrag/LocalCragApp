@@ -93,6 +93,47 @@ delete objects. Browse SeaweedFS with `kubectl port-forward` instead.
 9001
 {{- end -}}
 
+{{/*
+Whether the MinIO console gets a public Ingress. Off unless s3.ingress.consoleEnabled
+is true: a guessed console login is the storage root account. Empty string means no.
+*/}}
+{{- define "localcrag.s3.console.published" -}}
+{{- if and (include "localcrag.minio.installed" .) .Values.s3.ingress.consoleEnabled -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Secret keys for the server's own SeaweedFS account. It may only read, write, list and
+tag objects in appS3.bucket; rootUser/rootPassword stay the admin account for the
+backup, restore and migration jobs.
+*/}}
+{{- define "localcrag.s3.appUserKey" -}}
+{{- default "appS3User" .Values.existingSecret.keys.appS3User -}}
+{{- end -}}
+
+{{- define "localcrag.s3.appPasswordKey" -}}
+{{- default "appS3Password" .Values.existingSecret.keys.appS3Password -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade against a live cluster when the server would use SeaweedFS
+but the Secret lacks the app account keys, before any pod is replaced. `helm template`
+and `helm lint` cannot read the Secret and skip this check.
+*/}}
+{{- define "localcrag.s3.validateAppCredentials" -}}
+{{- if eq (include "localcrag.s3.backend" .) "seaweedfs" -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (include "localcrag.secrets.name" .) -}}
+{{- if $secret -}}
+{{- range $key := list (include "localcrag.s3.appUserKey" $) (include "localcrag.s3.appPasswordKey" $) -}}
+{{- if not (hasKey ($secret.data | default dict) $key) -}}
+{{- fail (printf "Secret %s has no %s. With s3.backend=seaweedfs the server uses its own storage account: add appS3User and appS3Password (different from rootUser/rootPassword) to the Secret, see the chart README." (include "localcrag.secrets.name" $) $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "localcrag.minio.fullname" -}}
 {{- printf "%s-s3" .Release.Name -}}
 {{- end -}}
@@ -150,8 +191,9 @@ This template is included in the main deployments to ensure all mandatory values
 {{- if not .Values.s3.ingress.s3Host }}
 {{- fail "s3.ingress.s3Host is required but not set. Please provide the public hostname for S3 API access." }}
 {{- end }}
-{{- if and (include "localcrag.minio.installed" .) (not .Values.s3.ingress.consoleHost) }}
-{{- fail "s3.ingress.consoleHost is required but not set. Please provide the public hostname for the object-storage console." }}
+{{- if and (include "localcrag.s3.console.published" .) (not .Values.s3.ingress.consoleHost) }}
+{{- fail "s3.ingress.consoleHost is required when s3.ingress.consoleEnabled is true. Please provide the public hostname for the MinIO console." }}
 {{- end }}
 {{- include "localcrag.s3.validate" . }}
+{{- include "localcrag.s3.validateAppCredentials" . }}
 {{- end -}}

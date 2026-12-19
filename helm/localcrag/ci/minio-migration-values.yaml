@@ -24,6 +24,7 @@ s3:
   existingSecret: localcrag-secrets
   ingress:
     s3Host: s3.example.com
+    consoleEnabled: true
     consoleHost: s3-console.example.com
   migration:
     enabled: true
