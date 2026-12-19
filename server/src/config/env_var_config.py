@@ -21,6 +21,7 @@ def overwrite_config_by_env_vars(app):
     var_names = [
         "SQLALCHEMY_DATABASE_URI",
         "SECRET_KEY",
+        "TOTP_ENCRYPTION_KEY",
         "SYSTEM_EMAIL",
         "SMTP_HOST",
         "SMTP_USER",

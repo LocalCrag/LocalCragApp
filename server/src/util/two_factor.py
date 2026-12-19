@@ -24,6 +24,11 @@ from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.email import send_two_factor_email
 from util.rate_limit import account_limit_reached, clear_account_limit, limit_by_account
+from util.totp_secret_box import (
+    open_totp_secret,
+    seal_totp_secret,
+    totp_encryption_available,
+)
 
 CHALLENGE_TTL = timedelta(minutes=10)
 EMAIL_CODE_TTL = timedelta(minutes=10)
@@ -93,8 +98,9 @@ def _hotp(secret: bytes, counter: int) -> str:
 def match_totp(secret: str | None, code: str, last_counter: int | None) -> int | None:
     """
     Returns the matched time counter, or None. A counter at or below last_counter is rejected
-    so the same authenticator code cannot be used twice.
+    so the same authenticator code cannot be used twice. secret is the stored, encrypted value.
     """
+    secret = open_totp_secret(secret)
     if not secret:
         return None
     normalized = code.strip()
@@ -143,8 +149,10 @@ def issuer_name() -> str:
 
 
 def start_totp_setup(user: User) -> dict:
+    if not totp_encryption_available():
+        raise BadRequest(ResponseMessage.TOTP_NOT_CONFIGURED.value)
     secret = generate_totp_secret()
-    user.totp_pending_secret = secret
+    user.totp_pending_secret = seal_totp_secret(secret)
     db.session.add(user)
     db.session.commit()
     uri = provisioning_uri(secret, user.email, issuer_name())

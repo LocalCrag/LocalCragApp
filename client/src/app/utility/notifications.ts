@@ -145,6 +145,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.LOGIN_ERROR_TITLE'),
     message: marker('notifications.LOGIN_ERROR_MESSAGE'),
   },
+  TOTP_NOT_CONFIGURED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TOTP_NOT_CONFIGURED_TITLE'),
+    message: marker('notifications.TOTP_NOT_CONFIGURED_MESSAGE'),
+  },
   TOO_MANY_REQUESTS: {
     type: NotificationType.ERROR,
     title: marker('notifications.TOO_MANY_REQUESTS_TITLE'),
