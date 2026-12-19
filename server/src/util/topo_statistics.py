@@ -44,6 +44,11 @@ def build_topo_statistics(object_type: str, slug: str | None):
     entity = _resolve_entity(object_type, slug)
     if object_type != "region" and SecretService.is_secret(entity.id) and not SecretService.can_view_secrets():
         raise NotFound()
+    if object_type != "region":
+        # Drafts only for their creator and moderators, rejected items for nobody, as on the detail pages.
+        from util.suggestions import assert_can_view_publication
+
+        assert_can_view_publication(entity)
 
     line_query = _climbable_lines(object_type, entity)
     line_ids = line_query.with_entities(Line.id)
