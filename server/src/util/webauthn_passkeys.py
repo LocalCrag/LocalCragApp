@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -51,7 +50,7 @@ from models.webauthn_challenge import (
     WebAuthnChallenge,
 )
 from util.email import send_registration_attempt_email
-from util.regexes import email_regex
+from util.regexes import is_valid_email
 from util.token_hash import new_link_token
 
 CHALLENGE_TTL = timedelta(minutes=5)
@@ -306,7 +305,7 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
     firstname = (firstname or "").strip()
     lastname = (lastname or "").strip()
     email = (email or "").strip().lower()
-    if not firstname or not lastname or not re.match(email_regex, email):
+    if not firstname or not lastname or not is_valid_email(email):
         raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
     # Existing addresses get the same options, so the answer does not reveal whether an
     # account exists. signup_with_passkey refuses them after the ceremony, mails the owner,
