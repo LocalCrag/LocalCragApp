@@ -53,8 +53,9 @@ def update_grades_and_rating(line_id: str):
         else:
             line.user_grade_value = line.author_grade_value
 
-        ratings = [ascent.rating for ascent in ascents]
-        line.user_rating = round(statistics.mean(ratings))
+        # Only 1-5 star ratings count, so a stray stored value can't skew or break the average.
+        ratings = [ascent.rating for ascent in ascents if ascent.rating is not None and 1 <= ascent.rating <= 5]
+        line.user_rating = round(statistics.mean(ratings)) if ratings else line.author_rating
 
         db.session.add(line)
         db.session.commit()

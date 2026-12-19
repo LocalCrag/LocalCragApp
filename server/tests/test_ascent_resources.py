@@ -708,3 +708,57 @@ def test_create_ascent_on_secret_line_needs_secret_access(client, user_token, me
 
     rv = client.post("/api/ascents", token=member_token, json=ascent_data)
     assert rv.status_code == 201
+
+
+def test_ascent_rating_must_be_one_to_five(client, user_token):
+    line_id = str(Line.get_id_by_slug("the-vessel"))
+    ascent_data = {
+        "flash": False,
+        "fa": False,
+        "soft": False,
+        "hard": False,
+        "withKneepad": False,
+        "comment": "",
+        "year": None,
+        "gradeValue": 20,
+        "line": line_id,
+        "date": "2024-04-13",
+    }
+
+    for rating in (0, 6, 100000, -3, None):
+        rv = client.post("/api/ascents", token=user_token, json={**ascent_data, "rating": rating})
+        assert rv.status_code == 400, (rating, rv.text)
+    assert Ascent.query.filter_by(line_id=line_id).count() == 0
+
+    created = client.post("/api/ascents", token=user_token, json={**ascent_data, "rating": 5})
+    assert created.status_code == 201
+    edited = client.put(f"/api/ascents/{created.json['id']}", token=user_token, json={**ascent_data, "rating": 99})
+    assert edited.status_code == 400
+    assert Ascent.find_by_id(created.json["id"]).rating == 5
+
+
+def test_stored_ratings_outside_one_to_five_are_left_out(client, user_token, member_token):
+    line_id = Line.get_id_by_slug("the-vessel")
+    ascent_data = {
+        "flash": False,
+        "fa": False,
+        "soft": False,
+        "hard": False,
+        "withKneepad": False,
+        "rating": 4,
+        "comment": "",
+        "year": None,
+        "gradeValue": 20,
+        "line": str(line_id),
+        "date": "2024-04-13",
+    }
+    assert client.post("/api/ascents", token=user_token, json=ascent_data).status_code == 201
+    stray = client.post("/api/ascents", token=member_token, json=ascent_data)
+    assert stray.status_code == 201
+
+    # Ratings stored before the range check: they must neither skew nor break the average.
+    for value in (100000, None):
+        Ascent.find_by_id(stray.json["id"]).rating = value
+        db.session.commit()
+        update_grades_and_rating(line_id)
+        assert Line.find_by_id(line_id).user_rating == 4
