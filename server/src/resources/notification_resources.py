@@ -24,7 +24,7 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
-from util.email import _build_comment_action_link
+from util.email_helpers import build_comment_action_link as _build_comment_action_link
 from util.moderator_task_links import (
     moderator_task_list_link,
     moderator_task_target_label,

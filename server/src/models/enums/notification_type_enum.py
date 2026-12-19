@@ -17,3 +17,4 @@ class NotificationTypeEnum(Enum):
     SUGGESTION_REJECTED = "suggestion_rejected"
     TOPO_POINTS_WEEKLY = "topo_points_weekly"
     USER_MENTION = "user_mention"
+    COMMENT_CREATED = "comment_created"

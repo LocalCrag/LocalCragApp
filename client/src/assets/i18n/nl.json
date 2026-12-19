@@ -1600,6 +1600,7 @@
   "menu.notificationSubjectComment": "je reactie op {{label}}",
   "menu.notificationTextReactionSingle": "{{actor}} reageerde op {{subject}}",
   "menu.notificationTextCommentReply": "{{actor}} reageerde op je reactie op {{label}}",
+  "menu.notificationTextCommentCreated": "{{actor}} reageerde op {{label}}",
   "menu.notificationTextUserMention": "{{actor}} heeft je genoemd in {{label}}",
   "menu.notificationTextUserMentionPlain": "{{actor}} heeft je genoemd",
   "menu.notificationTextFaRemoved": "Moderator {{actor}} heeft de FA-tag verwijderd van je beklimming van {{label}}",

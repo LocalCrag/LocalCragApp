@@ -8,10 +8,8 @@ from app import app
 from extensions import db
 from i18n.mail_common import merge_mail_translations
 from i18n.reset_password_mail import reset_password_mail
-from models.comment import Comment
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.instance_settings import InstanceSettings
-from models.line import Line
 from models.notification import Notification
 from models.user import User
 from util.email import (
@@ -20,7 +18,6 @@ from util.email import (
     _is_reserved_invalid_recipient,
     build_i18n_keyword_arg_dict,
     log_decoded_email_parts,
-    send_comment_created_email,
     send_generic_mail,
     send_notification_digest_email,
     send_user_registered_email,
@@ -163,32 +160,6 @@ def test_smtp_recipient_refusal_does_not_raise(smtp_mock):
             send_generic_mail(refused)
         finally:
             app.config.update(previous)
-
-
-def test_comment_created_email_uses_receiver_language(client, smtp_mock):
-    """Comment notification mails must follow the receiver's account language (#1224)."""
-    from email import message_from_string
-
-    author = User.find_by_email("member@localcrag.invalid.org")
-    receiver = User.find_by_email("admin@localcrag.invalid.org")
-    author.account_settings.language = "en"
-    receiver.account_settings.language = "de"
-    db.session.commit()
-
-    line = Line.find_by_slug("the-vessel")
-    comment = Comment(message="Locale check", object=line)
-    db.session.add(comment)
-    db.session.commit()
-
-    send_comment_created_email(author, receiver, comment)
-
-    raw = smtp_mock.return_value.__enter__.return_value.sendmail.call_args[0][2]
-    mail = message_from_string(raw)
-    assert mail["Subject"] == "Neuer Kommentar"
-    html_part = mail.get_payload()[0]
-    html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
-    assert "Es wurde ein neuer Kommentar erstellt von" in html
-    assert "A new comment was posted by" not in html
 
 
 def _assert_mail_uses_german_subject(smtp_mock, expected_subject: str, english_subject: str):

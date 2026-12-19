@@ -31,9 +31,9 @@ from util.auth_session import (
     verify_session_in_request,
 )
 from util.comment_html import sanitize_comment_message
-from util.email import send_comment_created_email
 from util.notifications import create_notification_for_user
 from util.pagination import pagination_args
+from util.rate_limit import limit_by_account
 from util.reactions import get_reactions_by_user
 from util.rock_explorer import assert_can_view_feature
 from util.secret_service import SecretService
@@ -61,6 +61,12 @@ def _assert_can_view_rock_explorer_comment_target(obj_type: str, target) -> None
         return
     user = User.find_by_email(get_session_identity())
     assert_can_view_feature(target, user)
+
+
+# New comments per author. Each one notifies every admin, so the cap also bounds that.
+COMMENT_CREATE_BUCKET = "comment-create"
+COMMENT_CREATE_MAX = 30
+COMMENT_CREATE_WINDOW = 60 * 60
 
 
 class CreateComment(MethodView):
@@ -110,6 +116,8 @@ class CreateComment(MethodView):
             if not (parent.object_id == target.id and parent.object_type == obj_type):
                 raise BadRequest("Reply must reference the same target object as its parent comment.")
 
+        limit_by_account(COMMENT_CREATE_BUCKET, str(created_by.id), COMMENT_CREATE_MAX, COMMENT_CREATE_WINDOW)
+
         comment = Comment()
         comment.message = _comment_message(data["message"])
         comment.object = target
@@ -120,17 +128,11 @@ class CreateComment(MethodView):
         db.session.add(comment)
         db.session.commit()
 
-        # Prepare reply notification context early so we can avoid duplicate mails
+        # The parent's author hears about a reply to their comment.
         parent_author = None
-        should_send_reply_mail = False
         if parent and parent.created_by_id:
             parent_author = User.find_by_id(parent.created_by_id)
             if parent_author and parent_author.id != created_by.id:
-                settings = getattr(parent_author, "account_settings", None)
-                # Keep admin de-duplication behavior for legacy admin/comment mails.
-                if not (settings and not settings.comment_reply_mails_enabled):
-                    should_send_reply_mail = True
-
                 db.session.add(
                     create_notification_for_user(
                         parent_author.id,
@@ -142,23 +144,24 @@ class CreateComment(MethodView):
                 )
                 db.session.commit()
 
-        # Send notifications
-        # 1) Notify admins and superadmins for any new comment not authored by them.
-        #    If this is a reply and the parent author is an admin/superadmin and will receive a reply mail,
-        #    skip the general admin notification for that user to avoid duplicate mails.
+        # Notify admins and superadmins of every comment not written by them, through the notification
+        # digest instead of one mail each. An admin who wrote the parent already has the reply notification.
         admins = User.query.filter((User.admin.is_(True)) | (User.superadmin.is_(True))).all()
         for admin in admins:
             if admin.id == created_by.id:
                 continue
-            if (
-                should_send_reply_mail
-                and parent_author
-                and admin.id == parent_author.id
-                and (admin.admin or admin.superadmin)
-            ):
-                # Skip duplicate: they'll get the reply notification instead.
+            if parent_author and admin.id == parent_author.id:
                 continue
-            send_comment_created_email(created_by, admin, comment)
+            db.session.add(
+                create_notification_for_user(
+                    admin.id,
+                    NotificationTypeEnum.COMMENT_CREATED,
+                    actor_id=created_by.id,
+                    entity_type="comment",
+                    entity_id=comment.id,
+                )
+            )
+        db.session.commit()
 
         return comment_schema.dump(comment), 201
 

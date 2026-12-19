@@ -60,6 +60,7 @@ def build_digest_items(
             NotificationTypeEnum.SUGGESTION_PUBLISHED,
             NotificationTypeEnum.SUGGESTION_REJECTED,
             NotificationTypeEnum.TOPO_POINTS_WEEKLY,
+            NotificationTypeEnum.COMMENT_CREATED,
         ):
             entry = _build_digest_item(
                 notification.type,
@@ -136,6 +137,26 @@ def _build_digest_item(
         comment_reply_text_key = "comment_reply_text_single" if count == 1 else "comment_reply_text"
         return {
             "html": digest_i18n[comment_reply_text_key].format(count=count, target_link=target_link),
+        }
+    if notification_type == NotificationTypeEnum.COMMENT_CREATED:
+        comment = Comment.query.filter_by(id=entity_id).first() if entity_id else None
+        if not comment:
+            return None
+        target_label = _comment_target_label(
+            comment,
+            display_user_grades=display_user_grades,
+            grade_name_cache=grade_name_cache,
+            use_region_for_geo_targets=False,
+        )
+        target_link = _target_anchor(
+            build_comment_action_link(comment), target_label or digest_i18n["view_comment_label"], quote=True
+        )
+        author = notification.actor if notification is not None else None
+        author_name = f"{author.firstname} {author.lastname}".strip() if author else ""
+        return {
+            "html": digest_i18n["comment_created_text"].format(
+                author_name=html.escape(author_name), target_link=target_link
+            ),
         }
     if notification_type == NotificationTypeEnum.USER_MENTION:
         path, label = mention_target(entity_type, entity_id)

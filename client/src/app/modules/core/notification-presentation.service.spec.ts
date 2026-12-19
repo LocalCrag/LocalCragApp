@@ -72,3 +72,39 @@ describe('NotificationPresentationService topo points weekly', () => {
     expect(text).toBe('menu.notificationTextTopoPointsWeeklyEmpty|not-a-date');
   });
 });
+
+describe('NotificationPresentationService comment created', () => {
+  it('names the author and what they commented on', () => {
+    const translate = vi.fn(
+      (key: string, params?: { actor?: string; label?: string }) =>
+        `${key}|${params?.actor}|${params?.label}`,
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        NotificationPresentationService,
+        DatePipe,
+        { provide: LineGradePipe, useValue: { transform: () => '' } },
+        { provide: TranslocoService, useValue: { translate } },
+        { provide: LanguageService, useValue: { calculatedLanguage: 'en' } },
+      ],
+    });
+    const service = TestBed.inject(NotificationPresentationService);
+
+    const text = service.notificationText({
+      id: '1',
+      type: 'comment_created',
+      timeCreated: '2026-12-19T08:00:00Z',
+      actorId: 'a',
+      actorName: 'Ada Lovelace',
+      entityType: 'comment',
+      entityId: 'c',
+      actionLink: '/news/post?comment=c',
+      isDismissed: false,
+      properties: { subject: { line: null, topicName: 'Spring opening' } },
+    });
+
+    expect(text).toBe(
+      'menu.notificationTextCommentCreated|Ada Lovelace|"Spring opening"',
+    );
+  });
+});

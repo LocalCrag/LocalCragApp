@@ -9,7 +9,6 @@ import html2text
 from flask import current_app, render_template
 
 from i18n.change_email_address_mail import change_email_address_mail
-from i18n.comment_created_mail import comment_created_mail
 from i18n.create_user_mail import create_user_mail
 from i18n.email_change_notice_mail import email_change_notice_mail
 from i18n.mail_common import merge_mail_translations
@@ -18,16 +17,13 @@ from i18n.registration_attempt_mail import registration_attempt_mail
 from i18n.reset_password_mail import reset_password_mail
 from i18n.two_factor_mail import two_factor_mail
 from i18n.user_registered_mail import user_registered_mail
-from models.comment import Comment
 from models.enums.notification_digest_frequency_enum import (
     NotificationDigestFrequencyEnum,
 )
 from models.instance_settings import InstanceSettings
 from models.notification import Notification
 from models.user import User
-from util.comment_html import comment_plain_text
 from util.email_helpers import NOTIFICATION_MAIL_SETTINGS_PATH
-from util.email_helpers import build_comment_action_link as _build_comment_action_link
 from util.email_helpers import frontend_url as _frontend_url
 from util.notification_digest_builder import build_digest_items
 from util.validators import has_control_characters
@@ -294,23 +290,6 @@ def send_user_registered_email(registered_user: User, receiver: User, user_count
     )
     msg.attach(MIMEText(template, "html"))
 
-    send_generic_mail(msg)
-
-
-def send_comment_created_email(author: User, receiver: User, comment: Comment):
-    msg, i18n_keyword_arg_dict = prepare_message(receiver, comment_created_mail)
-    msg["To"] = receiver.email
-    action_link = _build_comment_action_link(comment)
-    template = render_template(
-        "comment-created-mail.html",
-        receiver_firstname=receiver.firstname,
-        author_name=f"{author.firstname} {author.lastname}".strip(),
-        message=comment_plain_text(comment.message),
-        action_link=action_link,
-        frontend_host=current_app.config["FRONTEND_HOST"],
-        **i18n_keyword_arg_dict,
-    )
-    msg.attach(MIMEText(template, "html"))
     send_generic_mail(msg)
 
 

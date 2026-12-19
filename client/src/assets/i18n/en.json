@@ -1600,6 +1600,7 @@
   "menu.notificationSubjectComment": "your comment on {{label}}",
   "menu.notificationTextReactionSingle": "{{actor}} reacted to {{subject}}",
   "menu.notificationTextCommentReply": "{{actor}} replied to your comment on {{label}}",
+  "menu.notificationTextCommentCreated": "{{actor}} commented on {{label}}",
   "menu.notificationTextUserMention": "{{actor}} mentioned you in {{label}}",
   "menu.notificationTextUserMentionPlain": "{{actor}} mentioned you",
   "menu.notificationTextFaRemoved": "Moderator {{actor}} removed the FA tag of your ascent of {{label}}",

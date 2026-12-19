@@ -51,6 +51,15 @@ export class NotificationPresentationService {
         .trim();
     }
 
+    if (notification.type === 'comment_created') {
+      return this.translocoService
+        .translate('menu.notificationTextCommentCreated', {
+          actor: notification.actorName || '',
+          label: topicLabel,
+        })
+        .trim();
+    }
+
     if (notification.type === 'user_mention') {
       const actor = notification.actorName || '';
       if (subject?.topicName) {
