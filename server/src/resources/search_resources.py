@@ -80,6 +80,8 @@ class Search(MethodView):
     def get(self, query):
         if not query:
             raise BadRequest("A search query is required.")
+        # PostgreSQL's levenshtein() rejects arguments longer than 255 characters.
+        query = query[:255]
 
         # Optional filter: restrict search results to a single object type.
         # API expects values like: Crag, Sector, Area, Line, User, RockExplorerFeature.

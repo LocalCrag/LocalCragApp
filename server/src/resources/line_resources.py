@@ -41,6 +41,7 @@ from util.closed_project import apply_closed_project_claim
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.line_list_query_args import parse_line_list_filters
 from util.line_list_sql_filters import apply_get_lines_advanced_filters
+from util.pagination import pagination_args
 from util.propagating_boolean_attrs import (
     set_line_parents_false,
     update_line_propagating_boolean_attr,
@@ -247,10 +248,7 @@ class GetLines(MethodView):
         crag_slug = request.args.get("crag_slug")
         sector_slug = request.args.get("sector_slug")
         area_slug = request.args.get("area_slug")
-        page = request.args.get("page") or 1
-        per_page = request.args.get("per_page") or None
-        if per_page is not None:
-            per_page = int(per_page)
+        page, per_page = pagination_args()
         order_by = request.args.get("order_by") or None
         order_direction = request.args.get("order_direction") or "asc"
         archived = request.args.get("archived", False, type=bool)  # default: hide archived lines
@@ -328,7 +326,7 @@ class GetLines(MethodView):
                 # Order by Line.id as a tie-breaker to prevent duplicate entries in paginate
                 query = query.order_by(nullslast(getattr(order_attribute, order_direction)()), Line.id)
 
-        paginated_lines = db.paginate(query, page=int(page), per_page=per_page)
+        paginated_lines = db.paginate(query, page=page, per_page=per_page)
         attach_line_ascent_counts(paginated_lines.items)
         SecretService.attach_secret_flags(paginated_lines.items)
 

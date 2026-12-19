@@ -26,6 +26,7 @@ from util.auth_session import (
     session_required,
     verify_session_in_request,
 )
+from util.pagination import pagination_args
 from util.rock_explorer import (
     assert_can_change_published_feature,
     assert_can_view_feature,
@@ -66,8 +67,7 @@ class GetGalleryImages(MethodView):
 
         tag_object_type = request.args.get("tag-object-type")
         tag_object_slug = request.args.get("tag-object-slug")
-        page = request.args.get("page") or 1
-        per_page = request.args.get("per_page") or 10
+        page, per_page = pagination_args(default_per_page=10)
 
         tag_object_id = None
         if tag_object_type == "RockExplorerFeature":
@@ -128,7 +128,7 @@ class GetGalleryImages(MethodView):
             selectinload(GalleryImage.tags),
         )
 
-        paginated_images = db.paginate(images_query, page=int(page), per_page=int(per_page))
+        paginated_images = db.paginate(images_query, page=page, per_page=per_page)
         all_tags = [tag for image in paginated_images.items for tag in image.tags]
         prefetch_tag_objects(all_tags)
         return jsonify(paginated_gallery_images_schema.dump(paginated_images)), 200

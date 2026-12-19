@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import jsonify
 from flask.views import MethodView
 from sqlalchemy import false, select
 
@@ -9,6 +9,7 @@ from models.crag import Crag
 from models.history_item import HistoryItem
 from models.line import Line
 from models.sector import Sector
+from util.pagination import pagination_args
 from util.secret_service import SecretService
 
 
@@ -18,10 +19,7 @@ class GetHistory(MethodView):
         """
         Returns all history items in a paginated manner.
         """
-        page = request.args.get("page") or 1
-        per_page = request.args.get("per_page") or None
-        if per_page is not None:
-            per_page = int(per_page)
+        page, per_page = pagination_args()
 
         query = select(HistoryItem)
 
@@ -44,6 +42,6 @@ class GetHistory(MethodView):
         query = query.order_by(HistoryItem.time_created.desc())
 
         # Paginate
-        paginated_lines = db.paginate(query, page=int(page), per_page=per_page)
+        paginated_lines = db.paginate(query, page=page, per_page=per_page)
 
         return jsonify(paginated_history_schema.dump(paginated_lines)), 200
