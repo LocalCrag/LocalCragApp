@@ -1,5 +1,4 @@
 from datetime import datetime
-from uuid import uuid4
 
 import pytz
 
@@ -9,6 +8,7 @@ from models.instance_settings import InstanceSettings
 from models.user import User
 from util.email import send_create_user_email
 from util.password_util import generate_password
+from util.token_hash import new_link_token
 
 
 def _signup_can_replace(user: User) -> bool:
@@ -55,7 +55,7 @@ def create_user(user_data, created_by=None) -> User:
     new_user.lastname = user_data["lastname"]
     new_user.email = user_data["email"].lower()
     new_user.password = User.generate_hash(password)
-    new_user.activation_hash = uuid4()
+    token, new_user.activation_hash = new_link_token()
     new_user.activation_hash_created = datetime.now(pytz.utc)
     if created_by:
         new_user.created_by_id = created_by.id
@@ -68,6 +68,6 @@ def create_user(user_data, created_by=None) -> User:
     db.session.add(account_settings)
     db.session.commit()
 
-    send_create_user_email(None if chosen_password else password, new_user)
+    send_create_user_email(None if chosen_password else password, new_user, token)
 
     return new_user

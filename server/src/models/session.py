@@ -6,12 +6,17 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import joinedload
 
 from extensions import db
+from util.token_hash import hash_token
 
 
 class Session(db.Model):
     """
-    Server-side browser session. Cookie holds only the opaque id.
+    Server-side browser session. The cookie holds an opaque token and the id is its SHA-256,
+    so a database read does not yield working sessions.
     """
+
+    # The raw cookie value. Set only on a session created in this request, never stored.
+    cookie_value = None
 
     __tablename__ = "sessions"
 
@@ -33,12 +38,14 @@ class Session(db.Model):
 
     @classmethod
     def create_for_user(cls, user, lifetime: timedelta) -> "Session":
+        token = cls.generate_id()
         session = cls(
-            id=cls.generate_id(),
+            id=hash_token(token),
             user_id=user.id,
             csrf_token=cls.generate_csrf_token(),
             expires_at=datetime.now(pytz.utc) + lifetime,
         )
+        session.cookie_value = token
         db.session.add(session)
         db.session.flush()
         return session
@@ -47,7 +54,7 @@ class Session(db.Model):
     def find_valid(cls, session_id: str | None) -> "Session | None":
         if not session_id:
             return None
-        session = cls.query.options(joinedload(cls.user)).filter_by(id=session_id).first()
+        session = cls.query.options(joinedload(cls.user)).filter_by(id=hash_token(session_id)).first()
         if not session:
             return None
         if session.expires_at < datetime.now(pytz.utc):

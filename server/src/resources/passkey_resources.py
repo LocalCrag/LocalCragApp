@@ -177,12 +177,12 @@ class PasskeySignupVerify(MethodView):
         """
         data = parser.parse(passkey_registration_args, request)
         try:
-            user = signup_with_passkey(data["credential"], data.get("name"))
+            user, token = signup_with_passkey(data["credential"], data.get("name"))
         except Conflict as exc:
             if exc.message == ResponseMessage.REGISTRATION_NOTICE.value:
                 return _registration_notice()
             raise
-        send_create_user_email(None, user, passkey=True)
+        send_create_user_email(None, user, token, passkey=True)
         app = current_app._get_current_object()
         user_id = user.id
         user_count = User.get_user_count()

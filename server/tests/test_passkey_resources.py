@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -10,7 +10,9 @@ from models.passkey_credential import PasskeyCredential
 from models.session import Session
 from models.user import User
 from models.webauthn_challenge import WebAuthnChallenge
+from tests.link_tokens import set_activation_token
 from tests.virtual_passkey import VirtualPasskey
+from util.token_hash import hash_token
 
 ORIGIN = "http://localhost:4200"
 
@@ -108,8 +110,10 @@ def test_register_list_login_and_delete_passkey(client, admin_token, user_token)
 
 
 def _session_auth(user: User):
-    row = Session.query.filter_by(user_id=user.id).order_by(Session.created_at.desc()).first()
-    return SimpleNamespace(session_id=row.id, csrf_token=row.csrf_token)
+    """A signed-in browser for user. Only the session hash is stored, so the cookie comes from a new session."""
+    row = Session.create_for_user(user, timedelta(days=1))
+    db.session.commit()
+    return SimpleNamespace(session_id=row.cookie_value, csrf_token=row.csrf_token)
 
 
 def _signup_passkey(client, email: str):
@@ -131,7 +135,7 @@ def _signup_passkey(client, email: str):
     assert user.password is None
     assert user.activated is False
     assert user.activation_hash is not None
-    return authenticator, str(user.activation_hash)
+    return authenticator, set_activation_token(user)
 
 
 def _activate_passkey(client, email: str, authenticator: VirtualPasskey, activation_hash: str):
@@ -262,7 +266,7 @@ def test_password_reset_deletes_passkeys(client):
     assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
 
     reset_hash = uuid4()
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()

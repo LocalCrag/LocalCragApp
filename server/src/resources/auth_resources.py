@@ -1,7 +1,6 @@
 import secrets
 from datetime import datetime
 from functools import lru_cache
-from uuid import uuid4
 
 import pytz
 from flask import jsonify, request
@@ -34,6 +33,7 @@ from util.rate_limit import (
     limit_mail,
     limit_mail_recipient,
 )
+from util.token_hash import hash_token, new_link_token
 from util.two_factor import (
     begin_password_two_factor,
     begin_reset_two_factor,
@@ -156,11 +156,11 @@ class ForgotPassword(MethodView):
         limit_mail_recipient("forgot-password-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and user.activated:
-            user.reset_password_hash = uuid4()
+            token, user.reset_password_hash = new_link_token()
             user.reset_password_hash_created = datetime.now()
             db.session.add(user)
             db.session.commit()
-            send_forgot_password_email(user)
+            send_forgot_password_email(user, token)
 
         simple_message = SimpleMessage(ResponseMessage.RESET_PASSWORD_MAIL_SENT.value)
         return simple_message_schema.dump(simple_message), 200
@@ -180,18 +180,22 @@ class ResendActivation(MethodView):
         limit_mail_recipient("resend-activation-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and not user.activated:
-            user.activation_hash = uuid4()
+            token, user.activation_hash = new_link_token()
             user.activation_hash_created = datetime.now(pytz.utc)
             db.session.add(user)
             db.session.commit()
-            send_create_user_email(None, user, passkey=user.password is None)
+            send_create_user_email(None, user, token, passkey=user.password is None)
 
         simple_message = SimpleMessage(ResponseMessage.ACTIVATION_MAIL_SENT.value)
         return simple_message_schema.dump(simple_message), 200
 
 
 def reset_link_still_valid(user: User, reset_token: str | None) -> bool:
-    """True when this reset id still belongs to the account and is younger than 24 hours."""
+    """
+    True when this reset id still belongs to the account and is younger than 24 hours.
+
+    reset_token is the stored hash, as kept on a reset challenge, not the token from the link.
+    """
     if not reset_token or user.reset_password_hash is None or user.reset_password_hash_created is None:
         return False
     if str(user.reset_password_hash) != str(reset_token):
@@ -232,7 +236,7 @@ class ResetPassword(MethodView):
         """
         data = parser.parse(reset_password_args, request)
         user = User.find_by_reset_password_hash(data["resetPasswordHash"])
-        if not user or not reset_link_still_valid(user, data["resetPasswordHash"]):
+        if not user or not reset_link_still_valid(user, hash_token(data["resetPasswordHash"])):
             raise Unauthorized(ResponseMessage.RESET_PASSWORD_HASH_INVALID.value)
         _reject_if_not_activated(user)
         validate_new_password(data["newPassword"])

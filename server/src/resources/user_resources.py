@@ -1,7 +1,6 @@
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
-from uuid import uuid4
 
 import pytz
 from flask import current_app, jsonify, make_response, request
@@ -59,6 +58,7 @@ from util.password_util import generate_password
 from util.rate_limit import limit_mail, limit_mail_recipient
 from util.regexes import email_regex
 from util.secret_service import SecretService
+from util.token_hash import new_link_token
 from util.two_factor import clear_authenticator, discard_password_reset_challenges
 from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.change_password_args import change_password_args
@@ -298,11 +298,11 @@ class ResendUserCreateMail(MethodView):
 
         password = generate_password()
         user.password = User.generate_hash(password)
-        user.activation_hash = uuid4()
+        token, user.activation_hash = new_link_token()
         user.activation_hash_created = datetime.now(pytz.utc)
         db.session.add(user)
         db.session.commit()
-        send_create_user_email(password, user)
+        send_create_user_email(password, user, token)
 
         return jsonify(None)
 
@@ -383,10 +383,10 @@ class UpdateAccount(MethodView):
                 _clear_pending_email(user)
             else:
                 user.new_email = email_canonical
-                user.new_email_hash = uuid4()
+                token, user.new_email_hash = new_link_token()
                 user.new_email_hash_created = datetime.now()
-                send_change_email_address_email(user)
-                send_email_change_notice(user)
+                send_change_email_address_email(user, token)
+                send_email_change_notice(user, token)
 
         db.session.add(user)
         db.session.commit()

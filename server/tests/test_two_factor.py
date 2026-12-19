@@ -8,6 +8,7 @@ from app import db
 from models.session import Session
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
+from util.token_hash import hash_token
 from util.two_factor import _decode_secret, _hotp
 
 ORIGIN = "http://localhost:4200"
@@ -210,13 +211,14 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     assert confirmed.json["emailTwoFactorEnabled"] is True
 
     user = User.find_by_email("admin@localcrag.invalid.org")
-    user.reset_password_hash = str(uuid4())
+    reset_token = str(uuid4())
+    user.reset_password_hash = hash_token(reset_token)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
     reset = client.post(
         "/api/reset-password",
-        json={"resetPasswordHash": user.reset_password_hash, "newPassword": "Harbor-Lantern-47"},
+        json={"resetPasswordHash": reset_token, "newPassword": "Harbor-Lantern-47"},
     )
     assert reset.status_code == 202
     assert reset.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
@@ -230,7 +232,7 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     assert stored.totp_secret == secret
     assert stored.reset_password_hash is not None
     assert stored.password_changed_at is None
-    assert Session.query.filter_by(id=admin_token.session_id).first() is not None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
     planted = client.post(
         "/api/login/two-factor",
         json={"challengeToken": reset.json["challengeToken"], "code": _totp(secret)},
@@ -247,7 +249,7 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     assert stored.reset_password_hash is None
     assert User.verify_hash("Harbor-Lantern-47", stored.password)
     assert stored.password_changed_at is not None
-    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is None
     plain = client.post("/api/login", json={"email": user.email, "password": "Harbor-Lantern-47"})
     assert plain.json["message"] == "LOGIN_TWO_FACTOR_REQUIRED"
     assert plain.json["totpEnabled"] is False
@@ -256,20 +258,21 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
 def test_password_reset_with_only_an_authenticator_does_not_ask_for_it(client, admin_token):
     _enable_totp(client, admin_token)
     user = User.find_by_email("admin@localcrag.invalid.org")
-    user.reset_password_hash = str(uuid4())
+    reset_token = str(uuid4())
+    user.reset_password_hash = hash_token(reset_token)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
     reset = client.post(
         "/api/reset-password",
-        json={"resetPasswordHash": user.reset_password_hash, "newPassword": "Harbor-Lantern-47"},
+        json={"resetPasswordHash": reset_token, "newPassword": "Harbor-Lantern-47"},
     )
     assert reset.status_code == 202
     assert reset.json["message"] == "PASSWORD_RESET"
     stored = User.find_by_email(user.email)
     assert stored.totp_secret is None
     assert User.verify_hash("Harbor-Lantern-47", stored.password)
-    assert Session.query.filter_by(id=admin_token.session_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is None
 
 
 def test_changing_the_password_cancels_an_unfinished_reset(client, admin_token, mocker):
@@ -282,7 +285,7 @@ def test_changing_the_password_cancels_an_unfinished_reset(client, admin_token, 
 
     user = User.find_by_email("admin@localcrag.invalid.org")
     reset_hash = str(uuid4())
-    user.reset_password_hash = reset_hash
+    user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
