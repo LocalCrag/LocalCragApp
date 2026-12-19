@@ -19,10 +19,14 @@ spec:
         app.kubernetes.io/component: s3-migration
     spec:
       restartPolicy: Never
+      securityContext:
+        {{- include "localcrag.podSecurityContext" . | nindent 8 }}
       containers:
         - name: migrate
           image: {{ printf "%s:%s" .Values.s3.migration.image.repository .Values.s3.migration.image.tag | quote }}
           imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "localcrag.containerSecurityContext" . | nindent 12 }}
           env:
             - name: SRC_ENDPOINT
               value: {{ printf "http://%s:9000" (include "localcrag.minio.fullname" .) | quote }}
