@@ -74,6 +74,7 @@
   "user.charts.noSessionData": "No sessions in this period.",
   "user.charts.sessionGradeCount": "{{grade}} × {{count}}",
   "validation.maxLength": "Maximum number of characters: {{max}}",
+  "validation.personName": "Please use only letters, spaces, hyphens and apostrophes.",
   "todos.priorityButton.mediumPriority": "Normal Priority",
   "todos.priorityButton.lowPriority": "Low priority",
   "todos.priorityButton.highPriority": "High Priority",

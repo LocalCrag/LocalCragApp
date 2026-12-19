@@ -74,6 +74,7 @@
   "user.charts.noSessionData": "Geen sessies in deze periode.",
   "user.charts.sessionGradeCount": "{{grade}} × {{count}}",
   "validation.maxLength": "Maximaal aantal tekens: {{max}}",
+  "validation.personName": "Gebruik alleen letters, spaties, koppeltekens en apostroffen.",
   "todos.priorityButton.mediumPriority": "Normale prioriteit",
   "todos.priorityButton.lowPriority": "Lage prioriteit",
   "todos.priorityButton.highPriority": "Hoge prioriteit",
