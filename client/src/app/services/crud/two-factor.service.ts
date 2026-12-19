@@ -12,10 +12,21 @@ export interface TotpSetupResponse {
   qrCode: string;
 }
 
-export interface TotpStepUp {
+/** The password, or a passkey assertion when the account has no password. */
+export interface StepUpProof {
   password?: string | null;
   stepUpCredential?: Record<string, unknown> | null;
+}
+
+export interface TotpStepUp extends StepUpProof {
   currentCode?: string | null;
+}
+
+export function stepUpBody(proof: StepUpProof): StepUpProof {
+  return {
+    password: proof.password ?? null,
+    stepUpCredential: proof.stepUpCredential ?? null,
+  };
 }
 
 /**
@@ -47,9 +58,9 @@ export class TwoFactorService {
       .pipe(map((payload) => User.deserialize(payload)));
   }
 
-  public disableTotp(password: string | null): Observable<User> {
+  public disableTotp(proof: StepUpProof): Observable<User> {
     return this.http
-      .delete(this.api.account.totp(), { body: { password } })
+      .delete(this.api.account.totp(), { body: stepUpBody(proof) })
       .pipe(map((payload) => User.deserialize(payload)));
   }
 
@@ -66,9 +77,9 @@ export class TwoFactorService {
       .pipe(map((payload) => User.deserialize(payload)));
   }
 
-  public disableEmail(password: string | null): Observable<User> {
+  public disableEmail(proof: StepUpProof): Observable<User> {
     return this.http
-      .delete(this.api.account.emailTwoFactor(), { body: { password } })
+      .delete(this.api.account.emailTwoFactor(), { body: stepUpBody(proof) })
       .pipe(map((payload) => User.deserialize(payload)));
   }
 }

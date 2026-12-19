@@ -171,14 +171,17 @@ export class AuthCrudService {
    *
    * @param oldPassword The old password.
    * @param newPassword The new password.
+   * @param stepUpCredential A passkey assertion, required when the account has no password yet.
    */
   public changePassword(
     oldPassword: string | null,
     newPassword: string,
+    stepUpCredential: Record<string, unknown> | null = null,
   ): Observable<MessageResponse> {
     return this.http.put<MessageResponse>(this.api.auth.changePassword(), {
       oldPassword,
       newPassword,
+      stepUpCredential,
     });
   }
 }

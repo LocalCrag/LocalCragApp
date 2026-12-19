@@ -16,6 +16,19 @@
         lcFormControl
       />
     </div>
+    @if (hasPassword) {
+      <div class="card-container block mt-4" lcControlGroup>
+        <lc-password-input
+          formControlName="password"
+          autocomplete="current-password"
+          [placeholder]="t('currentPasswordPlaceholder')"
+          lcFormControl
+          data-cy="delete-account-password"
+        />
+      </div>
+    } @else {
+      <p class="mt-4">{{ t("deleteAccountPasskeyHint") }}</p>
+    }
   </form>
 
   <div class="form-actions mt-6 justify-end">

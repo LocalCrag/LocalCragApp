@@ -203,7 +203,13 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     assert blocked.status_code == 400
     assert blocked.json["message"] == "CANNOT_REMOVE_LAST_PASSKEY"
 
-    changed = client.put("/api/change-password", json={"newPassword": "Harbor-Lantern-47"}, token=auth)
+    login_options = client.post("/api/passkeys/login/options", json={})
+    step_up = authenticator.authentication_credential(login_options.json, ORIGIN)
+    changed = client.put(
+        "/api/change-password",
+        json={"newPassword": "Harbor-Lantern-47", "stepUpCredential": step_up},
+        token=auth,
+    )
     assert changed.status_code == 201
     assert User.find_by_email(email).password is not None
     with_password = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
@@ -217,7 +223,13 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     denied_again = client.post("/api/login", json={"email": email, "password": "Harbor-Lantern-47"})
     assert denied_again.status_code == 401
 
-    restored = client.put("/api/change-password", json={"newPassword": "another-password"}, token=auth)
+    login_options = client.post("/api/passkeys/login/options", json={})
+    step_up = authenticator.authentication_credential(login_options.json, ORIGIN)
+    restored = client.put(
+        "/api/change-password",
+        json={"newPassword": "another-password", "stepUpCredential": step_up},
+        token=auth,
+    )
     assert restored.status_code == 201
     deleted = client.delete(f"/api/passkeys/{passkey_id}", token=auth)
     assert deleted.status_code == 204
@@ -335,3 +347,38 @@ def test_password_signup_replaces_an_unactivated_passkey_account(client, smtp_mo
     assert owner.id != squatter_id
     assert owner.password is not None
     assert PasskeyCredential.query.filter_by(user_id=squatter_id).count() == 0
+
+
+def test_passkey_only_account_needs_a_passkey_for_sensitive_changes(client, mocker):
+    email = "step-up-only@localcrag.invalid.org"
+    authenticator, activation_hash = _signup_passkey(client, email)
+    user = _activate_passkey(client, email, authenticator, activation_hash)
+    auth = _session_auth(user)
+
+    def step_up():
+        options = client.post("/api/passkeys/login/options", json={})
+        return authenticator.authentication_credential(options.json, ORIGIN)
+
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    assert client.post("/api/account/two-factor/email", token=auth).status_code == 200
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=auth)
+    assert confirmed.json["emailTwoFactorEnabled"] is True
+
+    # A stolen session alone can no longer set a password, turn 2FA off or delete the account.
+    set_password = client.put("/api/change-password", json={"newPassword": "Harbor-Lantern-47"}, token=auth)
+    assert set_password.status_code == 401
+    assert client.delete("/api/account/two-factor/email", json={}, token=auth).status_code == 401
+    assert client.delete("/api/account/two-factor/totp", json={}, token=auth).status_code == 401
+    assert client.delete("/api/account/delete-own-user", json={}, token=auth).status_code == 401
+    db.session.expire_all()
+    user = User.find_by_email(email)
+    assert user.password is None
+    assert user.email_two_factor_enabled is True
+
+    disabled = client.delete("/api/account/two-factor/email", json={"stepUpCredential": step_up()}, token=auth)
+    assert disabled.status_code == 200
+    assert disabled.json["emailTwoFactorEnabled"] is False
+
+    deleted = client.delete("/api/account/delete-own-user", json={"stepUpCredential": step_up()}, token=auth)
+    assert deleted.status_code == 204
+    assert User.find_by_email(email) is None
