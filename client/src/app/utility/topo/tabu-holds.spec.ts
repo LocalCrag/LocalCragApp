@@ -1,4 +1,7 @@
 import {
+  MAX_TABU_AREAS_PER_IMAGE,
+  MAX_TABU_POLYGON_VALUES,
+  tabuCornerLimitError,
   cloneTabuAreaIds,
   cloneTabuAreas,
   cloneTabuHolds,
@@ -111,5 +114,20 @@ describe('tabu hold helpers', () => {
     const cloned = cloneTabuAreaIds(original);
     cloned.push('c');
     expect(original).toEqual(['a', 'b']);
+  });
+
+  it('blocks a new tabu area once the image holds the maximum', () => {
+    expect(tabuCornerLimitError([], MAX_TABU_AREAS_PER_IMAGE - 1)).toBeNull();
+    expect(tabuCornerLimitError([], MAX_TABU_AREAS_PER_IMAGE)).toBe(
+      'TOO_MANY_TABU_AREAS',
+    );
+    // A polygon already started may still be finished.
+    expect(tabuCornerLimitError([1, 1], MAX_TABU_AREAS_PER_IMAGE)).toBeNull();
+  });
+
+  it('blocks corners past the maximum per tabu area', () => {
+    const full = new Array(MAX_TABU_POLYGON_VALUES).fill(1);
+    expect(tabuCornerLimitError(full.slice(2), 0)).toBeNull();
+    expect(tabuCornerLimitError(full, 0)).toBe('TABU_AREA_TOO_LARGE');
   });
 });
