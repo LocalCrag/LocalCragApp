@@ -87,7 +87,7 @@ def _current_user():
 
 
 class SearchRockExplorerFeatureCreators(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self):
         query_str = (request.args.get("q") or "").strip()
         if not query_str:
@@ -111,7 +111,7 @@ class SearchRockExplorerFeatureCreators(MethodView):
 
 
 class GetRockExplorerFeaturesGeoJSON(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self):
         query = _apply_feature_filters(RockExplorerFeature.query)
         query = query.filter(RockExplorerFeature.status == RockExplorerFeatureStatusEnum.PUBLISHED)
@@ -120,7 +120,7 @@ class GetRockExplorerFeaturesGeoJSON(MethodView):
 
 
 class GetRockExplorerFeature(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self, feature_id):
         feature = RockExplorerFeature.find_by_id(feature_id)
         assert_can_view_feature(feature, _current_user())
@@ -130,7 +130,7 @@ class GetRockExplorerFeature(MethodView):
 class RockExplorerFeatures(MethodView):
     """Collection: GET owner drafts (?status=draft), POST create."""
 
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self):
         status = request.args.get("status")
         if status != "draft":
@@ -149,7 +149,7 @@ class RockExplorerFeatures(MethodView):
         )
         return [_dump_feature(f) for f in features], 200
 
-    @session_required(member=True)
+    @session_required(moderator=True)
     def post(self):
         data = parser.parse(
             rock_explorer_feature_args,
@@ -167,7 +167,7 @@ class RockExplorerFeatures(MethodView):
 
 
 class UpdateRockExplorerFeature(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def put(self, feature_id):
         data = parser.parse(
             rock_explorer_feature_args,
@@ -188,7 +188,7 @@ class UpdateRockExplorerFeature(MethodView):
 
 
 class DeleteRockExplorerFeature(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def delete(self, feature_id):
         feature = RockExplorerFeature.find_by_id(feature_id)
         user = _current_user()
@@ -203,7 +203,7 @@ class DeleteRockExplorerFeature(MethodView):
 
 
 class CloneRockExplorerFeature(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def post(self, feature_id):
         data = parser.parse(rock_explorer_clone_args, request)
         feature = RockExplorerFeature.find_by_id(feature_id)

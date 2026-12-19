@@ -3,7 +3,6 @@ import { Routes } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { NotFoundComponent } from '../not-found/not-found.component';
 import { isLoggedIn } from '../../../guards/is-logged-in';
-import { isMember } from '../../../guards/is-member';
 import { isModerator } from '../../../guards/is-moderator';
 import { selectInstanceSettingsState } from '../../../ngrx/selectors/instance-settings.selectors';
 import { landingPagePath } from './landing-page';
@@ -33,7 +32,7 @@ export const miscRoutes: Routes = [
       import('../../topo-quality/topo-quality-page/topo-quality-page.component').then(
         (m) => m.TopoQualityPageComponent,
       ),
-    canActivate: [isMember],
+    canActivate: [isModerator],
     data: { pageTitleHero: true },
     children: [
       {
@@ -126,7 +125,7 @@ export const miscRoutes: Routes = [
       import('../../rock-explorer/rock-explorer/rock-explorer.component').then(
         (m) => m.RockExplorerComponent,
       ),
-    canActivate: [isMember],
+    canActivate: [isModerator],
     data: { fullscreenMap: true },
   },
 ];

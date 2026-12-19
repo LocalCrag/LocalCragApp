@@ -320,7 +320,7 @@
       </div>
 
       @if (panelActiveTab() !== "comments") {
-        <div *isMember="true" class="rock-explorer__panel-footer">
+        <div *isModerator="true" class="rock-explorer__panel-footer">
           @if (panelActiveTab() === "images") {
             @if (!imageEditMode) {
               <button hlmBtn type="button" (click)="gallery?.setEditMode(true)">

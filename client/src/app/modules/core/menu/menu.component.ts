@@ -434,7 +434,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
           });
 
           const toolItems: MenuItem[] = [];
-          if (authState.user.member && !gymMode) {
+          if (authState.user.moderator && !gymMode) {
             toolItems.push({
               icon: 'lucideMap',
               label: this.translocoService.translate(
@@ -443,7 +443,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
               routerLink: '/rock-explorer',
             });
           }
-          if (authState.user.member) {
+          if (authState.user.moderator) {
             toolItems.push({
               icon: 'lucideChartColumn',
               label: this.translocoService.translate(

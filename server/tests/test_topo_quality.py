@@ -150,24 +150,27 @@ def test_description_quota_is_one_fifth_rounded_up():
     assert description_slots(6, gym=False) == 2
 
 
-def test_quality_tree_requires_a_member(client, member_token, user_token):
-    allowed = client.get("/api/topo-quality", token=member_token)
+def test_quality_pages_require_a_moderator(client, moderator_token, member_token, user_token):
+    allowed = client.get("/api/topo-quality", token=moderator_token)
     assert allowed.status_code == 200
     assert allowed.json["region"]["name"]
     assert allowed.json["region"]["tier"] in {"weak", "okay", "solid", "good", "platin"}
     assert "crags" in allowed.json["region"]
 
-    denied = client.get("/api/topo-quality", token=user_token)
-    assert denied.status_code == 401
+    crag_slug = Area.find_by_slug("shark-attack").sector.crag.slug
+    for token in (member_token, user_token, None):
+        assert client.get("/api/topo-quality", token=token).status_code == 401
+        assert client.get("/api/topo-quality/region", token=token).status_code == 401
+        assert client.get(f"/api/topo-quality/crags/{crag_slug}", token=token).status_code == 401
 
 
-def test_quality_detail_lists_checks(client, member_token):
+def test_quality_detail_lists_checks(client, moderator_token):
     area = Area.find_by_slug("shark-attack")
     sector = area.sector
     crag = sector.crag
     rv = client.get(
         f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}",
-        token=member_token,
+        token=moderator_token,
     )
     assert rv.status_code == 200, rv.json
     keys = {check["key"] for check in rv.json["checks"]}
@@ -181,12 +184,12 @@ def test_quality_detail_lists_checks(client, member_token):
         assert line_items[0]["areaName"] == area.name
         assert {item["areaSlug"] for item in line_items} == {area.slug}
 
-    crag_detail = client.get(f"/api/topo-quality/crags/{crag.slug}", token=member_token)
+    crag_detail = client.get(f"/api/topo-quality/crags/{crag.slug}", token=moderator_token)
     assert crag_detail.status_code == 200, crag_detail.text
     assert crag_detail.json["name"] == crag.name
     sector_detail = client.get(
         f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}",
-        token=member_token,
+        token=moderator_token,
     )
     assert sector_detail.status_code == 200, sector_detail.text
     assert sector_detail.json["name"] == sector.name
@@ -277,7 +280,7 @@ def test_is_styled_counts_every_line_style_boolean():
         assert is_styled({field: True}) is True, field
 
 
-def test_line_style_check_counts_features_aspects_and_holds(client, member_token):
+def test_line_style_check_counts_features_aspects_and_holds(client, moderator_token):
     """A line is styled when any form boolean is set, not only the Linientyp group."""
     line = Line.find_by_slug("super-spreader")
     assert line.author_grade_value >= 0
@@ -288,7 +291,7 @@ def test_line_style_check_counts_features_aspects_and_holds(client, member_token
     def missing_slugs():
         rv = client.get(
             f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}",
-            token=member_token,
+            token=moderator_token,
         )
         assert rv.status_code == 200, rv.text
         style = next(check for check in rv.json["checks"] if check["key"] == "lineStyle")
@@ -755,7 +758,7 @@ def test_hidden_ancestor_earns_no_points_and_stays_out_of_backfill(client, moder
 
     hidden = client.get(
         f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}",
-        token=member_token,
+        token=moderator_token,
     )
     assert hidden.status_code == 404
 
@@ -841,13 +844,13 @@ def test_project_missing_video_and_fa_is_not_a_quality_malus():
             assert {item["lineSlug"] for item in checks[key]["items"]} == {"route"}
 
 
-def test_turning_a_line_into_a_project_drops_video_and_fa_from_the_report(client, member_token):
+def test_turning_a_line_into_a_project_drops_video_and_fa_from_the_report(client, moderator_token):
     line = Line.find_by_slug("super-spreader")
     area = line.area
     sector = area.sector
     crag = sector.crag
     url = f"/api/topo-quality/crags/{crag.slug}/sectors/{sector.slug}/areas/{area.slug}"
-    before = client.get(url, token=member_token)
+    before = client.get(url, token=moderator_token)
     assert before.status_code == 200, before.text
     before_checks = {check["key"]: check for check in before.json["checks"]}
 
@@ -859,7 +862,7 @@ def test_turning_a_line_into_a_project_drops_video_and_fa_from_the_report(client
     line.videos = []
     db.session.commit()
 
-    after = client.get(url, token=member_token)
+    after = client.get(url, token=moderator_token)
     assert after.status_code == 200, after.text
     after_checks = {check["key"]: check for check in after.json["checks"]}
     for key, points in (("lineVideo", LINE_VIDEO), ("lineFa", LINE_FA)):

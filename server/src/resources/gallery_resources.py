@@ -5,6 +5,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.gallery_image_schema import (
@@ -28,10 +29,10 @@ from util.auth_session import (
 )
 from util.rock_explorer import (
     assert_can_view_feature,
+    can_use_rock_explorer,
     rock_explorer_gallery_image_ids_subquery,
 )
 from util.secret_service import SecretService
-from util.security_util import current_user_is_member
 from util.tag_object_prefetch import prefetch_tag_objects
 from util.tags import set_tags
 from webargs_schemas.gallery_image_args import (
@@ -44,12 +45,18 @@ def set_image_tags(image, tag_data):
     set_tags(image, tag_data, attribute="tags")
 
 
-def _assert_can_view_rock_explorer_tag_targets(tag_data, user) -> None:
-    """Reject gallery tags pointing at drafts the caller cannot view."""
+def _assert_can_view_rock_explorer_tag_targets(tag_data, user, current_tags=()) -> None:
+    """
+    Reject new gallery tags pointing at rock explorer features the caller cannot view: any feature
+    for non-moderators, other users' drafts for moderators. Tags the image already has are kept.
+    """
+    current = {str(tag.object_id) for tag in current_tags if tag.object_type == "RockExplorerFeature"}
     for tag in tag_data or []:
-        if tag.get("objectType") != "RockExplorerFeature":
+        if tag.get("objectType") != "RockExplorerFeature" or str(tag.get("objectId")) in current:
             continue
         feature = RockExplorerFeature.find_by_id(tag["objectId"])
+        if not can_use_rock_explorer():
+            raise NotFound()
         assert_can_view_feature(feature, user)
 
 
@@ -65,7 +72,7 @@ class GetGalleryImages(MethodView):
 
         tag_object_id = None
         if tag_object_type == "RockExplorerFeature":
-            if not current_user_is_member():
+            if not can_use_rock_explorer():
                 raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
             tag_object_id = request.args.get("tag-object-id")
             if not tag_object_id:
@@ -112,8 +119,8 @@ class GetGalleryImages(MethodView):
             images_query = images_query.filter(~GalleryImage.id.in_(secret_images_subquery))
 
         # Region (unfiltered) gallery never includes rock explorer images.
-        # Explicit RockExplorerFeature tag listings keep them for members.
-        if tag_object_id is None or not current_user_is_member():
+        # Explicit RockExplorerFeature tag listings keep them for moderators.
+        if tag_object_id is None or not can_use_rock_explorer():
             images_query = images_query.filter(~GalleryImage.id.in_(rock_explorer_gallery_image_ids_subquery()))
 
         images_query = images_query.options(
@@ -166,7 +173,7 @@ class UpdateGalleryImage(MethodView):
         if not is_owner and not is_moderator:
             raise Unauthorized("You are not allowed to update this image.")
 
-        _assert_can_view_rock_explorer_tag_targets(image_data["tags"], user)
+        _assert_can_view_rock_explorer_tag_targets(image_data["tags"], user, image.tags)
         set_image_tags(image, image_data["tags"])
 
         image.description = image_data["description"] or None

@@ -724,12 +724,12 @@ def _create_rock_explorer_feature():
     return feature
 
 
-def test_rock_explorer_member_can_create_comment_on_feature(client, member_token):
+def test_rock_explorer_moderator_can_create_comment_on_feature(client, moderator_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/comments",
-        token=member_token,
+        token=moderator_token,
         json={
             "message": "Feature comment",
             "objectType": "RockExplorerFeature",
@@ -741,12 +741,12 @@ def test_rock_explorer_member_can_create_comment_on_feature(client, member_token
     assert rv.json["message"] == "Feature comment"
 
 
-def test_rock_explorer_non_member_cannot_create_comment(client, user_token):
+def test_rock_explorer_non_moderator_cannot_create_comment(client, member_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/comments",
-        token=user_token,
+        token=member_token,
         json={
             "message": "Nope",
             "objectType": "RockExplorerFeature",
@@ -772,12 +772,12 @@ def test_rock_explorer_anonymous_cannot_create_comment(client):
     assert rv.status_code == 401
 
 
-def test_rock_explorer_member_can_list_comments(client, member_token):
+def test_rock_explorer_moderator_can_list_comments(client, moderator_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/comments",
-        token=member_token,
+        token=moderator_token,
         json={
             "message": "Listed comment",
             "objectType": "RockExplorerFeature",
@@ -790,18 +790,18 @@ def test_rock_explorer_member_can_list_comments(client, member_token):
 
     rv = client.get(
         f"/api/comments?object-type=RockExplorerFeature&object-id={feature.id}&per-page=20",
-        token=member_token,
+        token=moderator_token,
     )
     assert rv.status_code == 200
     assert comment_id in [i["id"] for i in rv.json["items"]]
 
 
-def test_rock_explorer_non_member_cannot_list_comments(client, member_token, user_token):
+def test_rock_explorer_non_moderator_cannot_list_comments(client, moderator_token, member_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/comments",
-        token=member_token,
+        token=moderator_token,
         json={
             "message": "Listed comment",
             "objectType": "RockExplorerFeature",
@@ -813,7 +813,7 @@ def test_rock_explorer_non_member_cannot_list_comments(client, member_token, use
 
     rv = client.get(
         f"/api/comments?object-type=RockExplorerFeature&object-id={feature.id}&per-page=20",
-        token=user_token,
+        token=member_token,
     )
     assert rv.status_code == 401
 
@@ -825,12 +825,12 @@ def test_rock_explorer_anonymous_cannot_list_comments(client):
     assert rv.status_code == 401
 
 
-def test_rock_explorer_replies_mode_is_member_gated(client, member_token, user_token):
+def test_rock_explorer_replies_mode_is_moderator_gated(client, moderator_token, member_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/comments",
-        token=member_token,
+        token=moderator_token,
         json={
             "message": "Root",
             "objectType": "RockExplorerFeature",
@@ -843,7 +843,7 @@ def test_rock_explorer_replies_mode_is_member_gated(client, member_token, user_t
 
     rv = client.post(
         "/api/comments",
-        token=member_token,
+        token=moderator_token,
         json={
             "message": "Reply",
             "objectType": "RockExplorerFeature",
@@ -856,10 +856,10 @@ def test_rock_explorer_replies_mode_is_member_gated(client, member_token, user_t
     rv = client.get(f"/api/comments?root-id={root_id}&per-page=20")
     assert rv.status_code == 401
 
-    rv = client.get(f"/api/comments?root-id={root_id}&per-page=20", token=user_token)
+    rv = client.get(f"/api/comments?root-id={root_id}&per-page=20", token=member_token)
     assert rv.status_code == 401
 
-    rv = client.get(f"/api/comments?root-id={root_id}&per-page=20", token=member_token)
+    rv = client.get(f"/api/comments?root-id={root_id}&per-page=20", token=moderator_token)
     assert rv.status_code == 200
     assert any(item["message"] == "Reply" for item in rv.json["items"])
 
