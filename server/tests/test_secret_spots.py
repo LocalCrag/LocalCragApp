@@ -7,6 +7,7 @@ from models.line import Line
 from models.line_path import LinePath
 from models.sector import Sector
 from models.topo_image import TopoImage
+from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
 
 def test_create_secret_line_in_public_area(client, moderator_token):
@@ -245,14 +246,14 @@ def test_users_that_are_not_logged_in_or_not_at_least_members_cannot_view_secret
     assert res["secret"] is True
 
     rv = client.get("/api/crags/brione", json=crag_data)
-    assert rv.status_code == 401
+    assert rv.status_code == 404
 
     rv = client.get("/api/lines/the-vessel", json=crag_data)
-    assert rv.status_code == 401
+    assert rv.status_code == 404
 
     # Logged in but not member
     rv = client.get("/api/crags/brione", token=user_token, json=crag_data)
-    assert rv.status_code == 401
+    assert rv.status_code == 404
 
     # Logged in member
     rv = client.get("/api/crags/brione", token=member_token, json=crag_data)
@@ -561,3 +562,28 @@ def test_move_topo_image_into_secret_area_forces_connected_lines_secret(client, 
     moved_line = Line.find_by_slug(line.slug)
     assert moved_line.area_id == target_area.id
     assert moved_line.secret is True
+
+
+def test_secret_slugs_answer_like_missing_ones(client, user_token, member_token):
+    line = Line.find_by_slug("the-vessel")
+    area = line.area
+    sector = area.sector
+    crag = sector.crag
+    update_crag_propagating_boolean_attr(crag, True, "secret")
+    db.session.commit()
+
+    urls = {
+        "crags": crag.slug,
+        "sectors": sector.slug,
+        "areas": area.slug,
+        "lines": line.slug,
+    }
+    for resource, slug in urls.items():
+        missing = client.get(f"/api/{resource}/does-not-exist")
+        assert missing.status_code == 404
+        for token in (None, user_token):
+            secret = client.get(f"/api/{resource}/{slug}", token=token)
+            assert secret.status_code == missing.status_code
+            assert secret.json == missing.json
+
+        assert client.get(f"/api/{resource}/{slug}", token=member_token).status_code == 200

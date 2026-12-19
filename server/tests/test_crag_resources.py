@@ -250,8 +250,8 @@ def test_crag_season_rejects_secret_crag(client, user_token, member_token):
     crag.secret = True
     db.session.commit()
 
-    assert client.get("/api/crags/brione/season").status_code == 401
-    assert client.get("/api/crags/brione/season", token=user_token).status_code == 401
+    assert client.get("/api/crags/brione/season").status_code == 404
+    assert client.get("/api/crags/brione/season", token=user_token).status_code == 404
 
     rv = client.get("/api/crags/brione/season", token=member_token)
     assert rv.status_code == 200
