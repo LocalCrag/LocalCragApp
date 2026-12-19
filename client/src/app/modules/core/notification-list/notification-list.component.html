@@ -37,7 +37,10 @@
                     <span>{{
                       notification.properties.reaction?.emoji || "😊"
                     }}</span>
-                  } @else if (notification.type === "comment_reply") {
+                  } @else if (
+                    notification.type === "comment_reply" ||
+                    notification.type === "comment_created"
+                  ) {
                     <ng-icon name="lucideMessageCircle" />
                   } @else if (notification.type === "release_notes") {
                     <ng-icon name="lucideMegaphone" />

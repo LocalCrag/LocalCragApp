@@ -100,8 +100,8 @@ def test_comment_reply_email_sent_when_enabled(client, admin_token, member_token
         },
     )
     assert rv.status_code == 201, rv.text
-    # Three mails: two for root comment to admin and superadmin, one for reply to superadmin
-    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 3
+    # No mails inside the request: the reply and the admins' new-comment notices go to the digest.
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
     assert Notification.query.filter(Notification.type == NotificationTypeEnum.COMMENT_REPLY).count() == 1
 
 
@@ -145,8 +145,8 @@ def test_comment_reply_email_not_sent_when_disabled(client, admin_token, member_
         },
     )
     assert rv.status_code == 201, rv.text
-    # Three mails: Two for root comment (admin and superadmin), one for reply (superadmin), member gets none
-    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 3
+    # No mails inside the request: the reply and the admins' new-comment notices go to the digest.
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
     assert Notification.query.filter(Notification.type == NotificationTypeEnum.COMMENT_REPLY).count() == 1
 
 
