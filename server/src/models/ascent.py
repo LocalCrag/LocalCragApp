@@ -16,7 +16,7 @@ class Ascent(BaseEntity):
     soft = db.Column(db.Boolean, nullable=False, default=False)
     hard = db.Column(db.Boolean, nullable=False, default=False)
     grade_value = db.Column(db.Integer, nullable=False)
-    rating = db.Column(db.Integer, nullable=True)
+    rating = db.Column(db.Integer, nullable=False)
     comment = db.Column(db.Text, nullable=True)
     year = db.Column(db.Integer, nullable=True)
     date = db.Column(db.Date(), nullable=True)

@@ -10,7 +10,8 @@ from models.user import User
 def _ascent(line: Line):
     ascent = Ascent()
     ascent.grade_value = line.user_grade_value
-    ascent.rating = line.user_rating
+    # Ascent ratings are required; a line without a community rating still gets a valid tick.
+    ascent.rating = line.user_rating if line.user_rating is not None else 3
     ascent.date = "2024-04-16"
     ascent.ascent_date = "2024-04-16"
     ascent.created_by_id = User.find_by_email("admin@localcrag.invalid.org").id

@@ -923,6 +923,8 @@ def test_user_statistics_sessions_group_ranking_points(client):
         db.session.flush()
 
         ascent = Ascent()
+
+        ascent.rating = 3
         ascent.grade_value = 1
         ascent.date = ascent_date
         ascent.ascent_date = ascent_date
