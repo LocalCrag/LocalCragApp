@@ -16,9 +16,6 @@ spec:
         - {{ .Values.client.ingress.host | quote }}
         - {{ printf "www.%s" .Values.client.ingress.host | quote }}
         - {{ .Values.s3.ingress.s3Host | quote }}
-        {{- if include "localcrag.s3.console.published" . }}
-        - {{ .Values.s3.ingress.consoleHost | quote }}
-        {{- end }}
   rules:
     - host: {{ .Values.client.ingress.host | quote }}
       http:
@@ -52,20 +49,6 @@ spec:
                 name: {{ include "localcrag.s3.fullname" . }}
                 port:
                   number: {{ include "localcrag.s3.port" . }}
-    {{- if include "localcrag.s3.console.published" . }}
-    # Only the MinIO console is ever published here, and only with s3.ingress.consoleEnabled.
-    # Once MinIO is gone there is no console, because the SeaweedFS filer UI is unauthenticated.
-    - host: {{ .Values.s3.ingress.consoleHost | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ include "localcrag.s3.console.fullname" . }}
-                port:
-                  number: {{ include "localcrag.s3.console.port" . }}
-    {{- end }}
 {{- range $api := list (dict "suffix" "api" "path" "/api" "buffering" "api-buffering") (dict "suffix" "api-upload" "path" "/api/upload" "buffering" "upload-buffering") }}
 ---
 # API calls go straight to the backend service. Traefik buffers the request body first

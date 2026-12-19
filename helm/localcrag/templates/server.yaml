@@ -143,13 +143,8 @@ spec:
 
             - name: S3_ENDPOINT
               value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
-            {{- if eq (include "localcrag.s3.backend" .) "seaweedfs" }}
             - name: STORAGE_CAPACITY_URL
               value: {{ printf "http://%s:9340/status" (include "localcrag.seaweedfs.fullname" .) | quote }}
-            {{- else if .Values.s3.diskSpace }}
-            - name: STORAGE_DISK_SPACE
-              value: {{ .Values.s3.diskSpace | quote }}
-            {{- end }}
             - name: S3_BUCKET
               value: "{{ .Values.appS3.bucket }}"
             - name: S3_ACCESS_ENDPOINT
@@ -157,19 +152,18 @@ spec:
             - name: S3_ADDRESSING
               value: "{{ .Values.appS3.addressing }}"
 
-            # LocalCrag expects S3_USER/S3_PASSWORD. On SeaweedFS the server uses its own account,
-            # limited to appS3.bucket; on MinIO it still uses rootUser/rootPassword.
-            {{- $seaweedfs := eq (include "localcrag.s3.backend" .) "seaweedfs" }}
+            # LocalCrag expects S3_USER/S3_PASSWORD: the server's own SeaweedFS account,
+            # limited to appS3.bucket.
             - name: S3_USER
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
-                  key: '{{ ternary (include "localcrag.s3.appUserKey" .) (default "rootUser" .Values.existingSecret.keys.s3User) $seaweedfs }}'
+                  key: '{{ include "localcrag.s3.appUserKey" . }}'
             - name: S3_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
-                  key: '{{ ternary (include "localcrag.s3.appPasswordKey" .) (default "rootPassword" .Values.existingSecret.keys.s3Password) $seaweedfs }}'
+                  key: '{{ include "localcrag.s3.appPasswordKey" . }}'
 
             - name: SUPERADMIN_FIRSTNAME
               valueFrom:

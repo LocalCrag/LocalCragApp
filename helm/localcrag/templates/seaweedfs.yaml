@@ -60,19 +60,17 @@ spec:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: '{{ default "rootPassword" .Values.existingSecret.keys.s3Password }}'
-            # The server's own account. Optional so SeaweedFS still starts while MinIO serves the app.
+            # The server's own account.
             - name: APP_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: '{{ include "localcrag.s3.appUserKey" . }}'
-                  optional: true
             - name: APP_SECRET_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: '{{ include "localcrag.s3.appPasswordKey" . }}'
-                  optional: true
             - name: BUCKET
               value: {{ .Values.appS3.bucket | quote }}
           volumeMounts:
@@ -85,15 +83,13 @@ spec:
               escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
               AK=$(escape "$ACCESS_KEY")
               SK=$(escape "$SECRET_KEY")
-              # rootUser/rootPassword: admin account for the backup, restore and migration jobs.
+              # rootUser/rootPassword: admin account for the backup and restore jobs.
               # appS3User/appS3Password: the server, limited to objects in its bucket. WriteAcp is
               # needed because uploads are stored with the public-read ACL.
-              APP=""
-              if [ -n "$APP_ACCESS_KEY" ] && [ -n "$APP_SECRET_KEY" ]; then
-                B=$(escape "$BUCKET")
-                APP=",{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$(escape "$APP_ACCESS_KEY")\",\"secretKey\":\"$(escape "$APP_SECRET_KEY")\"}],\"actions\":[\"Read:${B}\",\"Write:${B}\",\"List:${B}\",\"Tagging:${B}\",\"WriteAcp:${B}\"]}"
-              fi
-              printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${AK}\",\"secretKey\":\"${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}${APP}]}" > /config/s3.json
+              B=$(escape "$BUCKET")
+              APP_AK=$(escape "$APP_ACCESS_KEY")
+              APP_SK=$(escape "$APP_SECRET_KEY")
+              printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${AK}\",\"secretKey\":\"${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"${APP_AK}\",\"secretKey\":\"${APP_SK}\"}],\"actions\":[\"Read:${B}\",\"Write:${B}\",\"List:${B}\",\"Tagging:${B}\",\"WriteAcp:${B}\"]}]}" > /config/s3.json
       containers:
         - name: seaweedfs
           image: "{{ .Values.s3.seaweedfs.image.repository }}:{{ .Values.s3.seaweedfs.image.tag }}"

@@ -68,63 +68,15 @@ You will get an E-Mail with the initial password for this user.
 
 ## Object storage
 
-LocalCrag keeps uploaded images in an S3-compatible object store. The Compose setup starts two of them:
+LocalCrag keeps uploaded images in the S3-compatible object store SeaweedFS (`seaweedfs` service). Its S3 port 8333 serves the files; the filer UI on 8888 browses them.
 
-| Service | Ports | Purpose |
-| --- | --- | --- |
-| `storage` (MinIO) | 9000 (S3), 9001 (console) | Discontinued upstream. Still the default so existing installations keep serving their data. |
-| `seaweedfs` | 8333 (S3), 8888 (filer UI, loopback only) | The replacement. |
+Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy: anonymous callers can only download objects, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials. Never proxy the filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach it through an SSH tunnel instead (`ssh -L 8888:127.0.0.1:8888 your-server`).
 
-Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy: anonymous callers can only download objects, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials. Never proxy the MinIO console on 9001, whose login is the storage root account, or the SeaweedFS filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach them through an SSH tunnel instead (`ssh -L 9001:127.0.0.1:9001 your-server`, or `8888` for the filer).
-
-> **MinIO installations from before this change:** the `storage` service used to run `mc anonymous set public`, which also let anonymous callers upload, delete and list objects. Pull the current `docker-compose.yml` and restart the service (`docker compose up -d storage`). Its start script replaces the bucket policy with a download-only one on every start. To check, run `docker exec <project>_minio mc anonymous get-json minio/<bucket>`: the only action listed should be `s3:GetObject`.
-
-Which one the application actually uses is decided by `S3_ENDPOINT` in your `.env`. It defaults to MinIO. **If you are setting up a brand new instance**, put `S3_ENDPOINT=http://seaweedfs:8333` in your `.env` before the first start and point your reverse proxy at port 8333 — you then never touch MinIO at all.
-
-### Migrating from MinIO to SeaweedFS
-
-Existing instances need their objects copied before switching. Plan for a few minutes of downtime: the app has to be stopped while copying, otherwise uploads that arrive mid-copy are lost.
-
-1. Get the current Compose setup, which adds the `seaweedfs` service:
-
-   ```bash
-   git pull
-   docker compose up -d
-   ```
-
-2. Stop the parts of the application that accept uploads. MinIO and SeaweedFS keep running:
-
-   ```bash
-   docker compose stop server client
-   ```
-
-3. Copy every object from MinIO to SeaweedFS. This is a one-shot container that is not part of a normal `docker compose up`:
-
-   ```bash
-   docker compose --profile migration run --rm s3_migration
-   ```
-
-   It prints a listing of the copied objects and ends with `MinIO -> SeaweedFS copy complete.`. Re-running it is safe — it only transfers what changed.
-
-4. Switch the application over by setting the endpoint in your `.env`:
-
-   ```dotenv
-   S3_ENDPOINT=http://seaweedfs:8333
-   ```
-
-5. If you serve object storage through a reverse proxy, repoint it from port 9000 to 8333. With the Nginx example further down, that means changing `proxy_pass http://localhost:9000;` to `proxy_pass http://localhost:8333;` in the `s3.your-domain.com` server block and reloading Nginx (`sudo nginx -t && sudo systemctl reload nginx`). `S3_ACCESS_ENDPOINT` itself does not change.
-
-6. Start everything again and check that images load in the web interface:
-
-   ```bash
-   docker compose up -d
-   ```
-
-Leave MinIO running until you are confident the migration worked — it still holds the original copy of your files. A future LocalCrag release will drop the `storage` service, and only then should you remove its volume.
+> **Upgrading from MinIO:** LocalCrag 2.0 no longer ships MinIO or the tools to copy its files. If your `.env` does not set `S3_ENDPOINT=http://seaweedfs:8333`, your uploads are probably still in MinIO. Migrate on LocalCrag 1.80.0 first, following [its migration steps](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs), then upgrade. The MinIO volume (`<project>_storage`) is no longer part of `docker-compose.yml`, so Compose leaves it alone. Delete it with `docker volume rm` once you no longer need it.
 
 ## Post-Installation Steps
 
-> **Upgrading from a release that published ports on all interfaces:** `docker-compose.yml` now binds the client (4200), MinIO (9000, 9001) and SeaweedFS (8333) to `127.0.0.1`, like the API (5000) already was. With a reverse proxy on the same server, as below, nothing changes. If visitors or another machine reached those ports directly, put a reverse proxy with HTTPS on the server first.
+> **Upgrading from a release that published ports on all interfaces:** `docker-compose.yml` now binds the client (4200) and SeaweedFS (8333) to `127.0.0.1`, like the API (5000) already was. With a reverse proxy on the same server, as below, nothing changes. If visitors or another machine reached those ports directly, put a reverse proxy with HTTPS on the server first.
 
 For production use in a server environment you should follow up with e.g. setting up nginx as a reverse proxy and securing your instance with HTTPS. You can find more information on how to do this in the [Nginx documentation](https://nginx.org/en/docs/). Below we also provide a step-by-step guide for a simple example deployment on an Ubuntu server.
 
@@ -179,8 +131,7 @@ server {
     client_max_body_size 50M; # Adjust as needed for your S3 storage
 
     location / {
-        # Port 9000 is MinIO. Use 8333 if S3_ENDPOINT points at SeaweedFS.
-        proxy_pass http://localhost:9000;
+        proxy_pass http://localhost:8333;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

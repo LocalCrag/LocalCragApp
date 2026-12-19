@@ -1,9 +1,6 @@
 dependencies:
-- name: minio
-  repository: https://charts.min.io/
-  version: 5.4.0
 - name: postgres
   repository: oci://registry-1.docker.io/cloudpirates
   version: 0.13.7
-digest: sha256:eb28d7643a18e02f55703609835a24a48f8297d8f4d00d4b84b81eccdd28e585
-generated: "2026-09-22T19:16:27.378496+02:00"
+digest: sha256:9eed9c026b069b621d39b46821754255b1025cf55fc17faa6d116ce0c45395a4
+generated: "2026-12-19T22:04:44.295821+01:00"
