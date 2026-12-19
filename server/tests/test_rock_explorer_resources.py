@@ -128,27 +128,32 @@ def test_unexplored_potential_variants(client, member_token):
     assert legacy.status_code == 400
 
 
-def test_member_can_update_and_delete_feature(client, member_token):
-    created = client.post("/api/rock-explorer/features", token=member_token, json=_point_payload()).json
-    feature_id = created["id"]
+def test_only_moderators_change_published_features(client, member_token, moderator_token):
+    created = client.post("/api/rock-explorer/features", token=member_token, json=_point_payload())
+    assert created.status_code == 201
+    feature_id = created.json["id"]
+    url = f"/api/rock-explorer/features/{feature_id}"
 
-    updated = client.put(
-        f"/api/rock-explorer/features/{feature_id}",
-        token=member_token,
-        json=_point_payload(title="Updated title", potential="MEDIUM"),
-    )
+    assert client.get(url, token=member_token).status_code == 200
+    assert client.put(url, token=member_token, json=_point_payload(title="Changed")).status_code == 401
+    unpublish = _point_payload(status="draft", recordingDeviceId="device-member")
+    assert client.put(url, token=member_token, json=unpublish).status_code == 401
+    assert client.delete(url, token=member_token).status_code == 401
+
+    unpublish["recordingDeviceId"] = "device-moderator"
+    assert client.put(url, token=moderator_token, json=unpublish).status_code == 400
+
+    updated = client.put(url, token=moderator_token, json=_point_payload(title="Updated title", potential="MEDIUM"))
     assert updated.status_code == 200
     assert updated.json["title"] == "Updated title"
     assert updated.json["potential"] == "MEDIUM"
+    assert updated.json["status"] == "published"
 
-    deleted = client.delete(f"/api/rock-explorer/features/{feature_id}", token=member_token)
-    assert deleted.status_code == 204
-
-    missing = client.get(f"/api/rock-explorer/features/{feature_id}", token=member_token)
-    assert missing.status_code == 404
+    assert client.delete(url, token=moderator_token).status_code == 204
+    assert client.get(url, token=member_token).status_code == 404
 
 
-def test_feature_topo_links_multi_and_dump(client, member_token):
+def test_feature_topo_links_multi_and_dump(client, member_token, moderator_token):
     from models.crag import Crag
     from models.enums.publication_status_enum import PublicationStatusEnum
     from models.line import Line
@@ -160,7 +165,7 @@ def test_feature_topo_links_multi_and_dump(client, member_token):
 
     created = client.post(
         "/api/rock-explorer/features",
-        token=member_token,
+        token=moderator_token,
         json=_point_payload(
             topoLinks=[
                 {"objectType": "Line", "objectId": str(line.id)},
@@ -179,7 +184,7 @@ def test_feature_topo_links_multi_and_dump(client, member_token):
 
     cleared = client.put(
         f"/api/rock-explorer/features/{body['id']}",
-        token=member_token,
+        token=moderator_token,
         json=_point_payload(
             title=body["title"],
             topoLinks=[],

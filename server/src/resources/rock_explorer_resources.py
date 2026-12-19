@@ -24,6 +24,7 @@ from util.auth_session import (
 )
 from util.rock_explorer import (
     apply_rock_explorer_metadata,
+    assert_can_change_published_feature,
     assert_can_view_feature,
     assert_draft_mutable,
     clone_rock_explorer_feature,
@@ -176,6 +177,9 @@ class UpdateRockExplorerFeature(MethodView):
         )
         feature = RockExplorerFeature.find_by_id(feature_id)
         user = _current_user()
+        assert_can_change_published_feature(feature, user)
+        if feature.status == RockExplorerFeatureStatusEnum.PUBLISHED and data.get("status") == "draft":
+            raise BadRequest("Published features cannot be turned back into drafts.")
         device_id = data.get("recordingDeviceId")
         assert_draft_mutable(feature, user, device_id)
 
@@ -192,6 +196,7 @@ class DeleteRockExplorerFeature(MethodView):
     def delete(self, feature_id):
         feature = RockExplorerFeature.find_by_id(feature_id)
         user = _current_user()
+        assert_can_change_published_feature(feature, user)
         if feature.status == RockExplorerFeatureStatusEnum.DRAFT:
             device_id = request.args.get("recordingDeviceId")
             if device_id is None and request.is_json and request.json:

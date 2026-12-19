@@ -288,7 +288,7 @@ def test_secret_gallery_image_excluded_from_image_counts_for_anonymous(client, m
     assert client.get("/api/region", token=member_token).json["imageCount"] == baseline_region + 1
 
 
-def test_rock_explorer_images_excluded_from_region_image_count(client, member_token):
+def test_rock_explorer_images_excluded_from_region_image_count(client, member_token, moderator_token):
     """Region imageCount must not include rock explorer gallery images (issue #1246)."""
     from models.rock_explorer_feature import RockExplorerFeature
 
@@ -304,7 +304,7 @@ def test_rock_explorer_images_excluded_from_region_image_count(client, member_to
     file_id = File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
     rv = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={"fileId": file_id, "tags": [{"objectType": "RockExplorerFeature", "objectId": str(feature.id)}]},
     )
     assert rv.status_code == 201

@@ -27,6 +27,7 @@ from util.auth_session import (
     verify_session_in_request,
 )
 from util.rock_explorer import (
+    assert_can_change_published_feature,
     assert_can_view_feature,
     rock_explorer_gallery_image_ids_subquery,
 )
@@ -44,13 +45,18 @@ def set_image_tags(image, tag_data):
     set_tags(image, tag_data, attribute="tags")
 
 
-def _assert_can_view_rock_explorer_tag_targets(tag_data, user) -> None:
-    """Reject gallery tags pointing at drafts the caller cannot view."""
+def _assert_can_view_rock_explorer_tag_targets(tag_data, user, current_tags=()) -> None:
+    """
+    Reject new gallery tags pointing at rock explorer features the caller may not change: other users'
+    drafts, and published features for non-moderators. Tags the image already has are kept.
+    """
+    current = {str(tag.object_id) for tag in current_tags if tag.object_type == "RockExplorerFeature"}
     for tag in tag_data or []:
-        if tag.get("objectType") != "RockExplorerFeature":
+        if tag.get("objectType") != "RockExplorerFeature" or str(tag.get("objectId")) in current:
             continue
         feature = RockExplorerFeature.find_by_id(tag["objectId"])
         assert_can_view_feature(feature, user)
+        assert_can_change_published_feature(feature, user)
 
 
 class GetGalleryImages(MethodView):
@@ -166,7 +172,7 @@ class UpdateGalleryImage(MethodView):
         if not is_owner and not is_moderator:
             raise Unauthorized("You are not allowed to update this image.")
 
-        _assert_can_view_rock_explorer_tag_targets(image_data["tags"], user)
+        _assert_can_view_rock_explorer_tag_targets(image_data["tags"], user, image.tags)
         set_image_tags(image, image_data["tags"])
 
         image.description = image_data["description"] or None

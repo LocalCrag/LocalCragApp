@@ -290,18 +290,37 @@ def _file_id():
     return File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
 
 
-def test_rock_explorer_member_can_create_gallery_image_for_feature(client, member_token):
+def test_rock_explorer_moderator_can_create_gallery_image_for_feature(client, member_token, moderator_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={"fileId": _file_id(), "tags": [{"objectType": "RockExplorerFeature", "objectId": str(feature.id)}]},
     )
     assert rv.status_code == 201
     assert rv.json["tags"][0]["objectType"] == "RockExplorerFeature"
     assert rv.json["tags"][0]["object"]["id"] == str(feature.id)
     assert rv.json["tags"][0]["object"]["title"] == feature.title
+
+
+def test_rock_explorer_published_feature_images_need_a_moderator(client, member_token, moderator_token):
+    feature = _create_rock_explorer_feature()
+    feature_tag = {"objectType": "RockExplorerFeature", "objectId": str(feature.id)}
+
+    rv = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(), "tags": [feature_tag]})
+    assert rv.status_code == 401
+
+    created = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(), "tags": []})
+    assert created.status_code == 201
+    rv = client.put(f"/api/gallery/{created.json['id']}", token=member_token, json=_gallery_put_payload([feature_tag]))
+    assert rv.status_code == 401
+
+    rv = client.post("/api/gallery", token=moderator_token, json={"fileId": _file_id(), "tags": [feature_tag]})
+    assert rv.status_code == 201
+    image_id = rv.json["id"]
+    rv = client.put(f"/api/gallery/{image_id}", token=moderator_token, json=_gallery_put_payload([feature_tag], "New"))
+    assert rv.status_code == 200
 
 
 def test_rock_explorer_gating_does_not_block_regular_uploads(client, user_token):
@@ -315,12 +334,12 @@ def test_rock_explorer_gating_does_not_block_regular_uploads(client, user_token)
     assert rv.status_code == 201
 
 
-def test_rock_explorer_member_can_list_images_by_tag_object_id(client, member_token):
+def test_rock_explorer_member_can_list_images_by_tag_object_id(client, member_token, moderator_token):
     feature = _create_rock_explorer_feature()
 
     rv = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={"fileId": _file_id(), "tags": [{"objectType": "RockExplorerFeature", "objectId": str(feature.id)}]},
     )
     assert rv.status_code == 201
@@ -349,7 +368,7 @@ def test_rock_explorer_tag_listing_requires_tag_object_id(client, member_token):
     assert rv.status_code == 400
 
 
-def test_rock_explorer_images_excluded_from_unfiltered_gallery(client, member_token, user_token):
+def test_rock_explorer_images_excluded_from_unfiltered_gallery(client, member_token, user_token, moderator_token):
     """Region gallery never lists rock explorer images (issue #1246), including for members."""
     feature = _create_rock_explorer_feature()
 
@@ -359,7 +378,7 @@ def test_rock_explorer_images_excluded_from_unfiltered_gallery(client, member_to
 
     rv = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={"fileId": _file_id(), "tags": [{"objectType": "RockExplorerFeature", "objectId": str(feature.id)}]},
     )
     assert rv.status_code == 201
@@ -379,13 +398,13 @@ def test_rock_explorer_images_excluded_from_unfiltered_gallery(client, member_to
     assert new_image_id in {item["id"] for item in rv.json["items"]}
 
 
-def test_update_gallery_image_gps_coordinates(client, member_token):
+def test_update_gallery_image_gps_coordinates(client, member_token, moderator_token):
     feature = _create_rock_explorer_feature()
     feature_tag = {"objectType": "RockExplorerFeature", "objectId": str(feature.id)}
 
     rv = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={
             "fileId": _file_id(),
             "tags": [feature_tag],
@@ -405,7 +424,7 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
     db.session.commit()
     hidden = client.post(
         "/api/gallery",
-        token=member_token,
+        token=moderator_token,
         json={"fileId": _file_id(), "tags": [feature_tag]},
     )
     assert hidden.status_code == 201
@@ -414,7 +433,7 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
 
     rv = client.put(
         f"/api/gallery/{image_id}",
-        token=member_token,
+        token=moderator_token,
         json=_gallery_put_payload([feature_tag], lat=50.123456, lng=8.654321),
     )
     assert rv.status_code == 200
@@ -430,7 +449,7 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
 
     rv = client.put(
         f"/api/gallery/{image_id}",
-        token=member_token,
+        token=moderator_token,
         json=_gallery_put_payload([feature_tag], lat=None, lng=None),
     )
     assert rv.status_code == 200
@@ -439,7 +458,7 @@ def test_update_gallery_image_gps_coordinates(client, member_token):
 
     rv = client.put(
         f"/api/gallery/{image_id}",
-        token=member_token,
+        token=moderator_token,
         json=_gallery_put_payload([feature_tag], lat=50.1, lng=None),
     )
     assert rv.status_code == 400
