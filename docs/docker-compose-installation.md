@@ -10,6 +10,8 @@ To get started, clone the LocalCrag repository:
 git clone https://github.com/LocalCrag/LocalCragApp.git localcrag
 cd localcrag
 ```
+> **Upgrading from LocalCrag 1.x?** Follow the [2.0 upgrade guide](./upgrade-to-v2.md).
+
 ## Configuration
 
 Create an environment file by copying the example file:

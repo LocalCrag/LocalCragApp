@@ -1,0 +1,134 @@
+# Upgrading to LocalCrag 2.0
+
+LocalCrag 2.0 changes how an installation runs, not just the app. An upgrade from 1.x stops or starts without data until a few settings are in place, so read this page before you upgrade. It covers upgrades from **1.80.0**. On an older 1.x, upgrade to 1.80.0 first and follow its notes.
+
+What changes for operators:
+
+- **MinIO is gone.** Uploads live in SeaweedFS only, and the tools that copied files from MinIO are removed.
+- **Postgres 18.** Existing Postgres 17 data is upgraded automatically on the first start. The old data stays as a fallback.
+- **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
+- **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
+- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, and every container runs without root.
+- **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only.
+
+## Before you start
+
+1. **Your uploads must be in SeaweedFS.** If they are still in MinIO, migrate them on 1.80.0 first: [Helm](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/helm/localcrag/MIGRATION-MINIO-SEAWEEDFS.md), [Compose](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs).
+   - Helm: your values set `s3.backend: seaweedfs`.
+   - Compose: your `.env` sets `S3_ENDPOINT=http://seaweedfs:8333`.
+2. **Take a backup** of the database and the uploads, and check that you can read it.
+3. **Make room for a second copy of the database** on the database volume. The Postgres upgrade copies it; uploads are not part of it.
+
+## Helm
+
+### 1. Add keys to the Secret
+
+| Key | Required | Value |
+| --- | --- | --- |
+| `APP_DB_PASSWORD` | Yes | Password of the server's database role. URL-safe, e.g. `openssl rand -hex 32`. |
+| `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy outside the cluster and never change it: with a lost or changed key, everyone has to set up their authenticator again. |
+| `appS3User` / `appS3Password` | Yes | The server's own SeaweedFS account, limited to the app bucket. Must differ from `rootUser` / `rootPassword`. |
+
+`helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a server pod stuck in `CreateContainerConfigError`, so add the keys before you sync.
+
+If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User` and `appS3Password`.
+
+### 2. Check your values
+
+- `s3.backend: seaweedfs` is required. The chart refuses to install without it, so that a release still serving uploads from MinIO cannot upgrade and lose them.
+- **The server reads only these keys from the Secret:**
+  - `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`;
+  - the SMTP and `SUPERADMIN_*` keys and its storage account;
+  - optionally `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` while `server.sentryEnabled` is off.
+
+  Any other setting you kept in the Secret for the server no longer reaches it. Move it into your values.
+- **Image tags:** if you pin `server.image.tag`, `client.image.tag` or `backups.image.tag`, pin them to 2.0.0 or later.
+  - An older client image fails to start: it can't write its config on the now read-only filesystem.
+  - An older backup image's `pg_dump` cannot dump Postgres 18.
+- **No longer used, and safe to delete:** `s3.minioEnabled`, `s3.existingSecret`, `s3.migration`, `s3.ingress.consoleEnabled`, `s3.ingress.consoleHost` and `s3.diskSpace`.
+- **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done.
+
+### 3. Upgrade
+
+Run `helm upgrade` as usual, or sync in Argo CD. On the first start:
+
+- The Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data from `pgdata` to `18/docker` on the PVC, then Postgres 18 starts.
+- The server pod's `db-app-role` init container creates the role `localcrag_app` (`server.database.user`) and hands it the database.
+- **The MinIO Deployment and its PVC `<release>-s3` are deleted.** With Argo CD and pruning turned off, they stay until you delete them.
+
+The containers now run as non-root users (server 10001, client 101, SeaweedFS 1000) with all capabilities dropped. The server and the client also have a read-only root filesystem.
+
+Requests other than uploads are capped at 10 MiB. Traefik reads every API request body before passing it on, and uploads larger than 2 MiB are buffered on the Traefik pod's disk. The MinIO console Ingress is gone.
+
+### 4. Check, then clean up
+
+- **Check:** login, an image upload, and a backup run. If the upgrade of the database fails, the `postgres-upgrade` init container's log says why:
+  ```bash
+  kubectl -n <ns> logs <release>-postgres-0 -c postgres-upgrade
+  ```
+  The previous chart version still starts from the untouched Postgres 17 data, with the data as it was before the upgrade.
+- **Clean up:** once 2.0 has run well for a while, delete the old database copy:
+  ```bash
+  kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata
+  ```
+- **Optional:** `networkPolicy.enabled: true` restricts which pods may connect to each component. See the [chart README](../helm/localcrag/README.md#network-policies-optional).
+
+## Docker Compose
+
+### 1. Update `.env`
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `POSTGRES_APP_PASSWORD` | Yes | Password of the server's database role. URL-safe, e.g. `openssl rand -hex 32`. Compose refuses to start without it. |
+| `POSTGRES_APP_USER` | No | Name of that role, default `localcrag_app`. |
+| `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy and never change it. |
+| `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
+
+**Automatic updates:** `docker-compose.yml` now pins the LocalCrag version, and Watchtower runs only when you enable it.
+- **To keep updating automatically**, set both:
+  ```bash
+  COMPOSE_PROFILES=autoupdate
+  LOCALCRAG_VERSION=latest
+  ```
+- **Otherwise**, remove the old Watchtower container after the upgrade:
+  ```bash
+  docker rm -f <COMPOSE_PROJECT_NAME>_watchtower
+  ```
+
+### 2. Check your reverse proxy
+
+All ports are now bound to `127.0.0.1`: the client (4200), the API (5000) and SeaweedFS (8333).
+- **If visitors reached a port directly,** put a reverse proxy with HTTPS on the same server first.
+- **The proxy must point at SeaweedFS (8333)** for the S3 host, and send `X-Forwarded-For`. The [installation guide](./docker-compose-installation.md#example-deployment-on-ubuntu-server) has an Nginx example. Without `X-Forwarded-For`, all visitors share one rate limit for login, password reset and sign-up.
+
+### 3. Upgrade
+
+```bash
+git pull
+docker compose pull
+docker compose up -d
+```
+
+On this first start, two one-shot services run before the server:
+
+- `database_upgrade` copies the Postgres 17 data from the `database` volume to the new `postgresql` volume.
+- `database_app_role` creates the server's role and hands it the database.
+
+If the upgrade of the database fails, `docker compose logs database_upgrade` says why. One message means Postgres 17 is still running or did not shut down cleanly. In that case, run `docker compose stop database`, then `docker compose up -d` again.
+
+### 4. Check, then clean up
+
+- **Check:** login and an image upload.
+- **Clean up:** once 2.0 has run well for a while, delete the volumes Compose no longer uses:
+  ```bash
+  docker volume rm <COMPOSE_PROJECT_NAME>_database   # Postgres 17 data
+  docker volume rm <COMPOSE_PROJECT_NAME>_storage    # MinIO, if your installation had it
+  ```
+
+## Changes your users notice
+
+- **Sessions:** everyone stays signed in.
+- **Turning off two-factor authentication and deleting the account** need the password. Accounts without a password confirm with a passkey, which they also need to set a password.
+- **Unactivated accounts** are deleted a week after their last activation mail. The first daily run after the upgrade, at 04:15 UTC, removes those that are older already.
+- **Moderators** can no longer change the instance settings, which are now admin-only. Rock Explorer changes and topo quality are moderator-only; members can still view the Rock Explorer.
+- **User names** may contain only letters and separators. Existing names stay until the profile is saved next.
