@@ -41,7 +41,7 @@ Full steps, URLs, and teardown: [docker-dev-setup.md](./docker-dev-setup.md).
 ## Native setup (overview)
 
 1. **Client** — install Node, `cd client && npm i`, then `npm run dev` (Tailwind watch + `ng serve`). Details: [client/README.md](../client/README.md).
-2. **Server** — install Python/Pipenv/Postgres, `cd server && pipenv install`, create `src/config/dev.cfg`, run migrations and `flask run`. Details: [server/README.md](../server/README.md).
+2. **Server** — install Python/Pipenv/Postgres, `cd server && pipenv install --dev`, create `src/config/dev.cfg`, run migrations and `flask run`. Details: [server/README.md](../server/README.md).
 3. **Object storage** — run SeaweedFS (below) and point the S3_* keys in `dev.cfg` at it. Needed for uploads.
 4. **Pre-commit hooks** — from the repo root, `npm install` (activates Husky). See [Pre-commit hooks](#pre-commit-hooks-husky--lint-staged).
 
