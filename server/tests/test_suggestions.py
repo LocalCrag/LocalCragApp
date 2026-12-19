@@ -1112,10 +1112,12 @@ def test_tabu_areas_are_capped(client, member_token, moderator_token):
         },
     )
     assert member.status_code == 400, member.text
+    assert member.json["message"] == "TOO_MANY_TABU_AREAS"
     moderator = client.put(
         f"/api/topo-images/{topo_image.id}/line-paths", token=moderator_token, json={"tabuAreas": many, "linePaths": []}
     )
     assert moderator.status_code == 400, moderator.text
+    assert moderator.json["message"] == "TOO_MANY_TABU_AREAS"
 
     long_id = client.put(
         f"/api/topo-images/{topo_image.id}/line-paths",
@@ -1129,3 +1131,4 @@ def test_tabu_areas_are_capped(client, member_token, moderator_token):
         json={"tabuAreas": [{"id": "huge", "path": [1.0] * (MAX_TABU_POLYGON_VALUES + 2)}], "linePaths": []},
     )
     assert huge_polygon.status_code == 400, huge_polygon.text
+    assert huge_polygon.json["message"] == "TABU_AREA_TOO_LARGE"

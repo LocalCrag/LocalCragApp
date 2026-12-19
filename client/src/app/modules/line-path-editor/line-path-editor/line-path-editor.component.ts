@@ -39,6 +39,7 @@ import {
   createTabuArea,
   isCompleteTabuPolygon,
   TabuArea,
+  tabuCornerLimitError,
   tabuPolygonHasKinks,
 } from '../../../utility/topo/tabu-holds';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -386,6 +387,14 @@ export class LinePathEditorComponent
   private handleTabuClick(point: number[]) {
     if (this.shouldCloseTabuPolygon(point)) {
       this.finishTabuPolygon();
+      return;
+    }
+    const limitError = tabuCornerLimitError(
+      this.inProgressVertices,
+      this.allTabuAreas?.length ?? 0,
+    );
+    if (limitError) {
+      this.store.dispatch(toastNotification(limitError));
       return;
     }
     this.setTabuInProgress([

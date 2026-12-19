@@ -753,30 +753,34 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.loadingState.set(LoadingState.LOADING);
     this.linePathsService
       .syncLinePaths(linePaths, this.topoImageId, this.allTabuAreas())
-      .subscribe((savedLinePaths) => {
-        savedLinePaths.forEach((saved, index) => {
-          const draft = this.draftPaths[saved.line.id];
-          if (draft) {
-            draft.linePathId = saved.id;
-            draft.path = [...saved.path];
-            draft.tabuAreaIds = cloneTabuAreaIds(saved.tabuAreaIds);
-            draft.tabuInProgress = [];
-            draft.orderIndex = index;
-            this.draftPaths[saved.line.id] = draft;
-          }
-        });
-        Object.keys(this.draftPaths).forEach((lineId) => {
-          const draft = this.draftPaths[lineId];
-          if (
-            draft.linePathId &&
-            !isPersistedLinePath(draft.path, this.gymMode)
-          ) {
-            delete this.draftPaths[lineId];
-          }
-        });
-        this.store.dispatch(toastNotification('LINE_PATHS_SAVED'));
-        this.loadingState.set(LoadingState.DEFAULT);
-        this.leaveEditor();
+      .subscribe({
+        next: (savedLinePaths) => {
+          savedLinePaths.forEach((saved, index) => {
+            const draft = this.draftPaths[saved.line.id];
+            if (draft) {
+              draft.linePathId = saved.id;
+              draft.path = [...saved.path];
+              draft.tabuAreaIds = cloneTabuAreaIds(saved.tabuAreaIds);
+              draft.tabuInProgress = [];
+              draft.orderIndex = index;
+              this.draftPaths[saved.line.id] = draft;
+            }
+          });
+          Object.keys(this.draftPaths).forEach((lineId) => {
+            const draft = this.draftPaths[lineId];
+            if (
+              draft.linePathId &&
+              !isPersistedLinePath(draft.path, this.gymMode)
+            ) {
+              delete this.draftPaths[lineId];
+            }
+          });
+          this.store.dispatch(toastNotification('LINE_PATHS_SAVED'));
+          this.loadingState.set(LoadingState.DEFAULT);
+          this.leaveEditor();
+        },
+        // The error interceptor shows the toast; keep the drafts so the user can fix them and retry.
+        error: () => this.loadingState.set(LoadingState.DEFAULT),
       });
   }
 

@@ -29,7 +29,11 @@ from util.suggestions import (
     line_path_listed,
 )
 from util.validators import validate_order_payload
-from webargs_schemas.line_path_args import MAX_TABU_AREAS_PER_IMAGE, line_path_sync_args
+from webargs_schemas.line_path_args import (
+    MAX_TABU_AREAS_PER_IMAGE,
+    MAX_TABU_POLYGON_VALUES,
+    line_path_sync_args,
+)
 
 
 def _as_uuid(value) -> UUID:
@@ -108,7 +112,14 @@ def _without_unused_new_tabu_areas(topo_image: TopoImage, incoming_areas, owned_
 
 def _reject_too_many_tabu_areas(catalog_ids):
     if len(catalog_ids) > MAX_TABU_AREAS_PER_IMAGE:
-        raise BadRequest("Too many tabu areas.")
+        raise BadRequest(ResponseMessage.TOO_MANY_TABU_AREAS.value)
+
+
+def _reject_oversized_tabu_payload(incoming_areas):
+    """Refuses more areas or corners than one image may hold, before anything is looked up."""
+    _reject_too_many_tabu_areas(incoming_areas)
+    if any(len(area.get("path") or []) > MAX_TABU_POLYGON_VALUES for area in incoming_areas):
+        raise BadRequest(ResponseMessage.TABU_AREA_TOO_LARGE.value)
 
 
 def _apply_tabu_areas(topo_image: TopoImage, incoming_areas, locked_ids, actor, moderator: bool):
@@ -307,6 +318,7 @@ class SyncLinePaths(MethodView):
         check_secret_spot_permission(topo_image.area)
         assert_can_view_publication(topo_image, actor)
         assert_owns_draft_topo_image(actor, topo_image)
+        _reject_oversized_tabu_payload(sync_data.get("tabuAreas") or [])
         if not actor.moderator:
             return _sync_owned_draft_paths(topo_image, actor, sync_data, image_id)
         incoming_areas = sync_data.get("tabuAreas") or []

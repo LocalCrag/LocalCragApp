@@ -484,6 +484,16 @@ export const NOTIFICATIONS = {
     title: marker('notifications.TABU_HOLD_SELF_INTERSECTING_TITLE'),
     message: marker('notifications.TABU_HOLD_SELF_INTERSECTING_MESSAGE'),
   },
+  TOO_MANY_TABU_AREAS: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TOO_MANY_TABU_AREAS_TITLE'),
+    message: marker('notifications.TOO_MANY_TABU_AREAS_MESSAGE'),
+  },
+  TABU_AREA_TOO_LARGE: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TABU_AREA_TOO_LARGE_TITLE'),
+    message: marker('notifications.TABU_AREA_TOO_LARGE_MESSAGE'),
+  },
   MENU_PAGE_DELETED: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.MENU_PAGE_DELETED_TITLE'),
