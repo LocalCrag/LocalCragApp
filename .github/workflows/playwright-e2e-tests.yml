@@ -7,6 +7,9 @@ on:
       - main
       - next
 
+permissions:
+  contents: read
+
 jobs:
   playwright-run:
     runs-on: ubuntu-latest
@@ -31,8 +34,7 @@ jobs:
           --health-retries 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Start SeaweedFS
         run: |
           cat > /tmp/seaweedfs-s3.json <<'EOF'
@@ -71,7 +73,7 @@ jobs:
           curl -sf http://127.0.0.1:8333/healthz >/dev/null
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: 3.15
 
@@ -94,7 +96,7 @@ jobs:
           cp server/tests/assets/1847c84526574b0f9a15f258cf9a0de8_l.jpeg server/src/uploads/1847c84526574b0f9a15f258cf9a0de8_l.jpeg
 
       - name: Setup Node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           cache: npm
@@ -132,7 +134,7 @@ jobs:
 
       - name: Upload service logs
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: e2e-service-logs-shard-${{ matrix.shardIndex }}
           path: |
@@ -143,7 +145,7 @@ jobs:
 
       - name: Upload Playwright HTML report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: playwright-report-shard-${{ matrix.shardIndex }}
           path: client/playwright-report/
@@ -152,7 +154,7 @@ jobs:
 
       - name: Upload Playwright test results
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: playwright-results-shard-${{ matrix.shardIndex }}
           path: client/test-results/
