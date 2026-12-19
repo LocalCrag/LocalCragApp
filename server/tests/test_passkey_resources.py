@@ -225,13 +225,6 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     assert keep_password.status_code == 400
     assert keep_password.json["message"] == "CANNOT_REMOVE_PASSWORD"
 
-    duplicate = client.post(
-        "/api/passkeys/signup/options",
-        json={"firstname": "Ada", "lastname": "Lovelace", "email": "admin@localcrag.invalid.org"},
-    )
-    assert duplicate.status_code == 200
-    assert duplicate.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
-
 
 def test_passkey_only_account_needs_an_existing_passkey_to_add_another(client):
     email = "second-passkey@localcrag.invalid.org"
@@ -335,3 +328,33 @@ def test_password_signup_replaces_an_unactivated_passkey_account(client, smtp_mo
     assert owner.id != squatter_id
     assert owner.password is not None
     assert PasskeyCredential.query.filter_by(user_id=squatter_id).count() == 0
+
+
+def test_passkey_signup_options_do_not_reveal_existing_accounts(client, monkeypatch):
+    mailed = []
+    monkeypatch.setattr("util.webauthn_passkeys.send_registration_attempt_email", mailed.append)
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+
+    new = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": "nobody-yet@localcrag.invalid.org"},
+    )
+    existing = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": "admin@localcrag.invalid.org"},
+    )
+    assert new.status_code == existing.status_code == 200
+    assert set(new.json) == set(existing.json)
+    assert existing.json["user"]["name"] == "admin@localcrag.invalid.org"
+    assert mailed == []
+
+    authenticator = VirtualPasskey(existing.json["user"]["id"])
+    verified = client.post(
+        "/api/passkeys/signup/verify",
+        json={"credential": authenticator.registration_credential(existing.json, ORIGIN), "name": "Phone"},
+    )
+    assert verified.status_code == 200
+    assert verified.json == {"message": ResponseMessage.REGISTRATION_NOTICE.value}
+    assert [user.id for user in mailed] == [admin.id]
+    assert User.query.filter_by(email="admin@localcrag.invalid.org").count() == 1
+    assert PasskeyCredential.query.filter_by(user_id=admin.id).count() == 0

@@ -153,11 +153,6 @@ export class RegisterComponent implements OnInit {
           ).toLowerCase(),
         }),
       );
-      if (options['message'] === 'REGISTRATION_NOTICE') {
-        this.store.dispatch(toastNotification('USER_REGISTERED'));
-        await this.router.navigate(['/register-check-mailbox']);
-        return;
-      }
       const credential = await createPasskey(options);
       await firstValueFrom(
         this.passkeys.signupVerify(
