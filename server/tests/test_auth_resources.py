@@ -544,6 +544,36 @@ def test_reset_password_revokes_existing_sessions(client, admin_token):
     assert me.status_code == 401
 
 
+def test_change_password_keeps_only_the_current_session(client, member_token, admin_token):
+    from types import SimpleNamespace
+
+    member = User.find_by_email("member@localcrag.invalid.org")
+    other = Session(
+        id=Session.generate_id(),
+        user_id=member.id,
+        csrf_token=Session.generate_csrf_token(),
+        expires_at=datetime.now(pytz.utc) + timedelta(days=1),
+    )
+    db.session.add(other)
+    db.session.commit()
+    other_auth = SimpleNamespace(session_id=other.id, csrf_token=other.csrf_token)
+    assert client.get("/api/me", token=other_auth).status_code == 200
+
+    rv = client.put(
+        "/api/change-password",
+        token=member_token,
+        json={"oldPassword": "member", "newPassword": "[vb+xLGgU?+Z]nXD3HmO"},
+    )
+    assert rv.status_code == 201
+
+    # The session that changed the password stays, every other one of this user ends.
+    assert client.get("/api/me", token=member_token).status_code == 200
+    assert client.get("/api/me", token=other_auth).status_code == 401
+    assert Session.query.filter_by(id=other_auth.session_id).first() is None
+    # Other users are not affected.
+    assert client.get("/api/me", token=admin_token).status_code == 200
+
+
 def test_change_password_password_too_short(client, member_token):
     change_pw_data = {"oldPassword": "member", "newPassword": "1234567"}
     rv = client.put("/api/change-password", token=member_token, json=change_pw_data)
