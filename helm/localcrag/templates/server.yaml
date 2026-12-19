@@ -52,10 +52,49 @@ spec:
           ports:
             - name: http
               containerPort: 5000
-          envFrom:
-            - secretRef:
-                name: {{ include "localcrag.secrets.name" . | quote }}
+          # Only the keys the server reads are mapped from the Secret. It also holds the
+          # storage admin and backup credentials, which the server must not see.
+          {{- $secret := include "localcrag.secrets.name" . }}
+          {{- $keys := .Values.existingSecret.keys }}
           env:
+            # Defined before SQLALCHEMY_DATABASE_URI, which refers to it.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ default "POSTGRES_PASSWORD" $keys.postgresPassword | quote }}
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ default "SECRET_KEY" $keys.secretKey | quote }}
+            - name: TOTP_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ default "TOTP_ENCRYPTION_KEY" $keys.totpEncryptionKey | quote }}
+                  optional: true
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ default "SMTP_USER" $keys.smtpUser | quote }}
+                  optional: true
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ default "SMTP_PASSWORD" $keys.smtpPassword | quote }}
+                  optional: true
+            # Server settings that have no chart value and were read from the Secret so far.
+            {{- range list "SESSION_COOKIE_SECURE" "SESSION_COOKIE_SAMESITE" "S3_REGION" "MAIL_RATE_LIMIT_ENABLED" "UPLOAD_TMP_DIR" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
             - name: SQLALCHEMY_DATABASE_URI
               value: "postgresql://{{ .Values.postgres.auth.username }}:$(POSTGRES_PASSWORD)@{{ include "localcrag.postgres.fullname" . }}/{{ .Values.postgres.auth.database }}"
 
@@ -129,6 +168,16 @@ spec:
               value: "True"
             - name: SENTRY_DSN
               value: {{ required "server.sentryDsn is required when server.sentryEnabled is true" .Values.server.sentryDsn | quote }}
+            {{- else }}
+            # Installs that set Sentry in the Secret before server.sentryEnabled existed.
+            {{- range list "SENTRY_ENABLED" "SENTRY_DSN" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: {{ . }}
+                  optional: true
+            {{- end }}
             {{- end }}
 
           readinessProbe:
