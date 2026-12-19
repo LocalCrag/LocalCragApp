@@ -115,7 +115,9 @@ s3:
   # MinIO subchart configuration (always installed in this chart version)
   buckets:
     - name: localcrag
-      policy: download
+      # Anonymous downloads are granted by the s3-bucket-policy hook job instead. The canned
+      # "download" policy would also let anyone list every key in the bucket.
+      policy: none
       purge: false
       versioning: false
 

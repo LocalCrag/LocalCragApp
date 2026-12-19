@@ -1,0 +1,62 @@
+{{- if include "localcrag.minio.installed" . }}
+# Makes the app bucket download-only for anonymous callers. The MinIO subchart only
+# knows canned policies, and its "download" policy also lets anyone list every key,
+# which would expose the files of secret spots and unpublished suggestions.
+# Runs after the subchart's bucket job (hook weight 0) on every install and upgrade.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "localcrag.fullname" . }}-s3-bucket-policy
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+    app.kubernetes.io/component: s3-bucket-policy
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "localcrag.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: s3-bucket-policy
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bucket-policy
+          image: {{ printf "%s:%s" (dig "mcImage" "repository" "quay.io/minio/mc" .Values.s3) (dig "mcImage" "tag" "RELEASE.2024-11-21T17-21-54Z" .Values.s3) | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MINIO_URL
+              value: {{ printf "http://%s:9000" (include "localcrag.minio.fullname" .) | quote }}
+            - name: BUCKET
+              value: {{ .Values.appS3.bucket | quote }}
+            - name: ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: '{{ default "rootUser" .Values.existingSecret.keys.s3User }}'
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: '{{ default "rootPassword" .Values.existingSecret.keys.s3Password }}'
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mc() { command mc --config-dir /tmp/mc "$@"; }
+              tries=0
+              until mc alias set minio "$MINIO_URL" "$ACCESS_KEY" "$SECRET_KEY" >/dev/null 2>&1; do
+                tries=$((tries + 1))
+                if [ "$tries" -ge 60 ]; then
+                  echo "MinIO did not become reachable." >&2
+                  exit 1
+                fi
+                sleep 5
+              done
+              printf '%s' "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::${BUCKET}/*\"]}]}" > /tmp/anonymous-policy.json
+              mc anonymous set-json /tmp/anonymous-policy.json "minio/${BUCKET}"
+              mc anonymous get-json "minio/${BUCKET}"
+{{- end }}
