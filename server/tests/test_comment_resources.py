@@ -1,10 +1,26 @@
+from collections import namedtuple
+from datetime import timedelta
+
+from flask import current_app
+
 from extensions import db
+from i18n.notification_digest_mail import notification_digest_mail
 from models.area import Area
 from models.ascent import Ascent
+from models.comment import Comment
+from models.enums.notification_type_enum import NotificationTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.line import Line
+from models.notification import Notification
 from models.post import Post
+from models.session import Session
+from models.user import User
+from resources.comment_resources import COMMENT_CREATE_MAX
 from tests.test_suggestions import _create_draft_line
+from util.notification_digest_builder import build_digest_items
+from util.rate_limit import reset_mail_rate_limits
+
+TestAuth = namedtuple("TestAuth", ["session_id", "csrf_token"])
 
 
 def test_create_comment_strips_formatting_and_keeps_a_mention(client, member_token):
@@ -574,7 +590,18 @@ def test_delete_child_comment_does_not_affect_parent(client, member_token):
     assert parent["replyCount"] == 0
 
 
-def test_admins_receive_email_on_new_comment(client, user_token, smtp_mock):
+def _comment_notifications(comment_id, notification_type):
+    return {
+        str(n.user_id)
+        for n in Notification.query.filter_by(type=notification_type, entity_type="comment", entity_id=comment_id)
+    }
+
+
+def _admin_ids():
+    return {str(u.id) for u in User.query.filter((User.admin.is_(True)) | (User.superadmin.is_(True)))}
+
+
+def test_admins_get_a_digest_notification_on_new_comment(client, user_token, smtp_mock):
     line_id = Line.get_id_by_slug("the-vessel")
     rv = client.post(
         "/api/comments",
@@ -582,51 +609,94 @@ def test_admins_receive_email_on_new_comment(client, user_token, smtp_mock):
         json={"message": "Admin notify", "objectType": "Line", "objectId": str(line_id)},
     )
     assert rv.status_code == 201, rv.text
-    # Expect exactly two email (to the admin and superadmin)
-    assert smtp_mock.return_value.__enter__.return_value.login.call_count == 2
-    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 2
-    assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 2
+    # No mail inside the request: admins hear about it in their notification digest.
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+    admin_ids = _admin_ids()
+    assert len(admin_ids) >= 2
+    assert _comment_notifications(rv.json["id"], NotificationTypeEnum.COMMENT_CREATED) == admin_ids
 
 
-def test_parent_receives_email_on_reply(client, member_token, smtp_mock):
+def test_admin_reply_notifies_parent_author_and_other_admins(client, member_token, smtp_mock):
     line_id = Line.get_id_by_slug("the-vessel")
+    member = User.find_by_email("member@localcrag.invalid.org")
+    admin = User.find_by_email("admin@localcrag.invalid.org")
     rv = client.post(
         "/api/comments",
         token=member_token,
-        json={"message": "Root email", "objectType": "Line", "objectId": str(line_id)},
+        json={"message": "Root", "objectType": "Line", "objectId": str(line_id)},
     )
     assert rv.status_code == 201, rv.text
     root_id = rv.json["id"]
 
-    from collections import namedtuple
-    from datetime import timedelta
-
-    from extensions import db
-    from models.session import Session
-    from models.user import User
-
-    user = User.find_by_email("admin@localcrag.invalid.org")
-    session = Session.create_for_user(user, timedelta(days=1))
+    session = Session.create_for_user(admin, timedelta(days=1))
     db.session.flush()
-    TestAuth = namedtuple("TestAuth", ["session_id", "csrf_token"])
     admin_token = TestAuth(session_id=session.cookie_value, csrf_token=session.csrf_token)
-    rv = client.post(
+    reply = client.post(
         "/api/comments",
         token=admin_token,
-        json={
-            "message": "Reply email",
-            "objectType": "Line",
-            "objectId": str(line_id),
-            "parentId": root_id,
-        },
+        json={"message": "Reply", "objectType": "Line", "objectId": str(line_id), "parentId": root_id},
+    )
+    assert reply.status_code == 201, reply.text
+
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+    assert _comment_notifications(reply.json["id"], NotificationTypeEnum.COMMENT_REPLY) == {str(member.id)}
+    # The replying admin is not told about their own comment.
+    assert _comment_notifications(reply.json["id"], NotificationTypeEnum.COMMENT_CREATED) == _admin_ids() - {
+        str(admin.id)
+    }
+
+
+def test_reply_to_an_admin_notifies_them_once(client, member_token):
+    line_id = Line.get_id_by_slug("the-vessel")
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    root = Comment(message="<p>Admin root</p>", object=Line.find_by_id(line_id))
+    root.created_by_id = admin.id
+    db.session.add(root)
+    db.session.commit()
+
+    reply = client.post(
+        "/api/comments",
+        token=member_token,
+        json={"message": "Reply", "objectType": "Line", "objectId": str(line_id), "parentId": str(root.id)},
+    )
+    assert reply.status_code == 201, reply.text
+    assert _comment_notifications(reply.json["id"], NotificationTypeEnum.COMMENT_REPLY) == {str(admin.id)}
+    assert str(admin.id) not in _comment_notifications(reply.json["id"], NotificationTypeEnum.COMMENT_CREATED)
+
+
+def test_comment_creation_is_rate_limited_per_author(client, member_token, user_token):
+    line_id = str(Line.get_id_by_slug("the-vessel"))
+    body = {"message": "Flood", "objectType": "Line", "objectId": line_id}
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    try:
+        for _ in range(COMMENT_CREATE_MAX):
+            assert client.post("/api/comments", token=member_token, json=body).status_code == 201
+        refused = client.post("/api/comments", token=member_token, json=body)
+        assert refused.status_code == 429
+        assert refused.json["message"] == "TOO_MANY_REQUESTS"
+        # The limit is per author, so other users can still comment.
+        assert client.post("/api/comments", token=user_token, json=body).status_code == 201
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_comment_created_digest_row_names_author_and_target(client, user_token):
+    line_id = Line.get_id_by_slug("the-vessel")
+    rv = client.post(
+        "/api/comments",
+        token=user_token,
+        json={"message": "Digest", "objectType": "Line", "objectId": str(line_id)},
     )
     assert rv.status_code == 201, rv.text
-
-    # Three emails total: first to admin and superadmin on root creation, then only superadmin on reply.
-    # The parent user receives a persisted notification instead of an immediate reply mail.
-    assert smtp_mock.return_value.__enter__.return_value.login.call_count == 3
-    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 3
-    assert smtp_mock.return_value.__enter__.return_value.quit.call_count == 3
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    author = User.find_by_email("user@localcrag.invalid.org")
+    notifications = Notification.query.filter_by(user_id=admin.id, type=NotificationTypeEnum.COMMENT_CREATED).all()
+    items = build_digest_items(notifications, notification_digest_mail["en"])
+    assert len(items) == 1
+    row = items[0]["html"]
+    assert row.startswith(f"New comment by {author.firstname} {author.lastname} on ")
+    assert "The Vessel" in row
 
 
 def test_reaction_post_put_delete_on_comment(client, member_token, admin_token):

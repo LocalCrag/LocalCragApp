@@ -1600,6 +1600,7 @@
   "menu.notificationSubjectComment": "deinen Kommentar zu {{label}}",
   "menu.notificationTextReactionSingle": "{{actor}} hat auf {{subject}} reagiert",
   "menu.notificationTextCommentReply": "{{actor}} hat auf deinen Kommentar zu {{label}} geantwortet",
+  "menu.notificationTextCommentCreated": "{{actor}} hat {{label}} kommentiert",
   "menu.notificationTextUserMention": "{{actor}} hat dich in {{label}} erwähnt",
   "menu.notificationTextUserMentionPlain": "{{actor}} hat dich erwähnt",
   "menu.notificationTextFaRemoved": "Moderator {{actor}} hat den FA-Tag deiner Begehung von {{label}} entfernt",

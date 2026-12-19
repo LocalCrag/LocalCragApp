@@ -1600,6 +1600,7 @@
   "menu.notificationSubjectComment": "votre commentaire sur {{label}}",
   "menu.notificationTextReactionSingle": "{{actor}} a réagi à {{subject}}",
   "menu.notificationTextCommentReply": "{{actor}} a répondu à votre commentaire sur {{label}}",
+  "menu.notificationTextCommentCreated": "{{actor}} a commenté {{label}}",
   "menu.notificationTextUserMention": "{{actor}} vous a mentionné dans {{label}}",
   "menu.notificationTextUserMentionPlain": "{{actor}} vous a mentionné",
   "menu.notificationTextFaRemoved": "Le modérateur {{actor}} a supprimé la balise FA de votre ascension de {{label}}",

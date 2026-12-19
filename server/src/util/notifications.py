@@ -42,7 +42,7 @@ def should_send_notification_mail(settings, notification_type: NotificationTypeE
         return settings.admin_message_notifications_enabled
     if notification_type == NotificationTypeEnum.TOPO_POINTS_WEEKLY:
         return settings.system_notifications_enabled and moderator_game_notifications_enabled()
-    if notification_type == NotificationTypeEnum.USER_MENTION:
+    if notification_type in (NotificationTypeEnum.USER_MENTION, NotificationTypeEnum.COMMENT_CREATED):
         return True
     return True
 
