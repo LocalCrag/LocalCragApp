@@ -42,7 +42,10 @@ import { emailsValidator } from '../../../utility/validators/emails.validator';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
-import { DeleteOwnUserDialogComponent } from '../delete-own-user-dialog/delete-own-user-dialog.component';
+import {
+  DeleteOwnUserDialogComponent,
+  DeleteOwnUserDialogResult,
+} from '../delete-own-user-dialog/delete-own-user-dialog.component';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AccountSettingsFormComponent } from '../account-settings-form/account-settings-form.component';
@@ -103,7 +106,7 @@ export class AccountFormComponent implements OnInit {
   public currentUser = signal<User | undefined>(undefined);
   public deleteLoadingState: LoadingState = LoadingState.DEFAULT;
   public deleteError = false;
-  public ref: BrnDialogRef<boolean> | undefined;
+  public ref: BrnDialogRef<DeleteOwnUserDialogResult> | undefined;
 
   private destroyRef = inject(DestroyRef);
   private usersService = inject(UsersService);
@@ -272,25 +275,47 @@ export class AccountFormComponent implements OnInit {
   public openDeleteDialog() {
     this.deleteError = false;
     this.ref = this.dialogService.open(DeleteOwnUserDialogComponent, {
-      context: { email: this.currentUser()?.email },
+      context: {
+        email: this.currentUser()?.email,
+        hasPassword: this.currentUser()?.hasPassword !== false,
+      },
       showCloseButton: false,
       contentClass: 'max-w-[500px]',
     });
-    this.ref.closed$.pipe(take(1)).subscribe((confirmed: boolean) => {
-      if (confirmed) {
-        this.deleteLoadingState = LoadingState.LOADING;
-        this.usersService.deleteOwnUser().subscribe({
-          next: () => {
-            this.deleteLoadingState = LoadingState.DEFAULT;
-            // Auto logout after successful deletion
-            this.store.dispatch(logout({ isAutoLogout: true, silent: false }));
-          },
-          error: () => {
-            this.deleteLoadingState = LoadingState.DEFAULT;
-            this.deleteError = true;
-          },
-        });
+    this.ref.closed$
+      .pipe(take(1))
+      .subscribe((result: DeleteOwnUserDialogResult) => {
+        if (result) {
+          void this.deleteOwnUser(result.password);
+        }
+      });
+  }
+
+  /** The password, or a passkey assertion when the account has no password. */
+  private async deleteOwnUser(password: string | null): Promise<void> {
+    let stepUpCredential: Record<string, unknown> | null = null;
+    if (password === null) {
+      try {
+        const options = await firstValueFrom(this.passkeys.loginOptions());
+        stepUpCredential = await getPasskey(options);
+      } catch (error) {
+        if (!isPasskeyCancellation(error)) {
+          this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+        }
+        return;
       }
+    }
+    this.deleteLoadingState = LoadingState.LOADING;
+    this.usersService.deleteOwnUser({ password, stepUpCredential }).subscribe({
+      next: () => {
+        this.deleteLoadingState = LoadingState.DEFAULT;
+        // Auto logout after successful deletion
+        this.store.dispatch(logout({ isAutoLogout: true, silent: false }));
+      },
+      error: () => {
+        this.deleteLoadingState = LoadingState.DEFAULT;
+        this.deleteError = true;
+      },
     });
   }
 }

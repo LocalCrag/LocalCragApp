@@ -58,6 +58,7 @@ from util.password_util import generate_password
 from util.rate_limit import limit_mail, limit_mail_recipient
 from util.regexes import email_regex
 from util.secret_service import SecretService
+from util.step_up import require_step_up
 from util.token_hash import new_link_token
 from util.two_factor import clear_authenticator, discard_password_reset_challenges
 from util.webauthn_passkeys import authenticate_passkey
@@ -109,18 +110,19 @@ class ChangePassword(MethodView):
     @session_required()
     def put(self):
         """
-        Changes the requesting users password.
+        Changes the requesting user's password.
+
+        An account with a password must send it. An account with no password must
+        send an assertion from one of its passkeys before a password is set.
         """
         data = parser.parse(change_password_args, request)
         user = User.find_by_email(get_session_identity())
         if not user:
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
         old_password = data.get("oldPassword") or ""
-        if user.password is None:
-            if old_password:
-                raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
-        elif not User.verify_hash(old_password, user.password):
+        if user.password is None and old_password:
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
+        require_step_up(user, old_password, data.get("stepUpCredential"))
         validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
         user.mark_password_changed()

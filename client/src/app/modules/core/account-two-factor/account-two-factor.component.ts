@@ -170,11 +170,13 @@ export class AccountTwoFactorComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      const password = this.hasPassword() ? this.disablePassword : null;
+      const proof = this.hasPassword()
+        ? { password: this.disablePassword }
+        : { stepUpCredential: await this.existingPasskey() };
       const user = await firstValueFrom(
         method === 'totp'
-          ? this.twoFactor.disableTotp(password)
-          : this.twoFactor.disableEmail(password),
+          ? this.twoFactor.disableTotp(proof)
+          : this.twoFactor.disableEmail(proof),
       );
       this.finish(user, 'TWO_FACTOR_DISABLED');
       this.disabling.set(null);

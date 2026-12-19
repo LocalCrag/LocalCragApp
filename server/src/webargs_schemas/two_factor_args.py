@@ -23,6 +23,4 @@ two_factor_token_args = {
     "challengeToken": fields.Str(required=True, validate=validate.Length(max=64)),
 }
 
-two_factor_disable_args = {
-    "password": fields.Str(required=False, allow_none=True, validate=validate.Length(max=120)),
-}
+two_factor_disable_args = step_up_fields()

@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { User } from '../../models/user';
+import { StepUpProof, stepUpBody } from './two-factor.service';
 import { UserPromotionTargets } from '../../enums/user-promotion-targets';
 import { deserializeGradeList, GradeDistribution } from '../../models/scale';
 import {
@@ -119,9 +120,9 @@ export class UsersService {
       .pipe(map(() => null));
   }
 
-  public deleteOwnUser(): Observable<null> {
+  public deleteOwnUser(proof: StepUpProof): Observable<null> {
     return this.http
-      .delete(this.api.account.deleteOwnUser())
+      .delete(this.api.account.deleteOwnUser(), { body: stepUpBody(proof) })
       .pipe(map(() => null));
   }
 
