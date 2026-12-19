@@ -77,6 +77,7 @@ services:
       FLASK_DEBUG: 1
       DOCKER: 1
       SECRET_KEY: dev-key
+      TOTP_ENCRYPTION_KEY: dev-totp-key-0123456789abcdef0123456789
       SESSION_COOKIE_SECURE: "false"
     volumes:
       - ./server/src:/localcragapp/src

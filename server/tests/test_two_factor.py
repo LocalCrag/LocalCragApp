@@ -9,6 +9,7 @@ from models.session import Session
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.token_hash import hash_token
+from util.totp_secret_box import open_totp_secret
 from util.two_factor import _decode_secret, _hotp
 
 ORIGIN = "http://localhost:4200"
@@ -229,7 +230,7 @@ def test_password_reset_clears_a_planted_authenticator(client, admin_token, mock
     stored = User.find_by_email(user.email)
     assert User.verify_hash("admin", stored.password)
     assert not User.verify_hash("Harbor-Lantern-47", stored.password)
-    assert stored.totp_secret == secret
+    assert open_totp_secret(stored.totp_secret) == secret
     assert stored.reset_password_hash is not None
     assert stored.password_changed_at is None
     assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
@@ -320,7 +321,7 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
     blocked = client.post("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
     assert blocked.status_code == 401
     assert blocked.json["message"] == "TWO_FACTOR_CODE_INVALID"
-    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == secret
+    assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
 
     current = _totp(secret, step=1)
     started = client.post(
@@ -336,7 +337,7 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
         token=admin_token,
     )
     assert rejected.status_code == 401
-    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == secret
+    assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
 
     confirmed = client.post(
         "/api/account/two-factor/totp/confirm",
@@ -345,7 +346,7 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
     )
     assert confirmed.status_code == 200
     assert confirmed.json["totpEnabled"] is True
-    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret == new_secret
+    assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == new_secret
 
 
 def test_admin_can_clear_another_users_authenticator(client, admin_token, user_token):

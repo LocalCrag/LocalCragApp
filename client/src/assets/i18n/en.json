@@ -1043,6 +1043,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Failed to restore",
   "notifications.LOGIN_ERROR_TITLE": "Login failed",
   "notifications.LOGIN_ERROR_MESSAGE": "Are the email and password correct?",
+  "notifications.TOTP_NOT_CONFIGURED_TITLE": "Authenticator unavailable",
+  "notifications.TOTP_NOT_CONFIGURED_MESSAGE": "This instance has no key for authenticator apps yet. Please contact the administrators.",
   "notifications.TOO_MANY_REQUESTS_TITLE": "Too many attempts",
   "notifications.TOO_MANY_REQUESTS_MESSAGE": "Please wait a moment and try again.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Passkey login failed",

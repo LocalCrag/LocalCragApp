@@ -21,6 +21,10 @@ def validate_config(config):
     if not config["SECRET_KEY"]:
         raise Exception("Invalid config: SECRET_KEY needs to be set.")
 
+    totp_key = config.get("TOTP_ENCRYPTION_KEY") or ""
+    if totp_key and len(totp_key) < 32:
+        raise Exception("Invalid config: TOTP_ENCRYPTION_KEY must be at least 32 characters (openssl rand -hex 32).")
+
     samesite = config.get("SESSION_COOKIE_SAMESITE", "Lax")
     if samesite not in ("Lax", "Strict", "None"):
         raise Exception("Invalid config: SESSION_COOKIE_SAMESITE must be Lax, Strict, or None.")

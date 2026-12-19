@@ -109,6 +109,7 @@ The Secret must include the following keys:
 
 - `POSTGRES_PASSWORD`
 - `SECRET_KEY`
+- `TOTP_ENCRYPTION_KEY` (encrypts authenticator secrets; at least 32 characters, e.g. `openssl rand -hex 32`; do not change it later)
 - `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_SAMESITE` (`SESSION_COOKIE_SECURE` must be `true` behind HTTPS; use `false` only for local HTTP)
 - `SMTP_USER`
 - `SMTP_PASSWORD`
@@ -133,6 +134,7 @@ stringData:
 
   # LocalCrag server
   SECRET_KEY: "changeme"
+  TOTP_ENCRYPTION_KEY: "changeme-to-openssl-rand-hex-32-output"
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
