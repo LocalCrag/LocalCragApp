@@ -222,6 +222,8 @@ class GetTicks(MethodView):
         if line_ids:
             line_ids = line_ids.split(",")
             query = query.filter(Ascent.line_id.in_(line_ids))
+        # Secret lines stay out, like everywhere else lines are listed for visitors.
+        query = SecretService.apply_line_filter(query)
         ticked_line_ids = [row[0] for row in query.all()]
         return jsonify(ticked_line_ids), 200
 
