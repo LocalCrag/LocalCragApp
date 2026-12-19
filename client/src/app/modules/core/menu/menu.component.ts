@@ -434,7 +434,7 @@ export class MenuComponent implements OnInit, AfterViewInit {
           });
 
           const toolItems: MenuItem[] = [];
-          if (authState.user.moderator && !gymMode) {
+          if (authState.user.member && !gymMode) {
             toolItems.push({
               icon: 'lucideMap',
               label: this.translocoService.translate(

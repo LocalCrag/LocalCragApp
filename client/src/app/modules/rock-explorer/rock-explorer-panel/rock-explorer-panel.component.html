@@ -53,73 +53,76 @@
                 >
                   <ng-icon name="lucideShare2" /> {{ t("rockExplorer.share") }}
                 </button>
-                @if (ui.editingFeature()!.geometry?.type === "Polygon") {
+                @if (ui.canEditFeature()) {
+                  @if (ui.editingFeature()!.geometry?.type === "Polygon") {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      class="w-full justify-start"
+                      (click)="
+                        ui.dispatch({ type: 'editGeometry' });
+                        featureActionsPopover.close()
+                      "
+                    >
+                      <ng-icon name="lucidePencil" />
+                      {{ t("rockExplorer.editGeometry") }}
+                    </button>
+                  }
                   <button
                     hlmBtn
                     type="button"
                     variant="ghost"
                     class="w-full justify-start"
                     (click)="
-                      ui.dispatch({ type: 'editGeometry' });
+                      ui.dispatch({ type: 'redrawAsPoint' });
                       featureActionsPopover.close()
                     "
                   >
-                    <ng-icon name="lucidePencil" />
-                    {{ t("rockExplorer.editGeometry") }}
+                    <ng-icon name="lucideMapPin" />
+                    {{ t("rockExplorer.redrawAsPoint") }}
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    class="w-full justify-start"
+                    (click)="
+                      ui.dispatch({ type: 'redrawAsPolygon' });
+                      featureActionsPopover.close()
+                    "
+                  >
+                    <ng-icon name="lucideSquare" />
+                    {{ t("rockExplorer.redrawAsPolygon") }}
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    class="w-full justify-start"
+                    (click)="
+                      ui.dispatch({ type: 'redrawFromContent' });
+                      featureActionsPopover.close()
+                    "
+                    [disabled]="!canAutoRedrawGeometry"
+                  >
+                    <ng-icon name="lucideNetwork" />
+                    {{ t("rockExplorer.redrawFromContent") }}
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="destructive"
+                    class="w-full justify-start"
+                    (click)="
+                      ui.dispatch({ type: 'deleteRequest', event: $event });
+                      featureActionsPopover.close()
+                    "
+                  >
+                    <ng-icon name="lucideTrash2" />
+                    {{ t("rockExplorer.delete") }}
                   </button>
                 }
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  class="w-full justify-start"
-                  (click)="
-                    ui.dispatch({ type: 'redrawAsPoint' });
-                    featureActionsPopover.close()
-                  "
-                >
-                  <ng-icon name="lucideMapPin" />
-                  {{ t("rockExplorer.redrawAsPoint") }}
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  class="w-full justify-start"
-                  (click)="
-                    ui.dispatch({ type: 'redrawAsPolygon' });
-                    featureActionsPopover.close()
-                  "
-                >
-                  <ng-icon name="lucideSquare" />
-                  {{ t("rockExplorer.redrawAsPolygon") }}
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  class="w-full justify-start"
-                  (click)="
-                    ui.dispatch({ type: 'redrawFromContent' });
-                    featureActionsPopover.close()
-                  "
-                  [disabled]="!canAutoRedrawGeometry"
-                >
-                  <ng-icon name="lucideNetwork" />
-                  {{ t("rockExplorer.redrawFromContent") }}
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="destructive"
-                  class="w-full justify-start"
-                  (click)="
-                    ui.dispatch({ type: 'deleteRequest', event: $event });
-                    featureActionsPopover.close()
-                  "
-                >
-                  <ng-icon name="lucideTrash2" /> {{ t("rockExplorer.delete") }}
-                </button>
               </div>
             </div></hlm-popover
           >
@@ -319,7 +322,7 @@
         </div>
       </div>
 
-      @if (panelActiveTab() !== "comments") {
+      @if (panelActiveTab() !== "comments" && ui.canEditFeature()) {
         <div class="rock-explorer__panel-footer">
           @if (panelActiveTab() === "images") {
             @if (!imageEditMode) {

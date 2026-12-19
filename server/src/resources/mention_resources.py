@@ -4,9 +4,9 @@ from flask import jsonify
 from flask.views import MethodView
 
 from error_handling.http_exceptions.not_found import NotFound
-from util.rock_explorer import can_use_rock_explorer
 from util.search_result_serialization import serialize_search_result
 from util.secret_service import SecretService
+from util.security_util import current_user_is_member
 
 _TYPE_TO_OBJECT = {
     "line": "Line",
@@ -30,7 +30,7 @@ class GetMention(MethodView):
         parsed_id = _parse_uuid(mention_id)
         if object_type is None or parsed_id is None:
             raise NotFound()
-        if object_type == "RockExplorerFeature" and not can_use_rock_explorer():
+        if object_type == "RockExplorerFeature" and not current_user_is_member():
             raise NotFound()
         if object_type != "User" and not SecretService.can_view_secrets() and SecretService.is_secret(parsed_id):
             raise NotFound()

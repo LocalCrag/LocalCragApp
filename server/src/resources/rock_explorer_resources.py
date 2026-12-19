@@ -24,6 +24,7 @@ from util.auth_session import (
 )
 from util.rock_explorer import (
     apply_rock_explorer_metadata,
+    assert_can_change_published_feature,
     assert_can_view_feature,
     assert_draft_mutable,
     clone_rock_explorer_feature,
@@ -87,7 +88,7 @@ def _current_user():
 
 
 class SearchRockExplorerFeatureCreators(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def get(self):
         query_str = (request.args.get("q") or "").strip()
         if not query_str:
@@ -111,7 +112,7 @@ class SearchRockExplorerFeatureCreators(MethodView):
 
 
 class GetRockExplorerFeaturesGeoJSON(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def get(self):
         query = _apply_feature_filters(RockExplorerFeature.query)
         query = query.filter(RockExplorerFeature.status == RockExplorerFeatureStatusEnum.PUBLISHED)
@@ -120,7 +121,7 @@ class GetRockExplorerFeaturesGeoJSON(MethodView):
 
 
 class GetRockExplorerFeature(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def get(self, feature_id):
         feature = RockExplorerFeature.find_by_id(feature_id)
         assert_can_view_feature(feature, _current_user())
@@ -130,7 +131,7 @@ class GetRockExplorerFeature(MethodView):
 class RockExplorerFeatures(MethodView):
     """Collection: GET owner drafts (?status=draft), POST create."""
 
-    @session_required(moderator=True)
+    @session_required(member=True)
     def get(self):
         status = request.args.get("status")
         if status != "draft":
@@ -149,7 +150,7 @@ class RockExplorerFeatures(MethodView):
         )
         return [_dump_feature(f) for f in features], 200
 
-    @session_required(moderator=True)
+    @session_required(member=True)
     def post(self):
         data = parser.parse(
             rock_explorer_feature_args,
@@ -167,7 +168,7 @@ class RockExplorerFeatures(MethodView):
 
 
 class UpdateRockExplorerFeature(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def put(self, feature_id):
         data = parser.parse(
             rock_explorer_feature_args,
@@ -176,6 +177,9 @@ class UpdateRockExplorerFeature(MethodView):
         )
         feature = RockExplorerFeature.find_by_id(feature_id)
         user = _current_user()
+        assert_can_change_published_feature(feature, user)
+        if feature.status == RockExplorerFeatureStatusEnum.PUBLISHED and data.get("status") == "draft":
+            raise BadRequest("Published features cannot be turned back into drafts.")
         device_id = data.get("recordingDeviceId")
         assert_draft_mutable(feature, user, device_id)
 
@@ -188,10 +192,11 @@ class UpdateRockExplorerFeature(MethodView):
 
 
 class DeleteRockExplorerFeature(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def delete(self, feature_id):
         feature = RockExplorerFeature.find_by_id(feature_id)
         user = _current_user()
+        assert_can_change_published_feature(feature, user)
         if feature.status == RockExplorerFeatureStatusEnum.DRAFT:
             device_id = request.args.get("recordingDeviceId")
             if device_id is None and request.is_json and request.json:
@@ -203,7 +208,7 @@ class DeleteRockExplorerFeature(MethodView):
 
 
 class CloneRockExplorerFeature(MethodView):
-    @session_required(moderator=True)
+    @session_required(member=True)
     def post(self, feature_id):
         data = parser.parse(rock_explorer_clone_args, request)
         feature = RockExplorerFeature.find_by_id(feature_id)

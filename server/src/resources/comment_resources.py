@@ -34,8 +34,9 @@ from util.comment_html import sanitize_comment_message
 from util.email import send_comment_created_email
 from util.notifications import create_notification_for_user
 from util.reactions import get_reactions_by_user
-from util.rock_explorer import assert_can_view_feature, can_use_rock_explorer
+from util.rock_explorer import assert_can_view_feature
 from util.secret_service import SecretService
+from util.security_util import current_user_is_member
 from util.suggestions import assert_can_view_publication
 from webargs_schemas.comment_args import comment_args, comment_update_args
 
@@ -47,9 +48,9 @@ def _comment_message(raw: str) -> str:
     return message
 
 
-def require_rock_explorer_access(object_type: str) -> None:
-    """Rock explorer content is for moderators only; there is no public tier for these object types."""
-    if object_type == "RockExplorerFeature" and not can_use_rock_explorer():
+def require_rock_explorer_membership(object_type: str) -> None:
+    """Rock explorer content is member-only; there is no public tier for these object types."""
+    if object_type == "RockExplorerFeature" and not current_user_is_member():
         raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
 
 
@@ -90,7 +91,7 @@ class CreateComment(MethodView):
         else:
             raise BadRequest("Unsupported object type")
 
-        require_rock_explorer_access(obj_type)
+        require_rock_explorer_membership(obj_type)
         _assert_can_view_rock_explorer_comment_target(obj_type, target)
 
         # Enforce secret spot visibility
@@ -263,7 +264,7 @@ class GetComments(MethodView):
             # Replies mode: fetch the whole thread (excluding root)
             root = Comment.find_by_id(root_id)
             current_type_for_secret = root.object_type
-            require_rock_explorer_access(root.object_type)
+            require_rock_explorer_membership(root.object_type)
             if root.object_type == "RockExplorerFeature":
                 feature = RockExplorerFeature.find_by_id(root.object_id)
                 _assert_can_view_rock_explorer_comment_target(root.object_type, feature)
@@ -277,7 +278,7 @@ class GetComments(MethodView):
             ):
                 raise BadRequest("object-type and object-id are required and must be valid.")
             current_type_for_secret = obj_type
-            require_rock_explorer_access(obj_type)
+            require_rock_explorer_membership(obj_type)
             if obj_type == "RockExplorerFeature":
                 feature = RockExplorerFeature.find_by_id(obj_id)
                 _assert_can_view_rock_explorer_comment_target(obj_type, feature)

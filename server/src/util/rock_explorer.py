@@ -15,23 +15,23 @@ from models.enums.rock_explorer_rock_type_enum import RockExplorerRockTypeEnum
 from models.gallery_image import GalleryImage
 from models.rock_explorer_feature import RockExplorerFeature
 from models.tag import Tag
-from util.security_util import current_user_is_moderator
 from util.tags import set_tags
 
 TOPO_LINK_OBJECT_TYPES = {"Line", "Area", "Sector", "Crag"}
 
 
-def can_use_rock_explorer() -> bool:
-    """Rock explorer is a moderator tool: only moderators may see or change its features."""
-    return current_user_is_moderator()
-
-
 def assert_can_view_feature(feature, user) -> None:
-    """Published: any moderator (caller already moderator-gated). Draft: owner only."""
+    """Published: any member (caller already member-gated). Draft: owner only."""
     if feature.status != RockExplorerFeatureStatusEnum.DRAFT:
         return
     if feature.created_by_id != user.id:
         raise Unauthorized("Only the creator can view this draft.")
+
+
+def assert_can_change_published_feature(feature, user) -> None:
+    """Members may view published features. Only moderators may change or delete them."""
+    if feature.status == RockExplorerFeatureStatusEnum.PUBLISHED and not user.moderator:
+        raise Unauthorized("Only moderators can change published features.")
 
 
 def assert_draft_mutable(feature, user, device_id: str | None) -> None:

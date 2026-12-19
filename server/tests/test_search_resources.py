@@ -181,11 +181,11 @@ def test_get_recent_searches_includes_secret_line_for_member(client, member_toke
     assert str(line.id) in line_ids
 
 
-def test_rock_explorer_feature_searchable_for_moderator(client, moderator_token, member_token):
+def test_rock_explorer_feature_searchable_for_member(client, member_token, user_token):
     _enable_fuzzystrmatch()
     rv = client.post(
         "/api/rock-explorer/features",
-        token=moderator_token,
+        token=member_token,
         json={
             "title": "Searchable Prospect Ridge",
             "description": None,
@@ -197,7 +197,7 @@ def test_rock_explorer_feature_searchable_for_moderator(client, moderator_token,
     assert rv.status_code == 201, rv.text
     feature_id = rv.json["id"]
 
-    rv = client.get("/api/search/Prospect%20Ridge?objectType=RockExplorerFeature", token=moderator_token)
+    rv = client.get("/api/search/Prospect%20Ridge?objectType=RockExplorerFeature", token=member_token)
     assert rv.status_code == 200, rv.text
     assert any(
         item["type"] == "ROCK_EXPLORER_FEATURE"
@@ -206,7 +206,7 @@ def test_rock_explorer_feature_searchable_for_moderator(client, moderator_token,
         for item in rv.json
     )
 
-    rv = client.get("/api/search/Prospect%20Ridge?objectType=RockExplorerFeature", token=member_token)
+    rv = client.get("/api/search/Prospect%20Ridge?objectType=RockExplorerFeature", token=user_token)
     assert rv.status_code == 200, rv.text
     assert all(item["type"] != "ROCK_EXPLORER_FEATURE" for item in rv.json)
 
@@ -215,11 +215,11 @@ def test_rock_explorer_feature_searchable_for_moderator(client, moderator_token,
     assert all(item["type"] != "ROCK_EXPLORER_FEATURE" for item in rv.json)
 
 
-def test_rock_explorer_draft_and_untitled_not_searchable(client, moderator_token):
+def test_rock_explorer_draft_and_untitled_not_searchable(client, member_token):
     _enable_fuzzystrmatch()
     draft = client.post(
         "/api/rock-explorer/features",
-        token=moderator_token,
+        token=member_token,
         json={
             "title": "Hidden Draft Ridge",
             "status": "draft",
@@ -232,7 +232,7 @@ def test_rock_explorer_draft_and_untitled_not_searchable(client, moderator_token
 
     untitled = client.post(
         "/api/rock-explorer/features",
-        token=moderator_token,
+        token=member_token,
         json={
             "title": None,
             "potential": "LOW",
@@ -242,15 +242,15 @@ def test_rock_explorer_draft_and_untitled_not_searchable(client, moderator_token
     )
     assert untitled.status_code == 201, untitled.text
 
-    rv = client.get("/api/search/Hidden%20Draft%20Ridge?objectType=RockExplorerFeature", token=moderator_token)
+    rv = client.get("/api/search/Hidden%20Draft%20Ridge?objectType=RockExplorerFeature", token=member_token)
     assert rv.status_code == 200, rv.text
     assert all(item["item"]["id"] != draft.json["id"] for item in rv.json)
 
 
-def test_create_recent_search_rock_explorer_feature(client, moderator_token, member_token):
+def test_create_recent_search_rock_explorer_feature(client, member_token, user_token):
     rv = client.post(
         "/api/rock-explorer/features",
-        token=moderator_token,
+        token=member_token,
         json={
             "title": "Recent Search Feature",
             "potential": "MEDIUM",
@@ -263,19 +263,19 @@ def test_create_recent_search_rock_explorer_feature(client, moderator_token, mem
 
     rv = client.post(
         "/api/account/recent-searches",
-        token=moderator_token,
+        token=member_token,
         json={"objectType": "RockExplorerFeature", "objectId": feature_id},
     )
     assert rv.status_code == 204, rv.text
 
-    rv = client.get("/api/account/recent-searches", token=moderator_token)
+    rv = client.get("/api/account/recent-searches", token=member_token)
     assert rv.status_code == 200, rv.text
     assert rv.json[0]["type"] == "ROCK_EXPLORER_FEATURE"
     assert rv.json[0]["item"]["id"] == feature_id
 
     rv = client.post(
         "/api/account/recent-searches",
-        token=member_token,
+        token=user_token,
         json={"objectType": "RockExplorerFeature", "objectId": feature_id},
     )
     assert rv.status_code == 400, rv.text

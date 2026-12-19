@@ -37,21 +37,3 @@ def test_get_mention_hides_secret_line(client, member_token):
 def test_get_mention_rejects_an_unknown_type(client):
     rv = client.get("/api/mentions/nope/00000000-0000-0000-0000-000000000000")
     assert rv.status_code == 404, rv.text
-
-
-def test_get_mention_shows_rock_explorer_features_to_moderators_only(client, member_token, moderator_token):
-    from extensions import db
-    from models.rock_explorer_feature import RockExplorerFeature
-
-    feature = RockExplorerFeature()
-    feature.title = "Mentioned prospect"
-    feature.geometry = {"type": "Point", "coordinates": [8.1, 50.2]}
-    db.session.add(feature)
-    db.session.commit()
-
-    url = f"/api/mentions/rock_explorer_feature/{feature.id}"
-    assert client.get(url).status_code == 404
-    assert client.get(url, token=member_token).status_code == 404
-    moderator = client.get(url, token=moderator_token)
-    assert moderator.status_code == 200, moderator.text
-    assert moderator.json["item"]["title"] == "Mentioned prospect"

@@ -18,12 +18,12 @@ from util.auth_session import (
     session_required,
 )
 from util.generic_relationships import check_object_exists
-from util.rock_explorer import can_use_rock_explorer
 from util.search_result_serialization import (
     searchable_type_to_object_type,
     serialize_search_result,
 )
 from util.secret_service import SecretService
+from util.security_util import current_user_is_member
 from webargs_schemas.recent_search_args import recent_search_create_args
 
 MAX_RECENT_SEARCHES = 10
@@ -96,7 +96,7 @@ class Search(MethodView):
             db_query = db_query.filter(Searchable.type != SearchableItemTypeEnum.CRAG.value)
         if instance_settings.skipped_hierarchical_layers > 1:
             db_query = db_query.filter(Searchable.type != SearchableItemTypeEnum.SECTOR.value)
-        if not can_use_rock_explorer():
+        if not current_user_is_member():
             db_query = db_query.filter(Searchable.type != SearchableItemTypeEnum.ROCK_EXPLORER_FEATURE.value)
         searchables = (
             db_query.order_by(func.levenshtein(Searchable.name, query) / (1 + func.length(Searchable.name)))
@@ -127,7 +127,7 @@ class GetRecentSearches(MethodView):
         )
         result = []
         for entry in recent_entries:
-            if entry.object_type == "RockExplorerFeature" and not can_use_rock_explorer():
+            if entry.object_type == "RockExplorerFeature" and not current_user_is_member():
                 continue
             if not entry.object or (not SecretService.can_view_secrets() and SecretService.is_secret(entry.object_id)):
                 continue
@@ -148,7 +148,7 @@ class CreateRecentSearch(MethodView):
         object_id = data["objectId"]
         if not check_object_exists(object_type, object_id):
             raise BadRequest("Referenced object does not exist.")
-        if object_type == "RockExplorerFeature" and not can_use_rock_explorer():
+        if object_type == "RockExplorerFeature" and not current_user_is_member():
             raise BadRequest("Referenced object is not visible.")
         if object_type != "User" and (not SecretService.can_view_secrets()) and SecretService.is_secret(object_id):
             raise BadRequest("Referenced object is not visible.")
