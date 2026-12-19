@@ -1,7 +1,6 @@
 from flask import has_request_context
 
-from error_handling.http_exceptions.unauthorized import Unauthorized
-from messages.messages import ResponseMessage
+from error_handling.http_exceptions.not_found import NotFound
 from util.auth_session import (
     get_current_user,
     request_user_is_admin,
@@ -35,7 +34,8 @@ def current_user_is_member() -> bool:
 def check_secret_spot_permission(item):
     """
     Checks for a given Line, Area, Sector or Crag if the requesting user has secret spot permissions to view it.
+
+    Answers like a missing entity, so a secret slug cannot be told apart from one that does not exist.
     """
-    if item.secret:
-        if not SecretService.can_view_secrets():
-            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+    if item.secret and not SecretService.can_view_secrets():
+        raise NotFound()

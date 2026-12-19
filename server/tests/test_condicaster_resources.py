@@ -199,8 +199,8 @@ def test_conditions_reject_secret_slug(client, user_token, member_token):
     db.session.commit()
 
     for level, slug in (("area", area.slug), ("sector", sector.slug), ("crag", crag.slug)):
-        assert client.get(f"/api/condicaster/conditions/{level}/{slug}").status_code == 401
-        assert client.get(f"/api/condicaster/conditions/{level}/{slug}", token=user_token).status_code == 401
+        assert client.get(f"/api/condicaster/conditions/{level}/{slug}").status_code == 404
+        assert client.get(f"/api/condicaster/conditions/{level}/{slug}", token=user_token).status_code == 404
         rv = client.get(f"/api/condicaster/conditions/{level}/{slug}", token=member_token)
         assert rv.status_code == 200
         assert rv.json["condicasterCragId"] == 33
