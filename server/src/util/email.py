@@ -108,7 +108,11 @@ def send_generic_mail(msg):
                 server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
                 server.sendmail(msg["From"], msg["To"], msg.as_string())
         elif smtp_type == "smtps":
-            with smtplib.SMTP_SSL(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
+            # Without an explicit context, SMTP_SSL accepts any certificate for any host name.
+            context = ssl.create_default_context()
+            with smtplib.SMTP_SSL(
+                current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"], context=context
+            ) as server:
                 server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
                 server.sendmail(msg["From"], msg["To"], msg.as_string())
                 server.quit()
