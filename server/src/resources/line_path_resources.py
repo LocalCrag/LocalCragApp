@@ -29,7 +29,7 @@ from util.suggestions import (
     line_path_listed,
 )
 from util.validators import validate_order_payload
-from webargs_schemas.line_path_args import line_path_sync_args
+from webargs_schemas.line_path_args import MAX_TABU_AREAS_PER_IMAGE, line_path_sync_args
 
 
 def _as_uuid(value) -> UUID:
@@ -91,6 +91,24 @@ def _reject_unknown_tabu_ids(line_paths_data, catalog_ids):
         unknown_tabu_ids = [area_id for area_id in (item.get("tabuAreaIds") or []) if area_id not in catalog_ids]
         if unknown_tabu_ids:
             raise BadRequest("Tabu area id does not belong to this topo image.")
+
+
+def _without_unused_new_tabu_areas(topo_image: TopoImage, incoming_areas, owned_items):
+    """
+    A suggester adds a polygon only together with one of their draft paths that uses it.
+
+    The polygon is then shown only with that draft, so nothing reaches the published
+    image before review. A new polygon no draft uses is dropped: viewers would never see
+    it, but it would sit in the image's catalog for everyone.
+    """
+    existing_ids = {row.id for row in topo_image.tabu_areas}
+    used_ids = {area_id for item in owned_items for area_id in (item.get("tabuAreaIds") or [])}
+    return [area for area in incoming_areas if area["id"] in existing_ids or area["id"] in used_ids]
+
+
+def _reject_too_many_tabu_areas(catalog_ids):
+    if len(catalog_ids) > MAX_TABU_AREAS_PER_IMAGE:
+        raise BadRequest("Too many tabu areas.")
 
 
 def _apply_tabu_areas(topo_image: TopoImage, incoming_areas, locked_ids, actor, moderator: bool):
@@ -227,13 +245,12 @@ def _sync_owned_draft_paths(topo_image: TopoImage, actor, sync_data, image_id):
 
     # Polygons used by any path this user does not own stay, even when the payload omits them.
     locking_paths = [line_path for line_path in existing_line_paths if str(line_path.line_id) not in owned_draft_ids]
-    incoming_areas = sync_data.get("tabuAreas") or []
+    owned_items = [item for item in line_paths_data if item["line"] in owned_draft_ids]
+    incoming_areas = _without_unused_new_tabu_areas(topo_image, sync_data.get("tabuAreas") or [], owned_items)
     locked_ids = _locked_tabu_ids(locking_paths)
     catalog_ids = _tabu_catalog_ids(list(topo_image.tabu_areas), incoming_areas, locked_ids, actor, moderator=False)
-    _reject_unknown_tabu_ids(
-        [item for item in line_paths_data if item["line"] in owned_draft_ids],
-        catalog_ids,
-    )
+    _reject_unknown_tabu_ids(owned_items, catalog_ids)
+    _reject_too_many_tabu_areas(catalog_ids)
 
     # Drop the caller's draft paths that they removed. Every other path on the image stays.
     for line_path in existing_line_paths:
@@ -313,6 +330,7 @@ class SyncLinePaths(MethodView):
         ]
         locked_ids = _locked_tabu_ids(locking_paths)
         catalog_ids = _tabu_catalog_ids(list(topo_image.tabu_areas), incoming_areas, locked_ids, actor, moderator=True)
+        _reject_too_many_tabu_areas(catalog_ids)
 
         for item in line_paths_data:
             line: Line = Line.find_by_id(item["line"])
