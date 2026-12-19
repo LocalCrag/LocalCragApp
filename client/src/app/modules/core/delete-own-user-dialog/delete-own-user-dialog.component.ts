@@ -12,6 +12,10 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
+import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
+
+/** What the dialog closes with: false, or the password when the account has one. */
+export type DeleteOwnUserDialogResult = false | { password: string | null };
 
 @Component({
   selector: 'lc-delete-own-user-dialog',
@@ -25,20 +29,27 @@ import { HlmInput } from '@spartan-ng/helm/input';
     FormDirective,
     ControlGroupDirective,
     FormControlDirective,
+    PasswordInputComponent,
   ],
 })
 export class DeleteOwnUserDialogComponent implements OnInit {
   public form: FormGroup;
   public email: string;
+  public hasPassword = true;
 
   private fb = inject(FormBuilder);
-  private readonly dialogContext = injectBrnDialogContext<{ email?: string }>();
-  private ref = inject(BrnDialogRef<boolean>);
+  private readonly dialogContext = injectBrnDialogContext<{
+    email?: string;
+    hasPassword?: boolean;
+  }>();
+  private ref = inject(BrnDialogRef<DeleteOwnUserDialogResult>);
 
   ngOnInit(): void {
     this.email = this.dialogContext.email ?? '';
+    this.hasPassword = this.dialogContext.hasPassword !== false;
     this.form = this.fb.group({
       email: ['', [Validators.required]],
+      password: ['', this.hasPassword ? [Validators.required] : []],
     });
   }
 
@@ -52,7 +63,9 @@ export class DeleteOwnUserDialogComponent implements OnInit {
 
   confirm() {
     if (this.form.valid && this.emailMatches) {
-      this.ref.close(true);
+      this.ref.close({
+        password: this.hasPassword ? this.form.get('password').value : null,
+      });
     }
   }
 }

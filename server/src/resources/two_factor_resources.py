@@ -8,7 +8,6 @@ from marshmallow_schemas.simple_message_schema import simple_message_schema
 from marshmallow_schemas.user_schema import user_schema
 from messages.marshalling_objects import SimpleMessage
 from messages.messages import ResponseMessage
-from models.user import User
 from resources.auth_resources import (
     _auth_response,
     apply_password_reset,
@@ -41,13 +40,6 @@ from webargs_schemas.two_factor_args import (
     two_factor_setup_args,
     two_factor_token_args,
 )
-
-
-def _require_password(user: User, password: str | None):
-    if user.password is None:
-        return
-    if not password or not User.verify_hash(password, user.password):
-        raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
 
 
 class LoginTwoFactor(MethodView):
@@ -106,10 +98,12 @@ class TotpTwoFactor(MethodView):
     @session_required()
     def delete(self):
         """
-        Turns the authenticator off. A password is required when the account has one.
+        Turns the authenticator off.
+
+        Requires the password, or an existing passkey when the account has none.
         """
         data = parser.parse(two_factor_disable_args, request)
-        _require_password(current_user, data.get("password"))
+        require_step_up(current_user, data.get("password"), data.get("stepUpCredential"))
         disable_totp(current_user)
         return user_schema.dump(current_user), 200
 
@@ -145,10 +139,12 @@ class EmailTwoFactor(MethodView):
     @session_required()
     def delete(self):
         """
-        Turns email two-factor authentication off. A password is required when the account has one.
+        Turns email two-factor authentication off.
+
+        Requires the password, or an existing passkey when the account has none.
         """
         data = parser.parse(two_factor_disable_args, request)
-        _require_password(current_user, data.get("password"))
+        require_step_up(current_user, data.get("password"), data.get("stepUpCredential"))
         disable_email_two_factor(current_user)
         return user_schema.dump(current_user), 200
 

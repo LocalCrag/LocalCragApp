@@ -13,10 +13,12 @@ import {
   Validators,
 } from '@angular/forms';
 import { Store } from '@ngrx/store';
-import { take } from 'rxjs';
+import { firstValueFrom, take } from 'rxjs';
 import { AppState } from '../../../ngrx/reducers';
 import { User } from '../../../models/user';
 import { AuthCrudService } from '../../../services/crud/auth-crud.service';
+import { PasskeyService } from '../../../services/crud/passkey.service';
+import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 import { updateAccountSettings } from '../../../ngrx/actions/auth.actions';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
@@ -76,6 +78,7 @@ export class ChangePasswordComponent implements OnInit {
   public readonly strengthUserInputs = signal<string[]>([]);
 
   private authCrudService = inject(AuthCrudService);
+  private passkeys = inject(PasskeyService);
   private store = inject<Store<AppState>>(Store);
   private fb = inject(FormBuilder);
 
@@ -103,18 +106,32 @@ export class ChangePasswordComponent implements OnInit {
   }
 
   /**
-   * Changes the password.
+   * Changes the password. An account without one confirms with a passkey first.
    */
-  public changePassword() {
+  public async changePassword() {
     this.changePasswordPressed = true;
     if (this.changePasswordForm.valid) {
       this.loading.set(true);
+      let stepUpCredential: Record<string, unknown> | null = null;
+      if (!this.hasPassword()) {
+        try {
+          const options = await firstValueFrom(this.passkeys.loginOptions());
+          stepUpCredential = await getPasskey(options);
+        } catch (error) {
+          this.loading.set(false);
+          if (!isPasskeyCancellation(error)) {
+            this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+          }
+          return;
+        }
+      }
       this.authCrudService
         .changePassword(
           this.hasPassword()
             ? this.changePasswordForm.get('oldPassword').value
             : null,
           this.changePasswordForm.get('newPasswords').value.password,
+          stepUpCredential,
         )
         .subscribe({
           next: () => {

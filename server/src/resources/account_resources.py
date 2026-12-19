@@ -22,8 +22,10 @@ from util.auth_session import (
     session_required,
 )
 from util.build_rankings import assign_competition_ranks
+from util.step_up import require_step_up
 from webargs_schemas.account_settings_args import account_settings_args
 from webargs_schemas.app_alert_dismissal_args import mark_app_alert_dismissed_args
+from webargs_schemas.passkey_args import step_up_fields
 from webargs_schemas.rules_read_status_args import mark_rules_read_args
 
 
@@ -33,10 +35,14 @@ class DeleteOwnUser(MethodView):
     def delete(self):
         """
         Deletes the currently authenticated user. Not allowed for superadmins.
+
+        Requires the password, or an existing passkey when the account has none.
         """
         user = User.find_by_email(get_session_identity())
         if user.superadmin:
             raise BadRequest(ResponseMessage.SUPERADMINS_CANNOT_DELETE_OWN_USER.value)
+        data = parser.parse(step_up_fields(), request)
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
 
         db.session.delete(user)
         db.session.commit()
