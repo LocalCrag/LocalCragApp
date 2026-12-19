@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytz
+from sqlalchemy import and_, or_
 
 from extensions import db
 from models.account_settings import AccountSettings
@@ -18,6 +19,32 @@ def _signup_can_replace(user: User) -> bool:
     be given before activation, so they never block a signup.
     """
     return not (user.activated or user.superadmin)
+
+
+# Activation links last a day. Accounts still unactivated a week after their last
+# activation mail are deleted, so addresses nobody confirmed are not kept.
+UNACTIVATED_ACCOUNT_RETENTION = timedelta(days=7)
+
+
+def purge_unactivated_accounts(now: datetime | None = None) -> int:
+    """
+    Deletes accounts that were never activated and whose last activation mail is
+    older than UNACTIVATED_ACCOUNT_RETENTION. The superadmin from the bootstrap stays.
+    Returns the number of deleted accounts.
+    """
+    cutoff = (now or datetime.now(pytz.utc)) - UNACTIVATED_ACCOUNT_RETENTION
+    stale = User.query.filter(
+        User.activated.isnot(True),
+        User.superadmin.is_(False),
+        or_(
+            User.activation_hash_created < cutoff,
+            and_(User.activation_hash_created.is_(None), User.time_created < cutoff.replace(tzinfo=None)),
+        ),
+    ).all()
+    for user in stale:
+        db.session.delete(user)
+    db.session.commit()
+    return len(stale)
 
 
 def account_blocking_signup(email: str, replace: bool = True) -> User | None:
