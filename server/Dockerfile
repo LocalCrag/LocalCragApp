@@ -1,24 +1,50 @@
+# Build stage: compilers and headers are only needed to build wheels.
+FROM python:3.15-slim AS build
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install pipenv
+COPY Pipfile Pipfile.lock /build/
+WORKDIR /build
+# Production packages only, installed from the lock file with its hashes into a
+# virtualenv that the runtime stage copies.
+RUN pipenv verify \
+    && pipenv requirements --hash > requirements.txt \
+    && python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --require-hashes -r requirements.txt
+
+# Runtime stage: no compilers, no pipenv, no tests.
 FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     WORKDIR=/app \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app/src \
+    PATH=/opt/venv/bin:$PATH
 WORKDIR $WORKDIR
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
+    libpq5 \
     libmagic1 \
     curl \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin localcrag
 
-RUN pip install --upgrade pip && pip install pipenv
-COPY Pipfile Pipfile.lock $WORKDIR/
-RUN pipenv install --system --deploy --ignore-pipfile
+COPY --from=build /opt/venv /opt/venv
+# The code stays owned by root, so the app cannot change it.
 COPY . $WORKDIR
+
+# Numeric so Kubernetes runAsNonRoot can verify it.
+USER 10001
 
 EXPOSE 5000
 CMD sh -c "\
