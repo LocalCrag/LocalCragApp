@@ -21,6 +21,9 @@
           <small class="lc-error" *lcIfError="'maxlength'">{{
             "validation.maxLength" | transloco: { max: 120 }
           }}</small>
+          <small class="lc-error" *lcIfError="'personName'">{{
+            "validation.personName" | transloco
+          }}</small>
         </div>
 
         <div class="card-container block" lcControlGroup>
@@ -37,6 +40,9 @@
           }}</small>
           <small class="lc-error" *lcIfError="'maxlength'">{{
             "validation.maxLength" | transloco: { max: 120 }
+          }}</small>
+          <small class="lc-error" *lcIfError="'personName'">{{
+            "validation.personName" | transloco
           }}</small>
         </div>
 
