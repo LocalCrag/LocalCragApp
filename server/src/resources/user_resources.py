@@ -1,4 +1,3 @@
-import re
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -56,7 +55,7 @@ from util.email import (
 from util.password_policy import validate_new_password
 from util.password_util import generate_password
 from util.rate_limit import limit_mail, limit_mail_recipient
-from util.regexes import email_regex
+from util.regexes import is_valid_email
 from util.secret_service import SecretService
 from util.step_up import require_step_up
 from util.token_hash import new_link_token
@@ -370,7 +369,7 @@ class UpdateAccount(MethodView):
         user = User.find_by_email(get_session_identity())  # You can only edit your own user!
 
         email_canonical = user_data["email"].lower()
-        if not re.match(email_regex, email_canonical):
+        if not is_valid_email(email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
         user.avatar_id = user_data["avatar"]
@@ -478,7 +477,7 @@ class RegisterUser(MethodView):
         user_data = parser.parse(user_registration_args, request)
         email_canonical = user_data["email"].lower()
 
-        if not re.match(email_regex, email_canonical):
+        if not is_valid_email(email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
         password = user_data.get("password") or ""
