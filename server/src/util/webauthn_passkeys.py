@@ -308,12 +308,9 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
     email = (email or "").strip().lower()
     if not firstname or not lastname or not re.match(email_regex, email):
         raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
-    # The unactivated account is only removed once the passkey ceremony finishes.
-    existing = account_blocking_signup(email, replace=False)
-    if existing:
-        send_registration_attempt_email(existing)
-        return {"message": ResponseMessage.REGISTRATION_NOTICE.value}
-
+    # Existing addresses get the same options, so the answer does not reveal whether an
+    # account exists. signup_with_passkey refuses them after the ceremony, mails the owner,
+    # and answers like a new signup. An unactivated account is only replaced there too.
     user_id = uuid.uuid4()
     _origin, rp_id, rp_name = relying_party()
     options = generate_registration_options(

@@ -410,6 +410,7 @@ test.describe('Auth', () => {
   test('passkey signup for an existing address shows the mailbox page', async ({
     page,
   }) => {
+    await installVirtualAuthenticator(page);
     await preparePage(page);
     await page.goto('/register');
     await fillRegister(page, {
