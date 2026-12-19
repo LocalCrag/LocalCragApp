@@ -1,7 +1,9 @@
 import smtplib
+import threading
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
+import pytest
 from flask import render_template
 
 from app import app
@@ -13,6 +15,7 @@ from models.instance_settings import InstanceSettings
 from models.notification import Notification
 from models.user import User
 from util.email import (
+    SMTP_TIMEOUT_SECONDS,
     _apply_instance_branding,
     _html_to_plain_text,
     _is_reserved_invalid_recipient,
@@ -252,3 +255,78 @@ def test_smtps_verifies_the_server_certificate(smtp_mock):
     assert isinstance(context, ssl.SSLContext)
     assert context.verify_mode == ssl.CERT_REQUIRED
     assert context.check_hostname is True
+
+
+@pytest.fixture
+def smtps_settings():
+    """Real SMTP settings instead of printing mails, restored afterwards."""
+    keys = ("PRINT_MAILS_TO_CONSOLE", "SMTP_TYPE", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")
+    previous = {key: app.config.get(key) for key in keys}
+    app.config.update(
+        PRINT_MAILS_TO_CONSOLE=False,
+        SMTP_TYPE="smtps",
+        SMTP_HOST="smtp.example.com",
+        SMTP_PORT=465,
+        SMTP_USER="user",
+        SMTP_PASSWORD="password",
+    )
+    yield
+    app.config.update(previous)
+
+
+def _deliverable_mail():
+    mail = MIMEMultipart()
+    mail["From"] = "noreply@example.com"
+    mail["To"] = "person@example.com"
+    mail["Subject"] = "hello"
+    return mail
+
+
+def test_smtp_connection_has_a_timeout(smtp_mock, smtps_settings):
+    with app.app_context():
+        send_generic_mail(_deliverable_mail())
+    assert smtp_mock.call_args.kwargs["timeout"] == SMTP_TIMEOUT_SECONDS
+
+
+@pytest.mark.parametrize("error", [ConnectionRefusedError("refused"), TimeoutError("timed out")])
+def test_unreachable_mail_server_is_logged_not_raised(smtp_mock, smtps_settings, error, caplog):
+    smtp_mock.side_effect = error
+    # app.logger does not propagate; attach caplog's handler directly.
+    app.logger.addHandler(caplog.handler)
+    try:
+        with app.app_context():
+            send_generic_mail(_deliverable_mail())
+    finally:
+        app.logger.removeHandler(caplog.handler)
+    assert "Failed to send mail to person@example.com" in caplog.text
+
+
+def test_forgot_password_answers_the_same_while_the_mail_server_is_down(client, smtp_mock, smtps_settings):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    member.email = "member@example.com"
+    db.session.commit()
+    smtp_mock.side_effect = ConnectionRefusedError("refused")
+
+    registered = client.post("/api/forgot-password", json={"email": "member@example.com"})
+    unknown = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
+
+    assert smtp_mock.call_count == 1
+    assert registered.status_code == unknown.status_code == 200
+    assert registered.json == unknown.json
+
+
+def test_mail_is_sent_after_the_request_returns(smtp_mock, smtps_settings):
+    server_answers = threading.Event()
+    smtp_mock.return_value.__enter__.return_value.sendmail.side_effect = lambda *args: server_answers.wait(5)
+    app.config["MAIL_SEND_IN_BACKGROUND"] = True
+    try:
+        with app.app_context():
+            pending = send_generic_mail(_deliverable_mail())
+        # The caller is back while the mail server has not answered yet.
+        assert pending is not None and not pending.done()
+        server_answers.set()
+        pending.result(timeout=5)
+        assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 1
+    finally:
+        server_answers.set()
+        app.config["MAIL_SEND_IN_BACKGROUND"] = False

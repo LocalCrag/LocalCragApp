@@ -15,10 +15,19 @@ spec:
       labels:
         app: client
     spec:
+      # The client image runs nginx as its nginx user, uid 101 (client/Dockerfile).
+      securityContext:
+        {{- include "localcrag.nonRootPodSecurityContext" 101 | nindent 8 }}
       containers:
         - name: client
           image: "{{ .Values.client.image.repository }}:{{ .Values.client.image.tag }}"
           imagePullPolicy: {{ .Values.client.image.pullPolicy }}
+          securityContext:
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
+          # Rendered nginx.conf, pid file and request buffers.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           env:
             - name: SERVER_HOST
               value: {{ .Values.client.serverHost | default (printf "%s-server" (include "localcrag.fullname" .)) | quote }}
@@ -45,6 +54,9 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
 ---
 apiVersion: v1

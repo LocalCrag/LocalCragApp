@@ -21,9 +21,14 @@ spec:
       labels:
         app: server
     spec:
+      # The server image runs as uid 10001 (server/Dockerfile).
+      securityContext:
+        {{- include "localcrag.nonRootPodSecurityContext" 10001 | nindent 8 }}
       initContainers:
         - name: wait-for-dependencies
           image: busybox:1.36
+          securityContext:
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           command:
             - sh
             - -c
@@ -47,11 +52,17 @@ spec:
         - name: server
           image: "{{ .Values.server.image.repository }}:{{ .Values.server.image.tag }}"
           imagePullPolicy: {{ .Values.server.image.pullPolicy }}
+          securityContext:
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           resources:
             {{- toYaml .Values.server.resources | nindent 12 }}
           ports:
             - name: http
               containerPort: 5000
+          # Upload temp files; gunicorn's heartbeat files use /dev/shm.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           envFrom:
             - secretRef:
                 name: {{ include "localcrag.secrets.name" . | quote }}
@@ -147,6 +158,9 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {}
 
 ---
 apiVersion: v1

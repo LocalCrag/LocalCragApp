@@ -1,5 +1,7 @@
+import os
 import smtplib
 import ssl
+from concurrent.futures import Future, ThreadPoolExecutor
 from email.message import Message
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -83,50 +85,92 @@ def _is_reserved_invalid_recipient(header_value) -> bool:
     return all(address.endswith(".invalid") for address in addresses)
 
 
-def send_generic_mail(msg):
+def send_generic_mail(msg) -> Future | None:
     """
-    Sends the passed mail.
+    Sends the passed mail, by default on a background thread.
     :param msg: Mail to send.
+    :return: The pending delivery when sent in the background, else None.
     """
 
     if _is_reserved_invalid_recipient(msg["To"]):
         current_app.logger.info("Skipping mail to reserved address %s", msg["To"])
-        return
+        return None
 
     if current_app.config["PRINT_MAILS_TO_CONSOLE"]:
         log_decoded_email_parts(msg)
-        return
+        return None
 
     smtp_type = current_app.config.get("SMTP_TYPE", "").lower()
     if smtp_type not in ["smtps", "starttls", "plain", "disabled"]:
         current_app.logger.warning("Invalid SMTP_TYPE set (%r), defaulting to 'disabled'", smtp_type)
         smtp_type = "disabled"
+    if smtp_type == "disabled":
+        return None
 
+    smtp = {
+        "type": smtp_type,
+        "host": current_app.config.get("SMTP_HOST"),
+        "port": current_app.config.get("SMTP_PORT"),
+        "user": current_app.config.get("SMTP_USER"),
+        "password": current_app.config.get("SMTP_PASSWORD"),
+    }
+    envelope = (msg["From"], msg["To"], msg.as_string())
+    logger = current_app.logger
+    if current_app.config.get("MAIL_SEND_IN_BACKGROUND", True):
+        # The request neither waits for the mail server nor fails with it, so a slow or
+        # broken server holds no worker, and the response does not reveal whether a mail
+        # was sent (for example to a registered address on "forgot password").
+        return _mail_executor().submit(_deliver, smtp, envelope, logger)
+    _deliver(smtp, envelope, logger)
+    return None
+
+
+# Seconds to wait for the mail server to connect or answer before giving up.
+SMTP_TIMEOUT_SECONDS = 10
+
+_executor: ThreadPoolExecutor | None = None
+_executor_pid: int | None = None
+
+
+def _mail_executor() -> ThreadPoolExecutor:
+    """One small pool per process. Gunicorn forks workers, and threads do not survive a fork."""
+    global _executor, _executor_pid
+    if _executor is None or _executor_pid != os.getpid():
+        _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mail")
+        _executor_pid = os.getpid()
+    return _executor
+
+
+def _deliver(smtp: dict, envelope: tuple[str, str, str], logger) -> None:
+    """Hands one mail to the SMTP server. Logs failures instead of raising them."""
+    sender, recipient, body = envelope
     try:
-        if smtp_type == "starttls":  # pragma: no cover
+        if smtp["type"] == "starttls":  # pragma: no cover
             context = ssl.create_default_context()
-            with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
+            with smtplib.SMTP(smtp["host"], smtp["port"], timeout=SMTP_TIMEOUT_SECONDS) as server:
                 server.ehlo()
                 server.starttls(context=context)
                 server.ehlo()
-                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-                server.sendmail(msg["From"], msg["To"], msg.as_string())
-        elif smtp_type == "smtps":
+                server.login(smtp["user"], smtp["password"])
+                server.sendmail(sender, recipient, body)
+        elif smtp["type"] == "smtps":
             # Without an explicit context, SMTP_SSL accepts any certificate for any host name.
             context = ssl.create_default_context()
-            with smtplib.SMTP_SSL(
-                current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"], context=context
-            ) as server:
-                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-                server.sendmail(msg["From"], msg["To"], msg.as_string())
+            with smtplib.SMTP_SSL(smtp["host"], smtp["port"], context=context, timeout=SMTP_TIMEOUT_SECONDS) as server:
+                server.login(smtp["user"], smtp["password"])
+                server.sendmail(sender, recipient, body)
                 server.quit()
-        elif smtp_type == "plain":
-            with smtplib.SMTP(current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"]) as server:
-                server.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
-                server.sendmail(msg["From"], msg["To"], msg.as_string())
+        elif smtp["type"] == "plain":
+            with smtplib.SMTP(smtp["host"], smtp["port"], timeout=SMTP_TIMEOUT_SECONDS) as server:
+                server.login(smtp["user"], smtp["password"])
+                server.sendmail(sender, recipient, body)
                 server.quit()
-    except smtplib.SMTPException:
-        current_app.logger.exception("Failed to send mail to %s", msg["To"])
+    except (smtplib.SMTPException, OSError):
+        # OSError covers refused connections, DNS failures and timeouts.
+        logger.exception("Failed to send mail to %s", recipient)
+    except Exception:
+        # In the background nothing else would ever see this.
+        logger.exception("Unexpected error while sending mail to %s", recipient)
 
 
 def prepare_message(user: User, i18n_dict_source):

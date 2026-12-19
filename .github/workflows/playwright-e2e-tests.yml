@@ -83,7 +83,7 @@ jobs:
       - name: Installing pipenv dependencies
         run: |
           cd server/src
-          pipenv install --deploy --ignore-pipfile
+          pipenv install --dev --deploy --ignore-pipfile
 
       - name: Setup database
         run: |
