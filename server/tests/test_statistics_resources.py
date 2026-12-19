@@ -75,6 +75,8 @@ def _line_with_ascent(name, grade, ascent_date, created_by_id):
     db.session.flush()
 
     ascent = Ascent()
+
+    ascent.rating = 3
     ascent.grade_value = grade
     ascent.date = ascent_date
     ascent.ascent_date = ascent_date

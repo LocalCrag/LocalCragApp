@@ -264,6 +264,7 @@ def test_crag_season_excludes_secret_line_ascents(client, member_token):
     member = User.find_by_email("member@localcrag.invalid.org")
     vessel = Line.find_by_slug("the-vessel")
     ascent = Ascent()
+    ascent.rating = 3
     ascent.grade_value = 20
     ascent.date = datetime.date(2024, 1, 10)
     ascent.ascent_date = datetime.date(2024, 1, 10)

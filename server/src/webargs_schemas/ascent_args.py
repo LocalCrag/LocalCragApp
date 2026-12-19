@@ -1,7 +1,11 @@
 from marshmallow import validate
 from webargs import fields
 
-from webargs_schemas.line_args import validate_fa_date, validate_fa_year
+from webargs_schemas.line_args import (
+    validate_fa_date,
+    validate_fa_year,
+    validate_rating,
+)
 from webargs_schemas.video_args import AscentVideoArgsSchema
 
 FA_REMOVAL_MESSAGE_MAX_LENGTH = 2000
@@ -21,7 +25,7 @@ ascent_args = {
     "soft": fields.Boolean(required=True),
     "hard": fields.Boolean(required=True),
     "gradeValue": fields.Integer(required=True),
-    "rating": fields.Integer(required=True, allow_none=True),
+    "rating": fields.Integer(required=True, allow_none=False, validate=validate_rating),
     "comment": fields.Str(required=True, allow_none=True),
     "video": fields.Nested(AscentVideoArgsSchema(), required=False, allow_none=True),
     "year": fields.Integer(required=True, allow_none=True, validate=validate_fa_year),
