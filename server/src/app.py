@@ -14,6 +14,7 @@ from util.auth_session import get_current_user, require_csrf_if_authenticated
 from util.file_links import register_file_listeners
 from util.flask_environment import is_development_mode
 from util.logging_config import configure_app_logging
+from util.sentry_config import sentry_options
 from util.topo_contribution import register_topo_contribution_listener
 from util.user_mentions import register_user_mention_listener
 
@@ -44,11 +45,7 @@ def configure_extensions(application):
 
 def init_sentry_sdk(application):
     if application.config["SENTRY_ENABLED"]:
-        sentry_sdk.init(
-            dsn=application.config["SENTRY_DSN"],
-            traces_sample_rate=1.0,
-            profiles_sample_rate=1.0,
-        )
+        sentry_sdk.init(**sentry_options(application.config["SENTRY_DSN"]))
 
 
 def create_app():
