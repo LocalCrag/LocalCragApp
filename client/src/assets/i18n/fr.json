@@ -1043,6 +1043,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Échec de la restauration",
   "notifications.LOGIN_ERROR_TITLE": "La connexion a échoué",
   "notifications.LOGIN_ERROR_MESSAGE": "L'email et le mot de passe sont-ils corrects ?",
+  "notifications.TOTP_NOT_CONFIGURED_TITLE": "Authentificateur indisponible",
+  "notifications.TOTP_NOT_CONFIGURED_MESSAGE": "Cette instance n'a pas encore de clé pour les applications d'authentification. Veuillez contacter l'administration.",
   "notifications.TOO_MANY_REQUESTS_TITLE": "Trop de tentatives",
   "notifications.TOO_MANY_REQUESTS_MESSAGE": "Patientez un moment, puis réessayez.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Connexion par clé d'accès échouée",

@@ -6,6 +6,8 @@ class DefaultConfig(object):
     SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"options": "-c timezone=utc"}}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SECRET_KEY = ""
+    # Encrypts authenticator (TOTP) secrets. Required once anyone uses an authenticator.
+    TOTP_ENCRYPTION_KEY = ""
     SESSION_LIFETIME = timedelta(days=30)
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "Lax"

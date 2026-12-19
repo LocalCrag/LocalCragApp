@@ -1043,6 +1043,8 @@
   "notifications.UNARCHIVED_ERROR_MESSAGE": "Errore durante il ripristino",
   "notifications.LOGIN_ERROR_TITLE": "Login non riuscito",
   "notifications.LOGIN_ERROR_MESSAGE": "L'e-mail e la password sono corrette?",
+  "notifications.TOTP_NOT_CONFIGURED_TITLE": "Autenticatore non disponibile",
+  "notifications.TOTP_NOT_CONFIGURED_MESSAGE": "Questa istanza non ha ancora una chiave per le app di autenticazione. Contatta gli amministratori.",
   "notifications.TOO_MANY_REQUESTS_TITLE": "Troppi tentativi",
   "notifications.TOO_MANY_REQUESTS_MESSAGE": "Attendi un momento e riprova.",
   "notifications.PASSKEY_LOGIN_ERROR_TITLE": "Accesso con passkey non riuscito",

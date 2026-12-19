@@ -26,8 +26,9 @@ class User(HasSlug, IsSearchable, BaseEntity):
     searchable_type = SearchableItemTypeEnum.USER
 
     password = db.Column(db.String(120), nullable=True)
-    totp_secret = db.Column(db.String(64), nullable=True)
-    totp_pending_secret = db.Column(db.String(64), nullable=True)
+    # Encrypted with TOTP_ENCRYPTION_KEY, see util/totp_secret_box.py.
+    totp_secret = db.Column(db.String(255), nullable=True)
+    totp_pending_secret = db.Column(db.String(255), nullable=True)
     totp_last_counter = db.Column(db.Integer, nullable=True)
     email_two_factor_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     email_two_factor_setup_hash = db.Column(db.String(120), nullable=True)
