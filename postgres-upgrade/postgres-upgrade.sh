@@ -36,6 +36,11 @@ if [ -e "$OLD_PGDATA/postmaster.pid" ]; then
   exit 1
 fi
 
+# Postgres refuses a data directory that others can write to. Kubernetes widens the
+# mode when the pod sets fsGroup, and the official entrypoint narrows it again before
+# each start, so do the same here.
+chmod 700 "$OLD_PGDATA"
+
 # The new cluster needs the old one's install user, encoding, locale and checksum
 # setting, or pg_upgrade refuses. Single-user mode reads them without a password.
 settings=$(
