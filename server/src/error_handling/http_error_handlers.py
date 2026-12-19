@@ -1,4 +1,4 @@
-from flask import current_app, jsonify
+from flask import current_app, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -61,6 +61,10 @@ def setup_http_error_handlers(app):
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_request_entity_too_large(_error):
+        if request.endpoint != "upload.upload_files":
+            response = jsonify({"message": ResponseMessage.REQUEST_TOO_LARGE.value, "localCragErrCode": None})
+            response.status_code = 413
+            return response
         limit = max(int(current_app.config["MAX_FILE_SIZE"]), int(current_app.config["MAX_IMAGE_SIZE"])) * 1024 * 1024
         response = jsonify(
             {

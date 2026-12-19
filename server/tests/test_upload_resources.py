@@ -136,8 +136,10 @@ def test_upload_rejects_when_disk_is_full(client, clean_test_uploads, s3_mock, m
     assert rv.json["message"] == "STORAGE_FULL"
 
 
-def test_request_over_max_content_length_is_rejected(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
-    monkeypatch.setitem(current_app.config, "MAX_CONTENT_LENGTH", 64)
+def test_upload_over_the_upload_request_limit_is_rejected(
+    client, clean_test_uploads, s3_mock, moderator_token, monkeypatch
+):
+    monkeypatch.setitem(current_app.config, "MAX_UPLOAD_REQUEST_LENGTH", 64)
     upload_image = (
         FileStorage(
             stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
@@ -150,6 +152,32 @@ def test_request_over_max_content_length_is_rejected(client, clean_test_uploads,
     )
     assert rv.status_code == 400
     assert rv.json["message"] == "FILESIZE_LIMIT_EXCEEDED"
+
+
+def test_uploads_may_exceed_the_general_body_limit(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
+    monkeypatch.setitem(current_app.config, "MAX_CONTENT_LENGTH", 64)
+    upload_image = (
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_image_271_186.jpeg"), "rb"),
+            filename="small.jpg",
+            content_type="image/jpeg",
+        ),
+    )
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_image}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 201, rv.text
+
+
+def test_other_requests_are_capped_at_the_general_body_limit(client):
+    from config.validate_config import MAX_REQUEST_BODY_BYTES
+
+    assert current_app.config["MAX_CONTENT_LENGTH"] == MAX_REQUEST_BODY_BYTES
+
+    body = b'{"email": "' + b"a" * MAX_REQUEST_BODY_BYTES + b'", "password": "x"}'
+    rv = client.post("/api/login", data=body, content_type="application/json")
+    assert rv.status_code == 413
+    assert rv.json["message"] == "REQUEST_TOO_LARGE"
 
 
 def test_store_tmp_file_removes_partial_when_over_limit():
