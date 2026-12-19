@@ -193,3 +193,28 @@ seccompProfile:
 {{ include "localcrag.containerSecurityContext" . }}
 readOnlyRootFilesystem: true
 {{- end -}}
+
+{{/*
+Shell lines for the backup and restore jobs, after rclone_run is defined: wait until
+Postgres and the app's object storage answer. With NetworkPolicies, the network plugin
+admits a new pod's address only a moment after the pod starts, so the first connection
+of a job is refused. On timeout the check runs once more with its output, to show why.
+*/}}
+{{- define "localcrag.jobs.waitForDependencies" -}}
+wait_for() {
+  what="$1"; shift
+  tries=0
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [ "${tries}" -ge 60 ]; then
+      echo "${what} is not reachable after 2 minutes:" >&2
+      "$@" || true
+      return 1
+    fi
+    sleep 2
+  done
+}
+echo "Waiting for Postgres and object storage..."
+wait_for "Postgres at ${PGHOST}:${PGPORT}" pg_isready -h "${PGHOST}" -p "${PGPORT}" -t 2
+wait_for "Object storage at ${SRC_ENDPOINT}" rclone_run lsd src: --contimeout 2s --timeout 5s --retries 1 --low-level-retries 1
+{{- end -}}

@@ -180,6 +180,8 @@ spec:
                   "$@"
               }
 
+              {{- include "localcrag.jobs.waitForDependencies" . | nindent 14 }}
+
               SNAP="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${RESTORE_SNAPSHOT}"
               PG_SRC="${SNAP}/postgres/${PGDATABASE}.sql.gz"
               files_prefix=""
