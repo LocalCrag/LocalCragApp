@@ -30,6 +30,12 @@ server:
   # REQUIRED: The public URL of your frontend (with trailing slash).
   # Example: "https://localcrag.example.com/"
   frontendHost: ""
+  # The server's own Postgres role. It owns the LocalCrag database but is no superuser.
+  # An init container creates it and sets its password from the Secret key APP_DB_PASSWORD
+  # (rename with existingSecret.keys.appDbPassword). postgres.auth.username stays the
+  # superuser, used only by that init container and the backup and restore jobs.
+  database:
+    user: localcrag_app
   # Application log level (DEBUG, INFO, WARNING, ERROR). Logs go to stdout for kubectl logs.
   logLevel: INFO
   # Optional Sentry error tracking (server + client). When enabled, sentryDsn is required.

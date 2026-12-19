@@ -134,6 +134,35 @@ and `helm lint` cannot read the Secret and skip this check.
 {{- end -}}
 {{- end -}}
 
+{{/*
+Secret key with the password of the server's own database role (server.database.user).
+*/}}
+{{- define "localcrag.postgres.appPasswordKey" -}}
+{{- default "APP_DB_PASSWORD" .Values.existingSecret.keys.appDbPassword -}}
+{{- end -}}
+
+{{/*
+psql for the db-app-role init container: the image the Postgres subchart runs.
+*/}}
+{{- define "localcrag.postgres.clientImage" -}}
+{{- $image := .Values.postgres.image | default dict -}}
+{{- printf "%s/%s:%s" ($image.registry | default "docker.io") ($image.repository | default "postgres") (required "postgres.image.tag is required" $image.tag) -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade against a live cluster when the Secret lacks the password
+of the server's database role. `helm template` and `helm lint` skip this check.
+*/}}
+{{- define "localcrag.postgres.validateAppCredentials" -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (include "localcrag.secrets.name" .) -}}
+{{- if $secret -}}
+{{- $key := include "localcrag.postgres.appPasswordKey" . -}}
+{{- if not (hasKey ($secret.data | default dict) $key) -}}
+{{- fail (printf "Secret %s has no %s. The server now connects to Postgres with its own role (server.database.user) instead of the superuser: add a password for it under %s, see the chart README." (include "localcrag.secrets.name" .) $key $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "localcrag.minio.fullname" -}}
 {{- printf "%s-s3" .Release.Name -}}
 {{- end -}}
@@ -196,6 +225,10 @@ This template is included in the main deployments to ensure all mandatory values
 {{- end }}
 {{- include "localcrag.s3.validate" . }}
 {{- include "localcrag.s3.validateAppCredentials" . }}
+{{- include "localcrag.postgres.validateAppCredentials" . }}
+{{- if eq .Values.server.database.user .Values.postgres.auth.username }}
+{{- fail "server.database.user must differ from postgres.auth.username, which is the Postgres superuser." }}
+{{- end }}
 {{- end -}}
 
 {{/*

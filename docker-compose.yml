@@ -15,6 +15,26 @@ services:
       timeout: 10s
       retries: 3
 
+  # Creates the server's own Postgres role (POSTGRES_APP_USER) and hands it the
+  # database, on every start. POSTGRES_USER stays the superuser and only this
+  # one-shot container uses it; the server connects with the app role.
+  database_app_role:
+    image: postgres:17.12
+    container_name: ${COMPOSE_PROJECT_NAME}_database_app_role
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PGHOST: database
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_USER: ${POSTGRES_APP_USER:-localcrag_app}
+      APP_DB_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env, see docs/docker-compose-installation.md}
+    volumes:
+      - ./helm/localcrag/files/db-app-role.sql:/sql/db-app-role.sql:ro
+    command: [ "psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql" ]
+
   # MinIO is discontinued and only stays here so existing installations keep
   # their data. Copy it to SeaweedFS and switch S3_ENDPOINT when convenient,
   # see docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs.
@@ -168,9 +188,12 @@ services:
     # LOCALCRAG_VERSION in .env to run another one, e.g. `latest` with Watchtower.
     image: ghcr.io/localcrag/localcrag-server:${LOCALCRAG_VERSION:-1.80.0}
     depends_on:
-      - database
-      - storage
-      - seaweedfs
+      database_app_role:
+        condition: service_completed_successfully
+      storage:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
     container_name: ${COMPOSE_PROJECT_NAME}_server
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     ports:
@@ -178,7 +201,8 @@ services:
       # and a public port would let anyone skip nginx and send their own X-Forwarded-For.
       - "127.0.0.1:5000:5000"
     environment:
-      SQLALCHEMY_DATABASE_URI: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database/${POSTGRES_DB}"
+      # The app role from database_app_role, not the superuser POSTGRES_USER.
+      SQLALCHEMY_DATABASE_URI: "postgresql://${POSTGRES_APP_USER:-localcrag_app}:${POSTGRES_APP_PASSWORD}@database/${POSTGRES_DB}"
       S3_PASSWORD: ${S3_PASSWORD}
       S3_USER: ${S3_USER}
       # Defaults to MinIO so existing installations keep serving their own data.

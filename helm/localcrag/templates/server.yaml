@@ -48,6 +48,37 @@ spec:
               echo "Object storage is ready!"
               
               echo "All dependencies are ready!"
+        # Creates the server's own non-superuser role and hands it the database, on
+        # every start, so tables restored by the superuser are handed over too. Only
+        # this container sees the superuser password.
+        - name: db-app-role
+          image: {{ include "localcrag.postgres.clientImage" . | quote }}
+          securityContext:
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
+          command: ["psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql"]
+          env:
+            - name: PGHOST
+              value: {{ include "localcrag.postgres.fullname" . | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.postgres.auth.database | quote }}
+            - name: PGUSER
+              value: {{ .Values.postgres.auth.username | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.postgres.secretName" . | quote }}
+                  key: {{ .Values.postgres.auth.secretKeys.adminPasswordKey | quote }}
+            - name: APP_DB_USER
+              value: {{ .Values.server.database.user | quote }}
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ include "localcrag.postgres.appPasswordKey" . | quote }}
+          volumeMounts:
+            - name: db-app-role
+              mountPath: /sql
+              readOnly: true
       containers:
         - name: server
           image: "{{ .Values.server.image.repository }}:{{ .Values.server.image.tag }}"
@@ -68,12 +99,13 @@ spec:
           {{- $secret := include "localcrag.secrets.name" . }}
           {{- $keys := .Values.existingSecret.keys }}
           env:
-            # Defined before SQLALCHEMY_DATABASE_URI, which refers to it.
-            - name: POSTGRES_PASSWORD
+            # The server's own role, not the Postgres superuser (see the db-app-role init
+            # container). Defined before SQLALCHEMY_DATABASE_URI, which refers to it.
+            - name: APP_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ $secret | quote }}
-                  key: {{ default "POSTGRES_PASSWORD" $keys.postgresPassword | quote }}
+                  key: {{ include "localcrag.postgres.appPasswordKey" . | quote }}
             - name: SECRET_KEY
               valueFrom:
                 secretKeyRef:
@@ -107,7 +139,7 @@ spec:
                   optional: true
             {{- end }}
             - name: SQLALCHEMY_DATABASE_URI
-              value: "postgresql://{{ .Values.postgres.auth.username }}:$(POSTGRES_PASSWORD)@{{ include "localcrag.postgres.fullname" . }}/{{ .Values.postgres.auth.database }}"
+              value: "postgresql://{{ .Values.server.database.user }}:$(APP_DB_PASSWORD)@{{ include "localcrag.postgres.fullname" . }}/{{ .Values.postgres.auth.database }}"
 
             - name: S3_ENDPOINT
               value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
@@ -210,7 +242,21 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: db-app-role
+          configMap:
+            name: {{ include "localcrag.fullname" . }}-db-app-role
 
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "localcrag.fullname" . }}-db-app-role
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+data:
+  db-app-role.sql: |
+    {{- .Files.Get "files/db-app-role.sql" | nindent 4 }}
 ---
 apiVersion: v1
 kind: Service
