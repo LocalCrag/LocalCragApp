@@ -31,7 +31,7 @@ def _add_line(name, grade, fa_year=None):
     return line
 
 
-def _add_ascent(line, user_id, grade, flash=False, soft=False, hard=False, rating=None, date=None, year=None):
+def _add_ascent(line, user_id, grade, flash=False, soft=False, hard=False, rating=3, date=None, year=None):
     ascent = Ascent()
     ascent.line_id = line.id
     ascent.created_by_id = user_id
