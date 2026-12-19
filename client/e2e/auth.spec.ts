@@ -97,7 +97,8 @@ test.describe('Auth', () => {
   }) => {
     const stamp = Date.now();
     const email = `e2e-register-${stamp}@example.com`;
-    const lastname = `Climber${stamp}`;
+    // Names allow letters only, so the digits of the stamp become letters.
+    const lastname = `Climber${String(stamp).replace(/\d/g, (d) => 'abcdefghij'[Number(d)])}`;
     const offset = mailLogOffset();
     const password = await register(page, email, 'New', lastname);
     await expect(page).toHaveURL(/\/register-check-mailbox$/);

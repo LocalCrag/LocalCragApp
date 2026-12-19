@@ -49,6 +49,7 @@ import {
   isPasskeySupported,
 } from '../../../utility/webauthn';
 
+import { personNameValidator } from '../../../utility/validators/person-name.validator';
 @Component({
   selector: 'lc-register',
   imports: [
@@ -175,8 +176,14 @@ export class RegisterComponent implements OnInit {
 
   private buildForm() {
     this.registrationForm = this.fb.group({
-      firstname: [null, [Validators.required, Validators.maxLength(120)]],
-      lastname: [null, [Validators.required, Validators.maxLength(120)]],
+      firstname: [
+        null,
+        [Validators.required, Validators.maxLength(120), personNameValidator()],
+      ],
+      lastname: [
+        null,
+        [Validators.required, Validators.maxLength(120), personNameValidator()],
+      ],
       emails: this.fb.group(
         {
           email: [
