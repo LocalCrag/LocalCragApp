@@ -1,14 +1,14 @@
 """Notify admins of new comments through the notification digest.
 
 Revision ID: a3f6c9e2d184
-Revises: c7e1a4d92b36
+Revises: d4a8b2c6e913
 Create Date: 2026-12-19
 """
 
 from alembic import op
 
 revision = "a3f6c9e2d184"
-down_revision = "c7e1a4d92b36"
+down_revision = "d4a8b2c6e913"
 branch_labels = None
 depends_on = None
 
