@@ -6,7 +6,7 @@ For the full local toolchain (Docker vs native, Husky, object storage), see [doc
 
 - Install [pip](https://pip.pypa.io/en/stable/installation/), [pipenv](https://pipenv.pypa.io/en/latest/) and Python (see Python version in Pipfile; currently `3.15`)
 - Install Postgres and create a new database
-- Install the server dependencies `pipenv install`
+- Install the server dependencies, including the test tools, with `pipenv install --dev`
 - Create a local config file `src/config/dev.cfg` by copying the config template `src/config/template.cfg` and fill out the appropriate values
     - `SQLALCHEMY_DATABASE_URI` Connection string to your database
     - `SECRET_KEY` Key used for signing session cookies, value irrelevant for local dev

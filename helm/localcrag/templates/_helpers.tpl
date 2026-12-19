@@ -230,3 +230,34 @@ This template is included in the main deployments to ensure all mandatory values
 {{- fail "server.database.user must differ from postgres.auth.username, which is the Postgres superuser." }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Security contexts. Every pod uses the runtime's default seccomp profile, and no
+container may gain privileges or keep Linux capabilities. The server and client
+images also run as their unprivileged users on a read-only root filesystem, with
+an emptyDir at /tmp for everything they write.
+*/}}
+{{- define "localcrag.podSecurityContext" -}}
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{- define "localcrag.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop:
+    - ALL
+{{- end -}}
+
+{{- define "localcrag.nonRootPodSecurityContext" -}}
+runAsNonRoot: true
+runAsUser: {{ . }}
+runAsGroup: {{ . }}
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{- define "localcrag.readOnlyContainerSecurityContext" -}}
+{{ include "localcrag.containerSecurityContext" . }}
+readOnlyRootFilesystem: true
+{{- end -}}

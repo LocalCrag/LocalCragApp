@@ -15,21 +15,25 @@ on:
       - edited
       - ready_for_review
 
+permissions:
+  contents: read
+
 jobs:
   conventional_commit_pr_title:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR branch
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-
-      - name: Extract PR title as squash commit message
-        run: echo "${{ github.event.pull_request.title }}" > squash_commit_message.txt
+          persist-credentials: false
 
       - name: Install commitlint
         run: npm install @commitlint/{config-conventional,cli}
 
+      # The title is passed through the environment, never spliced into the script,
+      # so a title such as `"; curl … | sh; "` stays a string.
       - name: Validate PR title as squash commit message
-        run: |
-          echo "${{ github.event.pull_request.title }}" | npx commitlint --verbose
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose
