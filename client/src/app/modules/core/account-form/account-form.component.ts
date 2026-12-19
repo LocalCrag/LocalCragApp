@@ -65,6 +65,7 @@ import { PasswordInputComponent } from '../../shared/forms/controls/password-inp
 import { PasskeyService } from '../../../services/crud/passkey.service';
 import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 
+import { personNameValidator } from '../../../utility/validators/person-name.validator';
 @Component({
   selector: 'lc-account-form',
   imports: [
@@ -216,11 +217,19 @@ export class AccountFormComponent implements OnInit {
           avatar: [currentUser.avatar],
           firstname: [
             currentUser.firstname,
-            [Validators.required, Validators.maxLength(120)],
+            [
+              Validators.required,
+              Validators.maxLength(120),
+              personNameValidator(),
+            ],
           ],
           lastname: [
             currentUser.lastname,
-            [Validators.required, Validators.maxLength(120)],
+            [
+              Validators.required,
+              Validators.maxLength(120),
+              personNameValidator(),
+            ],
           ],
           currentPassword: [''],
           emails: this.fb.group(
