@@ -1553,7 +1553,7 @@ def test_lines_for_line_editor_respect_secret_areas(client, moderator_token, use
     update_area_propagating_boolean_attr(area, True, "secret")
     db.session.commit()
 
-    assert client.get("/api/lines/for-line-editor/shark-attack", token=user_token).status_code == 401
+    assert client.get("/api/lines/for-line-editor/shark-attack", token=user_token).status_code == 404
     rv = client.get("/api/lines/for-line-editor/shark-attack", token=moderator_token)
     assert rv.status_code == 200
     assert len(rv.json) == 2

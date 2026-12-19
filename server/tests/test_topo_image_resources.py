@@ -375,9 +375,9 @@ def test_topo_images_of_a_secret_area_require_secret_access(client, member_token
     update_area_propagating_boolean_attr(area, True, "secret")
     db.session.commit()
 
-    assert client.get(f"/api/topo-images/{topo_image_id}").status_code == 401
-    assert client.get("/api/areas/shark-attack/topo-images").status_code == 401
-    assert client.get("/api/areas/shark-attack/topo-images?archived=1&page=1").status_code == 401
+    assert client.get(f"/api/topo-images/{topo_image_id}").status_code == 404
+    assert client.get("/api/areas/shark-attack/topo-images").status_code == 404
+    assert client.get("/api/areas/shark-attack/topo-images?archived=1&page=1").status_code == 404
 
     assert client.get(f"/api/topo-images/{topo_image_id}", token=member_token).status_code == 200
     listed = client.get("/api/areas/shark-attack/topo-images", token=member_token)
