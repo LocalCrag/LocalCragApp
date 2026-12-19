@@ -205,6 +205,36 @@ helm install localcrag ./helm/localcrag \
   --set s3.existingSecret=my-custom-secret
 ```
 
+## Network policies (optional)
+
+With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:
+
+| Component | Accepts connections from |
+| --- | --- |
+| client (4200) | the ingress controller |
+| server (5000) | the ingress controller, the client |
+| Postgres (5432) | the server, the backup and restore jobs |
+| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup, restore and migration jobs |
+| MinIO (9000 S3, 9001 console) | the ingress controller (console only when `s3.ingress.consoleEnabled`), the server, the storage jobs |
+
+Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
+
+`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). If your controller runs elsewhere, set both selectors, or the site becomes unreachable:
+
+```yaml
+networkPolicy:
+  enabled: true
+  ingressController:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: traefik
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: traefik
+```
+
+Anything else that talks to these pods needs its own policy, for example a Prometheus that scrapes them.
+
 ## Backups (optional)
 
 This chart can create a **CronJob** that backs up both:
