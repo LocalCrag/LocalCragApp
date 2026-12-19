@@ -1,14 +1,31 @@
 services:
-  database:
-    image: postgres:17.12
-    container_name: ${COMPOSE_PROJECT_NAME}_database
+  # Moves the data of Postgres 17 (volume "database", used before LocalCrag 2.0) to
+  # Postgres 18 (volume "postgresql") with pg_upgrade, before the database starts. It
+  # copies the data, so the "database" volume stays as a fallback. On fresh installs
+  # and once upgraded it does nothing.
+  database_upgrade:
+    image: ghcr.io/localcrag/localcrag-postgres-upgrade:17-to-18
+    container_name: ${COMPOSE_PROJECT_NAME}_database_upgrade
+    environment:
+      OLD_PGDATA: /var/lib/postgresql-17
+      NEW_PGDATA: /var/lib/postgresql/18/docker
     volumes:
-      - database:/var/lib/postgresql/data/db-files
+      - database:/var/lib/postgresql-17
+      - postgresql:/var/lib/postgresql
+
+  database:
+    image: postgres:18.7
+    container_name: ${COMPOSE_PROJECT_NAME}_database
+    depends_on:
+      database_upgrade:
+        condition: service_completed_successfully
+    volumes:
+      # Postgres 18 keeps its data in a subdirectory per major version (18/docker).
+      - postgresql:/var/lib/postgresql
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PGDATA: /var/lib/postgresql/data/db-files/ # Set custom directory to allow initial mounting of pg_hba file without init_db crashing
     healthcheck:
       test: [ "CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-h", "localhost" ]
       interval: 30s
@@ -19,7 +36,7 @@ services:
   # database, on every start. POSTGRES_USER stays the superuser and only this
   # one-shot container uses it; the server connects with the app role.
   database_app_role:
-    image: postgres:17.12
+    image: postgres:18.7
     container_name: ${COMPOSE_PROJECT_NAME}_database_app_role
     depends_on:
       database:
@@ -166,6 +183,8 @@ services:
     restart: always
 
 volumes:
+  # Postgres 17 data from before LocalCrag 2.0, read once by database_upgrade.
   database:
+  postgresql:
   seaweedfs:
   seaweedfs_config:

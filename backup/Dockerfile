@@ -5,7 +5,7 @@
 # .github/workflows/publish-docker.yml passes POSTGRES_TAG from that file
 # as the base image only. The published tag is the app version, not POSTGRES_TAG.
 
-ARG POSTGRES_TAG=17.7
+ARG POSTGRES_TAG=18.7
 FROM postgres:${POSTGRES_TAG}
 
 USER root
