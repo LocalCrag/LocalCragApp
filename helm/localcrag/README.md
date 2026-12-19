@@ -8,6 +8,7 @@ LocalCrag stores uploads in an S3-compatible object store. That used to be **Min
 
 - **Storage console:** the MinIO console Ingress is now off by default, because its login is the storage root account. To keep it public, set `s3.ingress.consoleEnabled: true`; otherwise use `kubectl port-forward svc/<release>-s3-console 9001:9001`.
 - **SeaweedFS app account:** with `s3.backend: seaweedfs` the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise. Releases still on `backend: minio` need nothing yet.
+- **Database role:** the server now connects to Postgres with its own role (`server.database.user`, default `localcrag_app`) instead of the superuser `postgres.auth.username`. Add `APP_DB_PASSWORD` to the Secret before upgrading; the upgrade stops with a message naming the key otherwise. Use a URL-safe value, e.g. `openssl rand -hex 32`. On every start, the server pod's `db-app-role` init container creates the role and hands it the database and its tables. The superuser stays in use only for that init container and the backup and restore jobs.
 
 ## Installation
 
@@ -114,7 +115,8 @@ You can override this by setting `existingSecret.name` in your values file.
 
 The Secret must include the following keys:
 
-- `POSTGRES_PASSWORD`
+- `POSTGRES_PASSWORD` (the Postgres superuser; the server does not use it)
+- `APP_DB_PASSWORD` (the server's own database role `server.database.user`; URL-safe, e.g. `openssl rand -hex 32`)
 - `SECRET_KEY`
 - `TOTP_ENCRYPTION_KEY` (encrypts authenticator secrets; at least 32 characters, e.g. `openssl rand -hex 32`; do not change it later)
 - `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_SAMESITE` (`SESSION_COOKIE_SECURE` must be `true` behind HTTPS; use `false` only for local HTTP)
@@ -139,6 +141,7 @@ type: Opaque
 stringData:
   # Postgres
   POSTGRES_PASSWORD: "changeme"
+  APP_DB_PASSWORD: "changeme-hex-only"
 
   # LocalCrag server
   SECRET_KEY: "changeme"

@@ -24,6 +24,12 @@ You can also create a `docker-compose.override.yml` file to override specific se
 
 A full list of available environment variables can be found [here](./environment-variables.md). Setting variables that are not included in the `.env.example` file has to be done in the `docker-compose.override.yml` file.
 
+### Database role
+
+The server does not connect to Postgres as the superuser `POSTGRES_USER`. On every start, the one-shot `database_app_role` service creates the role `POSTGRES_APP_USER` (default `localcrag_app`). It sets the role's password from `POSTGRES_APP_PASSWORD` and hands it the database and all its tables. The server connects with that role, which owns its data but cannot read files, run programs or reach other databases. Use a URL-safe password, e.g. `openssl rand -hex 32`.
+
+**Upgrading an existing installation:** add `POSTGRES_APP_PASSWORD` (and optionally `POSTGRES_APP_USER`) to `.env` before `docker compose up -d`. Compose refuses to start without it. The first start hands the existing tables to the new role; nothing else needs to be done.
+
 ### Automated updates
 
 The default configuration uses [Watchtower](https://containrrr.dev/watchtower/) to automatically update the LocalCrag application daily at 4AM. 
