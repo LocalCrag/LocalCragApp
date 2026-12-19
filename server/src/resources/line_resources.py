@@ -92,6 +92,8 @@ def _project_update_target(area: Area, line_data, user: User) -> Line | None:
     if user.moderator:
         raise BadRequest("Edit the project directly.")
     target = Line.find_by_id(fa_suggestion_for_project_id)
+    # The area is checked by the caller. A line can also be secret on its own.
+    check_secret_spot_permission(target)
     if target.area_id != area.id or target.publication_status != PublicationStatusEnum.PUBLISHED:
         raise BadRequest("Only a published project in this area can be updated.")
     if target.author_grade_value >= 0:
