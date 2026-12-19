@@ -10,13 +10,11 @@ external S3 target). Needs a CNI that enforces NetworkPolicy, such as Calico or 
 {{- $server := dict "podSelector" (dict "matchLabels" (dict "app" "server")) }}
 {{- $client := dict "podSelector" (dict "matchLabels" (dict "app" "client")) }}
 {{- $job := dict }}
-{{- range list "backup" "restore" "s3-migration" "s3-bucket-policy" }}
+{{- range list "backup" "restore" }}
 {{- $_ := set $job . (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $instance "app.kubernetes.io/component" .))) }}
 {{- end }}
 {{- $databaseClients := list $server $job.backup $job.restore }}
-{{- $seaweedfsClients := list $ingressController $server $job.backup $job.restore (get $job "s3-migration") }}
-{{- $minioJob := dict "podSelector" (dict "matchLabels" (dict "app" "s3-job" "release" $instance)) }}
-{{- $minioClients := list $ingressController $server $minioJob $job.backup $job.restore (get $job "s3-migration") (get $job "s3-bucket-policy") }}
+{{- $seaweedfsClients := list $ingressController $server $job.backup $job.restore }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -85,7 +83,7 @@ spec:
       app.kubernetes.io/instance: {{ $instance }}
   policyTypes: [Ingress]
   ingress:
-    # S3 API: public downloads through the ingress, uploads from the server, copies by the jobs.
+    # S3 API: public downloads through the ingress, uploads from the server, backup and restore jobs.
     - from:
         {{- range $seaweedfsClients }}
         - {{ toYaml . | indent 10 | trim }}
@@ -103,32 +101,4 @@ spec:
         - {{ toYaml $server | indent 10 | trim }}
       ports:
         - port: 9340
-{{- if include "localcrag.minio.installed" . }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "localcrag.fullname" . }}-minio
-  labels:
-    {{- include "localcrag.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      app: s3
-      release: {{ $instance }}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        {{- range $minioClients }}
-        - {{ toYaml . | indent 10 | trim }}
-        {{- end }}
-      ports:
-        - port: 9000
-    {{- if include "localcrag.s3.console.published" . }}
-    - from:
-        - {{ toYaml $ingressController | indent 10 | trim }}
-      ports:
-        - port: 9001
-    {{- end }}
-{{- end }}
 {{- end }}

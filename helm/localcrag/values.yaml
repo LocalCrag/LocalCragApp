@@ -56,44 +56,17 @@ appS3:
   accessEndpoint: ""
   addressing: path
 
-# Object storage (S3-compatible). This chart version deploys MinIO (same as
-# before) plus SeaweedFS so you can copy data and switch backends.
-# A future chart release will drop MinIO entirely.
+# Object storage (S3-compatible): SeaweedFS.
 s3:
-  # Active backend used by the LocalCrag server, backups, and S3 ingress.
-  # "minio" | "seaweedfs" — default stays minio so existing releases keep serving
-  # from the current PVC. Set seaweedfs after copying objects (see MIGRATION-MINIO-SEAWEEDFS.md).
-  backend: minio
-
-  # Total size of the upload disk, shown on the admin storage bar when the
-  # backend is not SeaweedFS. Example: 10Gi. SeaweedFS reports its own disk.
-  # An upload is refused when the new file would not fit.
-  diskSpace: ""
-
-  # DESTRUCTIVE WHEN DISABLED. Setting this to false uninstalls the MinIO
-  # subchart, and because its PVC carries no keep-policy, Helm deletes
-  # `{release}-s3` along with it. If the StorageClass reclaims with Delete, the
-  # objects are gone for good. Only set false once `backend: seaweedfs` has been
-  # serving correctly for a while and you have a backup you trust.
-  # This flag is temporary: a future chart release drops MinIO unconditionally.
-  minioEnabled: true
+  # REQUIRED: must be "seaweedfs". Chart releases before LocalCrag 2.0 deployed MinIO
+  # by default; setting this confirms that the uploads have been migrated, because
+  # upgrading a release that still serves them from MinIO deletes the MinIO PVC.
+  backend: ""
 
   # REQUIRED: Hosts for the S3 endpoints exposed via Ingress
   ingress:
     # Public hostname for S3 API access (e.g., "s3.example.com")
     s3Host: ""
-    # Publish the MinIO console on consoleHost. Off by default: its login is the storage
-    # root account. Reach it with `kubectl port-forward svc/<release>-s3-console 9001:9001`.
-    # The SeaweedFS filer UI is never published, it is unauthenticated.
-    consoleEnabled: false
-    # Public hostname for the MinIO console, required when consoleEnabled is true.
-    consoleHost: ""
-
-  # REQUIRED: Secret containing S3 credentials (normally the same as `existingSecret.name`).
-  # Keys default to MinIO-compatible rootUser / rootPassword (the storage admin account).
-  # With backend seaweedfs the server uses appS3User / appS3Password instead, an account
-  # limited to appS3.bucket (key names: existingSecret.keys.appS3User / appS3Password).
-  existingSecret: ""
 
   seaweedfs:
     image:
@@ -109,49 +82,6 @@ s3:
         memory: 512Mi
       limits:
         memory: 2Gi
-
-  migration:
-    # When true, run a Helm hook Job that mirrors appS3.bucket from MinIO to SeaweedFS.
-    enabled: false
-    image:
-      repository: alpine
-      tag: "3.25"
-    resources:
-      requests:
-        cpu: 100m
-        memory: 256Mi
-      limits:
-        memory: 512Mi
-
-  # MinIO subchart configuration (always installed in this chart version)
-  buckets:
-    - name: localcrag
-      # Anonymous downloads are granted by the s3-bucket-policy hook job instead. The canned
-      # "download" policy would also let anyone list every key in the bucket.
-      policy: none
-      purge: false
-      versioning: false
-
-  mode: standalone
-
-  persistence:
-    enabled: true
-    size: 10Gi
-
-  service:
-    type: ClusterIP
-    port: 9000
-
-  consoleService:
-    type: ClusterIP
-    port: 9001
-
-  resources:
-    requests:
-      cpu: 250m
-      memory: 256Mi
-    limits:
-      memory: 1Gi
 
 # REQUIRED: SMTP configuration for sending emails
 smtp:

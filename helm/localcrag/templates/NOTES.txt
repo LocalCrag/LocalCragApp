@@ -7,11 +7,7 @@ Your LocalCrag installation is using the following service names:
   - Server: {{ include "localcrag.fullname" . }}-server
   - Client: {{ include "localcrag.fullname" . }}-client
   - PostgreSQL: {{ include "localcrag.postgres.fullname" . }}
-  - Object storage ({{ include "localcrag.s3.backend" . }}): {{ include "localcrag.s3.fullname" . }}
-{{- if include "localcrag.minio.installed" . }}
-  - MinIO: {{ include "localcrag.minio.fullname" . }}
-{{- end }}
-  - SeaweedFS: {{ include "localcrag.seaweedfs.fullname" . }}
+  - Object storage (SeaweedFS): {{ include "localcrag.seaweedfs.fullname" . }}
   - Secrets: {{ include "localcrag.secrets.name" . }}
 
 {{- if .Values.client.ingress.host }}
@@ -21,9 +17,6 @@ Your application will be available at:
 
 S3 endpoints:
   - API: https://{{ .Values.s3.ingress.s3Host }}
-{{- if include "localcrag.s3.console.published" . }}
-  - Console: https://{{ .Values.s3.ingress.consoleHost }}
-{{- end }}
 {{- end }}
 
 {{- if .Values.backups.enabled }}
@@ -51,22 +44,6 @@ After it succeeds, set backups.restore.enabled=false and upgrade again.
 That resumes backups and scales the server back to 1.
 {{- end }}
 
-{{- if .Values.s3.migration.enabled }}
-
-S3 migration Job is ENABLED (MinIO -> SeaweedFS). Watch:
-  kubectl -n {{ .Release.Namespace }} logs job/{{ include "localcrag.fullname" . }}-s3-migrate
-{{- end }}
-
-{{- if include "localcrag.minio.installed" . }}
-MinIO is still installed. Copy data to SeaweedFS, then set s3.backend=seaweedfs.
-Once SeaweedFS has proven itself you can set s3.minioEnabled=false to remove
-MinIO and its PVC. A future chart release will drop MinIO either way. See
-helm/localcrag/MIGRATION-MINIO-SEAWEEDFS.md.
-{{- else }}
-MinIO has been removed from this release (s3.minioEnabled=false). Its PVC
-"{{ .Release.Name }}-s3" is deleted with it, so SeaweedFS now holds the only copy
-of your objects. Check that your backups are running.
-{{- end }}
 
 IMPORTANT: Make sure you have created the secret "{{ include "localcrag.secrets.name" . }}"
 with all required keys before the pods start. See the chart README for details.

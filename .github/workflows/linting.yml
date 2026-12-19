@@ -76,7 +76,6 @@ jobs:
       # This also fails if Chart.lock drifts out of sync with Chart.yaml.
       - name: Fetch chart dependencies
         run: |
-          helm repo add minio https://charts.min.io/
           helm dependency build helm/localcrag
 
       # values.yaml alone cannot satisfy values.schema.json (required fields

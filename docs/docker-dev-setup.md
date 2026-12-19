@@ -42,13 +42,4 @@ docker compose -f docker-compose.dev.yml down
 docker compose -f docker-compose.dev.yml down -v
 ```
 
-## Coming from the MinIO setup
-
-Object storage used to be MinIO on ports 9000/9001. It is now SeaweedFS on 8333/8888. If you had the stack running before, reset the volumes once so the storage volume does not keep leftover MinIO files — your local uploads are discarded, the database is rebuilt on the next start:
-
-```bash
-docker compose -f docker-compose.dev.yml down -v
-docker compose -f docker-compose.dev.yml up
-```
-
 For the broader local toolchain (native setup, Husky, object storage standalone, etc.), see [dev-tooling.md](./dev-tooling.md).

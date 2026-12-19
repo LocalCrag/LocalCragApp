@@ -85,7 +85,7 @@ spec:
                       name: {{ include "localcrag.secrets.name" . | quote }}
                       key: {{ default "POSTGRES_PASSWORD" .Values.existingSecret.keys.postgresPassword | quote }}
 
-                # Active object-storage backend (MinIO or SeaweedFS)
+                # Object storage (SeaweedFS)
                 - name: SRC_ENDPOINT
                   value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
                 - name: SRC_ACCESS_KEY

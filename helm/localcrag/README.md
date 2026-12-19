@@ -1,13 +1,11 @@
 # LocalCrag Helm chart
 
-## Deprecation notice
-
-LocalCrag stores uploads in an S3-compatible object store. That used to be **MinIO**, which is discontinued. This chart version still deploys MinIO by default so existing clusters keep the same Service/PVC names and data, and it also deploys **SeaweedFS** beside it so you can copy files and switch the app with `s3.backend`. Once the switch has proven itself, `s3.minioEnabled: false` uninstalls MinIO and deletes its PVC to reclaim the storage; a later chart release drops MinIO regardless. Migration steps: [MIGRATION-MINIO-SEAWEEDFS.md](./MIGRATION-MINIO-SEAWEEDFS.md).
+LocalCrag stores uploads in SeaweedFS, an S3-compatible object store that this chart deploys.
 
 ## Upgrade notes
 
-- **Storage console:** the MinIO console Ingress is now off by default, because its login is the storage root account. To keep it public, set `s3.ingress.consoleEnabled: true`; otherwise use `kubectl port-forward svc/<release>-s3-console 9001:9001`.
-- **SeaweedFS app account:** with `s3.backend: seaweedfs` the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise. Releases still on `backend: minio` need nothing yet.
+- **MinIO removed:** this chart no longer deploys MinIO or the jobs that copied its files to SeaweedFS. If your release still serves uploads from MinIO, migrate them on LocalCrag 1.80.0 first, following [that release's migration guide](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/helm/localcrag/MIGRATION-MINIO-SEAWEEDFS.md). Upgrading deletes the MinIO Deployment and its PVC `<release>-s3`. To make sure that never happens to uploads that are still in MinIO, the chart only installs with `s3.backend: seaweedfs` set; your values have that once you've switched. Leftover MinIO settings in your values (`s3.minioEnabled`, `s3.existingSecret`, `s3.ingress.consoleEnabled`, `consoleHost`, `s3.diskSpace`) are ignored. With Argo CD and pruning off, delete the old MinIO resources yourself.
+- **SeaweedFS app account:** the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise.
 - **Database role:** the server now connects to Postgres with its own role (`server.database.user`, default `localcrag_app`) instead of the superuser `postgres.auth.username`. Add `APP_DB_PASSWORD` to the Secret before upgrading; the upgrade stops with a message naming the key otherwise. Use a URL-safe value, e.g. `openssl rand -hex 32`. On every start, the server pod's `db-app-role` init container creates the role and hands it the database and its tables. The superuser stays in use only for that init container and the backup and restore jobs.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
@@ -52,15 +50,12 @@ appS3:
   accessEndpoint: "https://s3.example.com"
 
 s3:
-  # Secret for S3 credentials (same as above in typical setup)
-  existingSecret: "localcrag-secrets"
-  
-  # Public hostnames for the S3 endpoints exposed via Ingress
+  # Must be seaweedfs (see the upgrade notes above)
+  backend: seaweedfs
+  # Public hostname for the S3 API, exposed via Ingress. The SeaweedFS filer UI is
+  # unauthenticated and stays internal (kubectl port-forward).
   ingress:
-    s3Host: "s3.example.com"           # Public hostname for S3 API
-    # The MinIO console is not published by default; its login is the storage root account.
-    # Use `kubectl port-forward svc/<release>-s3-console 9001:9001`, or set consoleEnabled: true
-    # and consoleHost to publish it. The SeaweedFS filer UI is unauthenticated and stays internal.
+    s3Host: "s3.example.com"
 
 # REQUIRED: Ingress configuration
 client:
@@ -77,32 +72,18 @@ This chart **does not create Secrets**. You must create a Kubernetes Secret befo
 
 #### Secret Configuration
 
-You must set three secret references in your values file:
+You must set two secret references in your values file:
 
-1. **`existingSecret.name`** - Secret for the main application (server)
+1. **`existingSecret.name`** - Secret for the application: server, SeaweedFS, backups
 2. **`postgres.auth.existingSecret`** - Secret for PostgreSQL credentials
-3. **`s3.existingSecret`** - Secret for S3 credentials (SeaweedFS, or MinIO while migrating)
 
-**Typical setup:** Use the same secret for all three (recommended for simplicity):
+**Typical setup:** Use the same secret for both (recommended for simplicity):
 ```yaml
 existingSecret:
   name: "localcrag-secrets"
 postgres:
   auth:
     existingSecret: "localcrag-secrets"
-s3:
-  existingSecret: "localcrag-secrets"
-```
-
-**Advanced setup:** You can use different secrets for each component if needed:
-```yaml
-existingSecret:
-  name: "localcrag-app-secrets"
-postgres:
-  auth:
-    existingSecret: "localcrag-db-secrets"
-s3:
-  existingSecret: "localcrag-s3-secrets"
 ```
 
 #### Recommended Secret Naming
@@ -127,9 +108,9 @@ The Secret must include the following keys:
 - `SUPERADMIN_FIRSTNAME`
 - `SUPERADMIN_LASTNAME`
 - `SUPERADMIN_EMAIL`
-- `rootUser` (storage admin account: MinIO root user, SeaweedFS admin access key; used by the backup, restore and migration jobs)
+- `rootUser` (SeaweedFS admin access key; used by the backup and restore jobs)
 - `rootPassword` (storage admin account secret)
-- `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; required when `s3.backend: seaweedfs`, must differ from `rootUser` / `rootPassword`)
+- `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; must differ from `rootUser` / `rootPassword`)
 
 The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
 
@@ -153,7 +134,7 @@ stringData:
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
-  # S3 admin account (MinIO root / SeaweedFS admin; backups, restore, migration)
+  # SeaweedFS admin account (backups, restore)
   rootUser: "localcrag"
   rootPassword: "changeme"
   # The server's own SeaweedFS account, limited to the app bucket
@@ -183,7 +164,7 @@ Apply the secret:
 kubectl apply -f localcrag-secrets.yaml -n <my-namespace>
 ```
 
-**Note:** The chart maps the storage credentials to LocalCrag's expected `S3_USER`/`S3_PASSWORD` environment variables: `appS3User`/`appS3Password` with `s3.backend: seaweedfs`, `rootUser`/`rootPassword` while MinIO is still the backend. With SeaweedFS, `helm install`/`upgrade` fails with a message naming the missing key if the app account is not in the Secret.
+**Note:** The chart passes `appS3User`/`appS3Password` to the server as LocalCrag's `S3_USER`/`S3_PASSWORD`. `helm install`/`upgrade` fails with a message naming the missing key if the app account is not in the Secret.
 
 ### 3. Install the chart
 
@@ -208,8 +189,7 @@ helm install localcrag ./helm/localcrag \
   -f my-values.yaml \
   -n <my-namespace> \
   --set existingSecret.name=my-custom-secret \
-  --set postgres.auth.existingSecret=my-custom-secret \
-  --set s3.existingSecret=my-custom-secret
+  --set postgres.auth.existingSecret=my-custom-secret
 ```
 
 ## Network policies (optional)
@@ -221,8 +201,7 @@ With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each c
 | client (4200) | the ingress controller |
 | server (5000) | the ingress controller, the client |
 | Postgres (5432) | the server, the backup and restore jobs |
-| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup, restore and migration jobs |
-| MinIO (9000 S3, 9001 console) | the ingress controller (console only when `s3.ingress.consoleEnabled`), the server, the storage jobs |
+| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup and restore jobs |
 
 Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
 

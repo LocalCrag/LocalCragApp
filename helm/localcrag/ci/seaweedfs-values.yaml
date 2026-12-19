@@ -1,4 +1,4 @@
-# Values for helm lint / helm template (app serving from SeaweedFS; MinIO still installed).
+# Values for helm lint / helm template.
 existingSecret:
   name: localcrag-secrets
 
@@ -21,10 +21,8 @@ appS3:
 
 s3:
   backend: seaweedfs
-  existingSecret: localcrag-secrets
   ingress:
     s3Host: s3.example.com
-    consoleHost: s3-console.example.com
 
 client:
   ingress:
