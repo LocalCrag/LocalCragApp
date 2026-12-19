@@ -1,4 +1,4 @@
-from flask import request
+from flask import current_app, request
 from flask.views import MethodView
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -22,6 +22,8 @@ class UploadFile(MethodView):
         """
         Uploads a file and creates a file model object for it.
         """
+        # Uploads are the only requests allowed past the general body limit.
+        request.max_content_length = current_app.config["MAX_UPLOAD_REQUEST_LENGTH"]
         try:
             files = []
             camera_gps = []

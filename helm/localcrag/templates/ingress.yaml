@@ -23,16 +23,7 @@ spec:
     - host: {{ .Values.client.ingress.host | quote }}
       http:
         paths:
-          # Send API calls straight to the backend service.
-          - path: "/api"
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ include "localcrag.fullname" . }}-server
-                port:
-                  number: 5000
-
-          # Everything else goes to the Angular client.
+          # API calls are routed by the API ingresses below. Everything else goes to the Angular client.
           - path: {{ .Values.client.ingress.path | quote }}
             pathType: Prefix
             backend:
@@ -75,3 +66,36 @@ spec:
                 port:
                   number: {{ include "localcrag.s3.console.port" . }}
     {{- end }}
+{{- range $api := list (dict "suffix" "api" "path" "/api" "buffering" "api-buffering") (dict "suffix" "api-upload" "path" "/api/upload" "buffering" "upload-buffering") }}
+---
+# API calls go straight to the backend service. Traefik buffers the request body first
+# (see middleware.yaml), so a slow client never holds a gunicorn worker. Only uploads
+# may send large bodies.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "localcrag.fullname" $ }}-{{ $api.suffix }}
+  labels:
+    {{- include "localcrag.labels" $ | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-redirect-https@kubernetescrd,
+      {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-{{ $api.buffering }}@kubernetescrd
+spec:
+  # The certificate is issued through the main ingress; this one only reuses its secret.
+  tls:
+    - secretName: {{ printf "%s-tls" $.Release.Name | quote }}
+      hosts:
+        - {{ $.Values.client.ingress.host | quote }}
+  rules:
+    - host: {{ $.Values.client.ingress.host | quote }}
+      http:
+        paths:
+          - path: {{ $api.path | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "localcrag.fullname" $ }}-server
+                port:
+                  number: 5000
+{{- end }}

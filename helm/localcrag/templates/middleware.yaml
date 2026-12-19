@@ -24,5 +24,30 @@ spec:
     replacement: "https://${1}"
     permanent: true
 
+---
+# Reads the whole request body before it reaches the API, and caps it at the API's
+# limit for everything but uploads (MAX_REQUEST_BODY_BYTES, 10 MiB).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-api-buffering
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  buffering:
+    maxRequestBodyBytes: 10485760
+    memRequestBodyBytes: 2097152
 
-
+---
+# Same for uploads, capped at the default MAX_FILE_SIZE of 2048 MiB plus the multipart wrapper.
+# Bodies larger than memRequestBodyBytes are buffered on Traefik's disk.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-upload-buffering
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  buffering:
+    maxRequestBodyBytes: 2149580800
+    memRequestBodyBytes: 2097152

@@ -1,3 +1,8 @@
+# Body limit for every request except uploads. JSON payloads, including long descriptions
+# and recorded GPS paths, stay far below this.
+MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
+
+
 def normalize_config_urls(config):
     """Strip trailing slashes from URL-like settings after env / file load.
 
@@ -70,10 +75,12 @@ def validate_config(config):
         raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be 0 or greater.")
     config["TRUSTED_PROXY_HOPS"] = hops
 
-    # Largest allowed upload, plus one megabyte for the multipart wrapper.
+    # Only the upload endpoint takes large bodies: the largest allowed upload, plus one megabyte
+    # for the multipart wrapper. Every other request is capped at MAX_REQUEST_BODY_BYTES.
     # Werkzeug refuses a larger Content-Length before the body is read.
     max_body_mb = max(_positive_megabytes(config, "MAX_FILE_SIZE"), _positive_megabytes(config, "MAX_IMAGE_SIZE"))
-    config["MAX_CONTENT_LENGTH"] = (max_body_mb + 1) * 1024 * 1024
+    config["MAX_UPLOAD_REQUEST_LENGTH"] = (max_body_mb + 1) * 1024 * 1024
+    config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BODY_BYTES
 
 
 def _positive_megabytes(config, key):
