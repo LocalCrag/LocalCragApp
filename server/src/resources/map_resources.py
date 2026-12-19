@@ -74,6 +74,11 @@ class GetMarkers(MethodView):
                     or_(MapMarker.crag.has(secret=False), MapMarker.crag_id.is_(None)),
                     or_(MapMarker.sector.has(secret=False), MapMarker.sector_id.is_(None)),
                     or_(MapMarker.area.has(secret=False), MapMarker.area_id.is_(None)),
+                    # A topo image marker carries only the image. Its area decides.
+                    or_(
+                        MapMarker.topo_image.has(TopoImage.area.has(secret=False)),
+                        MapMarker.topo_image_id.is_(None),
+                    ),
                 )
             )
 

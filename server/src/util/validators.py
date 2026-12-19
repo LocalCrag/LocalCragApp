@@ -1,3 +1,4 @@
+import unicodedata
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -6,6 +7,22 @@ from marshmallow import ValidationError
 from models.scale import Scale
 
 ALLOWED_LANGUAGES = {"de", "en", "fr", "it", "nl"}
+
+# Control characters plus the Unicode line and paragraph separators.
+_LINE_BREAKING_CATEGORIES = {"Cc", "Zl", "Zp"}
+
+
+def has_control_characters(value: str) -> bool:
+    return any(unicodedata.category(char) in _LINE_BREAKING_CATEGORIES for char in value)
+
+
+def validate_single_line_text(value: str):
+    """
+    Rejects newlines and other control characters. Used for texts that end up in
+    mail headers, where a line break makes every send fail.
+    """
+    if has_control_characters(value):
+        raise ValidationError("Line breaks and control characters are not allowed.")
 
 
 def validate_language(value: str):
