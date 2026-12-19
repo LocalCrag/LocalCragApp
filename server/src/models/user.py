@@ -12,6 +12,7 @@ from models.base_entity import BaseEntity
 from models.enums.searchable_item_type_enum import SearchableItemTypeEnum
 from models.mixins.has_slug import HasSlug
 from models.mixins.is_searchable import IsSearchable
+from util.token_hash import hash_token
 
 
 class User(HasSlug, IsSearchable, BaseEntity):
@@ -97,15 +98,15 @@ class User(HasSlug, IsSearchable, BaseEntity):
 
     @classmethod
     def find_by_reset_password_hash(cls, password_hash) -> Optional[Self]:
-        return cls.query.filter_by(reset_password_hash=password_hash).first()
+        return cls.query.filter_by(reset_password_hash=hash_token(password_hash)).first()
 
     @classmethod
     def find_by_activation_hash(cls, activation_hash) -> Optional[Self]:
-        return cls.query.filter_by(activation_hash=str(activation_hash)).first()
+        return cls.query.filter_by(activation_hash=hash_token(activation_hash)).first()
 
     @classmethod
     def find_by_new_email_hash(cls, new_email_hash) -> Optional[Self]:
-        return cls.query.filter_by(new_email_hash=new_email_hash).first()
+        return cls.query.filter_by(new_email_hash=hash_token(new_email_hash)).first()
 
     @classmethod
     def find_by_email(cls, email) -> Optional[Self]:

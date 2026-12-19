@@ -4,7 +4,7 @@ Fails with a clear message when users have an authenticator and the key is not
 set, so the secrets are never left readable after this revision.
 
 Revision ID: c7e1a4d92b36
-Revises: f3c8d2a61b47
+Revises: b5d9e3f17a20
 Create Date: 2026-12-19
 
 """
@@ -16,7 +16,7 @@ from flask import current_app
 from util.totp_secret_box import PREFIX, fernet_for
 
 revision = "c7e1a4d92b36"
-down_revision = "f3c8d2a61b47"
+down_revision = "b5d9e3f17a20"
 branch_labels = None
 depends_on = None
 

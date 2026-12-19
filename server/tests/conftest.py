@@ -1,13 +1,12 @@
 import os
 import shutil
 from collections import namedtuple
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import boto3
 import botocore
 import moto
 import pytest
-import pytz
 from flask import current_app
 from sqlalchemy import URL, create_engine, inspect, text
 from sqlalchemy.event import listen
@@ -59,15 +58,8 @@ TestAuth = namedtuple("TestAuth", ["session_id", "csrf_token"])
 
 def _create_test_auth(email: str) -> TestAuth:
     user = User.find_by_email(email)
-    session = Session(
-        id=Session.generate_id(),
-        user_id=user.id,
-        csrf_token=Session.generate_csrf_token(),
-        expires_at=datetime.now(pytz.utc) + timedelta(days=1),
-    )
-    db.session.add(session)
-    db.session.flush()
-    return TestAuth(session_id=session.id, csrf_token=session.csrf_token)
+    session = Session.create_for_user(user, timedelta(days=1))
+    return TestAuth(session_id=session.cookie_value, csrf_token=session.csrf_token)
 
 
 @pytest.fixture(scope="session", autouse=True)

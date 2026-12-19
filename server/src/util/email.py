@@ -161,16 +161,17 @@ def send_registration_attempt_email(user: User):
     send_generic_mail(msg)
 
 
-def send_forgot_password_email(user: User):
+def send_forgot_password_email(user: User, token: str):
     """
     Sends a reset password mail to the user.
     :param user: User to send the reset mail to.
+    :param token: The reset token. Only its hash is stored.
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, reset_password_mail)
     msg["To"] = user.email
     # The fragment is not sent to the server and is removed from the address bar on arrival,
     # so the reset id does not sit in access logs or browser history.
-    action_link = _frontend_url(f"reset-password#{user.reset_password_hash}")
+    action_link = _frontend_url(f"reset-password#{token}")
     template = render_template(
         "reset-password-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
@@ -200,14 +201,14 @@ def send_two_factor_email(user: User, code: str):
     send_generic_mail(msg)
 
 
-def send_change_email_address_email(user: User):
+def send_change_email_address_email(user: User, token: str):
     """
     Sends the confirmation link to the new address.
     The caller only invokes this when that address has no account yet.
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, change_email_address_mail)
     msg["To"] = user.new_email
-    action_link = _frontend_url(f"change-email/{user.new_email_hash}")
+    action_link = _frontend_url(f"change-email/{token}")
     template = render_template(
         "change-email-address-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
@@ -220,14 +221,14 @@ def send_change_email_address_email(user: User):
     send_generic_mail(msg)
 
 
-def send_email_change_notice(user: User):
+def send_email_change_notice(user: User, token: str):
     """
     Tells the current inbox that a change was requested.
     The link cancels the change. It does not confirm it.
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, email_change_notice_mail)
     msg["To"] = user.email
-    action_link = _frontend_url(f"change-email/cancel/{user.new_email_hash}")
+    action_link = _frontend_url(f"change-email/cancel/{token}")
     template = render_template(
         "email-change-notice-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
@@ -241,7 +242,7 @@ def send_email_change_notice(user: User):
     send_generic_mail(msg)
 
 
-def send_create_user_email(password: str | None, created_user: User, *, passkey: bool = False):
+def send_create_user_email(password: str | None, created_user: User, token: str, *, passkey: bool = False):
     """
     Sends the activation mail. password is included only when the account was created
     with a generated password. A password the person chose is never written into the mail.
@@ -251,7 +252,7 @@ def send_create_user_email(password: str | None, created_user: User, *, passkey:
     msg["To"] = created_user.email
     # The fragment is not sent to the server and is removed from the address bar on arrival,
     # so the activation id does not sit in access logs or browser history.
-    action_link = _frontend_url(f"activate-account#{created_user.activation_hash}")
+    action_link = _frontend_url(f"activate-account#{token}")
     template = render_template(
         "create-user-mail.html",
         firstname=created_user.firstname,
