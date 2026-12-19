@@ -6,32 +6,33 @@ on:
     branches:
       - next
 
+permissions:
+  contents: read
+
 jobs:
   release-dry-run:
     runs-on: ubuntu-latest
+    # The dry run only reads the history and checks that a push would be allowed
+    # (`git push --dry-run`), so the job's own token is enough. The release bot's
+    # token is minted only by the manual Release workflow.
+    permissions:
+      contents: write
     steps:
-      - name: 'Generate token'
-        id: generate_token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-          token: ${{ steps.generate_token.outputs.token }}
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Dry-run Semantic Release
         env:
-          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: npx semantic-release --dry-run

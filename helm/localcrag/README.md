@@ -9,6 +9,7 @@ LocalCrag stores uploads in an S3-compatible object store. That used to be **Min
 - **Storage console:** the MinIO console Ingress is now off by default, because its login is the storage root account. To keep it public, set `s3.ingress.consoleEnabled: true`; otherwise use `kubectl port-forward svc/<release>-s3-console 9001:9001`.
 - **SeaweedFS app account:** with `s3.backend: seaweedfs` the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise. Releases still on `backend: minio` need nothing yet.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
+- **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
 
 ## Installation
 

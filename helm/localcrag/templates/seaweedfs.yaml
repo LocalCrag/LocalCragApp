@@ -38,11 +38,17 @@ spec:
         {{- include "localcrag.labels" . | nindent 8 }}
         app.kubernetes.io/component: seaweedfs
     spec:
+      # Start as the image's seaweed user (1000). Started as root, its entrypoint would chown
+      # /data and switch users with su-exec, which needs capabilities the container no
+      # longer has. Volumes it already chowned, and fsGroup, give that user the data.
       securityContext:
         fsGroup: 1000
+        {{- include "localcrag.nonRootPodSecurityContext" 1000 | nindent 8 }}
       initContainers:
         - name: render-s3-config
           image: busybox:1.36
+          securityContext:
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           env:
             - name: ACCESS_KEY
               valueFrom:
@@ -92,6 +98,8 @@ spec:
         - name: seaweedfs
           image: "{{ .Values.s3.seaweedfs.image.repository }}:{{ .Values.s3.seaweedfs.image.tag }}"
           imagePullPolicy: {{ .Values.s3.seaweedfs.image.pullPolicy }}
+          securityContext:
+            {{- include "localcrag.containerSecurityContext" . | nindent 12 }}
           args:
             - mini
             - -s3.config=/etc/seaweedfs/s3.json
