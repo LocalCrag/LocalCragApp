@@ -75,17 +75,19 @@ spec:
             - name: S3_ADDRESSING
               value: "{{ .Values.appS3.addressing }}"
 
-            # LocalCrag expects S3_USER/S3_PASSWORD; rootUser/rootPassword remain the secret keys for S3 credentials.
+            # LocalCrag expects S3_USER/S3_PASSWORD. On SeaweedFS the server uses its own account,
+            # limited to appS3.bucket; on MinIO it still uses rootUser/rootPassword.
+            {{- $seaweedfs := eq (include "localcrag.s3.backend" .) "seaweedfs" }}
             - name: S3_USER
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
-                  key: '{{ default "rootUser" .Values.existingSecret.keys.s3User }}'
+                  key: '{{ ternary (include "localcrag.s3.appUserKey" .) (default "rootUser" .Values.existingSecret.keys.s3User) $seaweedfs }}'
             - name: S3_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
-                  key: '{{ default "rootPassword" .Values.existingSecret.keys.s3Password }}'
+                  key: '{{ ternary (include "localcrag.s3.appPasswordKey" .) (default "rootPassword" .Values.existingSecret.keys.s3Password) $seaweedfs }}'
 
             - name: SUPERADMIN_FIRSTNAME
               valueFrom:

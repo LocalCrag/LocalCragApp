@@ -76,12 +76,17 @@ s3:
   ingress:
     # Public hostname for S3 API access (e.g., "s3.example.com")
     s3Host: ""
-    # Public hostname for the MinIO console. The SeaweedFS filer UI is never
-    # published here, it is unauthenticated (use kubectl port-forward instead).
+    # Publish the MinIO console on consoleHost. Off by default: its login is the storage
+    # root account. Reach it with `kubectl port-forward svc/<release>-s3-console 9001:9001`.
+    # The SeaweedFS filer UI is never published, it is unauthenticated.
+    consoleEnabled: false
+    # Public hostname for the MinIO console, required when consoleEnabled is true.
     consoleHost: ""
 
   # REQUIRED: Secret containing S3 credentials (normally the same as `existingSecret.name`).
-  # Keys default to MinIO-compatible rootUser / rootPassword.
+  # Keys default to MinIO-compatible rootUser / rootPassword (the storage admin account).
+  # With backend seaweedfs the server uses appS3User / appS3Password instead, an account
+  # limited to appS3.bucket (key names: existingSecret.keys.appS3User / appS3Password).
   existingSecret: ""
 
   seaweedfs:

@@ -57,7 +57,7 @@ LocalCrag keeps uploaded images in an S3-compatible object store. The Compose se
 | `storage` (MinIO) | 9000 (S3), 9001 (console) | Discontinued upstream. Still the default so existing installations keep serving their data. |
 | `seaweedfs` | 8333 (S3), 8888 (filer UI, loopback only) | The replacement. |
 
-Only the S3 ports belong on a public reverse proxy. The SeaweedFS filer UI on 8888 has no authentication and accepts uploads and deletes, which is why Compose binds it to `127.0.0.1` — reach it through an SSH tunnel (`ssh -L 8888:127.0.0.1:8888 your-server`) rather than proxying it. The S3 port itself is safe to publish: anonymous callers can only download objects, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials.
+Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy: anonymous callers can only download objects, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials. Never proxy the MinIO console on 9001, whose login is the storage root account, or the SeaweedFS filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach them through an SSH tunnel instead (`ssh -L 9001:127.0.0.1:9001 your-server`, or `8888` for the filer).
 
 > **MinIO installations from before this change:** the `storage` service used to run `mc anonymous set public`, which also let anonymous callers upload, delete and list objects. Pull the current `docker-compose.yml` and restart the service (`docker compose up -d storage`). Its start script replaces the bucket policy with a download-only one on every start. To check, run `docker exec <project>_minio mc anonymous get-json minio/<bucket>`: the only action listed should be `s3:GetObject`.
 
@@ -105,6 +105,8 @@ Existing instances need their objects copied before switching. Plan for a few mi
 Leave MinIO running until you are confident the migration worked — it still holds the original copy of your files. A future LocalCrag release will drop the `storage` service, and only then should you remove its volume.
 
 ## Post-Installation Steps
+
+> **Upgrading from a release that published ports on all interfaces:** `docker-compose.yml` now binds the client (4200), MinIO (9000, 9001) and SeaweedFS (8333) to `127.0.0.1`, like the API (5000) already was. With a reverse proxy on the same server, as below, nothing changes. If visitors or another machine reached those ports directly, put a reverse proxy with HTTPS on the server first.
 
 For production use in a server environment you should follow up with e.g. setting up nginx as a reverse proxy and securing your instance with HTTPS. You can find more information on how to do this in the [Nginx documentation](https://nginx.org/en/docs/). Below we also provide a step-by-step guide for a simple example deployment on an Ubuntu server.
 

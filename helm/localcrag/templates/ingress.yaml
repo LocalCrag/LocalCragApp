@@ -16,7 +16,7 @@ spec:
         - {{ .Values.client.ingress.host | quote }}
         - {{ printf "www.%s" .Values.client.ingress.host | quote }}
         - {{ .Values.s3.ingress.s3Host | quote }}
-        {{- if include "localcrag.minio.installed" . }}
+        {{- if include "localcrag.s3.console.published" . }}
         - {{ .Values.s3.ingress.consoleHost | quote }}
         {{- end }}
   rules:
@@ -52,9 +52,9 @@ spec:
                 name: {{ include "localcrag.s3.fullname" . }}
                 port:
                   number: {{ include "localcrag.s3.port" . }}
-    {{- if include "localcrag.minio.installed" . }}
-    # Only the MinIO console is ever published here; once MinIO is gone there is
-    # no console, because the SeaweedFS filer UI is unauthenticated.
+    {{- if include "localcrag.s3.console.published" . }}
+    # Only the MinIO console is ever published here, and only with s3.ingress.consoleEnabled.
+    # Once MinIO is gone there is no console, because the SeaweedFS filer UI is unauthenticated.
     - host: {{ .Values.s3.ingress.consoleHost | quote }}
       http:
         paths:

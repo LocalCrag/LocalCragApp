@@ -4,6 +4,11 @@
 
 LocalCrag stores uploads in an S3-compatible object store. That used to be **MinIO**, which is discontinued. This chart version still deploys MinIO by default so existing clusters keep the same Service/PVC names and data, and it also deploys **SeaweedFS** beside it so you can copy files and switch the app with `s3.backend`. Once the switch has proven itself, `s3.minioEnabled: false` uninstalls MinIO and deletes its PVC to reclaim the storage; a later chart release drops MinIO regardless. Migration steps: [MIGRATION-MINIO-SEAWEEDFS.md](./MIGRATION-MINIO-SEAWEEDFS.md).
 
+## Upgrade notes
+
+- **Storage console:** the MinIO console Ingress is now off by default, because its login is the storage root account. To keep it public, set `s3.ingress.consoleEnabled: true`; otherwise use `kubectl port-forward svc/<release>-s3-console 9001:9001`.
+- **SeaweedFS app account:** with `s3.backend: seaweedfs` the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise. Releases still on `backend: minio` need nothing yet.
+
 ## Installation
 
 ### 1. Create your values file
@@ -50,7 +55,9 @@ s3:
   # Public hostnames for the S3 endpoints exposed via Ingress
   ingress:
     s3Host: "s3.example.com"           # Public hostname for S3 API
-    consoleHost: "s3-console.example.com"  # MinIO console (the SeaweedFS filer UI is unauthenticated and stays internal)
+    # The MinIO console is not published by default; its login is the storage root account.
+    # Use `kubectl port-forward svc/<release>-s3-console 9001:9001`, or set consoleEnabled: true
+    # and consoleHost to publish it. The SeaweedFS filer UI is unauthenticated and stays internal.
 
 # REQUIRED: Ingress configuration
 client:
@@ -116,8 +123,9 @@ The Secret must include the following keys:
 - `SUPERADMIN_FIRSTNAME`
 - `SUPERADMIN_LASTNAME`
 - `SUPERADMIN_EMAIL`
-- `rootUser` (S3 credentials; SeaweedFS access key)
-- `rootPassword` (S3 credentials; SeaweedFS secret key)
+- `rootUser` (storage admin account: MinIO root user, SeaweedFS admin access key; used by the backup, restore and migration jobs)
+- `rootPassword` (storage admin account secret)
+- `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; required when `s3.backend: seaweedfs`, must differ from `rootUser` / `rootPassword`)
 
 Create a file (e.g., `localcrag-secrets.yaml`):
 
@@ -138,9 +146,12 @@ stringData:
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
-  # S3 credentials (single source of truth for SeaweedFS / MinIO)
+  # S3 admin account (MinIO root / SeaweedFS admin; backups, restore, migration)
   rootUser: "localcrag"
   rootPassword: "changeme"
+  # The server's own SeaweedFS account, limited to the app bucket
+  appS3User: "localcrag-app"
+  appS3Password: "changeme-too"
 
   # SMTP auth
   SMTP_USER: "noreply@example.com"
@@ -165,7 +176,7 @@ Apply the secret:
 kubectl apply -f localcrag-secrets.yaml -n <my-namespace>
 ```
 
-**Note:** The chart maps `rootUser`/`rootPassword` to LocalCrag's expected `S3_USER`/`S3_PASSWORD` environment variables.
+**Note:** The chart maps the storage credentials to LocalCrag's expected `S3_USER`/`S3_PASSWORD` environment variables: `appS3User`/`appS3Password` with `s3.backend: seaweedfs`, `rootUser`/`rootPassword` while MinIO is still the backend. With SeaweedFS, `helm install`/`upgrade` fails with a message naming the missing key if the app account is not in the Secret.
 
 ### 3. Install the chart
 
