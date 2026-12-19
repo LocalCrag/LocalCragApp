@@ -1,0 +1,134 @@
+{{- /*
+Optional ingress rules: each component accepts connections only from the pods that
+use it. Egress stays open (the server needs DNS, SMTP and Sentry; the backup jobs an
+external S3 target). Needs a CNI that enforces NetworkPolicy, such as Calico or Cilium.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- $instance := .Release.Name }}
+{{- $ingressController := dict "namespaceSelector" $np.ingressController.namespaceSelector "podSelector" $np.ingressController.podSelector }}
+{{- $server := dict "podSelector" (dict "matchLabels" (dict "app" "server")) }}
+{{- $client := dict "podSelector" (dict "matchLabels" (dict "app" "client")) }}
+{{- $job := dict }}
+{{- range list "backup" "restore" "s3-migration" "s3-bucket-policy" }}
+{{- $_ := set $job . (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $instance "app.kubernetes.io/component" .))) }}
+{{- end }}
+{{- $databaseClients := list $server $job.backup $job.restore }}
+{{- $seaweedfsClients := list $ingressController $server $job.backup $job.restore (get $job "s3-migration") }}
+{{- $minioJob := dict "podSelector" (dict "matchLabels" (dict "app" "s3-job" "release" $instance)) }}
+{{- $minioClients := list $ingressController $server $minioJob $job.backup $job.restore (get $job "s3-migration") (get $job "s3-bucket-policy") }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "localcrag.fullname" . }}-client
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: client
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{ toYaml $ingressController | indent 10 | trim }}
+      ports:
+        - port: 4200
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "localcrag.fullname" . }}-server
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: server
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{ toYaml $ingressController | indent 10 | trim }}
+        - {{ toYaml $client | indent 10 | trim }}
+      ports:
+        - port: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "localcrag.fullname" . }}-postgres
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+      app.kubernetes.io/instance: {{ $instance }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $databaseClients }}
+        - {{ toYaml . | indent 10 | trim }}
+        {{- end }}
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "localcrag.fullname" . }}-seaweedfs
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: seaweedfs
+      app.kubernetes.io/instance: {{ $instance }}
+  policyTypes: [Ingress]
+  ingress:
+    # S3 API: public downloads through the ingress, uploads from the server, copies by the jobs.
+    - from:
+        {{- range $seaweedfsClients }}
+        - {{ toYaml . | indent 10 | trim }}
+        {{- end }}
+      ports:
+        - port: 8333
+    # weed mini's master, volume server and filer may reach each other via the pod IP.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: seaweedfs
+              app.kubernetes.io/instance: {{ $instance }}
+    # Volume status, read by the server for the admin storage bar.
+    - from:
+        - {{ toYaml $server | indent 10 | trim }}
+      ports:
+        - port: 9340
+{{- if include "localcrag.minio.installed" . }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "localcrag.fullname" . }}-minio
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: s3
+      release: {{ $instance }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $minioClients }}
+        - {{ toYaml . | indent 10 | trim }}
+        {{- end }}
+      ports:
+        - port: 9000
+    {{- if include "localcrag.s3.console.published" . }}
+    - from:
+        - {{ toYaml $ingressController | indent 10 | trim }}
+      ports:
+        - port: 9001
+    {{- end }}
+{{- end }}
+{{- end }}

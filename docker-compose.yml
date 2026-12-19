@@ -1,6 +1,6 @@
 services:
   database:
-    image: postgres:17
+    image: postgres:17.12
     container_name: ${COMPOSE_PROJECT_NAME}_database
     volumes:
       - database:/var/lib/postgresql/data/db-files
@@ -19,7 +19,7 @@ services:
   # database, on every start. POSTGRES_USER stays the superuser and only this
   # one-shot container uses it; the server connects with the app role.
   database_app_role:
-    image: postgres:17
+    image: postgres:17.12
     container_name: ${COMPOSE_PROJECT_NAME}_database_app_role
     depends_on:
       database:
@@ -78,7 +78,7 @@ services:
   # Writes the SeaweedFS identity file. The "anonymous" identity may only read,
   # so uploaded files stay publicly readable, as with the MinIO bucket policy.
   seaweedfs_config:
-    image: busybox:1.38
+    image: busybox:1.38.0
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs_config
     environment:
       S3_USER: ${S3_USER}
@@ -122,7 +122,7 @@ services:
   #   docker compose --profile migration run --rm s3_migration
   s3_migration:
     profiles: [ "migration" ]
-    image: alpine:3.25
+    image: alpine:3.25.1
     container_name: ${COMPOSE_PROJECT_NAME}_s3_migration
     depends_on:
       - storage
@@ -184,7 +184,9 @@ services:
         echo "MinIO -> SeaweedFS copy complete."
 
   server:
-    image: ghcr.io/localcrag/localcrag-server:latest
+    # A release pins its own version here (semantic-release updates it). Set
+    # LOCALCRAG_VERSION in .env to run another one, e.g. `latest` with Watchtower.
+    image: ghcr.io/localcrag/localcrag-server:${LOCALCRAG_VERSION:-1.80.0}
     depends_on:
       database_app_role:
         condition: service_completed_successfully
@@ -235,7 +237,7 @@ services:
 
 
   client:
-    image: ghcr.io/localcrag/localcrag-client:latest
+    image: ghcr.io/localcrag/localcrag-client:${LOCALCRAG_VERSION:-1.80.0}
     container_name: ${COMPOSE_PROJECT_NAME}_client
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     depends_on:
@@ -250,8 +252,14 @@ services:
       timeout: 10s
       retries: 3
 
+  # Automatic updates, off unless the "autoupdate" profile is enabled
+  # (COMPOSE_PROFILES=autoupdate in .env). Watchtower controls Docker through its
+  # socket, which amounts to root on the host, so it only runs when asked for.
+  # It replaces containers whose tag got a newer image: with the pinned version
+  # above that never happens, so set LOCALCRAG_VERSION=latest to use it.
   watchtower:
-    image: containrrr/watchtower:1
+    profiles: [ "autoupdate" ]
+    image: containrrr/watchtower:1.7.1
     container_name: ${COMPOSE_PROJECT_NAME}_watchtower
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     volumes:

@@ -9,6 +9,7 @@ LocalCrag stores uploads in an S3-compatible object store. That used to be **Min
 - **Storage console:** the MinIO console Ingress is now off by default, because its login is the storage root account. To keep it public, set `s3.ingress.consoleEnabled: true`; otherwise use `kubectl port-forward svc/<release>-s3-console 9001:9001`.
 - **SeaweedFS app account:** with `s3.backend: seaweedfs` the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise. Releases still on `backend: minio` need nothing yet.
 - **Database role:** the server now connects to Postgres with its own role (`server.database.user`, default `localcrag_app`) instead of the superuser `postgres.auth.username`. Add `APP_DB_PASSWORD` to the Secret before upgrading; the upgrade stops with a message naming the key otherwise. Use a URL-safe value, e.g. `openssl rand -hex 32`. On every start, the server pod's `db-app-role` init container creates the role and hands it the database and its tables. The superuser stays in use only for that init container and the backup and restore jobs.
+- **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
 
 ## Installation
@@ -130,6 +131,8 @@ The Secret must include the following keys:
 - `rootPassword` (storage admin account secret)
 - `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; required when `s3.backend: seaweedfs`, must differ from `rootUser` / `rootPassword`)
 
+The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
+
 Create a file (e.g., `localcrag-secrets.yaml`):
 
 ```yaml
@@ -208,6 +211,36 @@ helm install localcrag ./helm/localcrag \
   --set postgres.auth.existingSecret=my-custom-secret \
   --set s3.existingSecret=my-custom-secret
 ```
+
+## Network policies (optional)
+
+With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:
+
+| Component | Accepts connections from |
+| --- | --- |
+| client (4200) | the ingress controller |
+| server (5000) | the ingress controller, the client |
+| Postgres (5432) | the server, the backup and restore jobs |
+| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup, restore and migration jobs |
+| MinIO (9000 S3, 9001 console) | the ingress controller (console only when `s3.ingress.consoleEnabled`), the server, the storage jobs |
+
+Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
+
+`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). If your controller runs elsewhere, set both selectors, or the site becomes unreachable:
+
+```yaml
+networkPolicy:
+  enabled: true
+  ingressController:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: traefik
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: traefik
+```
+
+Anything else that talks to these pods needs its own policy, for example a Prometheus that scrapes them.
 
 ## Backups (optional)
 

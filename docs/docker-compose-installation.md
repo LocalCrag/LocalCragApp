@@ -30,18 +30,30 @@ The server does not connect to Postgres as the superuser `POSTGRES_USER`. On eve
 
 **Upgrading an existing installation:** add `POSTGRES_APP_PASSWORD` (and optionally `POSTGRES_APP_USER`) to `.env` before `docker compose up -d`. Compose refuses to start without it. The first start hands the existing tables to the new role; nothing else needs to be done.
 
-### Automated updates
+### Updates
 
-The default configuration uses [Watchtower](https://containrrr.dev/watchtower/) to automatically update the LocalCrag application daily at 4AM. 
+`docker-compose.yml` runs the LocalCrag version it belongs to: every release updates the image tags in it. To update, pull the repository and restart:
 
-It is recommended to set up watchtower [notifications](https://containrrr.dev/watchtower/notifications) to keep informed about updates and eventual failures during the automated update process. For this, set the `WATCHTOWER_NOTIFICATION_URL` in the `.env` file. You can also choose to only receive notifications if new versions are detected. Use the `WATCHTOWER_MONITOR_ONLY` variable for this.
-
-To disable watchtower completely, you can e.g. simply override the `watchtower` service in your `docker-compose.override.yml` file to a noop command:
-
-```yaml
-  watchtower:
-    command: [""]
+```bash
+git pull
+docker compose pull
+docker compose up -d
 ```
+
+To run a different version, set `LOCALCRAG_VERSION` in `.env` (for example `LOCALCRAG_VERSION=1.80.0`).
+
+### Automated updates (optional)
+
+[Watchtower](https://containrrr.dev/watchtower/) can update LocalCrag automatically, by default daily at 4 AM. It is off unless you enable it, because it controls Docker through the Docker socket, which gives it root access to the host. It replaces containers only when their tag points to a newer image, so it needs the `latest` tag. To turn it on, set both in `.env`:
+
+```bash
+COMPOSE_PROFILES=autoupdate
+LOCALCRAG_VERSION=latest
+```
+
+It is recommended to set up Watchtower [notifications](https://containrrr.dev/watchtower/notifications) to keep informed about updates and failures during the automated update process. For this, set `WATCHTOWER_NOTIFICATION_URL` in `.env`. Use `WATCHTOWER_MONITOR_ONLY=true` to only get notified when new versions are available.
+
+**Upgrading from an older `docker-compose.yml`:** earlier versions started Watchtower by default and ran `latest`. After pulling, `docker compose up -d` no longer starts it, but leaves an existing Watchtower container running. If you don't enable the profile, remove it with `docker rm -f <COMPOSE_PROJECT_NAME>_watchtower`.
 
 ## Start the containers
 
