@@ -279,3 +279,9 @@ def test_create_recent_search_rock_explorer_feature(client, member_token, user_t
         json={"objectType": "RockExplorerFeature", "objectId": feature_id},
     )
     assert rv.status_code == 400, rv.text
+
+
+def test_search_accepts_queries_longer_than_levenshtein_allows(client):
+    _enable_fuzzystrmatch()
+    rv = client.get("/api/search/" + "a" * 300)
+    assert rv.status_code == 200, rv.text

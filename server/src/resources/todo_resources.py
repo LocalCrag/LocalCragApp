@@ -23,6 +23,7 @@ from util.auth_session import (
     get_session_identity,
     session_required,
 )
+from util.pagination import pagination_args
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
 from util.suggestions import assert_can_view_publication
@@ -102,10 +103,7 @@ class GetTodos(MethodView):
         crag_id = request.args.get("crag_id")
         sector_id = request.args.get("sector_id")
         area_id = request.args.get("area_id")
-        page = int(request.args.get("page"))
-        per_page = request.args.get("per_page") or None
-        if per_page is not None:
-            per_page = int(per_page)
+        page, per_page = pagination_args()
         order_by = request.args.get("order_by") or "time_created"
         order_direction = request.args.get("order_direction") or "desc"
         max_grade_value = request.args.get("max_grade") or None

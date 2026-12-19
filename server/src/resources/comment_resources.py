@@ -33,6 +33,7 @@ from util.auth_session import (
 from util.comment_html import sanitize_comment_message
 from util.email import send_comment_created_email
 from util.notifications import create_notification_for_user
+from util.pagination import pagination_args
 from util.reactions import get_reactions_by_user
 from util.rock_explorer import assert_can_view_feature
 from util.secret_service import SecretService
@@ -213,12 +214,9 @@ class GetComments(MethodView):
         obj_type = request.args.get("object-type")
         obj_id = request.args.get("object-id")
         root_id = request.args.get("root-id")
-        page = int(request.args.get("page") or 1)
-        per_page = request.args.get("per-page")
-        if per_page is not None:
-            per_page = int(per_page)
-        else:
+        if not request.args.get("per-page"):
             raise BadRequest("per-page is required.")
+        page, per_page = pagination_args(per_page_key="per-page")
 
         # helper to apply secret filters
         def apply_secret_filters(query, current_type):
