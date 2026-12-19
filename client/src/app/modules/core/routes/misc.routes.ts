@@ -33,7 +33,7 @@ export const miscRoutes: Routes = [
       import('../../topo-quality/topo-quality-page/topo-quality-page.component').then(
         (m) => m.TopoQualityPageComponent,
       ),
-    canActivate: [isMember],
+    canActivate: [isModerator],
     data: { pageTitleHero: true },
     children: [
       {

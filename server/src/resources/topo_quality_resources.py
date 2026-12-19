@@ -40,14 +40,14 @@ def _snapshot():
 
 
 class GetTopoQuality(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self):
         (region_name, spots, lines, topos), gym = _snapshot()
         return jsonify(build_tree(region_name, spots, lines, topos, gym))
 
 
 class GetTopoQualityDetail(MethodView):
-    @session_required(member=True)
+    @session_required(moderator=True)
     def get(self, crag_slug=None, sector_slug=None, area_slug=None):
         gym = bool(InstanceSettings.return_it().gym_mode)
         if area_slug is not None:

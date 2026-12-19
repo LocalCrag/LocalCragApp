@@ -34,7 +34,6 @@ import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special
 import { TranslateSpecialGradesService } from '../../../services/core/translate-special-grades.service';
 import { TagComponent } from '../../shared/components/tag/tag.component';
 import { TagInputComponent } from '../../shared/forms/controls/tag-input/tag-input.component';
-import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
@@ -101,7 +100,6 @@ import {
     TranslateSpecialGradesPipe,
     TagComponent,
     TagInputComponent,
-    HasPermissionDirective,
     FormDirective,
     ControlGroupDirective,
     FormControlDirective,

@@ -1,4 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { selectIsModerator } from '../../ngrx/selectors/auth.selectors';
 import { Subject } from 'rxjs';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
 import { Coordinates } from '../../interfaces/coordinates.interface';
@@ -123,6 +125,12 @@ export class RockExplorerUiService {
   readonly featureFormActive = signal(false);
   readonly mapPickHidesPanel = signal(false);
   readonly editingFeature = signal<RockExplorerFeature | null>(null);
+  private readonly isModerator = inject(Store).selectSignal(selectIsModerator);
+  /** Members may view published features; only moderators change or delete them. New features and own drafts stay editable. */
+  readonly canEditFeature = computed(() => {
+    const feature = this.editingFeature();
+    return this.isModerator() || !feature?.id || feature.status === 'draft';
+  });
   readonly panelOpen = signal(false);
 
   readonly potentialOptions = signal<RockExplorerSelectOption[]>([]);

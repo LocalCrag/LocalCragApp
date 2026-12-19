@@ -5,11 +5,7 @@
     }
 
     @if (editMode()) {
-      <div
-        *isMember="true"
-        [formGroup]="uploadForm"
-        class="rock-explorer-gallery__upload"
-      >
+      <div [formGroup]="uploadForm" class="rock-explorer-gallery__upload">
         <lc-multi-image-upload formControlName="images"></lc-multi-image-upload>
         @if (uploading()) {
           <small class="rock-explorer-gallery__uploading"

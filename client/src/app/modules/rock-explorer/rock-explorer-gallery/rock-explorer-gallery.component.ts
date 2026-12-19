@@ -39,7 +39,6 @@ import {
   PaginatedListView,
 } from '../../../utility/paginated-list';
 import { GalleryImageSkeletonComponent } from '../../gallery/gallery-image-skeleton/gallery-image-skeleton.component';
-import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { CoordinatesComponent } from '../../shared/forms/controls/coordinates/coordinates.component';
 import { MultiImageUploadComponent } from '../../shared/forms/controls/multi-image-upload/multi-image-upload.component';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -76,7 +75,6 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
     MultiImageUploadComponent,
     GalleryImageSkeletonComponent,
     CoordinatesComponent,
-    HasPermissionDirective,
     TranslocoDirective,
     HlmButton,
     HlmAlert,
