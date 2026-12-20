@@ -149,8 +149,23 @@
                   "description": "Add the preload directive (for hstspreload.org submissions)"
                 }
               }
+            },
+            "uploads": {
+              "type": "object",
+              "properties": {
+                "maxInFlightPerClient": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Uploads one client address may have in flight at once (Traefik inFlightReq)"
+                }
+              }
             }
           }
+        },
+        "tmpSizeLimit": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$",
+          "description": "Size limit of the client pod's /tmp emptyDir (nginx request buffers)"
         }
       }
     },
