@@ -135,14 +135,36 @@ client:
       memory: 32Mi
     limits:
       memory: 128Mi
+  # Size limit of the client pod's /tmp (nginx config, pid file and request buffers).
+  # nginx buffers a request body there before passing it on. Uploads normally go from
+  # Traefik straight to the server, but if they pass this nginx, one upload of the
+  # default maximum size (MAX_FILE_SIZE 2048 MiB, nginx allows 2050 MiB) has to fit.
+  # 3Gi holds one such upload plus room for everything else. Kubernetes evicts the pod
+  # when the volume grows past the limit.
+  tmpSizeLimit: 3Gi
   ingress:
     # REQUIRED: The public hostname for the application (e.g., "localcrag.example.com")
     host: ""
     path: /
+    uploads:
+      # Uploads one client address may have in flight at once. Traefik buffers each one
+      # on its disk (up to 2 GiB), so this bounds what one signed-in client can store.
+      # Anonymous uploads are refused before buffering. Clients over the limit get 429.
+      maxInFlightPerClient: 10
 
     # REQUIRED: cert-manager ClusterIssuer name for TLS certificates
     # Example: "letsencrypt-prod" or "letsencrypt-staging"
     clusterIssuer: ""
+
+    # Strict-Transport-Security on every HTTPS response of the client, API and S3 hosts.
+    # Browsers then refuse plain HTTP for the host until maxAge (seconds) has passed.
+    # includeSubDomains extends that to every subdomain of the host. preload is only
+    # meaningful together with a submission to hstspreload.org.
+    hsts:
+      enabled: true
+      maxAge: 31536000
+      includeSubDomains: false
+      preload: false
 
 
 # Scheduled backups for Postgres and object storage.

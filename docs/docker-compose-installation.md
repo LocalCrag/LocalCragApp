@@ -132,6 +132,19 @@ server {
         # Needed for the per-client rate limits (login, password reset, sign-up).
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
+
+    # Uploads (up to 2 GiB for videos) are streamed to the client container instead of
+    # buffered here. It checks the session before it stores the body, so anonymous
+    # clients cannot fill this server's disk.
+    location /api/upload {
+        client_max_body_size 2050M;
+        proxy_request_buffering off;
+        proxy_pass http://localhost:4200;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
 }
 
 server {
@@ -160,6 +173,8 @@ Login, password reset, sign-up and the two-factor mails are rate-limited per cli
 - Your reverse proxy must send `X-Forwarded-For`. Nginx needs the `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` line shown above. Caddy and Traefik send it by default. Without it, every visitor shares one limit, and a few requests can block password reset for everyone.
 - A proxy or CDN that reaches the server from a public address is not trusted. Its visitors then also share one limit.
 - The API port 5000 is bound to `127.0.0.1`. Do not publish it, because a direct caller could send its own `X-Forwarded-For`.
+
+The `client` container also limits uploads per client address: 10 at a time, and 5 requests per second with bursts of 50. It buffers an upload in its `/tmp` only after the API has confirmed the session, and answers `401` to anonymous uploads before reading their body. Your reverse proxy should not buffer uploads itself; the `location /api/upload` block above turns that off.
 
 
 #### Enable the Nginx Configuration
@@ -207,6 +222,20 @@ sudo certbot --nginx -d s3.your-domain.com
 #### Verify HTTPS Configuration
 
 After obtaining the certificate, you can verify that your Nginx server is serving LocalCrag over HTTPS by visiting `https://your-domain.com` in your web browser.
+
+#### Enable HSTS (recommended)
+
+The `client` container already sends a Content-Security-Policy, `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` with every response. Strict-Transport-Security (HSTS) has to come from the proxy that terminates HTTPS, because the container only sees plain HTTP. It tells browsers to use HTTPS for your domain from then on, so an attacker on the network can't downgrade a visitor to HTTP.
+
+Once HTTPS works, add this line to each `server` block that Certbot set up with `listen 443 ssl` (the LocalCrag domain and the S3 domain):
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+Then run `sudo nginx -t` and `sudo systemctl reload nginx`. With Caddy, add `header Strict-Transport-Security "max-age=31536000"` to the site block. With Traefik, use a `headers` middleware with `stsSeconds: 31536000`.
+
+Browsers remember the header for `max-age` seconds (one year here). Add it only once you plan to keep the domain on HTTPS. Leave out `includeSubDomains` and `preload` unless every subdomain of your domain serves HTTPS.
 
 #### Backup Configuration
 

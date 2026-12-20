@@ -52,3 +52,23 @@ def test_saved_html_drops_event_handlers_for_every_author(monkeypatch):
         lambda: ("{{BUCKET_PLACEHOLDER}}", "{{BUCKET_PLACEHOLDER}}"),
     )
     assert sanitize_wysiwyg_html('<p onclick="alert(1)">Hi</p>') == "<p>Hi</p>"
+
+
+def test_suggestion_html_drops_urls_with_whitespace_or_control_characters():
+    for url in (
+        "http://a.b/ style=",
+        "http://a.b/\tx",
+        "http://a.b/\nx",
+        "http://a.b/\x7fx",
+        "http://a.b/\u00a0x",
+        "/line x",
+        "http://a.b\\@c.d/",
+    ):
+        assert restrict_suggestion_html(f'<p><a href="{url}">x</a></p>') == "<p>x</p>", url
+        assert restrict_suggestion_html(f'<p><img src="{url}"></p>') == "<p></p>", url
+    assert restrict_suggestion_html('<p><img src="{{BUCKET_PLACEHOLDER}}/a b.png"></p>') == "<p></p>"
+
+
+def test_suggestion_html_keeps_percent_encoded_urls():
+    html = '<p><a href="https://example.com/a%20b?q=x%20y">x</a><img src="https://example.com/a%20b.png"></p>'
+    assert restrict_suggestion_html(html) == html
