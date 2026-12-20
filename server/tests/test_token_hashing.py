@@ -83,9 +83,14 @@ def test_email_change_links_hold_only_the_hash_of_the_token(client, member_token
     )
     assert changed.status_code == 200, changed.text
     token = mailed_token(smtp_mock, "moved-hash@example.com", "change-email/")
-    assert mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel/") == token
-    stored = User.find_by_email("member@localcrag.invalid.org").new_email_hash
+    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel/")
+    user = User.find_by_email("member@localcrag.invalid.org")
+    stored = user.new_email_hash
     assert stored == hash_token(token)
+    stored_cancel = user.new_email_cancel_hash
+    assert stored_cancel == hash_token(cancel_token)
+
+    assert client.put("/api/account/change-email/cancel", json={"newEmailHash": stored_cancel}).status_code == 401
 
     assert client.put("/api/account/change-email", json={"newEmailHash": stored}).status_code == 401
     assert client.put("/api/account/change-email", json={"newEmailHash": token}).status_code == 200

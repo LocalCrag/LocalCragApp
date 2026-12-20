@@ -231,6 +231,7 @@ def apply_password_reset(user: User, password_hash: str) -> None:
     user.reset_password_hash_created = None
     user.new_email = None
     user.new_email_hash = None
+    user.new_email_cancel_hash = None
     user.new_email_hash_created = None
     Session.revoke_all_for_user(user.id)
     clear_account_limit(LOGIN_ACCOUNT_BUCKET, user.email)

@@ -486,10 +486,12 @@ def test_change_password_drops_reset_and_email_links(client, member_token):
     user = User.find_by_email("member@localcrag.invalid.org")
     reset_hash = str(uuid4())
     email_hash = str(uuid4())
+    cancel_hash = str(uuid4())
     user.reset_password_hash = hash_token(reset_hash)
     user.reset_password_hash_created = datetime.now(pytz.utc)
     user.new_email = "moved-member@example.com"
     user.new_email_hash = hash_token(email_hash)
+    user.new_email_cancel_hash = hash_token(cancel_hash)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
@@ -504,6 +506,7 @@ def test_change_password_drops_reset_and_email_links(client, member_token):
     assert stored.reset_password_hash is None
     assert stored.new_email is None
     assert stored.new_email_hash is None
+    assert stored.new_email_cancel_hash is None
 
     reset = client.post(
         "/api/reset-password",
@@ -512,6 +515,8 @@ def test_change_password_drops_reset_and_email_links(client, member_token):
     assert reset.status_code == 401
     change = client.put("/api/account/change-email", json={"newEmailHash": email_hash})
     assert change.status_code == 401
+    cancel = client.put("/api/account/change-email/cancel", json={"newEmailHash": cancel_hash})
+    assert cancel.status_code == 401
     assert User.find_by_email("moved-member@example.com") is None
 
 

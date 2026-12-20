@@ -384,10 +384,12 @@ class UpdateAccount(MethodView):
                 _clear_pending_email(user)
             else:
                 user.new_email = email_canonical
-                token, user.new_email_hash = new_link_token()
+                # Separate tokens: the current inbox must not be able to confirm the change.
+                confirm_token, user.new_email_hash = new_link_token()
+                cancel_token, user.new_email_cancel_hash = new_link_token()
                 user.new_email_hash_created = datetime.now()
-                send_change_email_address_email(user, token)
-                send_email_change_notice(user, token)
+                send_change_email_address_email(user, confirm_token)
+                send_email_change_notice(user, cancel_token)
 
         db.session.add(user)
         db.session.commit()
@@ -397,6 +399,7 @@ class UpdateAccount(MethodView):
 def _clear_pending_email(user: User):
     user.new_email = None
     user.new_email_hash = None
+    user.new_email_cancel_hash = None
     user.new_email_hash_created = None
 
 
@@ -423,8 +426,7 @@ def _require_email_change_proof(user: User, user_data: dict):
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
 
 
-def _user_for_email_hash(new_email_hash: str) -> User:
-    user = User.find_by_new_email_hash(new_email_hash)
+def _user_for_pending_email_change(user: User | None) -> User:
     if not user:
         raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
     if not user.activated:
@@ -446,7 +448,7 @@ class ChangeEmail(MethodView):
     def put(self):
         """Applies a pending email change. Does not sign anyone in."""
         data = parser.parse(new_email_args, request)
-        user = _user_for_email_hash(data["newEmailHash"])
+        user = _user_for_pending_email_change(User.find_by_new_email_hash(data["newEmailHash"]))
         user.email = user.new_email
         _clear_pending_email(user)
         # The reset link was mailed to the previous inbox.
@@ -463,7 +465,8 @@ class CancelEmailChange(MethodView):
     def put(self):
         """Drops a pending email change. Does not sign anyone in."""
         data = parser.parse(new_email_args, request)
-        user = _user_for_email_hash(data["newEmailHash"])
+        # Only the token mailed to the current address cancels. It cannot confirm.
+        user = _user_for_pending_email_change(User.find_by_new_email_cancel_hash(data["newEmailHash"]))
         _clear_pending_email(user)
         db.session.add(user)
         db.session.commit()

@@ -26,6 +26,7 @@ SENSITIVE_KEYS = [
     "reset_token",
     "activation_hash",
     "new_email_hash",
+    "new_email_cancel_hash",
     "email_code_hash",
     "email_two_factor_setup_hash",
     "totp_secret",
