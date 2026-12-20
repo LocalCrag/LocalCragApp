@@ -125,8 +125,47 @@
               "type": "string",
               "minLength": 1,
               "description": "cert-manager ClusterIssuer name"
+            },
+            "hsts": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Strict-Transport-Security sent by the Traefik headers middleware",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Send Strict-Transport-Security on HTTPS responses"
+                },
+                "maxAge": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "max-age in seconds"
+                },
+                "includeSubDomains": {
+                  "type": "boolean",
+                  "description": "Apply the policy to every subdomain of the host"
+                },
+                "preload": {
+                  "type": "boolean",
+                  "description": "Add the preload directive (for hstspreload.org submissions)"
+                }
+              }
+            },
+            "uploads": {
+              "type": "object",
+              "properties": {
+                "maxInFlightPerClient": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Uploads one client address may have in flight at once (Traefik inFlightReq)"
+                }
+              }
             }
           }
+        },
+        "tmpSizeLimit": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$",
+          "description": "Size limit of the client pod's /tmp emptyDir (nginx request buffers)"
         }
       }
     },
@@ -197,6 +236,53 @@
             "files": {
               "type": "boolean",
               "description": "Make the object-storage bucket match the snapshot, including older snapshots stored under minio/."
+            }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create NetworkPolicies so that each component accepts connections only from the pods that use it. Default true."
+        },
+        "ingressController": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Selects the ingress controller's pods, which may reach the client, the server and the S3 API.",
+          "properties": {
+            "namespaceSelector": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Label selector for the ingress controller's namespace. An empty selector ({}) matches every namespace.",
+              "properties": {
+                "matchLabels": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "matchExpressions": {
+                  "type": "array",
+                  "items": { "type": "object" }
+                }
+              }
+            },
+            "podSelector": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Label selector for the ingress controller's pods. An empty selector ({}) matches every pod in the selected namespaces.",
+              "properties": {
+                "matchLabels": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "matchExpressions": {
+                  "type": "array",
+                  "items": { "type": "object" }
+                }
+              }
             }
           }
         }

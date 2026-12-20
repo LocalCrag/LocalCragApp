@@ -120,7 +120,8 @@ jobs:
         run: |
           # helm template -s errors when a template renders empty, so check the full render.
           idle=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml)
-          if echo "$idle" | grep -q 'app.kubernetes.io/component: restore'; then
+          # Match the Job itself: the NetworkPolicies also name the restore component in their selectors.
+          if echo "$idle" | grep -qx 'kind: Job'; then
             echo "restore Job must not render while backups.restore.enabled is false"
             exit 1
           fi

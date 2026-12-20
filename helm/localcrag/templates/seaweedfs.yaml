@@ -34,7 +34,6 @@ spec:
     metadata:
       labels:
         app: seaweedfs
-        app.kubernetes.io/instance: {{ .Release.Name }}
         {{- include "localcrag.labels" . | nindent 8 }}
         app.kubernetes.io/component: seaweedfs
     spec:
@@ -163,6 +162,8 @@ spec:
     - name: s3
       port: 8333
       targetPort: s3
+    # The server reads /status here (STORAGE_CAPACITY_URL) for the admin storage bar.
+    # This port has no authentication; the NetworkPolicy admits only the server to it.
     - name: volume
       port: 9340
       targetPort: volume

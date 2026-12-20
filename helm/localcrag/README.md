@@ -12,6 +12,7 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 - **Postgres 18:** the chart now runs Postgres 18 (`postgres.image.tag`), which keeps its data in `18/docker` on the PVC instead of `pgdata`. On the first start, the Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data over with `pg_upgrade`. Before the upgrade, make sure the PVC has room for a second copy of the database (uploads are not part of it). The Postgres 17 data stays in `pgdata` as a fallback: if the init container fails, its log says why, and the previous chart version still starts from it, with the data as it was before the upgrade. Once the new version has run well, delete it with `kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata`. If you override `postgres.initContainers`, keep the `postgres-upgrade` entry until the upgrade is done. Backups need the backup image of this release, whose `pg_dump` matches Postgres 18; an older one cannot dump the new database.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
+- **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
 
 ## Installation
 
@@ -195,24 +196,66 @@ helm install localcrag ./helm/localcrag \
   --set postgres.auth.existingSecret=my-custom-secret
 ```
 
-## Network policies (optional)
+## Security headers
 
-With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:
+All ingresses of the chart (client, `www.` redirect, API and S3 host) use a Traefik `headers` middleware, `<release>-security-headers`. It sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. API calls go from Traefik straight to the server, so this middleware is what gives them these headers. The client's nginx sets the same headers and the Content-Security-Policy for the app itself.
+
+The middleware also sends `Strict-Transport-Security: max-age=31536000` on HTTPS responses. Once a browser has seen it, it refuses plain HTTP for the host for that long, so turn it on only when the host stays on HTTPS. Configure it under `client.ingress.hsts`:
+
+```yaml
+client:
+  ingress:
+    hsts:
+      enabled: true            # false: no Strict-Transport-Security header
+      maxAge: 31536000         # seconds (one year)
+      includeSubDomains: false # true: also every subdomain of the host
+      preload: false           # true: adds "preload", for hstspreload.org
+```
+
+Leave `includeSubDomains` and `preload` off unless every subdomain of your domain serves HTTPS. A preload listing is hard to undo.
+
+## Uploads
+
+Traefik routes `/api/upload` straight to the server and buffers each upload before passing it on, on its own disk once a body is larger than 2 MiB. Two middlewares run before that buffering:
+
+- `upload-auth` (`forwardAuth`) asks the server whether the request's session cookie is valid (`GET /api/session-check`). Requests without a valid session get the server's `401` and nothing is buffered.
+- `upload-in-flight` (`inFlightReq`) caps the uploads one client address may have in flight at once. Clients over the cap get `429`.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `client.ingress.uploads.maxInFlightPerClient` | `10` | Uploads one client address may have in flight at once. Each can occupy up to 2 GiB of Traefik's disk. |
+| `client.tmpSizeLimit` | `3Gi` | Size limit of the client pod's `/tmp` emptyDir, where its nginx buffers request bodies. Fits one upload of the default maximum size (2048 MiB) plus room for other requests. |
+
+Traefik counts client addresses as it sees them. If a load balancer in front of Traefik hides them (for example a cloud load balancer without the PROXY protocol or `externalTrafficPolicy: Local`), all visitors share one cap; raise `maxInFlightPerClient` in that case.
+
+## Network policies
+
+The chart adds NetworkPolicies so that each component accepts connections only from the pods that use it. Without them, any pod in the cluster could reach Postgres and the API directly, and SeaweedFS's filer, master and volume ports, which have no authentication: a pod could read, overwrite or delete every upload. A pod that reaches the server directly could also fake its client address and get around the per-address rate limits.
 
 | Component | Accepts connections from |
 | --- | --- |
 | client (4200) | the ingress controller |
 | server (5000) | the ingress controller, the client |
 | Postgres (5432) | the server, the backup and restore jobs |
-| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup and restore jobs |
+| SeaweedFS S3 API (8333) | the ingress controller, the server, the backup and restore jobs |
+| SeaweedFS volume status (9340) | the server, which reads the disk usage for the admin storage bar |
 
-Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
+SeaweedFS's other ports (filer, master, gRPC) accept connections only from the SeaweedFS pod itself. Pods are matched by their release label (`app.kubernetes.io/instance`), so a second release in the same namespace cannot reach this one.
 
-`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). If your controller runs elsewhere, set both selectors, or the site becomes unreachable:
+Outgoing traffic is not restricted: the server connects to your SMTP server, Sentry and weather services by host name, and the backup jobs to your backup target, which a NetworkPolicy can only express as IP ranges. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s). On other clusters they have no effect.
+
+### Ingress controller
+
+`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). Check yours with:
+
+```bash
+kubectl get pods -A -l app.kubernetes.io/name=traefik
+```
+
+If your controller runs elsewhere, set both selectors, or the site and the uploads become unreachable. For example, Traefik installed in its own namespace `traefik`:
 
 ```yaml
 networkPolicy:
-  enabled: true
   ingressController:
     namespaceSelector:
       matchLabels:
@@ -223,6 +266,15 @@ networkPolicy:
 ```
 
 Anything else that talks to these pods needs its own policy, for example a Prometheus that scrapes them.
+
+### Turning them off
+
+If you restrict traffic to these pods some other way, or your CNI cannot handle them, turn them off:
+
+```yaml
+networkPolicy:
+  enabled: false
+```
 
 ## Backups (optional)
 

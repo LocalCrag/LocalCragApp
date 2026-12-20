@@ -822,3 +822,69 @@ def test_password_and_passkey_signup_share_the_recipient_limit(client, smtp_mock
         assert limited.status_code == 429
 
     _with_rate_limits(run)
+
+
+def test_session_check_accepts_every_role(client, user_token, member_token, moderator_token, admin_token):
+    for token in (user_token, member_token, moderator_token, admin_token):
+        rv = client.get("/api/session-check", token=token)
+        assert rv.status_code == 204
+        assert rv.data == b""
+        assert "Set-Cookie" not in rv.headers
+
+
+def test_session_check_without_session(client):
+    rv = client.get("/api/session-check")
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+
+
+def test_session_check_rejects_unknown_expired_and_ended_sessions(client, member_token, admin_token):
+    from util.auth_session import SESSION_COOKIE_NAME
+
+    rv = client.get("/api/session-check", headers={"Cookie": f"{SESSION_COOKIE_NAME}=not-a-session"})
+    assert rv.status_code == 401
+
+    session = Session.query.filter_by(id=hash_token(admin_token.session_id)).first()
+    session.expires_at = datetime.now(pytz.utc) - timedelta(minutes=1)
+    rv = client.get("/api/session-check", headers={"Cookie": f"{SESSION_COOKIE_NAME}={admin_token.session_id}"})
+    assert rv.status_code == 401
+
+    assert client.post("/api/logout", token=member_token).status_code == 200
+    rv = client.get("/api/session-check", headers={"Cookie": f"{SESSION_COOKIE_NAME}={member_token.session_id}"})
+    assert rv.status_code == 401
+
+
+def test_session_check_leaves_the_session_alone(client, member_token):
+    session = Session.query.filter_by(id=hash_token(member_token.session_id)).first()
+    expires_at = session.expires_at
+    csrf_token = session.csrf_token
+
+    rv = client.get("/api/session-check", token=member_token)
+    assert rv.status_code == 204
+
+    db.session.expire_all()
+    session = Session.query.filter_by(id=hash_token(member_token.session_id)).first()
+    assert session.expires_at == expires_at
+    assert session.csrf_token == csrf_token
+    assert Session.query.filter_by(user_id=session.user_id).count() == 1
+
+
+def test_session_check_only_answers_get(client, member_token):
+    rv = client.post("/api/session-check", token=member_token)
+    assert rv.status_code == 405
+
+
+def test_session_check_matches_the_upload_endpoint(client, user_token, s3_mock):
+    """The proxies let an upload through exactly when the upload endpoint would accept its session."""
+    user = User.find_by_email("user@localcrag.invalid.org")
+    for activated in (True, False):
+        user.activated = activated
+        check = client.get("/api/session-check", token=user_token)
+        upload = client.post("/api/upload", token=user_token, data={}, content_type="multipart/form-data")
+        assert check.status_code == 204
+        assert upload.status_code == 201
+
+    check = client.get("/api/session-check")
+    upload = client.post("/api/upload", data={}, content_type="multipart/form-data")
+    assert check.status_code == 401
+    assert upload.status_code == 401
