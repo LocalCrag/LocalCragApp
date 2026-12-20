@@ -1,14 +1,22 @@
 {{- /*
-Optional ingress rules: each component accepts connections only from the pods that
-use it. Egress stays open (the server needs DNS, SMTP and Sentry; the backup jobs an
-external S3 target). Needs a CNI that enforces NetworkPolicy, such as Calico or Cilium.
+Ingress rules, on by default: each component accepts connections only from the pods
+that use it. SeaweedFS's filer, master and volume ports have no authentication, so
+only its S3 port is open to the ingress controller and the jobs, and its volume status
+port to the server. Pods are matched by their release labels, so another release in
+the same namespace is not admitted. Egress stays open: the server reaches SMTP,
+Sentry and weather APIs by host name, and the backup jobs an external S3 target,
+which an IP-based policy cannot express. Needs a CNI that enforces NetworkPolicy,
+such as Calico, Cilium or the kube-router controller built into k3s.
 */ -}}
 {{- if .Values.networkPolicy.enabled }}
 {{- $np := .Values.networkPolicy }}
 {{- $instance := .Release.Name }}
+{{- $releaseLabels := include "localcrag.selectorLabels" . | fromYaml }}
 {{- $ingressController := dict "namespaceSelector" $np.ingressController.namespaceSelector "podSelector" $np.ingressController.podSelector }}
-{{- $server := dict "podSelector" (dict "matchLabels" (dict "app" "server")) }}
-{{- $client := dict "podSelector" (dict "matchLabels" (dict "app" "client")) }}
+{{- $serverLabels := merge (dict "app" "server") $releaseLabels }}
+{{- $clientLabels := merge (dict "app" "client") $releaseLabels }}
+{{- $server := dict "podSelector" (dict "matchLabels" $serverLabels) }}
+{{- $client := dict "podSelector" (dict "matchLabels" $clientLabels) }}
 {{- $job := dict }}
 {{- range list "backup" "restore" }}
 {{- $_ := set $job . (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" $instance "app.kubernetes.io/component" .))) }}
@@ -24,7 +32,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: client
+      {{- toYaml $clientLabels | nindent 6 }}
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -41,7 +49,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: server
+      {{- toYaml $serverLabels | nindent 6 }}
   policyTypes: [Ingress]
   ingress:
     - from:
