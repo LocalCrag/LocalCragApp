@@ -67,6 +67,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
   kubectl -n <ns> logs <release>-postgres-0 -c postgres-upgrade
   ```
   The previous chart version still starts from the untouched Postgres 17 data, with the data as it was before the upgrade.
+  A Postgres pod that never became ready is not replaced when you fix the cause, for example with new values. Delete it so the StatefulSet starts a new one: `kubectl -n <ns> delete pod <release>-postgres-0`.
 - **Clean up:** once 2.0 has run well for a while, delete the old database copy:
   ```bash
   kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata
