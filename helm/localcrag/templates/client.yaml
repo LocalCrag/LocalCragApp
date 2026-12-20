@@ -55,8 +55,10 @@ spec:
             timeoutSeconds: 10
             failureThreshold: 3
       volumes:
+        # Capped so request buffers cannot fill the node's disk (client.tmpSizeLimit).
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.client.tmpSizeLimit | quote }}
 
 ---
 apiVersion: v1
