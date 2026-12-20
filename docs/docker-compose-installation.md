@@ -223,6 +223,20 @@ sudo certbot --nginx -d s3.your-domain.com
 
 After obtaining the certificate, you can verify that your Nginx server is serving LocalCrag over HTTPS by visiting `https://your-domain.com` in your web browser.
 
+#### Enable HSTS (recommended)
+
+The `client` container already sends a Content-Security-Policy, `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` with every response. Strict-Transport-Security (HSTS) has to come from the proxy that terminates HTTPS, because the container only sees plain HTTP. It tells browsers to use HTTPS for your domain from then on, so an attacker on the network can't downgrade a visitor to HTTP.
+
+Once HTTPS works, add this line to each `server` block that Certbot set up with `listen 443 ssl` (the LocalCrag domain and the S3 domain):
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+Then run `sudo nginx -t` and `sudo systemctl reload nginx`. With Caddy, add `header Strict-Transport-Security "max-age=31536000"` to the site block. With Traefik, use a `headers` middleware with `stsSeconds: 31536000`.
+
+Browsers remember the header for `max-age` seconds (one year here). Add it only once you plan to keep the domain on HTTPS. Leave out `includeSubDomains` and `preload` unless every subdomain of your domain serves HTTPS.
+
 #### Backup Configuration
 
 For production deployments, it is recommended to set up regular backups of your LocalCrag instance. You can use the LocalCrag backup tool for this purpose: https://github.com/LocalCrag/LocalCragBackup

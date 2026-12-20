@@ -156,6 +156,16 @@ client:
     # Example: "letsencrypt-prod" or "letsencrypt-staging"
     clusterIssuer: ""
 
+    # Strict-Transport-Security on every HTTPS response of the client, API and S3 hosts.
+    # Browsers then refuse plain HTTP for the host until maxAge (seconds) has passed.
+    # includeSubDomains extends that to every subdomain of the host. preload is only
+    # meaningful together with a submission to hstspreload.org.
+    hsts:
+      enabled: true
+      maxAge: 31536000
+      includeSubDomains: false
+      preload: false
+
 
 # Scheduled backups for Postgres and object storage.
 #

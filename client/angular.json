@@ -81,6 +81,14 @@
                   "with": "src/app/modules/rock-explorer/rock-explorer-mock-gps.loader.prod.ts"
                 }
               ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "outputHashing": "all"
             },
             "development": {
