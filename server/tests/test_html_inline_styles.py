@@ -1,3 +1,7 @@
+from html.parser import HTMLParser
+
+import pytest
+
 from util.html_inline_styles import (
     replace_wysiwyg_headings_and_font_size,
     sanitize_wysiwyg_html,
@@ -60,3 +64,68 @@ def test_sanitize_wysiwyg_html_replaces_bucket_urls(monkeypatch):
     )
     html = f'<p><img src="{bucket_url}/uploads/foo.jpg"></p>'
     assert sanitize_wysiwyg_html(html) == '<p><img src="{{BUCKET_PLACEHOLDER}}/uploads/foo.jpg"></p>'
+
+
+class _AttributeCollector(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tags: list[tuple[str, dict[str, str]]] = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, {name: value or "" for name, value in attrs}))
+
+    handle_startendtag = handle_starttag
+
+
+def _parsed_tags(html: str) -> list[tuple[str, dict[str, str]]]:
+    collector = _AttributeCollector()
+    collector.feed(html)
+    collector.close()
+    return collector.tags
+
+
+def _assert_no_injected_attributes(html: str):
+    for tag, attributes in _parsed_tags(html):
+        assert not [name for name in attributes if name.startswith("on")], (tag, attributes)
+        for name in ("href", "src"):
+            assert not any(char.isspace() for char in attributes.get(name, "")), (tag, attributes)
+        if tag == "a":
+            assert set(attributes) <= {"href", "class", "style"}, attributes
+
+
+_HANDLER = "onmouseover=alert(document.domain)//"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        f'<p><a href="http://a.b/ style=">x;a:b {_HANDLER};background:x;<img src="http://x.y/z">HOVER</a></p>',
+        f"<p><a href='http://a.b/ style='>x;a:b {_HANDLER};background:x;<img src='http://x.y/z'>HOVER</a></p>",
+        f'<p><a href="http://a.b/ style=">x;a:b {_HANDLER};background-color:x;<img src="http://x.y/z">H</a></p>',
+        f'<p><img src="http://a.b/ style=">x;a:b {_HANDLER};background:x;<img src="http://x.y/z"></p>',
+        f'<p><img src="http://a.b/x.png" alt="a style=">x;a:b {_HANDLER};background:x;<img src="http://x.y/z"></p>',
+        f'<p><a href="/line style=">x;a:b {_HANDLER};background:x;<img src="http://x.y/z">H</a></p>',
+        f'<p><a href="http://a.b/" title=" style=">x;a:b {_HANDLER};background:x;<img src="http://x.y/z">H</a></p>',
+    ],
+)
+def test_sanitize_wysiwyg_html_cannot_move_text_into_a_tag(monkeypatch, html):
+    monkeypatch.setattr(
+        "util.bucket_placeholders.get_bucket_placeholders",
+        lambda: ("{{BUCKET_PLACEHOLDER}}", "{{BUCKET_PLACEHOLDER}}"),
+    )
+    cleaned = sanitize_wysiwyg_html(html)
+    _assert_no_injected_attributes(cleaned)
+    assert sanitize_wysiwyg_html(cleaned) == cleaned
+
+
+def test_sanitize_wysiwyg_html_drops_pasted_background_and_font_markup(monkeypatch):
+    monkeypatch.setattr(
+        "util.bucket_placeholders.get_bucket_placeholders",
+        lambda: ("{{BUCKET_PLACEHOLDER}}", "{{BUCKET_PLACEHOLDER}}"),
+    )
+    html = (
+        '<p style="background-color: yellow; color: red; font-size: 20px">A</p>'
+        '<span style="background: #fff; font-weight: bold">B</span>'
+        '<font color="#ff0000" size="5">C</font>'
+    )
+    assert sanitize_wysiwyg_html(html) == '<p style="color: red">A</p><span style="font-weight: bold">B</span>C'

@@ -14,6 +14,7 @@ RUN npm run build
 FROM nginx:1.31.11-alpine
 COPY --from=builder /app/dist/client/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/nginx.conf.template
+COPY nginx-security-headers.conf /etc/nginx/security-headers.conf
 
 ENV SERVER_HOST=server
 ENV SERVER_PORT=5000

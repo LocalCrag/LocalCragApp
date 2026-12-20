@@ -639,21 +639,88 @@ def test_change_email_requires_the_current_password(client, member_token):
     assert stored.new_email is None
 
 
-def test_cancel_email_change(client):
-    user: User = User.find_by_email("admin@localcrag.invalid.org")
-    reset_hash = uuid4()
-    user.new_email = "masteradmin@localcrag.invalid.org"
-    user.new_email_hash = hash_token(reset_hash)
+def _pending_email_change(email: str, new_email: str) -> tuple[str, str]:
+    """Gives the user a pending change and returns its (confirm, cancel) tokens."""
+    user: User = User.find_by_email(email)
+    confirm_token = str(uuid4())
+    cancel_token = str(uuid4())
+    user.new_email = new_email
+    user.new_email_hash = hash_token(confirm_token)
+    user.new_email_cancel_hash = hash_token(cancel_token)
     user.new_email_hash_created = datetime.now(pytz.utc)
     db.session.add(user)
     db.session.commit()
+    return confirm_token, cancel_token
 
-    rv = client.put("/api/account/change-email/cancel", json={"newEmailHash": str(reset_hash)})
+
+def test_cancel_email_change(client):
+    _, cancel_token = _pending_email_change("admin@localcrag.invalid.org", "masteradmin@localcrag.invalid.org")
+
+    rv = client.put("/api/account/change-email/cancel", json={"newEmailHash": cancel_token})
     assert rv.status_code == 200
     assert rv.json["message"] == ResponseMessage.EMAIL_CHANGE_CANCELLED.value
     stored = User.find_by_email("admin@localcrag.invalid.org")
     assert stored.email == "admin@localcrag.invalid.org"
     assert stored.new_email is None
+    assert stored.new_email_hash is None
+    assert stored.new_email_cancel_hash is None
+
+
+def test_cancel_token_cannot_confirm_email_change(client):
+    _, cancel_token = _pending_email_change("admin@localcrag.invalid.org", "masteradmin@localcrag.invalid.org")
+
+    rv = client.put("/api/account/change-email", json={"newEmailHash": cancel_token})
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.NEW_EMAIL_HASH_INVALID.value
+    stored = User.find_by_email("admin@localcrag.invalid.org")
+    assert stored.new_email == "masteradmin@localcrag.invalid.org"
+    assert User.find_by_email("masteradmin@localcrag.invalid.org") is None
+
+
+def test_confirm_token_cannot_cancel_email_change(client):
+    confirm_token, _ = _pending_email_change("admin@localcrag.invalid.org", "masteradmin@localcrag.invalid.org")
+
+    rv = client.put("/api/account/change-email/cancel", json={"newEmailHash": confirm_token})
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.NEW_EMAIL_HASH_INVALID.value
+    stored = User.find_by_email("admin@localcrag.invalid.org")
+    assert stored.new_email == "masteradmin@localcrag.invalid.org"
+
+    # The confirm token still does its own job.
+    assert client.put("/api/account/change-email", json={"newEmailHash": confirm_token}).status_code == 200
+    assert User.find_by_email("masteradmin@localcrag.invalid.org") is not None
+
+
+def test_cancel_email_change_expired_token(client):
+    _, cancel_token = _pending_email_change("admin@localcrag.invalid.org", "masteradmin@localcrag.invalid.org")
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    user.new_email_hash_created = datetime.now(pytz.utc) - timedelta(days=1)
+    db.session.add(user)
+    db.session.commit()
+
+    rv = client.put("/api/account/change-email/cancel", json={"newEmailHash": cancel_token})
+    assert rv.status_code == 401
+
+
+def test_email_change_mails_carry_different_tokens(client, member_token, smtp_mock):
+    data = {
+        "firstname": "Member",
+        "lastname": "Test",
+        "email": "moved-tokens@example.com",
+        "avatar": None,
+        "currentPassword": "member",
+    }
+    assert client.put("/api/account", token=member_token, json=data).status_code == 200
+    confirm_token = mailed_token(smtp_mock, "moved-tokens@example.com", "change-email/")
+    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel/")
+    assert confirm_token != cancel_token
+
+    # Each inbox gets only its own token.
+    mails = {
+        call.args[1]: call.args[2] for call in smtp_mock.return_value.__enter__.return_value.sendmail.call_args_list
+    }
+    assert cancel_token not in mails["moved-tokens@example.com"]
+    assert confirm_token not in mails["member@localcrag.invalid.org"]
 
 
 def test_change_email_invalid_token(client):

@@ -40,7 +40,8 @@ spec:
 
 ---
 # Same for uploads, capped at the default MAX_FILE_SIZE of 2048 MiB plus the multipart wrapper.
-# Bodies larger than memRequestBodyBytes are buffered on Traefik's disk.
+# Bodies larger than memRequestBodyBytes are buffered on Traefik's disk, so the upload
+# route runs upload-in-flight and upload-auth before this middleware.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -51,3 +52,61 @@ spec:
   buffering:
     maxRequestBodyBytes: 2149580800
     memRequestBodyBytes: 2097152
+
+---
+# Security headers for every host of the chart (client, API and S3).
+# API calls reach the server without passing the client's nginx, so they get
+# nosniff and frame protection here. The client's nginx sets the same values and its
+# Content-Security-Policy; Traefik replaces equal headers instead of repeating them.
+# HSTS is only sent on HTTPS responses, see client.ingress.hsts in values.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-security-headers
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  headers:
+    contentTypeNosniff: true
+    frameDeny: true
+    referrerPolicy: strict-origin-when-cross-origin
+    {{- with .Values.client.ingress.hsts }}
+    {{- if .enabled }}
+    stsSeconds: {{ .maxAge | int64 }}
+    stsIncludeSubdomains: {{ .includeSubDomains }}
+    stsPreload: {{ .preload }}
+    {{- end }}
+    {{- end }}
+
+---
+# Checks the session cookie with the API before upload-buffering reads the body, so an
+# anonymous client gets the API's 401 and Traefik stores nothing. Traefik sends a GET
+# without the body and passes only the Cookie header on.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-upload-auth
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  forwardAuth:
+    address: {{ printf "http://%s-server.%s.svc:5000/api/session-check" (include "localcrag.fullname" .) .Release.Namespace | quote }}
+    authRequestHeaders:
+      - Cookie
+
+---
+# Caps the uploads each client address has in flight, which bounds what one signed-in
+# client can make Traefik buffer (client.ingress.uploads.maxInFlightPerClient).
+# Traefik is the only proxy in front of the API, so the connection's address is the client.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-upload-in-flight
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  inFlightReq:
+    amount: {{ .Values.client.ingress.uploads.maxInFlightPerClient }}
+    sourceCriterion:
+      ipStrategy:
+        depth: 0
