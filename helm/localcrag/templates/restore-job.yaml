@@ -6,6 +6,7 @@
 {{- if and (not .Values.backups.restore.database) (not .Values.backups.restore.files) }}
 {{- fail "backups.restore.database and backups.restore.files cannot both be false." }}
 {{- end }}
+{{- include "localcrag.backups.validate" . }}
 {{- $jobName := printf "%s-restore-%s" (include "localcrag.fullname" .) ($snapshot | lower) | trunc 63 | trimSuffix "-" }}
 apiVersion: batch/v1
 kind: Job
@@ -46,6 +47,10 @@ spec:
               value: {{ .Values.backups.restore.database | toString | quote }}
             - name: RESTORE_FILES
               value: {{ .Values.backups.restore.files | toString | quote }}
+            # Snapshots written before backups were encrypted can only be restored with
+            # this opt-in. It trusts whatever is in the backup bucket.
+            - name: RESTORE_ALLOW_UNENCRYPTED
+              value: {{ .Values.backups.restore.allowUnencrypted | default false | toString | quote }}
 
             - name: BACKUP_S3_ENDPOINT
               valueFrom:
@@ -74,6 +79,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: {{ default "BACKUP_S3_SECRET_KEY" .Values.backups.target.secretKeys.secretKeyKey | quote }}
+            {{- include "localcrag.backups.encryptionEnv" . | nindent 12 }}
 
             - name: PGHOST
               value: {{ include "localcrag.postgres.fullname" . | quote }}
@@ -118,6 +124,7 @@ spec:
               : "${BACKUP_S3_PREFIX:?BACKUP_S3_PREFIX is required.}"
               : "${DST_ACCESS_KEY:?BACKUP_S3_ACCESS_KEY is required}"
               : "${DST_SECRET_KEY:?BACKUP_S3_SECRET_KEY is required}"
+              : "${BACKUP_ENCRYPTION_PASSWORD:?BACKUP_ENCRYPTION_PASSWORD is required}"
               : "${PGHOST:?PGHOST is required}"
               : "${PGPORT:?PGPORT is required}"
               : "${PGUSER:?PGUSER is required}"
@@ -141,8 +148,7 @@ spec:
                 exit 1
               fi
 
-              PREFIX="${BACKUP_S3_PREFIX#/}"
-              PREFIX="${PREFIX%/}"
+              {{- include "localcrag.backups.checkTarget" . | nindent 14 }}
 
               echo "Restoring snapshot ${RESTORE_SNAPSHOT}"
               echo "Backup target endpoint: ${BACKUP_S3_ENDPOINT}"
@@ -169,6 +175,8 @@ spec:
               export RCLONE_CONFIG_DST_FORCE_PATH_STYLE=true
               export RCLONE_CONFIG_DST_ENV_AUTH=false
 
+              {{- include "localcrag.backups.cryptRemote" . | nindent 14 }}
+
               rclone_run() {
                 rclone \
                   --s3-force-path-style \
@@ -182,19 +190,37 @@ spec:
 
               {{- include "localcrag.jobs.waitForDependencies" . | nindent 14 }}
 
-              SNAP="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${RESTORE_SNAPSHOT}"
+              # Encrypted snapshots hold postgres/<database>.sql.gz.bin and are read through
+              # the crypt remote, which rejects any file that was not written with this
+              # passphrase or was changed since. Snapshots from before encryption hold a
+              # plain postgres/<database>.sql.gz and need RESTORE_ALLOW_UNENCRYPTED=true.
+              RAW_SNAP="dst:${BACKUP_S3_BUCKET}/${PREFIX}/${RESTORE_SNAPSHOT}"
+              pg_listing="$(rclone_run lsf "${RAW_SNAP}/postgres" --files-only 2>/dev/null || true)"
+              if printf '%s\n' "${pg_listing}" | grep -Fxq "${PGDATABASE}.sql.gz.bin"; then
+                echo "Snapshot ${RESTORE_SNAPSHOT} is encrypted."
+                SNAP="enc:${RESTORE_SNAPSHOT}"
+                file_roots="files"
+              elif printf '%s\n' "${pg_listing}" | grep -Fxq "${PGDATABASE}.sql.gz"; then
+                if [ "${RESTORE_ALLOW_UNENCRYPTED}" != "true" ]; then
+                  echo "Snapshot ${RESTORE_SNAPSHOT} is not encrypted, so nothing proves it was written by this installation." >&2
+                  echo "Anyone with write access to the backup bucket could have changed it, and the dump runs as the Postgres superuser." >&2
+                  echo "Set backups.restore.allowUnencrypted=true only if you trust the bucket's contents." >&2
+                  exit 1
+                fi
+                echo "WARNING: restoring unencrypted snapshot ${RESTORE_SNAPSHOT} (backups.restore.allowUnencrypted=true)."
+                SNAP="${RAW_SNAP}"
+                # Chart versions before files/<bucket>/ used minio/<bucket>/.
+                file_roots="files minio"
+              else
+                echo "No database dump for ${PGDATABASE} under ${RAW_SNAP}/postgres." >&2
+                exit 1
+              fi
               PG_SRC="${SNAP}/postgres/${PGDATABASE}.sql.gz"
               files_prefix=""
 
-              if [ "${RESTORE_DATABASE}" = "true" ]; then
-                echo "Checking ${PG_SRC}"
-                rclone_run lsf "${PG_SRC}" >/dev/null
-              fi
-
-              # Current backups store objects under files/<bucket>/. Chart versions
-              # before that used minio/<bucket>/. Resolve this before any delete.
+              # Resolve the files directory before anything is deleted.
               if [ "${RESTORE_FILES}" = "true" ]; then
-                for root in files minio; do
+                for root in ${file_roots}; do
                   listing="$(rclone_run lsf "${SNAP}/${root}" --dirs-only 2>/dev/null || true)"
                   if printf '%s\n' "${listing}" | sed 's:/$::' | grep -Fxq "${SRC_BUCKET}"; then
                     files_prefix="${root}/${SRC_BUCKET}"
@@ -202,7 +228,7 @@ spec:
                   fi
                 done
                 if [ -z "${files_prefix}" ]; then
-                  echo "No object files for bucket ${SRC_BUCKET} under ${SNAP}/files or ${SNAP}/minio."
+                  echo "No object files for bucket ${SRC_BUCKET} under ${SNAP} (looked in: ${file_roots})."
                   echo "Set backups.restore.files=false to restore only the database."
                   exit 1
                 fi
@@ -212,7 +238,14 @@ spec:
 
               if [ "${RESTORE_DATABASE}" = "true" ]; then
                 echo "Downloading ${PG_SRC}"
+                # For an encrypted snapshot, a changed or foreign file fails here.
                 rclone_run copyto "${PG_SRC}" /tmp/restore.sql.gz
+                # Crypt cannot tell a dump cut off at a block boundary from a whole
+                # one; gzip's trailer can. Check before the database is dropped.
+                if ! gzip -t /tmp/restore.sql.gz; then
+                  echo "The dump in ${PG_SRC} is damaged or incomplete. The database was not touched." >&2
+                  exit 1
+                fi
 
                 echo "Replacing database ${PGDATABASE} on ${PGHOST}:${PGPORT}"
                 # The same upgrade scales the server to 0, but the pod can still

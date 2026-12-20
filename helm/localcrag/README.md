@@ -154,12 +154,13 @@ stringData:
   SUPERADMIN_LASTNAME: "User"
   SUPERADMIN_EMAIL: "admin@example.com"
 
-  # Backup S3 destination (optional - only needed if backups.enabled=true)
+  # Backup S3 destination (only needed if backups.enabled=true)
   BACKUP_S3_ENDPOINT: "https://s3.example.com"     # Your S3-compatible endpoint
   BACKUP_S3_BUCKET: "localcrag-backups"
-  BACKUP_S3_PREFIX: "localcrag"                    # Optional
+  BACKUP_S3_PREFIX: "localcrag"                    # Directory for this installation's snapshots
   BACKUP_S3_ACCESS_KEY: "changeme"
   BACKUP_S3_SECRET_KEY: "changeme"
+  BACKUP_ENCRYPTION_PASSWORD: "changeme"           # openssl rand -base64 32; keep a copy outside the cluster
 ```
 
 Apply the secret:
@@ -302,16 +303,16 @@ The backup CronJob reads destination credentials from the **same Secret as the a
 
 Required keys in that Secret when backups are enabled:
 
-- `BACKUP_S3_BUCKET` (required)
-- `BACKUP_S3_ACCESS_KEY` (required)
-- `BACKUP_S3_SECRET_KEY` (required)
-- `BACKUP_S3_ENDPOINT` (S3-compatible endpoint URL)
+- `BACKUP_S3_ENDPOINT` (S3-compatible endpoint URL, `https://...`)
+- `BACKUP_S3_BUCKET`
+- `BACKUP_S3_PREFIX` (directory within the bucket for this installation's snapshots, e.g. `localcrag`. It must not be empty or `/`: retention deletes old snapshot directories under it. Use a prefix no other installation writes to.)
+- `BACKUP_S3_ACCESS_KEY`
+- `BACKUP_S3_SECRET_KEY`
+- `BACKUP_ENCRYPTION_PASSWORD` (passphrase that encrypts the backups, see [Encryption](#encryption))
 
-Optional keys:
+You can change those key names via `backups.target.secretKeys.*` (`encryptionPasswordKey` for the passphrase). `helm install`/`upgrade` stops with a message if backups or a restore are enabled and the passphrase is missing or empty. `helm template` and Argo CD cannot read the Secret and skip that check; the job then fails at start.
 
-- `BACKUP_S3_PREFIX` (path prefix within the bucket)
-
-You can change those key names via `backups.target.secretKeys.*`.
+The endpoint must use `https://`: the S3 credentials travel with every request. If the backup storage is only reachable over plain HTTP on a network you trust, set `backups.target.allowInsecureEndpoint: true`. The backup files stay encrypted either way.
 
 Example (add these keys to your existing `localcrag-secrets` Secret):
 
@@ -330,6 +331,27 @@ stringData:
   BACKUP_S3_PREFIX: "localcrag"
   BACKUP_S3_ACCESS_KEY: "..."
   BACKUP_S3_SECRET_KEY: "..."
+  BACKUP_ENCRYPTION_PASSWORD: "..."                 # openssl rand -base64 32
+```
+
+### Encryption
+
+The jobs encrypt every file before it leaves the cluster, with an [rclone crypt](https://rclone.org/crypt/) remote layered over the backup bucket. Crypt uses authenticated encryption (XSalsa20-Poly1305), so the restore Job rejects a file that was changed in the bucket or written with another passphrase before it reaches Postgres or the app bucket. The restore also checks that the database dump is complete before it drops the database.
+
+- Generate the passphrase with `openssl rand -base64 32` and store it as `BACKUP_ENCRYPTION_PASSWORD`.
+- **Keep a copy outside the cluster**, for example in your password manager. If the Secret is lost together with the cluster, the passphrase is the only way to read the backups. **Without it, no backup can be restored.**
+- Do not change it: snapshots are read with the passphrase in the Secret at restore time, so older snapshots become unreadable after a change. To rotate it, start a new `BACKUP_S3_PREFIX`, and keep the old prefix and passphrase until its snapshots are no longer needed.
+
+File and directory names are not encrypted, so snapshot directories can be listed, pruned and picked by name; the bucket shows the names and sizes of uploaded files, but not their contents. Files get a `.bin` suffix. To read a snapshot by hand, configure a crypt remote with the same passphrase, `filename_encryption = off`, `directory_name_encryption = false` and no `password2`:
+
+```bash
+export RCLONE_CONFIG_BK_TYPE=s3 RCLONE_CONFIG_BK_PROVIDER=Other \
+  RCLONE_CONFIG_BK_ENDPOINT=https://s3.example.com \
+  RCLONE_CONFIG_BK_ACCESS_KEY_ID=... RCLONE_CONFIG_BK_SECRET_ACCESS_KEY=...
+export RCLONE_CONFIG_DEC_TYPE=crypt RCLONE_CONFIG_DEC_REMOTE=bk:localcrag-backups/localcrag \
+  RCLONE_CONFIG_DEC_FILENAME_ENCRYPTION=off RCLONE_CONFIG_DEC_DIRECTORY_NAME_ENCRYPTION=false
+export RCLONE_CONFIG_DEC_PASSWORD="$(printf '%s' "$BACKUP_ENCRYPTION_PASSWORD" | rclone obscure -)"
+rclone copy dec:20261125T020000Z/postgres ./restore
 ```
 
 ### Schedule
@@ -347,16 +369,18 @@ Each run creates a timestamped snapshot containing both the Postgres dump and ob
 
 All backups for a single run are stored together in a timestamped snapshot directory:
 
-- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz`
-- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/...`
+- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz.bin`
+- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/....bin`
 
-Retention is applied at the snapshot level. Snapshots written by earlier chart versions keep the object files under `minio/<app-bucket>/`. New runs write them under `files/<app-bucket>/`. Older snapshots stay restorable until retention deletes the whole timestamp directory.
+`<timestamp>` is the UTC time of the run, such as `20261125T020000Z`. Retention is applied at the snapshot level: it keeps the newest `backups.retention.keep` directories whose names have exactly that form and deletes the older ones. Other files and directories under the prefix are left alone.
+
+Snapshots written before LocalCrag 2.0 are not encrypted (`postgres/<database>.sql.gz` without `.bin`), and the oldest ones keep the object files under `minio/<app-bucket>/`. Retention counts and deletes them like the others. See [Restore a snapshot](#restore-a-snapshot) for restoring one.
 
 ### Restore a snapshot
 
 Restore is a one-shot **Job**, rendered only when `backups.restore.enabled` is `true`. It does not run on a schedule. Kubernetes starts it when the Job object is created and does not start it again on a later upgrade unless `backups.restore.snapshot` changes.
 
-The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
+The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz.bin`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
 
 While restore is enabled, the backup CronJob is suspended and the server deployment is scaled to 0. Suspending backups keeps a scheduled run from writing a half-restored snapshot or from pruning the snapshot you are restoring. Scaling the server down keeps the API from connecting while the database is replaced. The upgrade that sets `backups.restore.enabled` back to `false` scales the server to 1 again and resumes the CronJob.
 
@@ -384,6 +408,10 @@ If the Job fails, delete it and upgrade again so Kubernetes can create a fresh o
 kubectl -n <namespace> delete job localcrag-restore-20261125t020000z
 helm upgrade localcrag ./helm/localcrag -f my-values.yaml -n <namespace>
 ```
+
+The Job decrypts the snapshot with `BACKUP_ENCRYPTION_PASSWORD`. A file that fails authentication stops the Job: a damaged or foreign database dump before the database is dropped, an object file during the sync, in which case no objects are deleted from the live bucket.
+
+**Unencrypted snapshots from before LocalCrag 2.0** are refused by default. Nothing proves they were written by your installation, and the restore loads the dump as the Postgres superuser, so anyone who could write to the backup bucket could run code in the database. To restore one anyway, set `backups.restore.allowUnencrypted: true` for that restore, only if you trust everyone who could write to the bucket, and set it back to `false` afterwards. Encrypted snapshots are always authenticated, whatever this value is.
 
 `backups.restore.enabled=true` without a snapshot name of the form `20261125T020000Z` fails chart rendering. Set `files: false` only when the snapshot has a database dump and no object files. Setting both `database` and `files` to `false` also fails rendering.
 

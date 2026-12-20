@@ -102,6 +102,11 @@ jobs:
           rendered=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml -s templates/backup-cronjob.yaml)
           echo "$rendered" | grep -q 'image: "ghcr.io/localcrag/localcrag-backup:'
           echo "$rendered" | grep -q '/files/${SRC_BUCKET}'
+          # Backups go through the rclone crypt remote, and retention only prunes snapshot names.
+          echo "$rendered" | grep -q 'RCLONE_CONFIG_ENC_TYPE=crypt'
+          echo "$rendered" | grep -q 'PG_DST="enc:${TS}/postgres/'
+          echo "$rendered" | grep -q 'OBJ_DST="enc:${TS}/files/'
+          echo "$rendered" | grep -qF "grep -E '^[0-9]{8}T[0-9]{6}Z$'"
           if echo "$rendered" | grep -q 'apt-get'; then
             echo "backup CronJob still installs packages at runtime"
             exit 1
@@ -131,6 +136,9 @@ jobs:
           echo "$rendered" | grep -q 'image: "ghcr.io/localcrag/localcrag-backup:'
           echo "$rendered" | grep -q 'DROP DATABASE IF EXISTS'
           echo "$rendered" | grep -q 'files minio'
+          echo "$rendered" | grep -q 'RCLONE_CONFIG_ENC_TYPE=crypt'
+          echo "$rendered" | grep -q 'RESTORE_ALLOW_UNENCRYPTED'
+          echo "$rendered" | grep -q 'gzip -t /tmp/restore.sql.gz'
           server=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/restore-values.yaml -s templates/server.yaml)
           echo "$server" | grep -q 'replicas: 0'
           running=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml -s templates/server.yaml)
