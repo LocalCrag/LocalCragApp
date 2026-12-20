@@ -195,6 +195,20 @@ helm install localcrag ./helm/localcrag \
   --set postgres.auth.existingSecret=my-custom-secret
 ```
 
+## Uploads
+
+Traefik routes `/api/upload` straight to the server and buffers each upload before passing it on, on its own disk once a body is larger than 2 MiB. Two middlewares run before that buffering:
+
+- `upload-auth` (`forwardAuth`) asks the server whether the request's session cookie is valid (`GET /api/session-check`). Requests without a valid session get the server's `401` and nothing is buffered.
+- `upload-in-flight` (`inFlightReq`) caps the uploads one client address may have in flight at once. Clients over the cap get `429`.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `client.ingress.uploads.maxInFlightPerClient` | `10` | Uploads one client address may have in flight at once. Each can occupy up to 2 GiB of Traefik's disk. |
+| `client.tmpSizeLimit` | `3Gi` | Size limit of the client pod's `/tmp` emptyDir, where its nginx buffers request bodies. Fits one upload of the default maximum size (2048 MiB) plus room for other requests. |
+
+Traefik counts client addresses as it sees them. If a load balancer in front of Traefik hides them (for example a cloud load balancer without the PROXY protocol or `externalTrafficPolicy: Local`), all visitors share one cap; raise `maxInFlightPerClient` in that case.
+
 ## Network policies (optional)
 
 With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:

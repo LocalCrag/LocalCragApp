@@ -50,6 +50,7 @@ from resources.auth_resources import (
     ForgotPassword,
     ResendActivation,
     ResetPassword,
+    SessionCheck,
     UserLogin,
     UserLogout,
 )
@@ -416,6 +417,8 @@ def configure_api(app):
     auth_bp.add_url_rule("/login", view_func=UserLogin.as_view("login_api"))
     auth_bp.add_url_rule("/logout", view_func=UserLogout.as_view("logout_api"))
     auth_bp.add_url_rule("/me", view_func=CurrentUser.as_view("current_user_api"))
+    # Called by the proxies before they buffer an upload (client/nginx.conf, helm middleware.yaml).
+    auth_bp.add_url_rule("/session-check", view_func=SessionCheck.as_view("session_check"))
     auth_bp.add_url_rule("/forgot-password", view_func=ForgotPassword.as_view("forgot_password_api"))
     auth_bp.add_url_rule("/resend-activation", view_func=ResendActivation.as_view("resend_activation_api"))
     auth_bp.add_url_rule("/reset-password", view_func=ResetPassword.as_view("reset_password_api"))
