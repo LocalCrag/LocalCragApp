@@ -1,7 +1,9 @@
 """Allowlist for HTML stored from the editor.
 
 Every saved field, including moderator edits, is reduced to the tags the editor
-produces. `sanitize_wysiwyg_html` applies this before its other cleanup.
+produces. `sanitize_wysiwyg_html` runs this as the last step that shapes markup:
+no string-level rewriting may run on its output, because a regex over serialized
+HTML cannot tell attribute values from text and can move text into a tag.
 """
 
 import html
@@ -233,30 +235,41 @@ def _style_value_allowed(tag: str, name: str, value: str) -> bool:
     return False
 
 
+def _has_space_or_control(value: str) -> bool:
+    """True when the URL contains whitespace or control characters.
+
+    The client editor stores `URL.href`, which percent-encodes these, so a raw one
+    only comes from hand-written markup.
+    """
+    return any(char.isspace() or ord(char) < 0x20 or 0x7F <= ord(char) <= 0x9F for char in value)
+
+
 def _link_href(value: str) -> str | None:
     href = value.strip()
-    if (
-        href.startswith("/")
-        and not href.startswith("//")
-        and "\\" not in href
-        and not any(char.isspace() for char in href)
-    ):
+    if _has_space_or_control(href):
+        return None
+    if href.startswith("/") and not href.startswith("//") and "\\" not in href:
         return href
     return _http_url(href)
 
 
 def _image_src(value: str) -> str | None:
     src = value.strip()
+    if _has_space_or_control(src):
+        return None
     if src.startswith("{{BUCKET_PLACEHOLDER}}/") and ".." not in src and "\\" not in src:
         return src
     return _http_url(src)
 
 
 def _http_url(value: str) -> str | None:
-    parsed = urlparse(value.strip())
+    url = value.strip()
+    if not url or _has_space_or_control(url) or "\\" in url:
+        return None
+    parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
         return None
-    return value.strip()
+    return url
 
 
 def _mention_or_text(attributes: dict[str, str], label: str) -> str:
