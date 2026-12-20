@@ -12,6 +12,7 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 - **Postgres 18:** the chart now runs Postgres 18 (`postgres.image.tag`), which keeps its data in `18/docker` on the PVC instead of `pgdata`. On the first start, the Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data over with `pg_upgrade`. Before the upgrade, make sure the PVC has room for a second copy of the database (uploads are not part of it). The Postgres 17 data stays in `pgdata` as a fallback: if the init container fails, its log says why, and the previous chart version still starts from it, with the data as it was before the upgrade. Once the new version has run well, delete it with `kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata`. If you override `postgres.initContainers`, keep the `postgres-upgrade` entry until the upgrade is done. Backups need the backup image of this release, whose `pg_dump` matches Postgres 18; an older one cannot dump the new database.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
+- **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
 
 ## Installation
 
@@ -194,6 +195,24 @@ helm install localcrag ./helm/localcrag \
   --set existingSecret.name=my-custom-secret \
   --set postgres.auth.existingSecret=my-custom-secret
 ```
+
+## Security headers
+
+All ingresses of the chart (client, `www.` redirect, API and S3 host) use a Traefik `headers` middleware, `<release>-security-headers`. It sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. API calls go from Traefik straight to the server, so this middleware is what gives them these headers. The client's nginx sets the same headers and the Content-Security-Policy for the app itself.
+
+The middleware also sends `Strict-Transport-Security: max-age=31536000` on HTTPS responses. Once a browser has seen it, it refuses plain HTTP for the host for that long, so turn it on only when the host stays on HTTPS. Configure it under `client.ingress.hsts`:
+
+```yaml
+client:
+  ingress:
+    hsts:
+      enabled: true            # false: no Strict-Transport-Security header
+      maxAge: 31536000         # seconds (one year)
+      includeSubDomains: false # true: also every subdomain of the host
+      preload: false           # true: adds "preload", for hstspreload.org
+```
+
+Leave `includeSubDomains` and `preload` off unless every subdomain of your domain serves HTTPS. A preload listing is hard to undo.
 
 ## Network policies (optional)
 

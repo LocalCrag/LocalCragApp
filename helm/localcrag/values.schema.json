@@ -125,6 +125,30 @@
               "type": "string",
               "minLength": 1,
               "description": "cert-manager ClusterIssuer name"
+            },
+            "hsts": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Strict-Transport-Security sent by the Traefik headers middleware",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Send Strict-Transport-Security on HTTPS responses"
+                },
+                "maxAge": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "max-age in seconds"
+                },
+                "includeSubDomains": {
+                  "type": "boolean",
+                  "description": "Apply the policy to every subdomain of the host"
+                },
+                "preload": {
+                  "type": "boolean",
+                  "description": "Add the preload directive (for hstspreload.org submissions)"
+                }
+              }
             }
           }
         }

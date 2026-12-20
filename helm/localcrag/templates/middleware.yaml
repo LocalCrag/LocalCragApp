@@ -51,3 +51,28 @@ spec:
   buffering:
     maxRequestBodyBytes: 2149580800
     memRequestBodyBytes: 2097152
+
+---
+# Security headers for every host of the chart (client, API and S3).
+# API calls reach the server without passing the client's nginx, so they get
+# nosniff and frame protection here. The client's nginx sets the same values and its
+# Content-Security-Policy; Traefik replaces equal headers instead of repeating them.
+# HSTS is only sent on HTTPS responses, see client.ingress.hsts in values.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "localcrag.fullname" . }}-security-headers
+  labels:
+    {{- include "localcrag.labels" . | nindent 4 }}
+spec:
+  headers:
+    contentTypeNosniff: true
+    frameDeny: true
+    referrerPolicy: strict-origin-when-cross-origin
+    {{- with .Values.client.ingress.hsts }}
+    {{- if .enabled }}
+    stsSeconds: {{ .maxAge | int64 }}
+    stsIncludeSubdomains: {{ .includeSubDomains }}
+    stsPreload: {{ .preload }}
+    {{- end }}
+    {{- end }}

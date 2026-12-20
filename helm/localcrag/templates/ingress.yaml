@@ -8,7 +8,8 @@ metadata:
     cert-manager.io/cluster-issuer: {{ .Values.client.ingress.clusterIssuer | quote }}
     traefik.ingress.kubernetes.io/router.middlewares: >-
       {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-redirect-https@kubernetescrd,
-      {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-redirect-www@kubernetescrd
+      {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-redirect-www@kubernetescrd,
+      {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-security-headers@kubernetescrd
 spec:
   tls:
     - secretName: {{ printf "%s-tls" .Release.Name | quote }}
@@ -63,7 +64,8 @@ metadata:
   annotations:
     traefik.ingress.kubernetes.io/router.middlewares: >-
       {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-redirect-https@kubernetescrd,
-      {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-{{ $api.buffering }}@kubernetescrd
+      {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-{{ $api.buffering }}@kubernetescrd,
+      {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-security-headers@kubernetescrd
 spec:
   # The certificate is issued through the main ingress; this one only reuses its secret.
   tls:
