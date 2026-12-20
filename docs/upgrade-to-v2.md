@@ -46,7 +46,7 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - An older client image fails to start: it can't write its config on the now read-only filesystem.
   - An older backup image's `pg_dump` cannot dump Postgres 18.
 - **No longer used, and safe to delete:** `s3.minioEnabled`, `s3.existingSecret`, `s3.migration`, `s3.ingress.consoleEnabled`, `s3.ingress.consoleHost` and `s3.diskSpace`.
-- **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done.
+- **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done. Copy it from the `values.yaml` of the chart version you install: its image tag is that release's version, and the image is pulled only if the node does not have it yet (`imagePullPolicy: IfNotPresent`).
 
 ### 3. Upgrade
 

@@ -122,10 +122,17 @@ jobs:
           fi
 
       # Used once to upgrade Postgres 17 data to 18 (helm values.yaml postgres.initContainers,
-      # docker-compose.yml database_upgrade). Its tag names the upgrade path, not the app
-      # version, so the chart on next and in releases can point at the same image.
+      # docker-compose.yml database_upgrade). It runs against the database directory of every
+      # installation, so like the images above it is tagged with the release version, which
+      # later runs never push again and which semantic-release writes into both files. Builds from next only get the tag
+      # "next", which no default configuration references.
       - name: Build and push Postgres upgrade Docker image
         run: |
           IMAGE_NAME=ghcr.io/localcrag/localcrag-postgres-upgrade
-          docker build -t $IMAGE_NAME:17-to-18 -f postgres-upgrade/Dockerfile postgres-upgrade
-          docker push $IMAGE_NAME:17-to-18
+          if [ "${{ github.event_name }}" == "workflow_run" ]; then
+            TAG=$VERSION
+          else
+            TAG=next
+          fi
+          docker build -t "$IMAGE_NAME:$TAG" -f postgres-upgrade/Dockerfile postgres-upgrade
+          docker push "$IMAGE_NAME:$TAG"
