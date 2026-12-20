@@ -8,7 +8,7 @@ What changes for operators:
 - **Postgres 18.** Existing Postgres 17 data is upgraded automatically on the first start. The old data stays as a fallback.
 - **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
 - **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
-- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, and every container runs without root.
+- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, and every container runs without root. Backups are encrypted and need a passphrase.
 - **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only.
 
 ## Before you start
@@ -28,10 +28,11 @@ What changes for operators:
 | `APP_DB_PASSWORD` | Yes | Password of the server's database role. URL-safe, e.g. `openssl rand -hex 32`. |
 | `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy outside the cluster and never change it: with a lost or changed key, everyone has to set up their authenticator again. |
 | `appS3User` / `appS3Password` | Yes | The server's own SeaweedFS account, limited to the app bucket. Must differ from `rootUser` / `rootPassword`. |
+| `BACKUP_ENCRYPTION_PASSWORD` | Yes, if `backups.enabled` (the default) | Passphrase that encrypts the backups, e.g. `openssl rand -base64 32`. Keep a copy outside the cluster and do not change it: without it, no backup can be restored. |
 
 `helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a server pod stuck in `CreateContainerConfigError`, so add the keys before you sync.
 
-If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User` and `appS3Password`.
+If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User` and `appS3Password`, and `backups.target.secretKeys.encryptionPasswordKey`.
 
 ### 2. Check your values
 
@@ -46,6 +47,11 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - An older client image fails to start: it can't write its config on the now read-only filesystem.
   - An older backup image's `pg_dump` cannot dump Postgres 18.
 - **No longer used, and safe to delete:** `s3.minioEnabled`, `s3.existingSecret`, `s3.migration`, `s3.ingress.consoleEnabled`, `s3.ingress.consoleHost` and `s3.diskSpace`.
+- **Backups** (see the [chart README](../helm/localcrag/README.md#encryption)):
+  - Every new snapshot is encrypted and authenticated with `BACKUP_ENCRYPTION_PASSWORD`. Snapshots already in the bucket stay as they are.
+  - `BACKUP_S3_ENDPOINT` must start with `https://`. For an endpoint reached over plain HTTP on a trusted network, set `backups.target.allowInsecureEndpoint: true`.
+  - `BACKUP_S3_PREFIX` is required and must not be empty or `/`. Retention now only deletes directories named like snapshots (`20261125T020000Z`) under it.
+  - The restore Job refuses the unencrypted snapshots written by 1.x. To restore one, for example right after the upgrade, set `backups.restore.allowUnencrypted: true` for that restore. This trusts everyone who could write to the backup bucket.
 - **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done.
 
 ### 3. Upgrade
@@ -62,7 +68,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 
 ### 4. Check, then clean up
 
-- **Check:** login, an image upload, and a backup run. If the upgrade of the database fails, the `postgres-upgrade` init container's log says why:
+- **Check:** login, an image upload, and a backup run. The new snapshot's files end in `.bin`. If the upgrade of the database fails, the `postgres-upgrade` init container's log says why:
   ```bash
   kubectl -n <ns> logs <release>-postgres-0 -c postgres-upgrade
   ```

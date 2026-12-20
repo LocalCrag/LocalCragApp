@@ -218,3 +218,100 @@ echo "Waiting for Postgres and object storage..."
 wait_for "Postgres at ${PGHOST}:${PGPORT}" pg_isready -h "${PGHOST}" -p "${PGPORT}" -t 2
 wait_for "Object storage at ${SRC_ENDPOINT}" rclone_run lsd src: --contimeout 2s --timeout 5s --retries 1 --low-level-retries 1
 {{- end -}}
+
+{{/*
+Secret key with the passphrase that encrypts backups (rclone crypt).
+*/}}
+{{- define "localcrag.backups.encryptionPasswordKey" -}}
+{{- default "BACKUP_ENCRYPTION_PASSWORD" .Values.backups.target.secretKeys.encryptionPasswordKey -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade against a live cluster when backups or a restore are on
+and the Secret has no backup passphrase, or names a plain-HTTP backup endpoint that
+backups.target.allowInsecureEndpoint does not allow. `helm template` and `helm lint`
+cannot read the Secret and skip this check; the jobs check the same at runtime.
+*/}}
+{{- define "localcrag.backups.validate" -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (include "localcrag.secrets.name" .) -}}
+{{- if $secret -}}
+{{- $data := $secret.data | default dict -}}
+{{- $key := include "localcrag.backups.encryptionPasswordKey" . -}}
+{{- if not (get $data $key | b64dec) -}}
+{{- fail (printf "Secret %s has no %s, or it is empty. Backups are encrypted before they leave the cluster: add a random passphrase, e.g. `openssl rand -base64 32`, under %s and keep a copy outside the cluster. Without it, backups cannot be read. See the chart README." (include "localcrag.secrets.name" .) $key $key) -}}
+{{- end -}}
+{{- $endpointKey := default "BACKUP_S3_ENDPOINT" .Values.backups.target.secretKeys.endpointKey -}}
+{{- $endpoint := get $data $endpointKey | b64dec | trim | lower -}}
+{{- if and (hasPrefix "http://" $endpoint) (not .Values.backups.target.allowInsecureEndpoint) -}}
+{{- fail (printf "The backup endpoint in Secret %s (%s) uses plain http://. Use https://, or set backups.target.allowInsecureEndpoint=true if the endpoint is reached over a trusted network." (include "localcrag.secrets.name" .) $endpointKey) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Env entries shared by the backup and restore jobs for encryption and the endpoint check.
+*/}}
+{{- define "localcrag.backups.encryptionEnv" -}}
+# Passphrase of the rclone crypt layer. Losing it makes every backup unreadable.
+- name: BACKUP_ENCRYPTION_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "localcrag.secrets.name" . | quote }}
+      key: {{ include "localcrag.backups.encryptionPasswordKey" . | quote }}
+- name: BACKUP_ALLOW_INSECURE_ENDPOINT
+  value: {{ .Values.backups.target.allowInsecureEndpoint | default false | toString | quote }}
+{{- end -}}
+
+{{/*
+Shell lines for the backup and restore jobs: refuse a plain-HTTP endpoint unless allowed,
+and normalize BACKUP_S3_PREFIX into PREFIX. Retention deletes directories under the
+prefix, so an empty prefix (the bucket root) or one with . or .. segments is refused.
+*/}}
+{{- define "localcrag.backups.checkTarget" -}}
+case "${BACKUP_S3_ENDPOINT}" in
+  https://*) ;;
+  http://*)
+    if [ "${BACKUP_ALLOW_INSECURE_ENDPOINT:-false}" != "true" ]; then
+      echo "BACKUP_S3_ENDPOINT uses plain http://. Use https://, or set backups.target.allowInsecureEndpoint=true." >&2
+      exit 1
+    fi
+    echo "WARNING: backup endpoint uses plain http:// (backups.target.allowInsecureEndpoint=true)."
+    ;;
+  *)
+    echo "BACKUP_S3_ENDPOINT must start with https:// (got ${BACKUP_S3_ENDPOINT})." >&2
+    exit 1
+    ;;
+esac
+
+PREFIX="${BACKUP_S3_PREFIX}"
+while [ "${PREFIX#/}" != "${PREFIX}" ]; do PREFIX="${PREFIX#/}"; done
+while [ "${PREFIX%/}" != "${PREFIX}" ]; do PREFIX="${PREFIX%/}"; done
+if [ -z "${PREFIX}" ]; then
+  echo "BACKUP_S3_PREFIX must name a directory in the bucket, not the bucket root (got '${BACKUP_S3_PREFIX}')." >&2
+  exit 1
+fi
+case "/${PREFIX}/" in
+  *//*|*/./*|*/../*)
+    echo "BACKUP_S3_PREFIX must not contain empty, . or .. path segments (got '${BACKUP_S3_PREFIX}')." >&2
+    exit 1
+    ;;
+esac
+{{- end -}}
+
+{{/*
+Shell lines for the backup and restore jobs, after the "dst" remote is configured: an
+rclone crypt remote "enc:" over dst:<bucket>/<prefix>. Crypt encrypts every file with
+an authenticated cipher (XSalsa20-Poly1305), so a changed or foreign file fails to
+decrypt. File and directory names stay readable (file names get a .bin suffix), so
+snapshot directories can still be listed, pruned and picked by name. rclone expects
+the passphrase obscured; it is read from stdin to keep it off the command line.
+*/}}
+{{- define "localcrag.backups.cryptRemote" -}}
+export RCLONE_CONFIG_ENC_TYPE=crypt
+export RCLONE_CONFIG_ENC_REMOTE="dst:${BACKUP_S3_BUCKET}/${PREFIX}"
+export RCLONE_CONFIG_ENC_FILENAME_ENCRYPTION=off
+export RCLONE_CONFIG_ENC_DIRECTORY_NAME_ENCRYPTION=false
+RCLONE_CONFIG_ENC_PASSWORD="$(printf '%s' "${BACKUP_ENCRYPTION_PASSWORD}" | rclone obscure -)"
+export RCLONE_CONFIG_ENC_PASSWORD
+unset BACKUP_ENCRYPTION_PASSWORD
+{{- end -}}

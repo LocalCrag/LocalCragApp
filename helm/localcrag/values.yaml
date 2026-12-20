@@ -182,9 +182,18 @@ backups:
     secretKeys:
       endpointKey: BACKUP_S3_ENDPOINT
       bucketKey: BACKUP_S3_BUCKET
+      # Required: a directory in the bucket for this installation's snapshots.
+      # Retention deletes old snapshot directories under it.
       prefixKey: BACKUP_S3_PREFIX
       accessKeyKey: BACKUP_S3_ACCESS_KEY
       secretKeyKey: BACKUP_S3_SECRET_KEY
+      # Required: passphrase that encrypts and authenticates every backup file
+      # (rclone crypt). Generate it with `openssl rand -base64 32` and keep a copy
+      # outside the cluster: without it, no backup can be restored.
+      encryptionPasswordKey: BACKUP_ENCRYPTION_PASSWORD
+    # The backup endpoint must use https://. Set true to allow http:// on a network
+    # you trust; the files are still encrypted, but the S3 credentials are not.
+    allowInsecureEndpoint: false
 
   jobHistory:
     successful: 1
@@ -213,6 +222,11 @@ backups:
     # Sync the app bucket from <snapshot>/files/<bucket>, or from the older
     # <snapshot>/minio/<bucket> layout. Objects missing from the snapshot are deleted.
     files: true
+    # Snapshots written before backups were encrypted (chart 1.x) can only be
+    # restored with this set to true. Their contents are not authenticated, so
+    # this trusts everyone who can write to the backup bucket. Encrypted
+    # snapshots ignore it.
+    allowUnencrypted: false
 
 # Optional NetworkPolicies: each component accepts connections only from the pods
 # that use it (the ingress controller, the client, the server and the storage jobs).

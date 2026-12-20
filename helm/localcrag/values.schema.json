@@ -168,6 +168,50 @@
             }
           }
         },
+        "target": {
+          "type": "object",
+          "properties": {
+            "secretKeys": {
+              "type": "object",
+              "properties": {
+                "endpointKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the backup S3 endpoint URL (https://)."
+                },
+                "bucketKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the backup bucket name."
+                },
+                "prefixKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the directory in the backup bucket that holds this installation's snapshots. Must not be empty."
+                },
+                "accessKeyKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the backup S3 access key."
+                },
+                "secretKeyKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the backup S3 secret key."
+                },
+                "encryptionPasswordKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Secret key with the passphrase that encrypts and authenticates backups (rclone crypt). Required when backups or a restore are enabled."
+                }
+              }
+            },
+            "allowInsecureEndpoint": {
+              "type": "boolean",
+              "description": "Allow an http:// backup endpoint. Backup files stay encrypted, but the S3 credentials and traffic metadata are sent in clear text."
+            }
+          }
+        },
         "retention": {
           "type": "object",
           "properties": {
@@ -197,6 +241,10 @@
             "files": {
               "type": "boolean",
               "description": "Make the object-storage bucket match the snapshot, including older snapshots stored under minio/."
+            },
+            "allowUnencrypted": {
+              "type": "boolean",
+              "description": "Allow restoring a snapshot written before backups were encrypted. Trusts everyone who can write to the backup bucket."
             }
           }
         }
