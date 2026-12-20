@@ -49,6 +49,8 @@ def strip_wysiwyg_inline_colors(html: Optional[str]) -> Optional[str]:
     Remove pasted background colors from HTML.
 
     Text color and other inline styles (alignment, font-weight) are kept.
+    Regex-based and not a sanitizer: run it only before `sanitize_wysiwyg_html`
+    (as the f9a2b3c4d5e6 data migration does), never on its output.
     """
     if not html:
         return html
@@ -75,6 +77,7 @@ def replace_wysiwyg_headings_and_font_size(html: Optional[str]) -> Optional[str]
 
     `font-size`, the `font` shorthand, and the `<font size>` attribute are
     removed. Other inline styles, including text color and alignment, stay.
+    Regex-based and not a sanitizer: never run it on `sanitize_wysiwyg_html` output.
     """
     if not html or _FONT_SIZE_HINT_RE.search(html) is None:
         return html
@@ -129,7 +132,13 @@ def _strip_named_styles(style: str, names: frozenset[str]) -> tuple[str, bool]:
 
 
 def sanitize_wysiwyg_html(html: Optional[str]) -> Optional[str]:
-    """Keep editor markup, then normalize it before persistence."""
+    """Reduce editor markup to the allowlist before persistence.
+
+    The parser-based allowlist already drops `background`/`background-color`,
+    `font-size`, the `color` attribute, `<font>` and headings, so the string-level
+    helpers in this module must not run on its output: their regexes do not know
+    tag boundaries and could turn text into attributes.
+    """
     from util.suggestion_html import restrict_suggestion_html
 
-    return replace_live_bucket_urls_with_placeholder(strip_wysiwyg_inline_colors(restrict_suggestion_html(html)))
+    return replace_live_bucket_urls_with_placeholder(restrict_suggestion_html(html))

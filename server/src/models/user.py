@@ -35,7 +35,10 @@ class User(HasSlug, IsSearchable, BaseEntity):
     email_two_factor_setup_expires = db.Column(db.DateTime(timezone=True), nullable=True)
     email = db.Column(db.String(120), nullable=False, unique=True)
     new_email = db.Column(db.String(120), nullable=True, unique=True)
+    # Mailed to the new address. Confirms the change.
     new_email_hash = db.Column(db.String(120), nullable=True, default=None)
+    # Mailed to the current address. Only cancels the change.
+    new_email_cancel_hash = db.Column(db.String(120), nullable=True, default=None)
     new_email_hash_created = db.Column(db.DateTime(timezone=True), default=None, nullable=True)
     firstname = db.Column(db.String(120), nullable=True)
     lastname = db.Column(db.String(120), nullable=True)
@@ -107,6 +110,10 @@ class User(HasSlug, IsSearchable, BaseEntity):
     @classmethod
     def find_by_new_email_hash(cls, new_email_hash) -> Optional[Self]:
         return cls.query.filter_by(new_email_hash=hash_token(new_email_hash)).first()
+
+    @classmethod
+    def find_by_new_email_cancel_hash(cls, new_email_cancel_hash) -> Optional[Self]:
+        return cls.query.filter_by(new_email_cancel_hash=hash_token(new_email_cancel_hash)).first()
 
     @classmethod
     def find_by_email(cls, email) -> Optional[Self]:

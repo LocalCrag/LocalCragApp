@@ -20,6 +20,8 @@ spec:
     metadata:
       labels:
         app: server
+        {{- include "localcrag.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
     spec:
       # The server image runs as uid 10001 (server/Dockerfile).
       securityContext:
@@ -261,8 +263,11 @@ metadata:
     app.kubernetes.io/component: server
 spec:
   type: ClusterIP
+  # The release labels keep another release's pods in this namespace out of the
+  # Service. spec.selector of the Deployment above cannot change on upgrade.
   selector:
     app: server
+    {{- include "localcrag.selectorLabels" . | nindent 4 }}
   ports:
     - name: http
       port: 5000

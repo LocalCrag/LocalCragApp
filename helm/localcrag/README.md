@@ -12,6 +12,7 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 - **Postgres 18:** the chart now runs Postgres 18 (`postgres.image.tag`), which keeps its data in `18/docker` on the PVC instead of `pgdata`. On the first start, the Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data over with `pg_upgrade`. Before the upgrade, make sure the PVC has room for a second copy of the database (uploads are not part of it). The Postgres 17 data stays in `pgdata` as a fallback: if the init container fails, its log says why, and the previous chart version still starts from it, with the data as it was before the upgrade. Once the new version has run well, delete it with `kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata`. If you override `postgres.initContainers`, keep the `postgres-upgrade` entry until the upgrade is done, with the image tag from this chart version's `values.yaml` (each release publishes the upgrade image under its own version). Backups need the backup image of this release, whose `pg_dump` matches Postgres 18; an older one cannot dump the new database.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
+- **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
 
 ## Installation
 
@@ -153,12 +154,13 @@ stringData:
   SUPERADMIN_LASTNAME: "User"
   SUPERADMIN_EMAIL: "admin@example.com"
 
-  # Backup S3 destination (optional - only needed if backups.enabled=true)
+  # Backup S3 destination (only needed if backups.enabled=true)
   BACKUP_S3_ENDPOINT: "https://s3.example.com"     # Your S3-compatible endpoint
   BACKUP_S3_BUCKET: "localcrag-backups"
-  BACKUP_S3_PREFIX: "localcrag"                    # Optional
+  BACKUP_S3_PREFIX: "localcrag"                    # Directory for this installation's snapshots
   BACKUP_S3_ACCESS_KEY: "changeme"
   BACKUP_S3_SECRET_KEY: "changeme"
+  BACKUP_ENCRYPTION_PASSWORD: "changeme"           # openssl rand -base64 32; keep a copy outside the cluster
 ```
 
 Apply the secret:
@@ -195,24 +197,66 @@ helm install localcrag ./helm/localcrag \
   --set postgres.auth.existingSecret=my-custom-secret
 ```
 
-## Network policies (optional)
+## Security headers
 
-With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:
+All ingresses of the chart (client, `www.` redirect, API and S3 host) use a Traefik `headers` middleware, `<release>-security-headers`. It sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. API calls go from Traefik straight to the server, so this middleware is what gives them these headers. The client's nginx sets the same headers and the Content-Security-Policy for the app itself.
+
+The middleware also sends `Strict-Transport-Security: max-age=31536000` on HTTPS responses. Once a browser has seen it, it refuses plain HTTP for the host for that long, so turn it on only when the host stays on HTTPS. Configure it under `client.ingress.hsts`:
+
+```yaml
+client:
+  ingress:
+    hsts:
+      enabled: true            # false: no Strict-Transport-Security header
+      maxAge: 31536000         # seconds (one year)
+      includeSubDomains: false # true: also every subdomain of the host
+      preload: false           # true: adds "preload", for hstspreload.org
+```
+
+Leave `includeSubDomains` and `preload` off unless every subdomain of your domain serves HTTPS. A preload listing is hard to undo.
+
+## Uploads
+
+Traefik routes `/api/upload` straight to the server and buffers each upload before passing it on, on its own disk once a body is larger than 2 MiB. Two middlewares run before that buffering:
+
+- `upload-auth` (`forwardAuth`) asks the server whether the request's session cookie is valid (`GET /api/session-check`). Requests without a valid session get the server's `401` and nothing is buffered.
+- `upload-in-flight` (`inFlightReq`) caps the uploads one client address may have in flight at once. Clients over the cap get `429`.
+
+| Value | Default | Description |
+| --- | --- | --- |
+| `client.ingress.uploads.maxInFlightPerClient` | `10` | Uploads one client address may have in flight at once. Each can occupy up to 2 GiB of Traefik's disk. |
+| `client.tmpSizeLimit` | `3Gi` | Size limit of the client pod's `/tmp` emptyDir, where its nginx buffers request bodies. Fits one upload of the default maximum size (2048 MiB) plus room for other requests. |
+
+Traefik counts client addresses as it sees them. If a load balancer in front of Traefik hides them (for example a cloud load balancer without the PROXY protocol or `externalTrafficPolicy: Local`), all visitors share one cap; raise `maxInFlightPerClient` in that case.
+
+## Network policies
+
+The chart adds NetworkPolicies so that each component accepts connections only from the pods that use it. Without them, any pod in the cluster could reach Postgres and the API directly, and SeaweedFS's filer, master and volume ports, which have no authentication: a pod could read, overwrite or delete every upload. A pod that reaches the server directly could also fake its client address and get around the per-address rate limits.
 
 | Component | Accepts connections from |
 | --- | --- |
 | client (4200) | the ingress controller |
 | server (5000) | the ingress controller, the client |
 | Postgres (5432) | the server, the backup and restore jobs |
-| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup and restore jobs |
+| SeaweedFS S3 API (8333) | the ingress controller, the server, the backup and restore jobs |
+| SeaweedFS volume status (9340) | the server, which reads the disk usage for the admin storage bar |
 
-Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
+SeaweedFS's other ports (filer, master, gRPC) accept connections only from the SeaweedFS pod itself. Pods are matched by their release label (`app.kubernetes.io/instance`), so a second release in the same namespace cannot reach this one.
 
-`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). If your controller runs elsewhere, set both selectors, or the site becomes unreachable:
+Outgoing traffic is not restricted: the server connects to your SMTP server, Sentry and weather services by host name, and the backup jobs to your backup target, which a NetworkPolicy can only express as IP ranges. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s). On other clusters they have no effect.
+
+### Ingress controller
+
+`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). Check yours with:
+
+```bash
+kubectl get pods -A -l app.kubernetes.io/name=traefik
+```
+
+If your controller runs elsewhere, set both selectors, or the site and the uploads become unreachable. For example, Traefik installed in its own namespace `traefik`:
 
 ```yaml
 networkPolicy:
-  enabled: true
   ingressController:
     namespaceSelector:
       matchLabels:
@@ -223,6 +267,15 @@ networkPolicy:
 ```
 
 Anything else that talks to these pods needs its own policy, for example a Prometheus that scrapes them.
+
+### Turning them off
+
+If you restrict traffic to these pods some other way, or your CNI cannot handle them, turn them off:
+
+```yaml
+networkPolicy:
+  enabled: false
+```
 
 ## Backups (optional)
 
@@ -250,16 +303,16 @@ The backup CronJob reads destination credentials from the **same Secret as the a
 
 Required keys in that Secret when backups are enabled:
 
-- `BACKUP_S3_BUCKET` (required)
-- `BACKUP_S3_ACCESS_KEY` (required)
-- `BACKUP_S3_SECRET_KEY` (required)
-- `BACKUP_S3_ENDPOINT` (S3-compatible endpoint URL)
+- `BACKUP_S3_ENDPOINT` (S3-compatible endpoint URL, `https://...`)
+- `BACKUP_S3_BUCKET`
+- `BACKUP_S3_PREFIX` (directory within the bucket for this installation's snapshots, e.g. `localcrag`. It must not be empty or `/`: retention deletes old snapshot directories under it. Use a prefix no other installation writes to.)
+- `BACKUP_S3_ACCESS_KEY`
+- `BACKUP_S3_SECRET_KEY`
+- `BACKUP_ENCRYPTION_PASSWORD` (passphrase that encrypts the backups, see [Encryption](#encryption))
 
-Optional keys:
+You can change those key names via `backups.target.secretKeys.*` (`encryptionPasswordKey` for the passphrase). `helm install`/`upgrade` stops with a message if backups or a restore are enabled and the passphrase is missing or empty. `helm template` and Argo CD cannot read the Secret and skip that check; the job then fails at start.
 
-- `BACKUP_S3_PREFIX` (path prefix within the bucket)
-
-You can change those key names via `backups.target.secretKeys.*`.
+The endpoint must use `https://`: the S3 credentials travel with every request. If the backup storage is only reachable over plain HTTP on a network you trust, set `backups.target.allowInsecureEndpoint: true`. The backup files stay encrypted either way.
 
 Example (add these keys to your existing `localcrag-secrets` Secret):
 
@@ -278,6 +331,27 @@ stringData:
   BACKUP_S3_PREFIX: "localcrag"
   BACKUP_S3_ACCESS_KEY: "..."
   BACKUP_S3_SECRET_KEY: "..."
+  BACKUP_ENCRYPTION_PASSWORD: "..."                 # openssl rand -base64 32
+```
+
+### Encryption
+
+The jobs encrypt every file before it leaves the cluster, with an [rclone crypt](https://rclone.org/crypt/) remote layered over the backup bucket. Crypt uses authenticated encryption (XSalsa20-Poly1305), so the restore Job rejects a file that was changed in the bucket or written with another passphrase before it reaches Postgres or the app bucket. The restore also checks that the database dump is complete before it drops the database.
+
+- Generate the passphrase with `openssl rand -base64 32` and store it as `BACKUP_ENCRYPTION_PASSWORD`.
+- **Keep a copy outside the cluster**, for example in your password manager. If the Secret is lost together with the cluster, the passphrase is the only way to read the backups. **Without it, no backup can be restored.**
+- Do not change it: snapshots are read with the passphrase in the Secret at restore time, so older snapshots become unreadable after a change. To rotate it, start a new `BACKUP_S3_PREFIX`, and keep the old prefix and passphrase until its snapshots are no longer needed.
+
+File and directory names are not encrypted, so snapshot directories can be listed, pruned and picked by name; the bucket shows the names and sizes of uploaded files, but not their contents. Files get a `.bin` suffix. To read a snapshot by hand, configure a crypt remote with the same passphrase, `filename_encryption = off`, `directory_name_encryption = false` and no `password2`:
+
+```bash
+export RCLONE_CONFIG_BK_TYPE=s3 RCLONE_CONFIG_BK_PROVIDER=Other \
+  RCLONE_CONFIG_BK_ENDPOINT=https://s3.example.com \
+  RCLONE_CONFIG_BK_ACCESS_KEY_ID=... RCLONE_CONFIG_BK_SECRET_ACCESS_KEY=...
+export RCLONE_CONFIG_DEC_TYPE=crypt RCLONE_CONFIG_DEC_REMOTE=bk:localcrag-backups/localcrag \
+  RCLONE_CONFIG_DEC_FILENAME_ENCRYPTION=off RCLONE_CONFIG_DEC_DIRECTORY_NAME_ENCRYPTION=false
+export RCLONE_CONFIG_DEC_PASSWORD="$(printf '%s' "$BACKUP_ENCRYPTION_PASSWORD" | rclone obscure -)"
+rclone copy dec:20261125T020000Z/postgres ./restore
 ```
 
 ### Schedule
@@ -295,16 +369,18 @@ Each run creates a timestamped snapshot containing both the Postgres dump and ob
 
 All backups for a single run are stored together in a timestamped snapshot directory:
 
-- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz`
-- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/...`
+- `s3://<bucket>/<prefix>/<timestamp>/postgres/<database>.sql.gz.bin`
+- `s3://<bucket>/<prefix>/<timestamp>/files/<app-bucket>/....bin`
 
-Retention is applied at the snapshot level. Snapshots written by earlier chart versions keep the object files under `minio/<app-bucket>/`. New runs write them under `files/<app-bucket>/`. Older snapshots stay restorable until retention deletes the whole timestamp directory.
+`<timestamp>` is the UTC time of the run, such as `20261125T020000Z`. Retention is applied at the snapshot level: it keeps the newest `backups.retention.keep` directories whose names have exactly that form and deletes the older ones. Other files and directories under the prefix are left alone.
+
+Snapshots written before LocalCrag 2.0 are not encrypted (`postgres/<database>.sql.gz` without `.bin`), and the oldest ones keep the object files under `minio/<app-bucket>/`. Retention counts and deletes them like the others. See [Restore a snapshot](#restore-a-snapshot) for restoring one.
 
 ### Restore a snapshot
 
 Restore is a one-shot **Job**, rendered only when `backups.restore.enabled` is `true`. It does not run on a schedule. Kubernetes starts it when the Job object is created and does not start it again on a later upgrade unless `backups.restore.snapshot` changes.
 
-The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
+The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz.bin`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
 
 While restore is enabled, the backup CronJob is suspended and the server deployment is scaled to 0. Suspending backups keeps a scheduled run from writing a half-restored snapshot or from pruning the snapshot you are restoring. Scaling the server down keeps the API from connecting while the database is replaced. The upgrade that sets `backups.restore.enabled` back to `false` scales the server to 1 again and resumes the CronJob.
 
@@ -332,6 +408,10 @@ If the Job fails, delete it and upgrade again so Kubernetes can create a fresh o
 kubectl -n <namespace> delete job localcrag-restore-20261125t020000z
 helm upgrade localcrag ./helm/localcrag -f my-values.yaml -n <namespace>
 ```
+
+The Job decrypts the snapshot with `BACKUP_ENCRYPTION_PASSWORD`. A file that fails authentication stops the Job: a damaged or foreign database dump before the database is dropped, an object file during the sync, in which case no objects are deleted from the live bucket.
+
+**Unencrypted snapshots from before LocalCrag 2.0** are refused by default. Nothing proves they were written by your installation, and the restore loads the dump as the Postgres superuser, so anyone who could write to the backup bucket could run code in the database. To restore one anyway, set `backups.restore.allowUnencrypted: true` for that restore, only if you trust everyone who could write to the bucket, and set it back to `false` afterwards. Encrypted snapshots are always authenticated, whatever this value is.
 
 `backups.restore.enabled=true` without a snapshot name of the form `20261125T020000Z` fails chart rendering. Set `files: false` only when the snapshot has a database dump and no object files. Setting both `database` and `files` to `false` also fails rendering.
 
