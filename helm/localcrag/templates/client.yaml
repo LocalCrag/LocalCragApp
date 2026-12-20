@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app: client
+        {{- include "localcrag.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: client
     spec:
       # The client image runs nginx as its nginx user, uid 101 (client/Dockerfile).
       securityContext:
@@ -70,8 +72,11 @@ metadata:
     app.kubernetes.io/component: client
 spec:
   type: ClusterIP
+  # The release labels keep another release's pods in this namespace out of the
+  # Service. spec.selector of the Deployment above cannot change on upgrade.
   selector:
     app: client
+    {{- include "localcrag.selectorLabels" . | nindent 4 }}
   ports:
     - name: http
       port: 4200

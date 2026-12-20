@@ -8,7 +8,7 @@ What changes for operators:
 - **Postgres 18.** Existing Postgres 17 data is upgraded automatically on the first start. The old data stays as a fallback.
 - **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
 - **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
-- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, and every container runs without root.
+- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default.
 - **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only.
 
 ## Before you start
@@ -47,6 +47,7 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - An older backup image's `pg_dump` cannot dump Postgres 18.
 - **No longer used, and safe to delete:** `s3.minioEnabled`, `s3.existingSecret`, `s3.migration`, `s3.ingress.consoleEnabled`, `s3.ingress.consoleHost` and `s3.diskSpace`.
 - **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done.
+- **NetworkPolicies are on by default** (`networkPolicy.enabled`). Each component then accepts connections only from the pods that use it, and the client, the server and the uploads only from the ingress controller. The default selector matches Traefik as shipped with k3s, in `kube-system`. If your ingress controller runs elsewhere, set `networkPolicy.ingressController` before you upgrade, or the site becomes unreachable. Anything else that connects to these pods, such as a Prometheus scraping them, needs its own policy. To keep the old behaviour, set `networkPolicy.enabled: false`. See the [chart README](../helm/localcrag/README.md#network-policies).
 
 ### 3. Upgrade
 
@@ -55,6 +56,8 @@ Run `helm upgrade` as usual, or sync in Argo CD. On the first start:
 - The Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data from `pgdata` to `18/docker` on the PVC, then Postgres 18 starts.
 - The server pod's `db-app-role` init container creates the role `localcrag_app` (`server.database.user`) and hands it the database.
 - **The MinIO Deployment and its PVC `<release>-s3` are deleted.** With Argo CD and pruning turned off, they stay until you delete them.
+
+The Services of the server and the client now also select the release label of their pods, so the old pods leave the Services as soon as the upgrade is applied, and the site is unavailable until the new pods are ready.
 
 The containers now run as non-root users (server 10001, client 101, SeaweedFS 1000) with all capabilities dropped. The server and the client also have a read-only root filesystem.
 
@@ -72,7 +75,6 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
   ```bash
   kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata
   ```
-- **Optional:** `networkPolicy.enabled: true` restricts which pods may connect to each component. See the [chart README](../helm/localcrag/README.md#network-policies-optional).
 
 ## Docker Compose
 

@@ -240,6 +240,53 @@
           }
         }
       }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create NetworkPolicies so that each component accepts connections only from the pods that use it. Default true."
+        },
+        "ingressController": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Selects the ingress controller's pods, which may reach the client, the server and the S3 API.",
+          "properties": {
+            "namespaceSelector": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Label selector for the ingress controller's namespace. An empty selector ({}) matches every namespace.",
+              "properties": {
+                "matchLabels": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "matchExpressions": {
+                  "type": "array",
+                  "items": { "type": "object" }
+                }
+              }
+            },
+            "podSelector": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Label selector for the ingress controller's pods. An empty selector ({}) matches every pod in the selected namespaces.",
+              "properties": {
+                "matchLabels": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "matchExpressions": {
+                  "type": "array",
+                  "items": { "type": "object" }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

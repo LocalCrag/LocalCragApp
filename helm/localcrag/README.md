@@ -228,24 +228,34 @@ Traefik routes `/api/upload` straight to the server and buffers each upload befo
 
 Traefik counts client addresses as it sees them. If a load balancer in front of Traefik hides them (for example a cloud load balancer without the PROXY protocol or `externalTrafficPolicy: Local`), all visitors share one cap; raise `maxInFlightPerClient` in that case.
 
-## Network policies (optional)
+## Network policies
 
-With `networkPolicy.enabled: true` the chart adds NetworkPolicies so that each component accepts connections only from the pods that use it:
+The chart adds NetworkPolicies so that each component accepts connections only from the pods that use it. Without them, any pod in the cluster could reach Postgres and the API directly, and SeaweedFS's filer, master and volume ports, which have no authentication: a pod could read, overwrite or delete every upload. A pod that reaches the server directly could also fake its client address and get around the per-address rate limits.
 
 | Component | Accepts connections from |
 | --- | --- |
 | client (4200) | the ingress controller |
 | server (5000) | the ingress controller, the client |
 | Postgres (5432) | the server, the backup and restore jobs |
-| SeaweedFS (8333 S3, 9340 status) | the ingress controller (S3 only), the server, the backup and restore jobs |
+| SeaweedFS S3 API (8333) | the ingress controller, the server, the backup and restore jobs |
+| SeaweedFS volume status (9340) | the server, which reads the disk usage for the admin storage bar |
 
-Outgoing traffic is not restricted. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s).
+SeaweedFS's other ports (filer, master, gRPC) accept connections only from the SeaweedFS pod itself. Pods are matched by their release label (`app.kubernetes.io/instance`), so a second release in the same namespace cannot reach this one.
 
-`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). If your controller runs elsewhere, set both selectors, or the site becomes unreachable:
+Outgoing traffic is not restricted: the server connects to your SMTP server, Sentry and weather services by host name, and the backup jobs to your backup target, which a NetworkPolicy can only express as IP ranges. The policies only take effect with a CNI that enforces them (Calico, Cilium, or the kube-router controller built into k3s). On other clusters they have no effect.
+
+### Ingress controller
+
+`networkPolicy.ingressController` selects the ingress controller's pods. The defaults match Traefik as shipped with k3s (namespace `kube-system`, label `app.kubernetes.io/name: traefik`). Check yours with:
+
+```bash
+kubectl get pods -A -l app.kubernetes.io/name=traefik
+```
+
+If your controller runs elsewhere, set both selectors, or the site and the uploads become unreachable. For example, Traefik installed in its own namespace `traefik`:
 
 ```yaml
 networkPolicy:
-  enabled: true
   ingressController:
     namespaceSelector:
       matchLabels:
@@ -256,6 +266,15 @@ networkPolicy:
 ```
 
 Anything else that talks to these pods needs its own policy, for example a Prometheus that scrapes them.
+
+### Turning them off
+
+If you restrict traffic to these pods some other way, or your CNI cannot handle them, turn them off:
+
+```yaml
+networkPolicy:
+  enabled: false
+```
 
 ## Backups (optional)
 
