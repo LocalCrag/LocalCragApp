@@ -142,6 +142,19 @@ class CurrentUser(MethodView):
         return _auth_response(ResponseMessage.LOGIN_SUCCESS.value, session.user)
 
 
+class SessionCheck(MethodView):
+    @session_required()
+    def get(self):
+        """
+        Answers 204 for a valid session cookie and 401 otherwise, with no body.
+
+        The proxies (client nginx, Traefik) call it before they buffer an upload, so an
+        anonymous client cannot make them store a large body. It accepts the same
+        sessions as the upload endpoint and does not create, extend or end one.
+        """
+        return "", 204
+
+
 class ForgotPassword(MethodView):
     @limit_mail("forgot-password", 5, 60 * 60)
     def post(self):
