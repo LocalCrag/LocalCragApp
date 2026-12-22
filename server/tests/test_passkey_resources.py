@@ -409,3 +409,76 @@ def test_passkey_signup_options_do_not_reveal_existing_accounts(client, monkeypa
     assert [user.id for user in mailed] == [admin.id]
     assert User.query.filter_by(email="admin@localcrag.invalid.org").count() == 1
     assert PasskeyCredential.query.filter_by(user_id=admin.id).count() == 0
+
+
+def test_passkey_options_require_user_verification(client, admin_token):
+    registration = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    assert registration.json["authenticatorSelection"]["userVerification"] == "required"
+    signup = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": "uv-options@localcrag.invalid.org"},
+    )
+    assert signup.json["authenticatorSelection"]["userVerification"] == "required"
+    login = client.post("/api/passkeys/login/options", json={})
+    assert login.json["userVerification"] == "required"
+
+
+def test_passkey_login_rejects_assertion_without_user_verification(client, admin_token):
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    authenticator = _passkey_for(user)
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    registered = client.post(
+        "/api/passkeys/register/verify",
+        json={
+            "credential": authenticator.registration_credential(options.json, ORIGIN),
+            "name": "Key",
+            "password": "admin",
+        },
+        token=admin_token,
+    )
+    assert registered.status_code == 201
+
+    authenticator.user_verified = False
+    login_options = client.post("/api/passkeys/login/options", json={})
+    unverified = authenticator.authentication_credential(login_options.json, ORIGIN)
+    rejected = client.post("/api/passkeys/login/verify", json={"credential": unverified})
+    assert rejected.status_code == 401
+    assert "lc_session=" not in rejected.headers.get("Set-Cookie", "")
+    assert PasskeyCredential.query.filter_by(id=registered.json["id"]).one().sign_count == 0
+
+    authenticator.user_verified = True
+    verified_options = client.post("/api/passkeys/login/options", json={})
+    verified = authenticator.authentication_credential(verified_options.json, ORIGIN)
+    accepted = client.post("/api/passkeys/login/verify", json={"credential": verified})
+    assert accepted.status_code == 202
+
+
+def test_passkey_registration_rejects_authenticator_without_user_verification(client, admin_token):
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    authenticator = VirtualPasskey(_passkey_for(user).user_handle, user_verified=False)
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    rejected = client.post(
+        "/api/passkeys/register/verify",
+        json={
+            "credential": authenticator.registration_credential(options.json, ORIGIN),
+            "name": "Key",
+            "password": "admin",
+        },
+        token=admin_token,
+    )
+    assert rejected.status_code == 401
+    assert PasskeyCredential.query.count() == 0
+
+
+def test_passkey_signup_rejects_authenticator_without_user_verification(client):
+    options = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": "uv-signup@localcrag.invalid.org"},
+    )
+    authenticator = VirtualPasskey(options.json["user"]["id"], user_verified=False)
+    rejected = client.post(
+        "/api/passkeys/signup/verify",
+        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Phone"},
+    )
+    assert rejected.status_code == 401
+    assert User.find_by_email("uv-signup@localcrag.invalid.org") is None
