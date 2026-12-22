@@ -7,6 +7,7 @@ from flask import jsonify, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
+from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.auth_response_schema import auth_response_schema
@@ -27,11 +28,13 @@ from util.auth_session import (
 from util.email import send_create_user_email, send_forgot_password_email
 from util.password_policy import validate_new_password
 from util.rate_limit import (
-    clear_account_limit,
-    limit_by_account,
+    clear_failures,
+    failures_limit_reached,
     limit_by_ip,
     limit_mail,
     limit_mail_recipient,
+    limit_reset_mail_recipient,
+    record_failure,
 )
 from util.token_hash import hash_token, new_link_token
 from util.two_factor import (
@@ -68,11 +71,14 @@ def _auth_response(message: str, user: User, status: int = 200):
     return response
 
 
-# Failed or not, every password attempt counts against the account. A successful
-# login or a password reset clears the count.
-LOGIN_ACCOUNT_BUCKET = "login-account"
-LOGIN_ACCOUNT_MAX_ATTEMPTS = 20
-LOGIN_ACCOUNT_WINDOW = 60 * 60
+# Only wrong passwords count. Each client address gets a few for an account, so one client
+# cannot lock the owner out. All addresses together get many more, which still bounds
+# guessing from many addresses. A successful login clears the count of its own address,
+# and a password reset clears every count for the account.
+LOGIN_FAILURE_BUCKET = "login-failed"
+LOGIN_FAILURE_PER_ADDRESS_MAX = 10
+LOGIN_FAILURE_ACCOUNT_MAX = 100
+LOGIN_FAILURE_WINDOW = 60 * 60
 
 
 @lru_cache(maxsize=1)
@@ -89,8 +95,16 @@ class UserLogin(MethodView):
         """
         data = parser.parse(login_args, request)
         email_canonical = data["email"].lower()
-        # Counted before the hash runs, so a locked account costs no hashing.
-        limit_by_account(LOGIN_ACCOUNT_BUCKET, email_canonical, LOGIN_ACCOUNT_MAX_ATTEMPTS, LOGIN_ACCOUNT_WINDOW)
+        # Checked before the hash runs, so a blocked client costs no hashing. Unknown
+        # accounts are counted the same way, so the limit does not reveal which exist.
+        if failures_limit_reached(
+            LOGIN_FAILURE_BUCKET,
+            email_canonical,
+            LOGIN_FAILURE_PER_ADDRESS_MAX,
+            LOGIN_FAILURE_ACCOUNT_MAX,
+            LOGIN_FAILURE_WINDOW,
+        ):
+            raise TooManyRequests(ResponseMessage.TOO_MANY_REQUESTS.value)
         current_user = User.find_by_email(email_canonical)
 
         # Unknown addresses and passkey-only accounts hash against a dummy value,
@@ -98,7 +112,7 @@ class UserLogin(MethodView):
         stored_hash = current_user.password if current_user and current_user.password else _dummy_password_hash()
         password_matches = User.verify_hash(data["password"], stored_hash)
         if current_user and current_user.password and password_matches:
-            clear_account_limit(LOGIN_ACCOUNT_BUCKET, email_canonical)
+            clear_failures(LOGIN_FAILURE_BUCKET, email_canonical, this_address_only=True)
             _reject_if_not_activated(current_user)
             if user_has_two_factor(current_user):
                 db.session.commit()
@@ -111,6 +125,7 @@ class UserLogin(MethodView):
             set_session_cookies(response, session)
             return response
         else:
+            record_failure(LOGIN_FAILURE_BUCKET, email_canonical, LOGIN_FAILURE_WINDOW)
             raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
 
 
@@ -166,7 +181,7 @@ class ForgotPassword(MethodView):
         """
         data = parser.parse(forgot_password_args, request)
         email_canonical = data["email"].lower()
-        limit_mail_recipient("forgot-password-recipient", email_canonical)
+        limit_reset_mail_recipient("forgot-password-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and user.activated:
             token, user.reset_password_hash = new_link_token()
@@ -234,7 +249,7 @@ def apply_password_reset(user: User, password_hash: str) -> None:
     user.new_email_cancel_hash = None
     user.new_email_hash_created = None
     Session.revoke_all_for_user(user.id)
-    clear_account_limit(LOGIN_ACCOUNT_BUCKET, user.email)
+    clear_failures(LOGIN_FAILURE_BUCKET, user.email)
     PasskeyCredential.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     clear_authenticator(user)
     db.session.add(user)
