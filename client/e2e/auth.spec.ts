@@ -444,6 +444,12 @@ test.describe('Auth', () => {
     ).toBeVisible();
     await page.locator('[data-cy="account-passkey-remove-password"]').click();
     await page.locator('[data-cy="confirm-accept"]').click();
+    await page
+      .locator('[data-cy="account-passkey-password"] input')
+      .fill(password);
+    await page
+      .locator('[data-cy="account-passkey-remove-password-confirm"]')
+      .click();
     await expect(
       page.locator('[data-cy="account-passkey-set-password"]'),
     ).toBeVisible();

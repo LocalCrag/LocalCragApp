@@ -828,6 +828,8 @@
   "accountPasskeys.lastPasskeyHint": "Stel een wachtwoord in voordat je je enige passkey verwijdert.",
   "accountPasskeys.passwordPlaceholder": "Huidig wachtwoord",
   "accountPasskeys.passwordHint": "Voer je wachtwoord in om een passkey toe te voegen.",
+  "accountPasskeys.removePasswordProofHint": "Voer je wachtwoord in om het te verwijderen.",
+  "accountPasskeys.deleteProofHint": "Voer je wachtwoord in om de passkey ‘{{name}}’ te verwijderen.",
   "twoFactor.authenticatorDescription": "Voer de code uit je authenticator-app in.",
   "twoFactor.emailDescription": "Voer de code in die we naar je e-mail hebben gestuurd.",
   "twoFactor.eitherDescription": "Voer de code uit je authenticator-app in, of laat een code per e-mail sturen.",

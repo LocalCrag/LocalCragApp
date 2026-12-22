@@ -828,6 +828,8 @@
   "accountPasskeys.lastPasskeyHint": "Imposta una password prima di rimuovere l'unica passkey.",
   "accountPasskeys.passwordPlaceholder": "Password attuale",
   "accountPasskeys.passwordHint": "Inserisci la password per aggiungere una passkey.",
+  "accountPasskeys.removePasswordProofHint": "Inserisci la password per rimuoverla.",
+  "accountPasskeys.deleteProofHint": "Inserisci la password per rimuovere la passkey «{{name}}».",
   "twoFactor.authenticatorDescription": "Inserisci il codice dell'app di autenticazione.",
   "twoFactor.emailDescription": "Inserisci il codice inviato alla tua e-mail.",
   "twoFactor.eitherDescription": "Inserisci il codice dell'app di autenticazione oppure ricevilo via e-mail.",

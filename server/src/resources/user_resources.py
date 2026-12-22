@@ -341,12 +341,16 @@ class ClearUserAuthenticator(MethodView):
         A stolen session can no longer enroll one, and password reset clears one
         that was already stored. This is the path for an admin to do the same
         without resetting the password. A regular admin cannot clear an admin.
+        An admin cannot clear their own here: the account settings do that and
+        require the password or a passkey.
         """
         user: User = User.find_by_id(user_id)
         actor = User.find_by_email(get_session_identity())
-        if user.id != actor.id:
-            if user.superadmin or (user.admin and not actor.superadmin):
-                raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        if user.id == actor.id:
+            # Own authenticator is turned off in account settings, which asks for the password
+            raise BadRequest(ResponseMessage.CANNOT_CLEAR_OWN_AUTHENTICATOR.value)
+        if user.superadmin or (user.admin and not actor.superadmin):
+            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
         clear_authenticator(user)
         db.session.add(user)
         db.session.commit()

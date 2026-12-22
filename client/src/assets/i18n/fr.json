@@ -828,6 +828,8 @@
   "accountPasskeys.lastPasskeyHint": "Définissez un mot de passe avant de supprimer votre seule clé d'accès.",
   "accountPasskeys.passwordPlaceholder": "Mot de passe actuel",
   "accountPasskeys.passwordHint": "Saisissez votre mot de passe pour ajouter une clé d'accès.",
+  "accountPasskeys.removePasswordProofHint": "Saisissez votre mot de passe pour le retirer.",
+  "accountPasskeys.deleteProofHint": "Saisissez votre mot de passe pour retirer la clé d'accès « {{name}} ».",
   "twoFactor.authenticatorDescription": "Saisissez le code de votre application d'authentification.",
   "twoFactor.emailDescription": "Saisissez le code envoyé à votre e-mail.",
   "twoFactor.eitherDescription": "Saisissez le code de votre application d'authentification, ou recevez un code par e-mail.",

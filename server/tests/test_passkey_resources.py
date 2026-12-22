@@ -99,7 +99,14 @@ def test_register_list_login_and_delete_passkey(client, admin_token, user_token)
     assert hidden.status_code == 404
     assert PasskeyCredential.query.filter_by(id=passkey_id).count() == 1
 
-    deleted = client.delete(f"/api/passkeys/{passkey_id}", token=admin_token)
+    no_proof = client.delete(f"/api/passkeys/{passkey_id}", token=admin_token)
+    assert no_proof.status_code == 401
+    assert no_proof.json["message"] == "OLD_PASSWORD_INCORRECT"
+    wrong_password = client.delete(f"/api/passkeys/{passkey_id}", json={"password": "wrong"}, token=admin_token)
+    assert wrong_password.status_code == 401
+    assert PasskeyCredential.query.filter_by(id=passkey_id).count() == 1
+
+    deleted = client.delete(f"/api/passkeys/{passkey_id}", json={"password": "admin"}, token=admin_token)
     assert deleted.status_code == 204
     assert PasskeyCredential.query.count() == 0
 
@@ -220,7 +227,17 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
     assert with_password.status_code == 202
     assert with_password.json["user"]["hasPassword"] is True
 
-    removed = client.delete("/api/account/password", token=auth)
+    other_browser = _session_auth(user)
+    no_proof = client.delete("/api/account/password", token=auth)
+    assert no_proof.status_code == 401
+    assert no_proof.json["message"] == "OLD_PASSWORD_INCORRECT"
+    wrong_password = client.delete("/api/account/password", json={"password": "wrong"}, token=auth)
+    assert wrong_password.status_code == 401
+    assert User.find_by_email(email).password is not None
+    still_signed_in = client.get("/api/passkeys", token=other_browser)
+    assert still_signed_in.status_code == 200
+
+    removed = client.delete("/api/account/password", json={"password": "Harbor-Lantern-47"}, token=auth)
     assert removed.status_code == 200
     assert removed.json["hasPassword"] is False
     assert User.find_by_email(email).password is None
@@ -235,7 +252,7 @@ def test_passkey_only_account_rename_and_password(client, admin_token):
         token=auth,
     )
     assert restored.status_code == 201
-    deleted = client.delete(f"/api/passkeys/{passkey_id}", token=auth)
+    deleted = client.delete(f"/api/passkeys/{passkey_id}", json={"password": "another-password"}, token=auth)
     assert deleted.status_code == 204
     keep_password = client.delete("/api/account/password", token=auth)
     assert keep_password.status_code == 400
@@ -269,6 +286,23 @@ def test_passkey_only_account_needs_an_existing_passkey_to_add_another(client):
     )
     assert registered.status_code == 201
     assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 2
+
+    first_id = (
+        PasskeyCredential.query.filter(
+            PasskeyCredential.user_id == user.id, PasskeyCredential.id != registered.json["id"]
+        )
+        .one()
+        .id
+    )
+    no_proof = client.delete(f"/api/passkeys/{first_id}", token=auth)
+    assert no_proof.status_code == 401
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 2
+
+    login_options = client.post("/api/passkeys/login/options", json={})
+    step_up = second.authentication_credential(login_options.json, ORIGIN)
+    deleted = client.delete(f"/api/passkeys/{first_id}", json={"stepUpCredential": step_up}, token=auth)
+    assert deleted.status_code == 204
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
 
 
 def test_password_reset_deletes_passkeys(client):

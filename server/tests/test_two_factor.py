@@ -371,6 +371,27 @@ def test_admin_can_clear_another_users_authenticator(client, admin_token, user_t
     assert login.json["message"] == "LOGIN_SUCCESS"
 
 
+def test_admin_cannot_clear_own_authenticator_without_step_up(client, admin_token, superadmin_token):
+    _enable_totp(client, admin_token, "admin")
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    own = client.delete(f"/api/users/{admin.id}/authenticator", token=admin_token)
+    assert own.status_code == 400
+    assert own.json["message"] == "CANNOT_CLEAR_OWN_AUTHENTICATOR"
+    assert User.find_by_email(admin.email).totp_secret is not None
+
+    superadmin = User.find_by_email("superadmin@localcrag.invalid.org")
+    superadmin.totp_secret = "planted"
+    db.session.add(superadmin)
+    db.session.commit()
+    own_superadmin = client.delete(f"/api/users/{superadmin.id}/authenticator", token=superadmin_token)
+    assert own_superadmin.status_code == 400
+    assert User.find_by_email(superadmin.email).totp_secret == "planted"
+
+    cleared = client.delete(f"/api/users/{admin.id}/authenticator", token=superadmin_token)
+    assert cleared.status_code == 200
+    assert cleared.json["totpEnabled"] is False
+
+
 class _Addresses:
     """Hands out a new client address per request, so only the per-user limit applies."""
 
