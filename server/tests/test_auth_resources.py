@@ -297,9 +297,9 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert token != old_token
     assert stored.activation_hash == hash_token(token)
-    old = client.get(f"/api/activate-account/{old_token}")
+    old = client.post("/api/activate-account/details", json={"activationHash": old_token})
     assert old.status_code == 401
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}
 
@@ -348,7 +348,7 @@ def test_resend_activation_for_a_passkey_account(client, smtp_mock):
     assert "with a passkey" in html
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert stored.activation_hash == hash_token(token)
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.json == {"hasPassword": False}
 
 

@@ -295,27 +295,35 @@ def test_login_requires_the_activation_link(client):
     assert denied.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
     assert User.find_by_email(email).activated is False
 
-    missing = client.get("/api/activate-account/not-a-hash")
+    missing = client.post("/api/activate-account/details", json={"activationHash": "not-a-hash"})
     assert missing.status_code == 401
     assert missing.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
 
-    details = client.get(f"/api/activate-account/{activation_hash}")
+    # The token goes in the body. The old route with the token in the path no longer exists.
+    assert client.get(f"/api/activate-account/{activation_hash}").status_code == 404
+    assert (
+        client.post(f"/api/activate-account/{activation_hash}", json={"email": email, "password": password}).status_code
+        == 404
+    )
+    assert client.post("/api/activate-account/details", json={}).status_code == 400
+
+    details = client.post("/api/activate-account/details", json={"activationHash": activation_hash})
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}
     assert "email" not in details.json
     assert User.find_by_email(email).activated is False
 
     wrong_password = client.post(
-        f"/api/activate-account/{activation_hash}",
-        json={"email": email, "password": "not-the-password"},
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": "not-the-password"},
     )
     assert wrong_password.status_code == 401
     assert wrong_password.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
     assert User.find_by_email(email).activated is False
 
     activated = client.post(
-        f"/api/activate-account/{activation_hash}",
-        json={"email": email, "password": password},
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": password},
     )
     assert activated.status_code == 202
     assert activated.json["message"] == ResponseMessage.LOGIN_SUCCESS.value
@@ -325,8 +333,8 @@ def test_login_requires_the_activation_link(client):
     assert user.activation_hash is None
 
     reused = client.post(
-        f"/api/activate-account/{activation_hash}",
-        json={"email": email, "password": password},
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": password},
     )
     assert reused.status_code == 401
     assert reused.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
@@ -351,14 +359,14 @@ def test_activation_link_expires(client):
     db.session.add(user)
     db.session.commit()
 
-    expired = client.get(f"/api/activate-account/{activation_hash}")
+    expired = client.post("/api/activate-account/details", json={"activationHash": activation_hash})
     assert expired.status_code == 401
     assert expired.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
     assert "email" not in expired.json
 
     rejected = client.post(
-        f"/api/activate-account/{activation_hash}",
-        json={"email": email, "password": password},
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": password},
     )
     assert rejected.status_code == 401
     assert rejected.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
@@ -367,7 +375,7 @@ def test_activation_link_expires(client):
     user.activation_hash_created = None
     db.session.add(user)
     db.session.commit()
-    missing_time = client.get(f"/api/activate-account/{activation_hash}")
+    missing_time = client.post("/api/activate-account/details", json={"activationHash": activation_hash})
     assert missing_time.status_code == 401
     assert missing_time.json["message"] == ResponseMessage.ACTIVATION_HASH_INVALID.value
 
@@ -1080,13 +1088,17 @@ def test_register_replaces_an_unactivated_account(client, smtp_mock):
 
     # The squatter's link no longer works, the new one does.
     stale = client.post(
-        f"/api/activate-account/{squatter_hash}",
-        json={"email": email, "password": "squatter-password-1"},
+        "/api/activate-account",
+        json={"activationHash": squatter_hash, "email": email, "password": "squatter-password-1"},
     )
     assert stale.status_code == 401
     activated = client.post(
-        f"/api/activate-account/{mailed_token(smtp_mock, email, 'activate-account#')}",
-        json={"email": email, "password": "owner-password-1"},
+        "/api/activate-account",
+        json={
+            "activationHash": mailed_token(smtp_mock, email, "activate-account#"),
+            "email": email,
+            "password": "owner-password-1",
+        },
     )
     assert activated.status_code == 202
 
