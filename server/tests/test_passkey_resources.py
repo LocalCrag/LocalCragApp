@@ -409,3 +409,58 @@ def test_passkey_signup_options_do_not_reveal_existing_accounts(client, monkeypa
     assert [user.id for user in mailed] == [admin.id]
     assert User.query.filter_by(email="admin@localcrag.invalid.org").count() == 1
     assert PasskeyCredential.query.filter_by(user_id=admin.id).count() == 0
+
+
+def test_passkey_login_options_are_rate_limited(client):
+    from flask import current_app
+
+    from resources.passkey_resources import PASSKEY_LOGIN_OPTIONS_MAX
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(PASSKEY_LOGIN_OPTIONS_MAX):
+            assert client.post("/api/passkeys/login/options", json={}).status_code == 200
+        challenges = WebAuthnChallenge.query.count()
+        limited = client.post("/api/passkeys/login/options", json={})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        assert WebAuthnChallenge.query.count() == challenges
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_passkey_login_verify_is_rate_limited(client):
+    from flask import current_app
+
+    from resources.passkey_resources import PASSKEY_LOGIN_VERIFY_MAX
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(PASSKEY_LOGIN_VERIFY_MAX):
+            rv = client.post("/api/passkeys/login/verify", json={"credential": {}})
+            assert rv.status_code != 429
+        limited = client.post("/api/passkeys/login/verify", json={"credential": {}})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_login_options_purge_expired_challenges(client):
+    expired = WebAuthnChallenge(
+        id=WebAuthnChallenge.generate_id(),
+        challenge=b"expired-login-challenge",
+        kind="authentication",
+        expires_at=datetime.now(pytz.utc) - timedelta(minutes=1),
+    )
+    db.session.add(expired)
+    db.session.commit()
+
+    assert client.post("/api/passkeys/login/options", json={}).status_code == 200
+    assert WebAuthnChallenge.query.filter_by(challenge=b"expired-login-challenge").count() == 0
