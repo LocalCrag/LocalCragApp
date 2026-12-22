@@ -47,7 +47,7 @@ CODE_MAIL_WINDOW_SECONDS = 10 * 60
 
 def _limit_code_mails(user: User) -> None:
     """Login code mails per user, whether a login or a resend asks for them."""
-    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS)
+    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS, mail=True)
 
 
 def _reject_if_account_locked(user: User) -> None:

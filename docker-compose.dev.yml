@@ -79,6 +79,9 @@ services:
       SECRET_KEY: dev-key
       TOTP_ENCRYPTION_KEY: dev-totp-key-0123456789abcdef0123456789
       SESSION_COOKIE_SECURE: "false"
+      # Empty keeps the default (true). Set to false in the shell to test without limits.
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
+      MAIL_RATE_LIMIT_ENABLED: ${MAIL_RATE_LIMIT_ENABLED:-}
     volumes:
       - ./server/src:/localcragapp/src
       - ./server/tests:/localcragapp/tests

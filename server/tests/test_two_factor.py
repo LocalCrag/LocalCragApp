@@ -168,7 +168,7 @@ def test_login_two_factor_is_rate_limited(client, admin_token):
     from util.rate_limit import reset_mail_rate_limits
 
     _enable_totp(client, admin_token)
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(2):
@@ -184,7 +184,7 @@ def test_login_two_factor_is_rate_limited(client, admin_token):
         assert limited.status_code == 429
         assert limited.json["message"] == "TOO_MANY_REQUESTS"
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -388,14 +388,14 @@ def _with_rate_limits(test):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     current_app.config["TRUSTED_PROXY_HOPS"] = 1
     reset_mail_rate_limits()
     try:
         test()
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

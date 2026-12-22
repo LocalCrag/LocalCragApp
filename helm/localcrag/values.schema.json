@@ -70,6 +70,14 @@
         "sentryDsn": {
           "type": "string",
           "description": "Sentry DSN (required when sentryEnabled is true)"
+        },
+        "rateLimitEnabled": {
+          "type": "boolean",
+          "description": "Enable every rate limit (login, two-factor and mail endpoints). Keep true on public instances."
+        },
+        "mailRateLimitEnabled": {
+          "type": "boolean",
+          "description": "Enable the rate limits on endpoints that send mail. Login and two-factor limits are not affected."
         }
       }
     },

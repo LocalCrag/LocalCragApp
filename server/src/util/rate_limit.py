@@ -27,13 +27,27 @@ from models.rate_limit_hit import (  # noqa: F401  (registers the table for crea
 _RETENTION = datetime.timedelta(hours=2)
 
 
-def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
-    """Limit a view by client address. Skipped when MAIL_RATE_LIMIT_ENABLED is off."""
+def rate_limits_enabled(mail: bool = False) -> bool:
+    """
+    Whether a limit is enforced.
+
+    RATE_LIMIT_ENABLED switches every limit. MAIL_RATE_LIMIT_ENABLED switches only the
+    limits on views that send mail, so turning it off keeps the login and two-factor limits.
+    """
+    if not current_app.config.get("RATE_LIMIT_ENABLED", True):
+        return False
+    if mail and not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+        return False
+    return True
+
+
+def limit_by_ip(bucket: str, max_calls: int, window_seconds: int, mail: bool = False):
+    """Limit a view by client address. Skipped when rate limits are off (see rate_limits_enabled)."""
 
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
-            if current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+            if rate_limits_enabled(mail=mail):
                 _enforce(bucket, max_calls, window_seconds)
             return fn(*args, **kwargs)
 
@@ -43,8 +57,8 @@ def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
 
 
 def limit_mail(bucket: str, max_calls: int, window_seconds: int):
-    """Mail-sending views use the same per-address limit as other public routes."""
-    return limit_by_ip(bucket, max_calls, window_seconds)
+    """Per-address limit for views that send mail. MAIL_RATE_LIMIT_ENABLED also switches it."""
+    return limit_by_ip(bucket, max_calls, window_seconds, mail=True)
 
 
 # Mails to one address, whichever clients ask for them. Sign-up by password and by passkey
@@ -61,7 +75,21 @@ def limit_mail_recipient(bucket: str, recipient: str) -> None:
     inbox. The key is the address whether or not an account exists, so the limit
     does not reveal registered addresses.
     """
-    limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW)
+    limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW, mail=True)
+
+
+def warn_if_rate_limits_disabled(app) -> None:
+    """Logs a warning at startup when a rate-limit switch is off."""
+    if not app.config.get("RATE_LIMIT_ENABLED", True):
+        app.logger.warning(
+            "RATE_LIMIT_ENABLED is off: login, two-factor and mail endpoints are not rate limited. "
+            "Do not run a public instance like this."
+        )
+    elif not app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+        app.logger.warning(
+            "MAIL_RATE_LIMIT_ENABLED is off: endpoints that send mail are not rate limited. "
+            "Login and two-factor limits stay on."
+        )
 
 
 def reset_mail_rate_limits() -> None:
@@ -91,21 +119,22 @@ def _client_key() -> str:
     return hash_client_address(address)
 
 
-def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int) -> None:
+def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int, mail: bool = False) -> None:
     """
     Counts one attempt for an account, whichever address it comes from.
 
     Guessing one account's password from many addresses passes the per-address limit,
     so login also counts by account. The key is an HMAC of the account name, so unknown
-    and known accounts behave the same. Skipped when MAIL_RATE_LIMIT_ENABLED is off.
+    and known accounts behave the same. Skipped when rate limits are off; pass mail=True
+    for limits on sending mail, which MAIL_RATE_LIMIT_ENABLED also switches.
     """
-    if current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if rate_limits_enabled(mail=mail):
         _enforce(bucket, max_calls, window_seconds, client_key=_account_key(account))
 
 
 def account_limit_reached(bucket: str, account: str, max_calls: int, window_seconds: int) -> bool:
     """Whether an account already used up its attempts, without counting a new one."""
-    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not rate_limits_enabled():
         return False
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=window_seconds)
     with db.engine.begin() as connection:

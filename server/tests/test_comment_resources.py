@@ -667,7 +667,7 @@ def test_reply_to_an_admin_notifies_them_once(client, member_token):
 def test_comment_creation_is_rate_limited_per_author(client, member_token, user_token):
     line_id = str(Line.get_id_by_slug("the-vessel"))
     body = {"message": "Flood", "objectType": "Line", "objectId": line_id}
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     try:
         for _ in range(COMMENT_CREATE_MAX):
             assert client.post("/api/comments", token=member_token, json=body).status_code == 201
@@ -677,7 +677,7 @@ def test_comment_creation_is_rate_limited_per_author(client, member_token, user_
         # The limit is per author, so other users can still comment.
         assert client.post("/api/comments", token=user_token, json=body).status_code == 201
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

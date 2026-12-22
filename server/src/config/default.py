@@ -46,6 +46,9 @@ class DefaultConfig(object):
     # In-progress uploads. Empty uses a directory under the system temp dir,
     # outside the folder served at /uploads.
     UPLOAD_TMP_DIR = None
+    # Switches every rate limit (login, two-factor, mail). Keep it on for public instances.
+    RATE_LIMIT_ENABLED = True
+    # Switches only the limits on endpoints that send mail. Login and two-factor limits stay on.
     MAIL_RATE_LIMIT_ENABLED = True
     # Hand mails to the SMTP server on a background thread instead of inside the request.
     MAIL_SEND_IN_BACKGROUND = True
