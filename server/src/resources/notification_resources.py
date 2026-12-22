@@ -30,6 +30,7 @@ from util.moderator_task_links import (
     moderator_task_target_label,
 )
 from util.moderator_task_notifications import should_show_notification_to_user
+from util.notification_visibility import user_can_see_entity_ref
 from util.suggestions import published_suggestion_link, suggestion_review_subject
 from util.user_mentions import mention_target
 from webargs_schemas.notification_args import get_notifications_args
@@ -99,10 +100,25 @@ def _notification_action_link(notification: Notification) -> str | None:
     return None
 
 
-def _serialize_notification(notification: Notification) -> dict:
+def _serialize_notification(notification: Notification, user: User) -> dict:
     actor_name = None
     if notification.actor:
         actor_name = f"{notification.actor.firstname} {notification.actor.lastname}".strip()
+    if not user_can_see_entity_ref(user, notification.entity_type, notification.entity_id):
+        # The recipient lost access to the entity (or never had it): keep the notification
+        # itself, but leave out everything that names or links to the entity.
+        return {
+            "id": str(notification.id),
+            "type": notification.type.value,
+            "timeCreated": notification.time_created,
+            "actorId": str(notification.actor_id) if notification.actor_id else None,
+            "actorName": actor_name,
+            "entityType": notification.entity_type,
+            "entityId": None,
+            "actionLink": None,
+            "isDismissed": notification.dismissed_at is not None,
+            "properties": {},
+        }
     line_payload = None
     topic_name = None
     reaction_emoji = None
@@ -231,7 +247,7 @@ class GetNotifications(MethodView):
         for notification in notifications.items:
             if not should_show_notification_to_user(user, notification.type):
                 continue
-            payload.append(_serialize_notification(notification))
+            payload.append(_serialize_notification(notification, user))
 
         return jsonify({"items": payload, "hasNext": notifications.has_next}), 200
 
@@ -243,7 +259,7 @@ class GetNotification(MethodView):
         notification = Notification.query.filter_by(id=notification_id, user_id=user.id).first()
         if not notification or not should_show_notification_to_user(user, notification.type):
             raise NotFound()
-        return jsonify(_serialize_notification(notification)), 200
+        return jsonify(_serialize_notification(notification, user)), 200
 
 
 class GetNotificationsCount(MethodView):

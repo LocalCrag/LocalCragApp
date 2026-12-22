@@ -16,6 +16,7 @@ from models.notification import Notification
 from models.user import User
 from util.email import send_notification_digest_email
 from util.moderator_task_notifications import should_show_notification_to_user
+from util.notification_visibility import user_can_see_entity_ref
 from util.notifications import should_send_notification_mail
 
 JOB_ID = "send_notification_digests_daily"
@@ -73,11 +74,24 @@ def send_notification_digests(app, *, respect_digest_schedule: bool = True) -> d
                 if should_show_notification_to_user(user, notification.type)
                 and should_send_notification_mail(settings, notification.type)
             ]
+            # Never mail names or links of entities the recipient may not see (any more).
+            hidden_notifications = [
+                notification
+                for notification in mail_notifications
+                if not user_can_see_entity_ref(user, notification.entity_type, notification.entity_id)
+            ]
+            mail_notifications = [
+                notification for notification in mail_notifications if notification not in hidden_notifications
+            ]
+            now_ts = text("CURRENT_TIMESTAMP")
+            for notification in hidden_notifications:
+                db.session.query(Notification).filter(Notification.id == notification.id).update(
+                    {"delivered_at": now_ts}, synchronize_session=False
+                )
             if not mail_notifications:
                 continue
 
             send_notification_digest_email(user, mail_notifications)
-            now_ts = text("CURRENT_TIMESTAMP")
             for notification in mail_notifications:
                 db.session.query(Notification).filter(Notification.id == notification.id).update(
                     {"delivered_at": now_ts}, synchronize_session=False
