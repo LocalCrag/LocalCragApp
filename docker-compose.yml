@@ -73,7 +73,7 @@ services:
         printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" > /config/s3.json
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs
     depends_on:
       seaweedfs_config:
