@@ -71,6 +71,15 @@ server:
   # Disabled by default (env var omitted so the app default False applies).
   sentryEnabled: false
   sentryDsn: ""
+  # Upload limits for users who are not moderators. Moderators and admins have none.
+  uploadLimits:
+    # Total size of a user's uploads that are not used anywhere yet, e.g. "4Gi" or a
+    # byte count. Unused uploads are deleted after a week. "0" turns the limit off.
+    pendingBytes: "4Gi"
+    # Upload requests per user and hour. 0 turns the limit off.
+    ratePerHour: 60
+    # Files in one upload request. 0 turns the limit off.
+    maxFilesPerRequest: 20
   resources:
     requests:
       cpu: 100m

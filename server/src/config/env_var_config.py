@@ -49,6 +49,9 @@ def overwrite_config_by_env_vars(app):
         "UPLOAD_TMP_DIR",
         "MAIL_RATE_LIMIT_ENABLED",
         "TRUSTED_PROXY_HOPS",
+        "UPLOAD_PENDING_BYTES_LIMIT",
+        "UPLOAD_RATE_LIMIT_PER_HOUR",
+        "UPLOAD_MAX_FILES_PER_REQUEST",
     ]
 
     bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "MAIL_RATE_LIMIT_ENABLED"}

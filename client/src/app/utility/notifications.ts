@@ -678,6 +678,21 @@ export const NOTIFICATIONS = {
     title: marker('notifications.STORAGE_FULL_TITLE'),
     message: marker('notifications.STORAGE_FULL_MESSAGE'),
   },
+  UPLOAD_QUOTA_EXCEEDED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.UPLOAD_QUOTA_EXCEEDED_TITLE'),
+    message: marker('notifications.UPLOAD_QUOTA_EXCEEDED_MESSAGE'),
+  },
+  UPLOAD_RATE_LIMITED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.UPLOAD_RATE_LIMITED_TITLE'),
+    message: marker('notifications.UPLOAD_RATE_LIMITED_MESSAGE'),
+  },
+  TOO_MANY_FILES_IN_UPLOAD: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TOO_MANY_FILES_IN_UPLOAD_TITLE'),
+    message: marker('notifications.TOO_MANY_FILES_IN_UPLOAD_MESSAGE'),
+  },
 } satisfies { [key: string]: NotificationDefinition };
 
 export type NotificationKey = keyof typeof NOTIFICATIONS;

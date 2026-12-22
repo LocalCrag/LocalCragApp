@@ -28,6 +28,7 @@ from uploader.upload_handler_utils import (
     stream_size,
 )
 from util.storage_usage import assert_storage_room
+from util.upload_quota import assert_within_upload_quota
 
 allowed_image_mime_types = ["image/jpeg", "image/png", "image/gif", "image/bmp"]
 allowed_video_mime_types = {
@@ -59,10 +60,11 @@ image_sizes = {
 }
 
 
-def handle_file_upload(file: FileStorage, reserved_bytes: int = 0) -> File:
+def handle_file_upload(file: FileStorage, reserved_bytes: int = 0, quota_bytes: int | None = None) -> File:
     """
     Processes an uploaded image or video.
     `reserved_bytes` is the size of files already accepted in this request.
+    `quota_bytes` is how much the uploader may still store at the start of the request. None means no limit.
     """
     upload_id = uuid.uuid4().hex
     mime_type = _sniff_mime(file)
@@ -89,8 +91,9 @@ def handle_file_upload(file: FileStorage, reserved_bytes: int = 0) -> File:
                 allowed_video_mime_types[mime_type],
                 content_type=mime_type,
                 reserved_bytes=reserved_bytes,
+                quota_bytes=quota_bytes,
             )
-        return handle_image_upload(temp_path, file, upload_id, reserved_bytes=reserved_bytes)
+        return handle_image_upload(temp_path, file, upload_id, reserved_bytes=reserved_bytes, quota_bytes=quota_bytes)
     finally:
         post_upload(file, temp_folder)
 
@@ -123,7 +126,7 @@ def open_uploaded_image(source) -> Image.Image:
     return img
 
 
-def handle_image_upload(path: str, file, qquuid, reserved_bytes: int = 0):
+def handle_image_upload(path: str, file, qquuid, reserved_bytes: int = 0, quota_bytes: int | None = None):
     """
     Processes an uploaded image.
     :param path: Current path of the image.
@@ -138,13 +141,17 @@ def handle_image_upload(path: str, file, qquuid, reserved_bytes: int = 0):
     lat, lng = extract_gps_from_image(img)
 
     ImageOps.exif_transpose(img, in_place=True)
-    file_object = persist_processed_image(img, file.filename, qquuid, reserved_bytes=reserved_bytes)
+    file_object = persist_processed_image(
+        img, file.filename, qquuid, reserved_bytes=reserved_bytes, quota_bytes=quota_bytes
+    )
     file_object.upload_exif_lat = lat
     file_object.upload_exif_lng = lng
     return file_object
 
 
-def persist_processed_image(img, original_filename: str, qquuid: str, reserved_bytes: int = 0) -> File:
+def persist_processed_image(
+    img, original_filename: str, qquuid: str, reserved_bytes: int = 0, quota_bytes: int | None = None
+) -> File:
     """
     Stores an image and its thumbnails. `img.format` selects the file extension.
     Thumbnails are resized from the previous size, matching the original upload path.
@@ -184,6 +191,7 @@ def persist_processed_image(img, original_filename: str, qquuid: str, reserved_b
         pending.append((filename, thumbnail_bytes))
         file_size += payload_size(thumbnail_bytes)
 
+    assert_within_upload_quota(file_size, quota_bytes, reserved_bytes)
     assert_storage_room(file_size, reserved_bytes)
     for name, payload in pending:
         upload_file(s3_client, payload, name, content_type=content_type)
@@ -192,7 +200,7 @@ def persist_processed_image(img, original_filename: str, qquuid: str, reserved_b
     return file_object
 
 
-def transform_stored_image(source: File, rotation: int, crop: dict | None) -> File:
+def transform_stored_image(source: File, rotation: int, crop: dict | None, quota_bytes: int | None = None) -> File:
     """
     Builds a new file from a clockwise rotation and optional crop of `source`.
     Returns `source` when the request does not change the pixels.
@@ -216,6 +224,7 @@ def transform_stored_image(source: File, rotation: int, crop: dict | None) -> Fi
         img,
         source.original_filename,
         uuid.uuid4().hex,
+        quota_bytes=quota_bytes,
     )
 
 
@@ -231,11 +240,18 @@ def _load_stored_image(filename: str) -> Image.Image:
 
 
 def handle_video_upload(
-    path: str, file, qquuid: str, extension: str, content_type: str, reserved_bytes: int = 0
+    path: str,
+    file,
+    qquuid: str,
+    extension: str,
+    content_type: str,
+    reserved_bytes: int = 0,
+    quota_bytes: int | None = None,
 ) -> File:
     """Stores an uploaded video without image thumbnails."""
     s3_client = get_s3_client()
     filename = f"{qquuid}.{extension}"
+    assert_within_upload_quota(os.path.getsize(path), quota_bytes, reserved_bytes)
     assert_storage_room(os.path.getsize(path), reserved_bytes)
     with open(path, "rb") as stored:
         upload_file(s3_client, stored, filename, content_type=content_type)

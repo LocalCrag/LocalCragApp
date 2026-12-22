@@ -6,11 +6,20 @@ from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
 from marshmallow_schemas.file_schema import uploaded_files_schema
 from messages.messages import ResponseMessage
-from uploader.errors import FilesizeLimitExceeded, InvalidFiletypeUploaded, StorageFull
+from uploader.errors import (
+    FilesizeLimitExceeded,
+    InvalidFiletypeUploaded,
+    StorageFull,
+    TooManyFilesInUpload,
+    UploadQuotaExceeded,
+)
 from uploader.media_upload_handler import handle_file_upload
 from uploader.upload_handler_utils import get_max_file_size, get_max_image_size
-from util.auth_session import (
-    session_required,
+from util.auth_session import get_current_user, session_required
+from util.upload_quota import (
+    assert_file_count_allowed,
+    enforce_upload_rate_limit,
+    remaining_upload_bytes,
 )
 from util.videos import video_uploads_enabled
 
@@ -21,7 +30,12 @@ class UploadFile(MethodView):
     def post(self):
         """
         Uploads a file and creates a file model object for it.
+        Users who are not moderators are limited in requests per hour, files per request,
+        and the total size of their uploads that are not used anywhere yet.
         """
+        user = get_current_user()
+        # Count the request before the body is read, so refused requests cost little.
+        enforce_upload_rate_limit(user)
         # Uploads are the only requests allowed past the general body limit.
         request.max_content_length = current_app.config["MAX_UPLOAD_REQUEST_LENGTH"]
         try:
@@ -29,8 +43,10 @@ class UploadFile(MethodView):
             camera_gps = []
             reserved_bytes = 0
             file_payloads = request.files.getlist("upload")
+            assert_file_count_allowed(user, len(file_payloads))
+            quota_bytes = remaining_upload_bytes(user)
             for file_payload in file_payloads:
-                file = handle_file_upload(file_payload, reserved_bytes=reserved_bytes)
+                file = handle_file_upload(file_payload, reserved_bytes=reserved_bytes, quota_bytes=quota_bytes)
                 reserved_bytes += file.file_size or 0
                 camera_gps.append(
                     (
@@ -53,6 +69,10 @@ class UploadFile(MethodView):
             raise BadRequest(ResponseMessage.FILESIZE_LIMIT_EXCEEDED.value, extras=e.max_filesize)
         except StorageFull:
             raise BadRequest(ResponseMessage.STORAGE_FULL.value)
+        except UploadQuotaExceeded:
+            raise BadRequest(ResponseMessage.UPLOAD_QUOTA_EXCEEDED.value)
+        except TooManyFilesInUpload as e:
+            raise BadRequest(ResponseMessage.TOO_MANY_FILES_IN_UPLOAD.value, extras=e.max_files)
         except RequestEntityTooLarge:
             limit = get_max_file_size() if video_uploads_enabled() else get_max_image_size()
             raise BadRequest(ResponseMessage.FILESIZE_LIMIT_EXCEEDED.value, extras=limit)
