@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.file_schema import file_schema
@@ -45,7 +44,7 @@ class InstanceSettingsSchema(ma.SQLAlchemySchema):
     videoUploadsEnabled = fields.Boolean(attribute="video_uploads_enabled")
     softGating = fields.Boolean(attribute="soft_gating")
     faDefaultFormat = fields.String(attribute="fa_default_format")
-    defaultStartingPosition = EnumField(StartingPositionEnum, by_value=True, attribute="default_starting_position")
+    defaultStartingPosition = fields.Enum(StartingPositionEnum, by_value=True, attribute="default_starting_position")
     rankingPastWeeks = fields.Integer(attribute="ranking_past_weeks", allow_none=True)
 
     def get_condicaster_api_key(self, obj):

@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.area_schema import AscentAndTodoAreaSchema
@@ -56,7 +55,7 @@ class AscentAndTodoLineSchema(ma.SQLAlchemySchema):
     name = fields.String()
     slug = fields.String()
     id = fields.String()
-    type = EnumField(LineTypeEnum, by_value=True)
+    type = fields.Enum(LineTypeEnum, by_value=True)
     authorGradeValue = fields.Integer(attribute="author_grade_value")
     userGradeValue = fields.Integer(attribute="user_grade_value")
     assumedGradeMin = fields.Integer(attribute="assumed_grade_min")
@@ -68,13 +67,13 @@ class LineSchemaMin(BaseEntityMinSchema):
     name = fields.String()
     slug = fields.String()
     color = fields.String()
-    type = EnumField(LineTypeEnum, by_value=True)
+    type = fields.Enum(LineTypeEnum, by_value=True)
     authorGradeValue = fields.Integer(attribute="author_grade_value")
     userGradeValue = fields.Integer(attribute="user_grade_value")
     assumedGradeMin = fields.Integer(attribute="assumed_grade_min")
     assumedGradeMax = fields.Integer(attribute="assumed_grade_max")
     gradeScale = fields.String(attribute="grade_scale")
-    publicationStatus = EnumField(PublicationStatusEnum, by_value=True, attribute="publication_status")
+    publicationStatus = fields.Enum(PublicationStatusEnum, by_value=True, attribute="publication_status")
     createdById = fields.Function(_created_by_id)
 
 
@@ -90,7 +89,7 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     sector = fields.Nested(AscentAndTodoSectorSchema(), attribute="area.sector")
     crag = fields.Nested(AscentAndTodoCragSchema(), attribute="area.sector.crag")
     videos = fields.List(fields.Nested(VideoSchema))
-    type = EnumField(LineTypeEnum, by_value=True)
+    type = fields.Enum(LineTypeEnum, by_value=True)
     authorRating = fields.Integer(attribute="author_rating")
     userRating = fields.Integer(attribute="user_rating")
     authorGradeValue = fields.Integer(attribute="author_grade_value")
@@ -108,10 +107,10 @@ class LineSchema(BaseEntityMinSchema, IsClosableListSchemaMixin):
     setDate = fields.Date(attribute="set_date")
     bolter = fields.String()
     boltDate = fields.Date(attribute="bolt_date")
-    startingPosition = EnumField(StartingPositionEnum, by_value=True, attribute="starting_position")
-    drying = EnumField(DryingEnum, by_value=True, allow_none=True)
+    startingPosition = fields.Enum(StartingPositionEnum, by_value=True, attribute="starting_position")
+    drying = fields.Enum(DryingEnum, by_value=True, allow_none=True)
     secret = fields.Boolean()
-    publicationStatus = EnumField(PublicationStatusEnum, by_value=True, attribute="publication_status")
+    publicationStatus = fields.Enum(PublicationStatusEnum, by_value=True, attribute="publication_status")
     createdById = fields.Function(_created_by_id)
     faSuggestionForProjectId = fields.Method("get_fa_suggestion_for_project_id")
 
