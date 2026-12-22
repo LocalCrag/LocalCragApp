@@ -3,7 +3,12 @@
 import re
 from typing import Optional
 
-from util.bucket_placeholders import replace_live_bucket_urls_with_placeholder
+from flask import has_request_context
+
+from util.bucket_placeholders import (
+    replace_live_bucket_urls_with_placeholder,
+    storage_url_prefixes,
+)
 
 _STYLE_ATTR_RE = re.compile(
     r'\sstyle=(["\'])(.*?)\1',
@@ -131,14 +136,29 @@ def _strip_named_styles(style: str, names: frozenset[str]) -> tuple[str, bool]:
     return "; ".join(kept), removed
 
 
-def sanitize_wysiwyg_html(html: Optional[str]) -> Optional[str]:
+def sanitize_wysiwyg_html(html: Optional[str], allow_external_media: Optional[bool] = None) -> Optional[str]:
     """Reduce editor markup to the allowlist before persistence.
 
     The parser-based allowlist already drops `background`/`background-color`,
     `font-size`, the `color` attribute, `<font>` and headings, so the string-level
     helpers in this module must not run on its output: their regexes do not know
     tag boundaries and could turn text into attributes.
+
+    `allow_external_media` keeps `img` and `video` sources from other hosts. When it
+    is None, only moderators get them during a request; other authors may only embed
+    files from the app's own storage. Code outside a request counts as trusted.
     """
     from util.suggestion_html import restrict_suggestion_html
 
-    return replace_live_bucket_urls_with_placeholder(restrict_suggestion_html(html))
+    if allow_external_media is None:
+        allow_external_media = _author_may_embed_external_media()
+    storage_prefixes = None if allow_external_media else storage_url_prefixes()
+    return replace_live_bucket_urls_with_placeholder(restrict_suggestion_html(html, storage_prefixes))
+
+
+def _author_may_embed_external_media() -> bool:
+    if not has_request_context():
+        return True
+    from util.auth_session import request_user_is_moderator
+
+    return request_user_is_moderator()

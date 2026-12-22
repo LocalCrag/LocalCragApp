@@ -72,3 +72,67 @@ def test_suggestion_html_drops_urls_with_whitespace_or_control_characters():
 def test_suggestion_html_keeps_percent_encoded_urls():
     html = '<p><a href="https://example.com/a%20b?q=x%20y">x</a><img src="https://example.com/a%20b.png"></p>'
     assert restrict_suggestion_html(html) == html
+
+
+def test_suggestion_html_drops_media_sources_under_api():
+    for src in (
+        "https://localcrag.example/api/users",
+        "https://localcrag.example/API/users",
+        "https://localcrag.example/files/../api/users",
+        "https://localcrag.example/%2e%2e/api/users",
+        "https://localcrag.example/%61pi/users",
+        "https://localcrag.example//api/users",
+        "https://localcrag.example/api",
+        "/api/users",
+    ):
+        assert restrict_suggestion_html(f'<p><img src="{src}"></p>') == "<p></p>", src
+        assert restrict_suggestion_html(f'<p><video src="{src}" controls></video></p>') == "<p></p>", src
+    kept = '<p><img src="https://cdn.example.com/apis/a.png"><img src="https://cdn.example.com/x/api/a.png"></p>'
+    assert restrict_suggestion_html(kept) == kept
+
+
+_STORAGE = ("{{BUCKET_PLACEHOLDER}}/", "https://bucket.storage.example.com/")
+
+
+def test_suggestion_html_with_storage_prefixes_keeps_only_storage_media():
+    html = (
+        '<p><img src="https://bucket.storage.example.com/0c9a3b4e-1f2a-4c5d-9e8f-123456789abc_xl.jpg">'
+        '<img src="{{BUCKET_PLACEHOLDER}}/0c9a3b4e.png">'
+        '<video src="https://bucket.storage.example.com/0c9a3b4e.mp4" controls>'
+        '<img src="https://tracker.example/p.gif">'
+        '<video src="https://tracker.example/v.mp4"></video>'
+        '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></p>'
+    )
+    assert restrict_suggestion_html(html, _STORAGE) == (
+        '<p><img src="https://bucket.storage.example.com/0c9a3b4e-1f2a-4c5d-9e8f-123456789abc_xl.jpg">'
+        '<img src="{{BUCKET_PLACEHOLDER}}/0c9a3b4e.png">'
+        '<video src="https://bucket.storage.example.com/0c9a3b4e.mp4" controls>'
+        '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" '
+        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></p>'
+    )
+
+
+def test_suggestion_html_storage_prefix_is_not_a_loose_match():
+    for src in (
+        "https://bucket.storage.example.com.tracker.example/a.png",
+        "https://bucket.storage.example.com/../other/a.png",
+        "https://bucket.storage.example.com/%2e%2e/a.png",
+        "https://bucket.storage.example.com/a.png?x=1",
+        "https://bucket.storage.example.com/",
+        "https://tracker.example/https://bucket.storage.example.com/a.png",
+    ):
+        assert restrict_suggestion_html(f'<p><img src="{src}"></p>', _STORAGE) == "<p></p>", src
+
+
+def test_sanitize_wysiwyg_html_restricts_media_only_when_asked(monkeypatch):
+    monkeypatch.setattr(
+        "util.html_inline_styles.storage_url_prefixes",
+        lambda: ("{{BUCKET_PLACEHOLDER}}/",),
+    )
+    html = '<p><img src="https://tracker.example/p.gif"><img src="{{BUCKET_PLACEHOLDER}}/a.png"></p>'
+    assert sanitize_wysiwyg_html(html, allow_external_media=False) == (
+        '<p><img src="{{BUCKET_PLACEHOLDER}}/a.png"></p>'
+    )
+    assert sanitize_wysiwyg_html(html, allow_external_media=True) == html
+    # Outside a request there is no untrusted author.
+    assert sanitize_wysiwyg_html(html) == html

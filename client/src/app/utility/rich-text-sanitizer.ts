@@ -261,12 +261,43 @@ function mediaSrc(tag: string, value: string): string | null {
       : null;
   }
   if (tag === 'img') {
-    return linkHref(src);
+    const href = linkHref(src);
+    return href && !targetsApi(href) ? href : null;
   }
   if (tag === 'video') {
-    return httpUrl(src);
+    const href = httpUrl(src);
+    return href && !targetsApi(href) ? href : null;
   }
   return null;
+}
+
+/**
+ * True when the source path resolves to `/api/...` on any host. Loading it would
+ * send the viewer's cookies to the API when the host is this app.
+ */
+function targetsApi(src: string): boolean {
+  const url = parseUrl(src, 'https://base.invalid');
+  if (!url) {
+    return true;
+  }
+  let path: string;
+  try {
+    path = decodeURIComponent(url.pathname);
+  } catch {
+    return true;
+  }
+  const segments: string[] = [];
+  for (const segment of path.split('/')) {
+    if (segment === '' || segment === '.') {
+      continue;
+    }
+    if (segment === '..') {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return segments.length > 0 && segments[0].toLowerCase() === 'api';
 }
 
 function httpUrl(value: string): string | null {
@@ -283,9 +314,9 @@ function httpUrl(value: string): string | null {
   return value;
 }
 
-function parseUrl(value: string): URL | null {
+function parseUrl(value: string, base?: string): URL | null {
   try {
-    return new URL(value);
+    return new URL(value, base);
   } catch {
     return null;
   }
