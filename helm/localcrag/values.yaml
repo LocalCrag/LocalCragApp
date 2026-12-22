@@ -5,12 +5,13 @@ postgres:
   # (chart releases before LocalCrag 2.0) used /var/lib/postgresql/data/pgdata. This init
   # container moves existing data over with pg_upgrade on the first start, copying it, so
   # the Postgres 17 directory stays as a fallback. On fresh installs and once upgraded it
-  # does nothing. Image and script: postgres-upgrade/ in the LocalCrag repository. The tag
-  # stays the same when the script is fixed, so the image is always pulled.
+  # does nothing. Image and script: postgres-upgrade/ in the LocalCrag repository. Each
+  # release publishes the image under its own version, and semantic-release sets the tag
+  # here, so the tag never changes what it points at.
   initContainers:
     - name: postgres-upgrade
-      image: ghcr.io/localcrag/localcrag-postgres-upgrade:17-to-18
-      imagePullPolicy: Always
+      image: ghcr.io/localcrag/localcrag-postgres-upgrade:1.80.0
+      imagePullPolicy: IfNotPresent
       env:
         - name: OLD_PGDATA
           value: /var/lib/postgresql/pgdata

@@ -2,7 +2,8 @@
 # by the Helm chart (postgres.initContainers) and Compose (database_upgrade) when an
 # installation from before LocalCrag 2.0 starts Postgres 18 for the first time.
 # The official Postgres 18 image, plus the Postgres 17 binaries from the PGDG repository
-# that image already uses. Published as ghcr.io/localcrag/localcrag-postgres-upgrade:17-to-18.
+# that image already uses. Published as ghcr.io/localcrag/localcrag-postgres-upgrade, tagged
+# with the LocalCrag release version (builds from next: "next").
 
 FROM postgres:18.7
 

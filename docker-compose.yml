@@ -2,9 +2,10 @@ services:
   # Moves the data of Postgres 17 (volume "database", used before LocalCrag 2.0) to
   # Postgres 18 (volume "postgresql") with pg_upgrade, before the database starts. It
   # copies the data, so the "database" volume stays as a fallback. On fresh installs
-  # and once upgraded it does nothing.
+  # and once upgraded it does nothing. A release pins the image to its own version
+  # (semantic-release updates it); LOCALCRAG_VERSION does not change it.
   database_upgrade:
-    image: ghcr.io/localcrag/localcrag-postgres-upgrade:17-to-18
+    image: ghcr.io/localcrag/localcrag-postgres-upgrade:1.80.0
     container_name: ${COMPOSE_PROJECT_NAME}_database_upgrade
     environment:
       OLD_PGDATA: /var/lib/postgresql-17

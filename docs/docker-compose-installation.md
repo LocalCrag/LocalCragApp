@@ -50,7 +50,7 @@ docker compose pull
 docker compose up -d
 ```
 
-To run a different version, set `LOCALCRAG_VERSION` in `.env` (for example `LOCALCRAG_VERSION=1.80.0`).
+To run a different version, set `LOCALCRAG_VERSION` in `.env` (for example `LOCALCRAG_VERSION=1.80.0`). It sets the server and client images only; the `database_upgrade` image stays at the release version of `docker-compose.yml`.
 
 ### Automated updates (optional)
 
