@@ -130,6 +130,41 @@ def clear_account_limit(bucket: str, account: str) -> None:
         )
 
 
+def count_account_attempt(bucket: str, account: str, window_seconds: int) -> int:
+    """
+    Records one attempt for an account and returns how many fall inside the window.
+
+    Unlike limit_by_account this never raises and ignores MAIL_RATE_LIMIT_ENABLED.
+    Callers use it as a hard cap on guesses for one code, not as a request rate limit.
+    """
+    now = datetime.datetime.now(datetime.timezone.utc)
+    since = now - datetime.timedelta(seconds=window_seconds)
+    client_key = _account_key(account)
+    with db.engine.begin() as connection:
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key)::bigint)"),
+            {"lock_key": f"{bucket}:{client_key}"},
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
+                VALUES (:bucket, :client_key, :hit_at)
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "hit_at": now},
+        )
+        return connection.execute(
+            text(
+                """
+                SELECT count(*) FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        ).scalar_one()
+
+
 def _account_key(account: str) -> str:
     return hash_client_address(f"account:{account.strip().lower()}")
 
