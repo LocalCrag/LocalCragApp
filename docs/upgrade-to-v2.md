@@ -8,8 +8,9 @@ What changes for operators:
 - **Postgres 18.** Existing Postgres 17 data is upgraded automatically on the first start. The old data stays as a fallback.
 - **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
 - **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
-- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default. Backups are encrypted and need a passphrase.
-- **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only.
+- **Session cookies:** the server refuses to start with `SESSION_COOKIE_SECURE=false` while `FRONTEND_HOST` starts with `https://`, and it needs `FRONTEND_HOST` to be set.
+- **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default. Backups are encrypted, need a passphrase, and read with their own read-only accounts.
+- **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only. The server's SeaweedFS account is limited to the app bucket, and every container runs without Linux capabilities on a read-only filesystem.
 
 ## Before you start
 
@@ -29,10 +30,12 @@ What changes for operators:
 | `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy outside the cluster and never change it: with a lost or changed key, everyone has to set up their authenticator again. |
 | `appS3User` / `appS3Password` | Yes | The server's own SeaweedFS account, limited to the app bucket. Must differ from `rootUser` / `rootPassword`. |
 | `BACKUP_ENCRYPTION_PASSWORD` | Yes, if `backups.enabled` (the default) | Passphrase that encrypts the backups, e.g. `openssl rand -base64 32`. Keep a copy outside the cluster and do not change it: without it, no backup can be restored. |
+| `BACKUP_DB_PASSWORD` | Yes, if `backups.enabled` (the default) | Password of the backup CronJob's read-only database role (`backups.database.user`, default `localcrag_backup`), e.g. `openssl rand -hex 32`. |
+| `backupS3User` / `backupS3Password` | Yes, if `backups.enabled` (the default) | The backup CronJob's SeaweedFS account, which may only read and list the app bucket. Must differ from the other storage accounts. |
 
 `helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a server pod stuck in `CreateContainerConfigError`, so add the keys before you sync.
 
-If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User` and `appS3Password`, and `backups.target.secretKeys.encryptionPasswordKey`.
+If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User`, `appS3Password`, `backupDbPassword`, `backupS3User` and `backupS3Password`, and `backups.target.secretKeys.encryptionPasswordKey`.
 
 ### 2. Check your values
 
@@ -43,6 +46,7 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - optionally `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` while `server.sentryEnabled` is off.
 
   Any other setting you kept in the Secret for the server no longer reaches it. Move it into your values.
+- **`SESSION_COOKIE_SECURE`:** if the Secret sets it to `false`, remove it or set it to `true`. With an `https://` `server.frontendHost`, the server no longer starts with `false`.
 - **Image tags:** if you pin `server.image.tag`, `client.image.tag` or `backups.image.tag`, pin them to 2.0.0 or later.
   - An older client image fails to start: it can't write its config on the now read-only filesystem.
   - An older backup image's `pg_dump` cannot dump Postgres 18.
@@ -51,6 +55,7 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - Every new snapshot is encrypted and authenticated with `BACKUP_ENCRYPTION_PASSWORD`. Snapshots already in the bucket stay as they are.
   - `BACKUP_S3_ENDPOINT` must start with `https://`. For an endpoint reached over plain HTTP on a trusted network, set `backups.target.allowInsecureEndpoint: true`.
   - `BACKUP_S3_PREFIX` is required and must not be empty or `/`. Retention now only deletes directories named like snapshots (`20261125T020000Z`) under it.
+  - The backup CronJob reads with its own accounts: a Postgres role with read-only access (`backups.database.user`) and a SeaweedFS account that may only read and list the app bucket. The restore Job still uses the Postgres superuser and `rootUser`.
   - The restore Job refuses the unencrypted snapshots written by 1.x. To restore one, for example right after the upgrade, set `backups.restore.allowUnencrypted: true` for that restore. This trusts everyone who could write to the backup bucket.
 - **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done. Copy it from the `values.yaml` of the chart version you install: its image tag is that release's version, and the image is pulled only if the node does not have it yet (`imagePullPolicy: IfNotPresent`).
 - **NetworkPolicies are on by default** (`networkPolicy.enabled`). Each component then accepts connections only from the pods that use it, and the client, the server and the uploads only from the ingress controller. The default selector matches Traefik as shipped with k3s, in `kube-system`. If your ingress controller runs elsewhere, set `networkPolicy.ingressController` before you upgrade, or the site becomes unreachable. Anything else that connects to these pods, such as a Prometheus scraping them, needs its own policy. To keep the old behaviour, set `networkPolicy.enabled: false`. See the [chart README](../helm/localcrag/README.md#network-policies).
@@ -60,12 +65,12 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
 Run `helm upgrade` as usual, or sync in Argo CD. On the first start:
 
 - The Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data from `pgdata` to `18/docker` on the PVC, then Postgres 18 starts.
-- The server pod's `db-app-role` init container creates the role `localcrag_app` (`server.database.user`) and hands it the database.
+- The server pod's `db-app-role` init container creates the role `localcrag_app` (`server.database.user`) and hands it the database. With backups enabled, it also creates the backup role `localcrag_backup` (`backups.database.user`).
 - **The MinIO Deployment and its PVC `<release>-s3` are deleted.** With Argo CD and pruning turned off, they stay until you delete them.
 
 The Services of the server and the client now also select the release label of their pods, so the old pods leave the Services as soon as the upgrade is applied, and the site is unavailable until the new pods are ready.
 
-The containers now run as non-root users (server 10001, client 101, SeaweedFS 1000) with all capabilities dropped. The server and the client also have a read-only root filesystem.
+The containers now run as non-root users (server 10001, client 101, SeaweedFS 1000, backup and restore 999) with all capabilities dropped, and no pod gets a Kubernetes API token. The server, the client and the backup and restore jobs also have a read-only root filesystem.
 
 Requests other than uploads are capped at 10 MiB. Traefik reads every API request body before passing it on, and uploads larger than 2 MiB are buffered on the Traefik pod's disk. The MinIO console Ingress is gone.
 
@@ -92,6 +97,9 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 | `POSTGRES_APP_USER` | No | Name of that role, default `localcrag_app`. |
 | `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy and never change it. |
 | `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
+| `FRONTEND_HOST` | Yes | The public URL of the site. The server now refuses to start without it. |
+
+**Storage accounts:** the `S3_USER` account may now only read, write and list objects in `S3_BUCKET`, as the server needs; it is no longer a SeaweedFS admin. Anonymous visitors can download objects of `S3_BUCKET` only. If you put other buckets on the bundled SeaweedFS, they are no longer publicly readable, and `S3_USER` cannot reach them.
 
 **Automatic updates:** `docker-compose.yml` now pins the LocalCrag version, and Watchtower runs only when you enable it.
 - **To keep updating automatically**, set both:
@@ -122,6 +130,8 @@ On this first start, two one-shot services run before the server:
 
 - `database_upgrade` copies the Postgres 17 data from the `database` volume to the new `postgresql` volume.
 - `database_app_role` creates the server's role and hands it the database.
+
+Every container now runs without Linux capabilities, cannot gain privileges, and has a read-only root filesystem. Postgres runs as its `postgres` user (999) and SeaweedFS as its `seaweed` user (1000) from the start, so they no longer change the owner of their volumes. If SeaweedFS stops with permission errors on `/data`, its volume was created by a SeaweedFS version that did not fix the owner itself; fix it once with `docker run --rm -v <COMPOSE_PROJECT_NAME>_seaweedfs:/data busybox chown -R 1000:1000 /data`. The client container no longer shares a network with Postgres and SeaweedFS.
 
 If the upgrade of the database fails, `docker compose logs database_upgrade` says why. One message means Postgres 17 is still running or did not shut down cleanly. In that case, run `docker compose stop database`, then `docker compose up -d` again.
 

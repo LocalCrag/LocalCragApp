@@ -1,6 +1,6 @@
 import pytest
 
-from config.validate_config import normalize_config_urls
+from config.validate_config import normalize_config_urls, validate_config
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,43 @@ def test_normalize_s3_endpoints_none_unchanged():
     normalize_config_urls(config)
     assert config["S3_ENDPOINT"] is None
     assert config["S3_ACCESS_ENDPOINT"] is None
+
+
+def _valid_config(**overrides):
+    config = {
+        "SECRET_KEY": "secret",
+        "FRONTEND_HOST": "https://localcrag.example.com/",
+        "SESSION_COOKIE_SECURE": True,
+        "SENTRY_ENABLED": False,
+        "SENTRY_DSN": None,
+        "SUPERADMIN_EMAIL": "admin@example.com",
+        "SUPERADMIN_FIRSTNAME": "Admin",
+        "SUPERADMIN_LASTNAME": "User",
+        "SQLALCHEMY_DATABASE_URI": "postgresql://localhost/localcrag",
+        "PRINT_MAILS_TO_CONSOLE": True,
+        "S3_ENDPOINT": None,
+        "MAX_FILE_SIZE": 100,
+        "MAX_IMAGE_SIZE": 100,
+    }
+    config.update(overrides)
+    return config
+
+
+def test_valid_config_passes():
+    validate_config(_valid_config())
+
+
+@pytest.mark.parametrize("frontend_host", [None, ""])
+def test_frontend_host_is_required(frontend_host):
+    with pytest.raises(Exception, match="FRONTEND_HOST needs to be set"):
+        validate_config(_valid_config(FRONTEND_HOST=frontend_host))
+
+
+@pytest.mark.parametrize("frontend_host", ["https://localcrag.example.com", "HTTPS://localcrag.example.com/"])
+def test_insecure_session_cookie_is_refused_behind_https(frontend_host):
+    with pytest.raises(Exception, match="SESSION_COOKIE_SECURE must be True when FRONTEND_HOST uses https"):
+        validate_config(_valid_config(FRONTEND_HOST=frontend_host, SESSION_COOKIE_SECURE=False))
+
+
+def test_insecure_session_cookie_is_allowed_for_local_http():
+    validate_config(_valid_config(FRONTEND_HOST="http://localhost:4200", SESSION_COOKIE_SECURE=False))

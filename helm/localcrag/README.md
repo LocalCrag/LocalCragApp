@@ -8,10 +8,12 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 
 - **MinIO removed:** this chart no longer deploys MinIO or the jobs that copied its files to SeaweedFS. If your release still serves uploads from MinIO, migrate them on LocalCrag 1.80.0 first, following [that release's migration guide](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/helm/localcrag/MIGRATION-MINIO-SEAWEEDFS.md). Upgrading deletes the MinIO Deployment and its PVC `<release>-s3`. To make sure that never happens to uploads that are still in MinIO, the chart only installs with `s3.backend: seaweedfs` set; your values have that once you've switched. Leftover MinIO settings in your values (`s3.minioEnabled`, `s3.existingSecret`, `s3.ingress.consoleEnabled`, `consoleHost`, `s3.diskSpace`) are ignored. With Argo CD and pruning off, delete the old MinIO resources yourself.
 - **SeaweedFS app account:** the server no longer uses `rootUser` / `rootPassword`. Add `appS3User` / `appS3Password` to the Secret before upgrading (see [the Secret](#2-create-the-secret-required)); the upgrade stops with a message naming the missing key otherwise.
-- **Database role:** the server now connects to Postgres with its own role (`server.database.user`, default `localcrag_app`) instead of the superuser `postgres.auth.username`. Add `APP_DB_PASSWORD` to the Secret before upgrading; the upgrade stops with a message naming the key otherwise. Use a URL-safe value, e.g. `openssl rand -hex 32`. On every start, the server pod's `db-app-role` init container creates the role and hands it the database and its tables. The superuser stays in use only for that init container and the backup and restore jobs.
+- **Database role:** the server now connects to Postgres with its own role (`server.database.user`, default `localcrag_app`) instead of the superuser `postgres.auth.username`. Add `APP_DB_PASSWORD` to the Secret before upgrading; the upgrade stops with a message naming the key otherwise. Use a URL-safe value, e.g. `openssl rand -hex 32`. On every start, the server pod's `db-app-role` init container creates the role and hands it the database and its tables. The superuser stays in use only for that init container and the restore job.
+- **Read-only backup accounts:** with backups enabled (the default), the backup CronJob no longer uses the Postgres superuser and `rootUser`. Add `BACKUP_DB_PASSWORD` and `backupS3User` / `backupS3Password` to the Secret before upgrading (see [Read-only accounts](#read-only-accounts)); the upgrade stops with a message naming the missing key otherwise.
+- **Session cookies:** the server no longer starts with `SESSION_COOKIE_SECURE=false` in the Secret while `server.frontendHost` starts with `https://`. Remove the key or set it to `true`.
 - **Postgres 18:** the chart now runs Postgres 18 (`postgres.image.tag`), which keeps its data in `18/docker` on the PVC instead of `pgdata`. On the first start, the Postgres pod's `postgres-upgrade` init container copies the Postgres 17 data over with `pg_upgrade`. Before the upgrade, make sure the PVC has room for a second copy of the database (uploads are not part of it). The Postgres 17 data stays in `pgdata` as a fallback: if the init container fails, its log says why, and the previous chart version still starts from it, with the data as it was before the upgrade. Once the new version has run well, delete it with `kubectl -n <ns> exec <release>-postgres-0 -- rm -rf /var/lib/postgresql/pgdata`. If you override `postgres.initContainers`, keep the `postgres-upgrade` entry until the upgrade is done, with the image tag from this chart version's `values.yaml` (each release publishes the upgrade image under its own version). Backups need the backup image of this release, whose `pg_dump` matches Postgres 18; an older one cannot dump the new database.
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
-- **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
+- **Security contexts:** the server (uid 10001), client (uid 101), SeaweedFS (uid 1000) and the backup and restore jobs (uid 999) now run as non-root users. Server, client and the jobs also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile, and no pod gets a Kubernetes API token (`automountServiceAccountToken: false`). The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
 - **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
 
 ## Installation
@@ -106,17 +108,18 @@ The Secret must include the following keys:
 - `APP_DB_PASSWORD` (the server's own database role `server.database.user`; URL-safe, e.g. `openssl rand -hex 32`)
 - `SECRET_KEY`
 - `TOTP_ENCRYPTION_KEY` (encrypts authenticator secrets; at least 32 characters, e.g. `openssl rand -hex 32`; do not change it later)
-- `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_SAMESITE` (`SESSION_COOKIE_SECURE` must be `true` behind HTTPS; use `false` only for local HTTP)
+- `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_SAMESITE` (optional; `SESSION_COOKIE_SECURE` defaults to `true`, and the server refuses `false` when `server.frontendHost` starts with `https://`)
 - `SMTP_USER`
 - `SMTP_PASSWORD`
 - `SUPERADMIN_FIRSTNAME`
 - `SUPERADMIN_LASTNAME`
 - `SUPERADMIN_EMAIL`
-- `rootUser` (SeaweedFS admin access key; used by the backup and restore jobs)
+- `rootUser` (SeaweedFS admin access key; used by the restore job)
 - `rootPassword` (storage admin account secret)
 - `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; must differ from `rootUser` / `rootPassword`)
+- With backups enabled: `BACKUP_DB_PASSWORD` and `backupS3User` / `backupS3Password` (the backup CronJob's read-only accounts, see [Read-only accounts](#read-only-accounts)), plus the backup target keys under [Backups](#backups-optional)
 
-The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
+The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the restore job (key `existingSecret.keys.postgresPassword`).
 
 Create a file (e.g., `localcrag-secrets.yaml`):
 
@@ -138,7 +141,7 @@ stringData:
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
-  # SeaweedFS admin account (backups, restore)
+  # SeaweedFS admin account (restore)
   rootUser: "localcrag"
   rootPassword: "changeme"
   # The server's own SeaweedFS account, limited to the app bucket
@@ -161,6 +164,10 @@ stringData:
   BACKUP_S3_ACCESS_KEY: "changeme"
   BACKUP_S3_SECRET_KEY: "changeme"
   BACKUP_ENCRYPTION_PASSWORD: "changeme"           # openssl rand -base64 32; keep a copy outside the cluster
+  # Read-only accounts of the backup CronJob (only needed if backups.enabled=true)
+  BACKUP_DB_PASSWORD: "changeme-three"
+  backupS3User: "localcrag-backup"
+  backupS3Password: "changeme-four"
 ```
 
 Apply the secret:
@@ -229,6 +236,31 @@ Traefik routes `/api/upload` straight to the server and buffers each upload befo
 
 Traefik counts client addresses as it sees them. If a load balancer in front of Traefik hides them (for example a cloud load balancer without the PROXY protocol or `externalTrafficPolicy: Local`), all visitors share one cap; raise `maxInFlightPerClient` in that case.
 
+## Client addresses
+
+The server's rate limits for login, password reset and sign-up count requests per client address. It takes that address from the `X-Forwarded-For` header Traefik adds, so Traefik has to see the visitor's real address.
+
+On k3s, Traefik's Service is of type `LoadBalancer` and k3s's built-in ServiceLB (klipper-lb) serves it. With the default `externalTrafficPolicy: Cluster`, ServiceLB and kube-proxy rewrite the source address of every incoming connection to an address of the node. Traefik then sees the same few addresses for everyone, so all visitors share one rate limit: a single client that fails to log in a few times locks login for everyone, and the upload cap above is shared too. The Docker Compose setup has the same problem when the reverse proxy does not pass `X-Forwarded-For`.
+
+To check, turn on Traefik's access log (`logs.access.enabled: true` in its values), open the site from a phone on mobile data, and look at the client address Traefik logs. If it is a node or cluster address instead of the phone's public address, set `externalTrafficPolicy: Local` on Traefik's Service. On k3s, do that with a `HelmChartConfig`:
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local
+```
+
+With `Local`, a node only accepts traffic for Traefik if a Traefik pod runs on it. On a single-node cluster that changes nothing else. On several nodes, point DNS only at nodes that run Traefik, or run Traefik as a DaemonSet (`deployment.kind: DaemonSet` in the same `valuesContent`).
+
+Behind another load balancer (a cloud load balancer, or a proxy in front of the cluster), it must either keep the client address (`externalTrafficPolicy: Local`, or the PROXY protocol with Traefik's `proxyProtocol.trustedIPs`) or send `X-Forwarded-For` that Traefik trusts (`forwardedHeaders.trustedIPs`).
+
 ## Network policies
 
 The chart adds NetworkPolicies so that each component accepts connections only from the pods that use it. Without them, any pod in the cluster could reach Postgres and the API directly, and SeaweedFS's filer, master and volume ports, which have no authentication: a pod could read, overwrite or delete every upload. A pod that reaches the server directly could also fake its client address and get around the per-address rate limits.
@@ -286,6 +318,8 @@ This chart can create a **CronJob** that backs up both:
 
 The backup job bundles both database and files into a single snapshot per run.
 
+The backup CronJob only reads, see [Read-only accounts](#read-only-accounts).
+
 The CronJob uses `backups.image` (default `ghcr.io/localcrag/localcrag-backup` at the app version, same as the client and server). The image is built from `postgres:${postgres.image.tag}` so `pg_dump` matches the database shipped with the chart. If you change `postgres.image.tag`, build or supply a backup image from that Postgres version and set `backups.image.tag` to it. The tag is the backup image version, not the Postgres version.
 
 ### Enable backups
@@ -333,6 +367,17 @@ stringData:
   BACKUP_S3_SECRET_KEY: "..."
   BACKUP_ENCRYPTION_PASSWORD: "..."                 # openssl rand -base64 32
 ```
+
+### Read-only accounts
+
+The backup CronJob reads the database and the uploads with accounts that cannot change anything. The restore Job keeps the Postgres superuser and `rootUser`, because it replaces the database and the bucket.
+
+| Account | Secret keys | What it may do |
+| --- | --- | --- |
+| Postgres role `backups.database.user` (default `localcrag_backup`) | `BACKUP_DB_PASSWORD` | Read every table (`pg_read_all_data`); its sessions are read-only. The server pod's `db-app-role` init container creates it on every start while backups are enabled. |
+| SeaweedFS identity | `backupS3User` / `backupS3Password` | Read and list `appS3.bucket`. Must differ from `rootUser` and `appS3User`. |
+
+Rename the keys with `existingSecret.keys.backupDbPassword`, `backupS3User` and `backupS3Password`. `helm install`/`upgrade` stops with a message naming a missing key; `helm template` and Argo CD skip that check, and the server and SeaweedFS pods then stay in `CreateContainerConfigError` until the keys exist.
 
 ### Encryption
 

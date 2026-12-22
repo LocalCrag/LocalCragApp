@@ -25,6 +25,18 @@ def validate_config(config):
     if totp_key and len(totp_key) < 32:
         raise Exception("Invalid config: TOTP_ENCRYPTION_KEY must be at least 32 characters (openssl rand -hex 32).")
 
+    # CORS, passkeys and the links in mails depend on FRONTEND_HOST.
+    frontend_host = config.get("FRONTEND_HOST")
+    if not frontend_host:
+        raise Exception("Invalid config: FRONTEND_HOST needs to be set to the public URL of the frontend.")
+    # A session cookie without the Secure flag would also be sent over plain HTTP, where
+    # anyone on the network can read it.
+    if frontend_host.lower().startswith("https://") and not config.get("SESSION_COOKIE_SECURE", True):
+        raise Exception(
+            "Invalid config: SESSION_COOKIE_SECURE must be True when FRONTEND_HOST uses https://."
+            " Use False only for local development over plain HTTP."
+        )
+
     samesite = config.get("SESSION_COOKIE_SAMESITE", "Lax")
     if samesite not in ("Lax", "Strict", "None"):
         raise Exception("Invalid config: SESSION_COOKIE_SAMESITE must be Lax, Strict, or None.")
