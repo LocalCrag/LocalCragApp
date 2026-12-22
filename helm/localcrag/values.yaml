@@ -99,7 +99,7 @@ s3:
   seaweedfs:
     image:
       repository: chrislusf/seaweedfs
-      tag: "4.57"
+      tag: "4.59"
       pullPolicy: IfNotPresent
     persistence:
       enabled: true
