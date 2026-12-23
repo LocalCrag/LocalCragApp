@@ -68,6 +68,11 @@ COMMENT_CREATE_BUCKET = "comment-create"
 COMMENT_CREATE_MAX = 30
 COMMENT_CREATE_WINDOW = 60 * 60
 
+# Edits per author. An edit can add mentions, and each new mention notifies the mentioned user.
+COMMENT_UPDATE_BUCKET = "comment-update"
+COMMENT_UPDATE_MAX = 60
+COMMENT_UPDATE_WINDOW = 60 * 60
+
 
 class CreateComment(MethodView):
     @session_required()
@@ -174,6 +179,7 @@ class UpdateComment(MethodView):
         comment: Comment = Comment.find_by_id(comment_id)
         if comment.created_by_id != user.id:
             raise Unauthorized("Only the creator can edit the comment.")
+        limit_by_account(COMMENT_UPDATE_BUCKET, str(user.id), COMMENT_UPDATE_MAX, COMMENT_UPDATE_WINDOW)
         comment.message = _comment_message(data["message"])
         db.session.add(comment)
         db.session.commit()

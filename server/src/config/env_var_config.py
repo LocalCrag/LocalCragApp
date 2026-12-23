@@ -47,11 +47,11 @@ def overwrite_config_by_env_vars(app):
         "SESSION_COOKIE_SAMESITE",
         "SESSION_COOKIE_SECURE",
         "UPLOAD_TMP_DIR",
-        "MAIL_RATE_LIMIT_ENABLED",
+        "RATE_LIMIT_ENABLED",
         "TRUSTED_PROXY_HOPS",
     ]
 
-    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "MAIL_RATE_LIMIT_ENABLED"}
+    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "RATE_LIMIT_ENABLED"}
 
     for var_name in var_names:
         raw = None

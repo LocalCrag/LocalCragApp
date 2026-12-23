@@ -56,6 +56,8 @@ from util.token_hash import new_link_token
 CHALLENGE_TTL = timedelta(minutes=5)
 # Conditional UI keeps an authentication ceremony open while the login form is visible.
 AUTHENTICATION_CHALLENGE_TTL = timedelta(minutes=30)
+# Every ceremony requires user verification (PIN, biometric or device unlock). A passkey login
+# skips the second factor, so possession of the authenticator alone must not be enough.
 
 
 def relying_party() -> tuple[str, str, str]:
@@ -140,7 +142,7 @@ def registration_options(user: User) -> dict:
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             require_resident_key=True,
-            user_verification=UserVerificationRequirement.PREFERRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
     _store_challenge(options.challenge, CHALLENGE_KIND_REGISTRATION, user)
@@ -151,7 +153,7 @@ def authentication_options() -> dict:
     _origin, rp_id, _rp_name = relying_party()
     options = generate_authentication_options(
         rp_id=rp_id,
-        user_verification=UserVerificationRequirement.PREFERRED,
+        user_verification=UserVerificationRequirement.REQUIRED,
     )
     _store_challenge(options.challenge, CHALLENGE_KIND_AUTHENTICATION, None)
     payload = options_to_json_dict(options)
@@ -230,7 +232,7 @@ def register_passkey(user: User, credential: dict, name: str | None) -> PasskeyC
             expected_challenge=challenge,
             expected_origin=origin,
             expected_rp_id=rp_id,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
@@ -282,7 +284,7 @@ def authenticate_passkey(credential: dict) -> User:
             expected_rp_id=rp_id,
             credential_public_key=stored.public_key,
             credential_current_sign_count=stored.sign_count,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except (InvalidAuthenticationResponse, InvalidJSONStructure) as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
@@ -321,7 +323,7 @@ def signup_options(firstname: str, lastname: str, email: str) -> dict:
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             require_resident_key=True,
-            user_verification=UserVerificationRequirement.PREFERRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
     _store_challenge(
@@ -356,7 +358,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> tuple[User, str]:
             expected_challenge=challenge,
             expected_origin=origin,
             expected_rp_id=rp_id,
-            require_user_verification=False,
+            require_user_verification=True,
         )
     except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc

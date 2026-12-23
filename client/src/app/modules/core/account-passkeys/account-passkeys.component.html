@@ -122,10 +122,10 @@
       <div hlmAlert class="passkey-hint">{{ t("lastPasskeyHint") }}</div>
     }
 
-    @if (proving()) {
+    @if (proving(); as proof) {
       <div class="passkey-proof">
         <lc-password-input
-          [(ngModel)]="addPassword"
+          [(ngModel)]="proofPassword"
           [placeholder]="t('passwordPlaceholder')"
           autocomplete="current-password"
           data-cy="account-passkey-password"
@@ -133,16 +133,45 @@
         <button
           hlmBtn
           type="button"
-          (click)="add()"
-          [disabled]="adding() || !addPassword.trim()"
-          data-cy="account-passkey-add-confirm"
+          [variant]="proof.action === 'add' ? 'default' : 'destructive'"
+          (click)="submitProof()"
+          [disabled]="proofBusy() || !proofPassword.trim()"
+          [attr.data-cy]="
+            proof.action === 'add'
+              ? 'account-passkey-add-confirm'
+              : proof.action === 'removePassword'
+                ? 'account-passkey-remove-password-confirm'
+                : 'account-passkey-delete-confirm'
+          "
         >
-          {{ t("add") }}
+          @switch (proof.action) {
+            @case ("add") {
+              {{ t("add") }}
+            }
+            @case ("removePassword") {
+              {{ t("removePassword") }}
+            }
+            @default {
+              {{ t("delete") }}
+            }
+          }
         </button>
-        <button hlmBtn type="button" variant="ghost" (click)="cancelAdd()">
+        <button hlmBtn type="button" variant="ghost" (click)="cancelProof()">
           {{ t("cancelRename") }}
         </button>
-        <p class="passkey-panel-copy">{{ t("passwordHint") }}</p>
+        <p class="passkey-panel-copy">
+          @switch (proof.action) {
+            @case ("add") {
+              {{ t("passwordHint") }}
+            }
+            @case ("removePassword") {
+              {{ t("removePasswordProofHint") }}
+            }
+            @default {
+              {{ t("deleteProofHint", { name: proof.passkey.name }) }}
+            }
+          }
+        </p>
       </div>
     } @else {
       <button
@@ -180,7 +209,7 @@
           type="button"
           variant="destructive"
           (click)="confirmRemovePassword()"
-          [disabled]="removingPassword()"
+          [disabled]="removingPassword() || proving() !== null"
           data-cy="account-passkey-remove-password"
         >
           {{ t("removePassword") }}

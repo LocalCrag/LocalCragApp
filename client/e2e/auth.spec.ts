@@ -133,7 +133,7 @@ test.describe('Auth', () => {
     await fillPassword(page, 'login-form-password', password);
     const loginResponsePromise = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/activate-account/') &&
+        new URL(response.url()).pathname.endsWith('/api/activate-account') &&
         response.request().method() === 'POST',
     );
     await page.locator('[data-cy="login-form-submit"]').click();
@@ -398,7 +398,7 @@ test.describe('Auth', () => {
     await page.locator('[data-cy="login-form-email"]').fill(email);
     const activated = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/activate-account/') &&
+        new URL(response.url()).pathname.endsWith('/api/activate-account') &&
         response.request().method() === 'POST',
     );
     await page.locator('[data-cy="activate-account-passkey"]').click();
@@ -444,6 +444,12 @@ test.describe('Auth', () => {
     ).toBeVisible();
     await page.locator('[data-cy="account-passkey-remove-password"]').click();
     await page.locator('[data-cy="confirm-accept"]').click();
+    await page
+      .locator('[data-cy="account-passkey-password"] input')
+      .fill(password);
+    await page
+      .locator('[data-cy="account-passkey-remove-password-confirm"]')
+      .click();
     await expect(
       page.locator('[data-cy="account-passkey-set-password"]'),
     ).toBeVisible();
@@ -511,7 +517,7 @@ async function activateFromMail(
   await fillPassword(page, 'login-form-password', password);
   const loginResponsePromise = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/activate-account/') &&
+      new URL(response.url()).pathname.endsWith('/api/activate-account') &&
       response.request().method() === 'POST',
   );
   await page.locator('[data-cy="login-form-submit"]').click();

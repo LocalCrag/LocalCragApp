@@ -7,7 +7,8 @@ import { normalizeImageFocusY } from '../utility/image-focus';
  */
 export class File extends AbstractModel {
   filename: string;
-  originalFilename: string;
+  /** Name of the file on the uploader's device. Only sent to the uploader and moderators, null otherwise. */
+  originalFilename: string | null;
   width: number;
   height: number;
   thumbnailXS: string;
@@ -38,7 +39,7 @@ export class File extends AbstractModel {
     const media = new File();
     AbstractModel.deserializeAbstractAttributes(media, payload);
     media.filename = payload.filename;
-    media.originalFilename = payload.originalFilename;
+    media.originalFilename = payload.originalFilename ?? null;
     media.width = payload.width;
     media.height = payload.height;
     media.path = payload.filename;

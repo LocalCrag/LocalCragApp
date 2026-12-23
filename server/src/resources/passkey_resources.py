@@ -29,7 +29,7 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.email import send_create_user_email
-from util.rate_limit import limit_mail, limit_mail_recipient
+from util.rate_limit import limit_by_ip, limit_mail_recipient
 from util.step_up import require_step_up
 from util.webauthn_passkeys import (
     authenticate_passkey,
@@ -99,7 +99,11 @@ class DeletePasskey(MethodView):
     def delete(self, passkey_id):
         """
         Removes one of the current user's passkeys.
+
+        Requires the password, or an assertion from a passkey on the account when
+        there is no password. The passkey being removed may provide that assertion.
         """
+        data = parser.parse(step_up_args, request)
         user = current_user
         credential = PasskeyCredential.query.filter_by(id=passkey_id, user_id=user.id).first()
         if credential is None:
@@ -109,6 +113,7 @@ class DeletePasskey(MethodView):
         ).count()
         if remaining == 0 and user.password is None:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_LAST_PASSKEY.value)
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
         db.session.delete(credential)
         db.session.commit()
         return "", 204
@@ -131,7 +136,15 @@ class DeletePasskey(MethodView):
         return passkey_schema.dump(credential), 200
 
 
+# The login page asks for options on every visit to offer passkey autofill, so options
+# allow more calls than verify. Verify matches the password login limit.
+PASSKEY_LOGIN_OPTIONS_MAX = 30
+PASSKEY_LOGIN_VERIFY_MAX = 10
+PASSKEY_LOGIN_WINDOW = 15 * 60
+
+
 class PasskeyLoginOptions(MethodView):
+    @limit_by_ip("passkey-login-options", PASSKEY_LOGIN_OPTIONS_MAX, PASSKEY_LOGIN_WINDOW)
     def post(self):
         """
         Starts a discoverable WebAuthn authentication ceremony.
@@ -140,6 +153,7 @@ class PasskeyLoginOptions(MethodView):
 
 
 class PasskeyLoginVerify(MethodView):
+    @limit_by_ip("passkey-login-verify", PASSKEY_LOGIN_VERIFY_MAX, PASSKEY_LOGIN_WINDOW)
     def post(self):
         """
         Verifies a passkey assertion and starts a browser session.
@@ -156,7 +170,7 @@ class PasskeyLoginVerify(MethodView):
 
 
 class PasskeySignupOptions(MethodView):
-    @limit_mail("passkey-signup-options", 5, 60 * 60)
+    @limit_by_ip("passkey-signup-options", 5, 60 * 60)
     def post(self):
         """
         Starts a passkey ceremony that will create an account with no password.
@@ -167,7 +181,7 @@ class PasskeySignupOptions(MethodView):
 
 
 class PasskeySignupVerify(MethodView):
-    @limit_mail("passkey-signup-verify", 5, 60 * 60)
+    @limit_by_ip("passkey-signup-verify", 5, 60 * 60)
     def post(self):
         """
         Creates an inactive account after the passkey ceremony and mails the activation link.
@@ -196,10 +210,14 @@ class RemovePassword(MethodView):
     def delete(self):
         """
         Removes password sign-in when the account still has a passkey.
+
+        Requires the current password.
         """
+        data = parser.parse(step_up_args, request)
         user = current_user
         if PasskeyCredential.query.filter_by(user_id=user.id).count() < 1:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_PASSWORD.value)
+        require_step_up(user, data.get("password"), None)
         user.password = None
         current = load_request_session()
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
