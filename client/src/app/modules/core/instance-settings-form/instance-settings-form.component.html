@@ -28,6 +28,7 @@
         [group]="analyticsGroup()"
         [loading]="loadingState() === loadingStates.LOADING"
         [save]="saveAnalyticsTab"
+        [trackerUrlLocked]="!isSuperadmin()"
         [showQuotaLink]="
           instanceSettings?.condicasterEnabled === true &&
           instanceSettings?.gymMode !== true

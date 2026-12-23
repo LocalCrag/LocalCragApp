@@ -18,6 +18,11 @@
       <small class="lc-error" *lcIfError="'invalidHttpsUrl'">{{
         t("matomoTrackerUrlInvalid")
       }}</small>
+      @if (trackerUrlLocked) {
+        <small class="text-muted-foreground">{{
+          t("matomoTrackerUrlSuperadminOnly")
+        }}</small>
+      }
     </div>
 
     <div class="flex flex-col gap-2" lcControlGroup>

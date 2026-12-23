@@ -690,6 +690,7 @@
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "Site ID",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "ex. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "The tracker URL must start with https://.",
+  "instanceSettings.instanceSettingsForm.matomoTrackerUrlSuperadminOnly": "Only the superadmin can change the tracker URL.",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyLabel": "CondiCaster API key",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyPlaceholder": "Leave empty to disable conditions",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyTooltip": "The server uses this key to refresh climbing conditions and to search CondiCaster crags. Visitors never receive the key.",
