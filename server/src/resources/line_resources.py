@@ -57,9 +57,11 @@ from util.suggestions import (
     assert_can_delete_publication,
     assert_can_view_publication,
     can_edit_publication,
+    limit_suggestion_creation,
     notify_moderators_of_submission,
     optional_request_user,
     publication_visibility_clause,
+    require_not_suggestion_banned,
     require_suggest_or_moderator,
 )
 from util.topo_entity_counts import attach_line_ascent_counts
@@ -375,6 +377,9 @@ class CreateLine(MethodView):
         settings = InstanceSettings.return_it()
         if (settings is not None and settings.gym_mode) or not line_data.get("faSuggestionForProject"):
             require_suggest_or_moderator(created_by)
+        else:
+            # The instance setting does not apply here, but a per-account ban still does.
+            require_not_suggestion_banned(created_by)
         check_secret_spot_permission(area)
         assert_ancestors_not_archived(area)
 
@@ -382,6 +387,7 @@ class CreateLine(MethodView):
             raise BadRequest("Grade scale, value and line type do not match.")
 
         project_update = _project_update_target(area, line_data, created_by)
+        limit_suggestion_creation(created_by)
         new_line: Line = Line()
 
         new_line.name = line_data["name"].strip()

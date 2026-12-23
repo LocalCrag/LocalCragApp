@@ -2,6 +2,10 @@
 # and recorded GPS paths, stay far below this.
 MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
 
+# Secrets that must not keep a placeholder from an example config, such as "changeme".
+SECRET_SETTINGS = ("SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PASSWORD")
+PLACEHOLDER_SECRET_PREFIX = "changeme"
+
 
 def normalize_config_urls(config):
     """Strip trailing slashes from URL-like settings after env / file load.
@@ -20,6 +24,7 @@ def validate_config(config):
     # Check token presence
     if not config["SECRET_KEY"]:
         raise Exception("Invalid config: SECRET_KEY needs to be set.")
+    reject_placeholder_secrets(config)
 
     totp_key = config.get("TOTP_ENCRYPTION_KEY") or ""
     if totp_key and len(totp_key) < 32:
@@ -89,6 +94,17 @@ def validate_config(config):
     max_body_mb = max(_positive_megabytes(config, "MAX_FILE_SIZE"), _positive_megabytes(config, "MAX_IMAGE_SIZE"))
     config["MAX_UPLOAD_REQUEST_LENGTH"] = (max_body_mb + 1) * 1024 * 1024
     config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BODY_BYTES
+
+
+def reject_placeholder_secrets(config):
+    """Refuse secrets that still hold an example placeholder such as "changeme"."""
+    for key in SECRET_SETTINGS:
+        value = config.get(key)
+        if isinstance(value, str) and value.strip().lower().startswith(PLACEHOLDER_SECRET_PREFIX):
+            raise Exception(
+                f"Invalid config: {key} still holds a placeholder value. Set a random secret, "
+                "e.g. the output of `openssl rand -hex 32`."
+            )
 
 
 def _positive_megabytes(config, key):

@@ -29,6 +29,7 @@ from util.rock_explorer import (
     assert_draft_mutable,
     clone_rock_explorer_feature,
 )
+from util.sql_like import LIKE_ESCAPE_CHAR, contains_pattern
 from util.tag_object_prefetch import prefetch_tag_objects
 from webargs_schemas.rock_explorer_args import (
     cross_validate_rock_explorer_feature_args,
@@ -94,14 +95,14 @@ class SearchRockExplorerFeatureCreators(MethodView):
         if not query_str:
             return jsonify([]), 200
 
-        pattern = f"%{query_str}%"
+        pattern = contains_pattern(query_str)
         users = (
             User.query.filter(User.id.in_(_published_feature_creator_ids_subquery()))
             .filter(
                 or_(
-                    User.firstname.ilike(pattern),
-                    User.lastname.ilike(pattern),
-                    func.concat(User.firstname, " ", User.lastname).ilike(pattern),
+                    User.firstname.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
+                    User.lastname.ilike(pattern, escape=LIKE_ESCAPE_CHAR),
+                    func.concat(User.firstname, " ", User.lastname).ilike(pattern, escape=LIKE_ESCAPE_CHAR),
                 )
             )
             .order_by(User.firstname, User.lastname)

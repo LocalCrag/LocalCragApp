@@ -120,7 +120,7 @@ def test_transform_counts_towards_the_cap(client, member_token, s3_mock, upload_
 def test_uploads_are_rate_limited_per_account(
     client, member_token, user_token, moderator_token, s3_mock, upload_limits
 ):
-    upload_limits(MAIL_RATE_LIMIT_ENABLED=True, UPLOAD_RATE_LIMIT_PER_HOUR=2)
+    upload_limits(RATE_LIMIT_ENABLED=True, UPLOAD_RATE_LIMIT_PER_HOUR=2)
     try:
         assert _upload(client, member_token).status_code == 201
         assert _upload(client, member_token).status_code == 201

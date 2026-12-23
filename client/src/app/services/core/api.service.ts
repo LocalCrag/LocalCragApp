@@ -18,8 +18,8 @@ export class ApiService {
     forgotPassword: (): string => `${this.apiHost}forgot-password`,
     resendActivation: (): string => `${this.apiHost}resend-activation`,
     resetPassword: (): string => `${this.apiHost}reset-password`,
-    activateAccount: (activationHash: string): string =>
-      `${this.apiHost}activate-account/${activationHash}`,
+    activateAccount: (): string => `${this.apiHost}activate-account`,
+    activationDetails: (): string => `${this.apiHost}activate-account/details`,
     changePassword: (): string => `${this.apiHost}change-password`,
     passkeyLoginOptions: (): string => `${this.apiHost}passkeys/login/options`,
     passkeyLoginVerify: (): string => `${this.apiHost}passkeys/login/verify`,
@@ -84,7 +84,8 @@ export class ApiService {
   };
 
   public search = {
-    search: (query: string): string => `${this.apiHost}search/${query}`,
+    search: (query: string): string =>
+      `${this.apiHost}search/${encodeURIComponent(query)}`,
   };
 
   public mentions = {

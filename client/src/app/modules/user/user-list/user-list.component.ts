@@ -427,7 +427,11 @@ export class UserListComponent implements OnInit {
         label: this.translocoService.translate(
           marker('usersMenu.clearAuthenticator'),
         ),
-        visible: this.isAdmin && user.totpEnabled,
+        // Own authenticator is turned off in account settings, which ask for the password.
+        visible:
+          this.isAdmin &&
+          user.totpEnabled &&
+          user.id !== this.currentUser()?.id,
         command: () => {
           this.confirmClearAuthenticator(user);
         },

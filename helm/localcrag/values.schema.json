@@ -92,6 +92,10 @@
               "description": "Files in one upload request. 0 turns the limit off"
             }
           }
+        },
+        "rateLimitEnabled": {
+          "type": "boolean",
+          "description": "Enable every rate limit (login, two-factor and mail endpoints). Keep true on public instances."
         }
       }
     },
@@ -199,6 +203,32 @@
           "type": "string",
           "minLength": 1,
           "description": "Name of the existing Kubernetes Secret containing credentials for the main application"
+        }
+      }
+    },
+    "busybox": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "object",
+          "required": ["repository", "tag"],
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Image for the init containers that wait for dependencies and render the SeaweedFS configuration"
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Image tag, optionally pinned by digest (tag@sha256:...)"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"],
+              "description": "Kubernetes image pull policy for the busybox init containers"
+            }
+          }
         }
       }
     },

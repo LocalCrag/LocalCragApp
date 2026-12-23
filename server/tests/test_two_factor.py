@@ -168,7 +168,7 @@ def test_login_two_factor_is_rate_limited(client, admin_token):
     from util.rate_limit import reset_mail_rate_limits
 
     _enable_totp(client, admin_token)
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(2):
@@ -184,7 +184,7 @@ def test_login_two_factor_is_rate_limited(client, admin_token):
         assert limited.status_code == 429
         assert limited.json["message"] == "TOO_MANY_REQUESTS"
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -371,6 +371,27 @@ def test_admin_can_clear_another_users_authenticator(client, admin_token, user_t
     assert login.json["message"] == "LOGIN_SUCCESS"
 
 
+def test_admin_cannot_clear_own_authenticator_without_step_up(client, admin_token, superadmin_token):
+    _enable_totp(client, admin_token, "admin")
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    own = client.delete(f"/api/users/{admin.id}/authenticator", token=admin_token)
+    assert own.status_code == 400
+    assert own.json["message"] == "CANNOT_CLEAR_OWN_AUTHENTICATOR"
+    assert User.find_by_email(admin.email).totp_secret is not None
+
+    superadmin = User.find_by_email("superadmin@localcrag.invalid.org")
+    superadmin.totp_secret = "planted"
+    db.session.add(superadmin)
+    db.session.commit()
+    own_superadmin = client.delete(f"/api/users/{superadmin.id}/authenticator", token=superadmin_token)
+    assert own_superadmin.status_code == 400
+    assert User.find_by_email(superadmin.email).totp_secret == "planted"
+
+    cleared = client.delete(f"/api/users/{admin.id}/authenticator", token=superadmin_token)
+    assert cleared.status_code == 200
+    assert cleared.json["totpEnabled"] is False
+
+
 class _Addresses:
     """Hands out a new client address per request, so only the per-user limit applies."""
 
@@ -388,14 +409,14 @@ def _with_rate_limits(test):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     current_app.config["TRUSTED_PROXY_HOPS"] = 1
     reset_mail_rate_limits()
     try:
         test()
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -525,3 +546,36 @@ def test_login_code_mails_are_limited_per_user(client, admin_token, mocker):
         assert mails.call_count == 5
 
     _with_rate_limits(run)
+
+
+def test_email_setup_code_is_discarded_after_five_wrong_codes(client, admin_token, mocker):
+    codes = mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+
+    for _ in range(4):
+        wrong = client.post("/api/account/two-factor/email/confirm", json={"code": "000000"}, token=admin_token)
+        assert wrong.status_code == 400
+        assert wrong.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    fifth = client.post("/api/account/two-factor/email/confirm", json={"code": "000000"}, token=admin_token)
+    assert fifth.status_code == 400
+    assert fifth.json["message"] == "TWO_FACTOR_SETUP_CODE_INVALIDATED"
+
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    assert user.email_two_factor_setup_hash is None
+    assert user.email_two_factor_setup_expires is None
+
+    # The right code no longer works once the setup code is gone.
+    late = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
+    assert late.status_code == 400
+    assert late.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    assert User.find_by_email("admin@localcrag.invalid.org").email_two_factor_enabled is False
+
+    # A new code starts with a fresh count.
+    codes.return_value = "222222"
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+    for _ in range(4):
+        wrong = client.post("/api/account/two-factor/email/confirm", json={"code": "000000"}, token=admin_token)
+        assert wrong.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "222222"}, token=admin_token)
+    assert confirmed.status_code == 200
+    assert confirmed.json["emailTwoFactorEnabled"] is True

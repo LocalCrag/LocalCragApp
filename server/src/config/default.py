@@ -46,13 +46,14 @@ class DefaultConfig(object):
     # In-progress uploads. Empty uses a directory under the system temp dir,
     # outside the folder served at /uploads.
     UPLOAD_TMP_DIR = None
-    MAIL_RATE_LIMIT_ENABLED = True
+    # Switches every rate limit (login, two-factor, mail). Keep it on for public instances.
+    RATE_LIMIT_ENABLED = True
     # Upload limits for users who are not moderators. Moderators and admins have none.
     # Total size of a user's uploads that are not used anywhere yet, for example "4Gi"
     # or a byte count. Unused uploads are deleted after a week. 0 turns the limit off.
     UPLOAD_PENDING_BYTES_LIMIT = "4Gi"
     # Upload requests per account and hour. 0 turns the limit off. Like the other rate
-    # limits, it is skipped while MAIL_RATE_LIMIT_ENABLED is off.
+    # limits, it is skipped while RATE_LIMIT_ENABLED is off.
     UPLOAD_RATE_LIMIT_PER_HOUR = 60
     # Files in one upload request. 0 turns the limit off.
     UPLOAD_MAX_FILES_PER_REQUEST = 20

@@ -1,5 +1,4 @@
 from marshmallow import fields, post_dump
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.base_entity_schema import BaseEntityMinSchema
@@ -32,7 +31,7 @@ class AreaSchema(BaseEntityMinSchema, IsClosableListSchemaMixin, CondicasterSche
     lineCount = fields.Integer(attribute="line_count")
     ascentCount = fields.Integer(attribute="ascent_count")
     secret = fields.Boolean()
-    publicationStatus = EnumField(PublicationStatusEnum, by_value=True, attribute="publication_status")
+    publicationStatus = fields.Enum(PublicationStatusEnum, by_value=True, attribute="publication_status")
 
 
 class AreaDetailSchema(AreaSchema, IsClosableDetailSchemaMixin, ModeratorTaskCountSchemaMixin):
