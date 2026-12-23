@@ -183,6 +183,52 @@ def test_successful_resend_invite_mail_role(client, admin_token, smtp_mock):
     assert User.find_by_slug("user-user").activation_hash is not None
 
 
+def test_resend_invite_mail_requires_admin(client, moderator_token, smtp_mock):
+    user = User.find_by_slug("user-user")
+    user.activated = False
+    db.session.add(user)
+    db.session.commit()
+    password_before = user.password
+    activation_hash_before = user.activation_hash
+
+    rv = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=moderator_token, json=None)
+    assert rv.status_code == 401
+
+    user = User.find_by_slug("user-user")
+    assert user.password == password_before
+    assert user.activation_hash == activation_hash_before
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+
+
+def test_resend_invite_mail_is_rate_limited_per_recipient(client, admin_token, smtp_mock):
+    from flask import current_app
+
+    from util.rate_limit import reset_mail_rate_limits
+
+    user = User.find_by_slug("user-user")
+    user.activated = False
+    db.session.add(user)
+    db.session.commit()
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(5):
+            rv = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=admin_token, json=None)
+            assert rv.status_code == 200, rv.text
+        password_before = User.find_by_slug("user-user").password
+
+        limited = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=admin_token, json=None)
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # A refused request does not replace the password or send another mail.
+        assert User.find_by_slug("user-user").password == password_before
+        assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 5
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_unsuccessful_resend_invite_mail_role(client, admin_token):
     user = User.find_by_slug("user-user")
 

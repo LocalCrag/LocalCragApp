@@ -13,6 +13,7 @@ import {
   TextNode,
   type LexicalEditor,
 } from 'lexical';
+import { sanitizeRichText } from '../../../../utility/rich-text-sanitizer';
 import { normalizeWysiwygOutput } from './wysiwyg-html';
 import {
   stripDisallowedTextStyle,
@@ -90,7 +91,9 @@ export function readWysiwygHtml(editor: LexicalEditor): string {
 }
 
 export function writeWysiwygHtml(editor: LexicalEditor, html: string): void {
-  const prepared = stripFontSizeAndHeadings(html || '');
+  // Headings become paragraphs first, because the allowlist would drop them and lose the bold.
+  // The allowlist then runs before Lexical sees the markup.
+  const prepared = sanitizeRichText(stripFontSizeAndHeadings(html || ''));
   editor.update(
     () => {
       const root = $getRoot();

@@ -1,4 +1,4 @@
-from flask import g
+from flask import current_app, g
 
 from extensions import db
 from models.area import Area
@@ -19,6 +19,7 @@ from models.topo_image import TopoImage
 from models.topo_point_event import TopoPointEvent
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
+from util.rate_limit import reset_mail_rate_limits
 from webargs_schemas.line_path_args import (
     MAX_TABU_AREAS_PER_IMAGE,
     MAX_TABU_POLYGON_VALUES,
@@ -924,6 +925,67 @@ def test_project_climbed_suggestion_rejects_invalid_targets(client, member_token
     finally:
         settings.suggestions_enabled = True
         db.session.commit()
+
+
+def test_suggestion_ban_also_blocks_project_climbed_suggestions(client, user_token, moderator_token):
+    project = client.post(
+        "/api/areas/shark-attack/lines",
+        token=moderator_token,
+        json=_boulder_line_payload("Banned Target Project", -1),
+    )
+    assert project.status_code == 201, project.text
+    user = User.find_by_email("user@localcrag.invalid.org")
+    denied = client.put(
+        f"/api/users/{user.id}/suggestion-permission",
+        token=moderator_token,
+        json={"suggestionsEnabled": False},
+    )
+    assert denied.status_code == 200, denied.text
+
+    climbed = _boulder_line_payload("Banned First Ascent", 8)
+    climbed["faSuggestionForProject"] = project.json["id"]
+    refused = client.post("/api/areas/shark-attack/lines", token=user_token, json=climbed)
+    assert refused.status_code == 401, refused.text
+
+    # The ban applies while the instance setting is off too.
+    settings = InstanceSettings.return_it()
+    settings.suggestions_enabled = False
+    db.session.commit()
+    try:
+        refused_while_off = client.post("/api/areas/shark-attack/lines", token=user_token, json=climbed)
+        assert refused_while_off.status_code == 401, refused_while_off.text
+    finally:
+        settings.suggestions_enabled = True
+        db.session.commit()
+    assert Line.query.filter_by(name="Banned First Ascent").count() == 0
+
+
+def test_suggestion_creation_is_rate_limited_per_author(client, member_token, user_token, moderator_token, monkeypatch):
+    monkeypatch.setattr("util.suggestions.SUGGESTION_CREATE_MAX", 3)
+    file = File.query.first()
+    image_body = {"image": str(file.id), "title": "Rate limited wall", "description": None, "mapMarkers": []}
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    try:
+        # Draft lines and draft topo images share one cap.
+        assert _create_draft_line(client, member_token, "Limited 1").status_code == 201
+        assert _create_draft_line(client, member_token, "Limited 2").status_code == 201
+        image = client.post("/api/areas/shark-attack/topo-images", token=member_token, json=image_body)
+        assert image.status_code == 201, image.text
+        refused_line = _create_draft_line(client, member_token, "Limited 3")
+        assert refused_line.status_code == 429, refused_line.text
+        assert refused_line.json["message"] == "TOO_MANY_REQUESTS"
+        refused_image = client.post("/api/areas/shark-attack/topo-images", token=member_token, json=image_body)
+        assert refused_image.status_code == 429, refused_image.text
+        assert Line.query.filter_by(name="Limited 3").count() == 0
+
+        # The cap is per author, and moderators are not limited.
+        assert _create_draft_line(client, user_token, "Other Author").status_code == 201
+        for index in range(4):
+            published = _create_draft_line(client, moderator_token, f"Moderator Line {index}")
+            assert published.status_code == 201, published.text
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
 
 
 def test_a_user_cannot_suggest_the_same_project_twice(client, member_token, user_token, moderator_token):
