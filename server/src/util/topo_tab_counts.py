@@ -7,16 +7,31 @@ can expose ``commentCount`` and ``imageCount`` for page-title tab pills.
   (matches post commentCount semantics; scoped to ``object_type`` + ``object_id``).
 - Images: entity tag plus child tags (matches ``GetGalleryImages`` + ``get_child_tags``),
   with secret-gallery filtering via ``SecretService``. Region gallery counts exclude
-  rock explorer images (matches unfiltered ``GetGalleryImages``).
+  rock explorer images (matches unfiltered ``GetGalleryImages``). Tags of drafts and rejected
+  content the request user may not see do not count, matching the gallery listing.
 
 Model imports are deferred inside the helpers to avoid circular imports
 (``Comment`` → ``Region``/``Area`` → this module).
 """
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 from extensions import db
 from util.secret_service import SecretService
+
+
+def _hidden_tag_ids():
+    from models.base_entity import _request_user_if_available
+    from util.tags import hidden_tag_ids_subquery
+
+    return hidden_tag_ids_subquery(_request_user_if_available())
+
+
+def _gallery_image_ids_with_visible_tags():
+    """Gallery images listed in the unfiltered gallery: at least one tag the request user may see."""
+    from models.gallery_image import gallery_image_tags
+
+    return select(gallery_image_tags.c.gallery_image_id).where(~gallery_image_tags.c.tag_id.in_(_hidden_tag_ids()))
 
 
 def count_comments(object_type: str, object_id) -> int:
@@ -53,6 +68,7 @@ def count_gallery_images(object_type: str, object_id) -> int:
         .select_from(GalleryImage)
         .join(gallery_image_tags, gallery_image_tags.c.gallery_image_id == GalleryImage.id)
         .filter(gallery_image_tags.c.tag_id.in_(tag_ids))
+        .filter(~gallery_image_tags.c.tag_id.in_(_hidden_tag_ids()))
     )
     if not SecretService.can_view_secrets():
         query = query.filter(~GalleryImage.id.in_(SecretService.secret_gallery_image_ids_subquery()))
@@ -65,7 +81,8 @@ def count_all_gallery_images() -> int:
     from util.rock_explorer import rock_explorer_gallery_image_ids_subquery
 
     query = db.session.query(func.count(GalleryImage.id)).filter(
-        ~GalleryImage.id.in_(rock_explorer_gallery_image_ids_subquery())
+        ~GalleryImage.id.in_(rock_explorer_gallery_image_ids_subquery()),
+        GalleryImage.id.in_(_gallery_image_ids_with_visible_tags()),
     )
     if not SecretService.can_view_secrets():
         query = query.filter(~GalleryImage.id.in_(SecretService.secret_gallery_image_ids_subquery()))

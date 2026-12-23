@@ -1,6 +1,6 @@
 from flask import jsonify, request
 from flask.views import MethodView
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import joinedload, selectinload
 from webargs.flaskparser import parser
 
@@ -11,6 +11,7 @@ from marshmallow_schemas.gallery_image_schema import (
     gallery_image_schema,
     paginated_gallery_images_schema,
 )
+from marshmallow_schemas.tag_schema import tag_schema
 from messages.messages import ResponseMessage
 from models.area import Area
 from models.crag import Crag
@@ -34,8 +35,9 @@ from util.rock_explorer import (
 )
 from util.secret_service import SecretService
 from util.security_util import current_user_is_member
+from util.suggestions import optional_request_user
 from util.tag_object_prefetch import prefetch_tag_objects
-from util.tags import set_tags
+from util.tags import hidden_tag_ids_subquery, set_tags, tag_target_visible
 from webargs_schemas.gallery_image_args import (
     gallery_image_post_args,
     gallery_image_put_args,
@@ -44,6 +46,14 @@ from webargs_schemas.gallery_image_args import (
 
 def set_image_tags(image, tag_data):
     set_tags(image, tag_data, attribute="tags")
+
+
+def _dump_gallery_image(image, user, payload=None):
+    """Dump a gallery image without tags of drafts or rejected content the user may not see."""
+    if payload is None:
+        payload = gallery_image_schema.dump(image)
+    payload["tags"] = tag_schema.dump([tag for tag in image.tags if tag_target_visible(tag, user)])
+    return payload
 
 
 def _assert_can_view_rock_explorer_tag_targets(tag_data, user, current_tags=()) -> None:
@@ -64,6 +74,8 @@ class GetGalleryImages(MethodView):
 
     def get(self):
         verify_session_in_request(optional=True)
+        user = optional_request_user()
+        hidden_tags = hidden_tag_ids_subquery(user)
 
         tag_object_type = request.args.get("tag-object-type")
         tag_object_slug = request.args.get("tag-object-slug")
@@ -100,17 +112,22 @@ class GetGalleryImages(MethodView):
             if tag:
                 tags.append(tag)
 
-            # Get all images that have at least one of the tags
+            # Get all images that have at least one of the tags the user may see
             images_query = (
                 select(GalleryImage)
                 .join(GalleryImage.tags)
-                .filter(GalleryImage.tags.any(Tag.id.in_([t.id for t in tags])))
+                .filter(GalleryImage.tags.any(and_(Tag.id.in_([t.id for t in tags]), ~Tag.id.in_(hidden_tags))))
                 .order_by(GalleryImage.time_created.desc())
                 .distinct()
             )
         else:
+            # Images whose only tags point at content the user may not see are left out.
             images_query = (
-                select(GalleryImage).join(GalleryImage.tags).order_by(GalleryImage.time_created.desc()).distinct()
+                select(GalleryImage)
+                .join(GalleryImage.tags)
+                .filter(GalleryImage.tags.any(~Tag.id.in_(hidden_tags)))
+                .order_by(GalleryImage.time_created.desc())
+                .distinct()
             )
 
         if not SecretService.can_view_secrets():
@@ -131,7 +148,10 @@ class GetGalleryImages(MethodView):
         paginated_images = db.paginate(images_query, page=page, per_page=per_page)
         all_tags = [tag for image in paginated_images.items for tag in image.tags]
         prefetch_tag_objects(all_tags)
-        return jsonify(paginated_gallery_images_schema.dump(paginated_images)), 200
+        payload = paginated_gallery_images_schema.dump(paginated_images)
+        for image, item in zip(paginated_images.items, payload["items"]):
+            _dump_gallery_image(image, user, item)
+        return jsonify(payload), 200
 
 
 class CreateGalleryImage(MethodView):
@@ -155,7 +175,7 @@ class CreateGalleryImage(MethodView):
         db.session.add(image)
         db.session.commit()
 
-        return jsonify(gallery_image_schema.dump(image)), 201
+        return jsonify(_dump_gallery_image(image, created_by)), 201
 
 
 class UpdateGalleryImage(MethodView):
@@ -188,7 +208,7 @@ class UpdateGalleryImage(MethodView):
         db.session.commit()
         db.session.refresh(image)
 
-        return jsonify(gallery_image_schema.dump(image)), 200
+        return jsonify(_dump_gallery_image(image, user)), 200
 
 
 class DeleteGalleryImage(MethodView):
