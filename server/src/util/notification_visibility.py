@@ -2,8 +2,10 @@
 
 Notifications store only an entity type and id. Before a notification is created
 for a mention, and again whenever one is shown or mailed, the recipient's current
-roles are checked against that entity: secret topo spots need secret access and
-moderator tasks need a moderator.
+roles are checked against that entity: secret topo spots need secret access,
+moderator tasks need a moderator, rock explorer features need a member (drafts their
+creator), and draft or rejected topo entities follow the publication rules of their
+detail pages.
 """
 
 from __future__ import annotations
@@ -36,6 +38,8 @@ def user_can_see_entity(user, entity) -> bool:
     from models.comment import Comment
     from models.map_marker import MapMarker
     from models.moderator_task import ModeratorTask
+    from models.rock_explorer_feature import RockExplorerFeature
+    from util.rock_explorer import can_view_feature
 
     if entity is None:
         return True
@@ -45,6 +49,16 @@ def user_can_see_entity(user, entity) -> bool:
         return bool(user.moderator or user.admin)
     if isinstance(entity, Comment):
         return user_can_see_entity(user, entity.object)
+    if isinstance(entity, RockExplorerFeature):
+        return can_view_feature(entity, user)
+    if not _publication_visible(user, entity):
+        return False
+    if isinstance(entity, Ascent) and not _publication_visible(user, _related(entity, "line", "Line", "line_id")):
+        return False
+    if isinstance(entity, MapMarker) and not _publication_visible(
+        user, _related(entity, "topo_image", "TopoImage", "topo_image_id")
+    ):
+        return False
     if user_can_view_secrets(user):
         return True
     if isinstance(entity, Ascent):
@@ -52,6 +66,18 @@ def user_can_see_entity(user, entity) -> bool:
     if isinstance(entity, MapMarker):
         return not _is_secret_map_marker(entity)
     return not _is_secret_topo_entity(entity)
+
+
+def _publication_visible(user, entity) -> bool:
+    """Drafts only for their creator and moderators, rejected entities for nobody, as on the detail pages."""
+    if entity is None or not hasattr(entity, "publication_status"):
+        return True
+    if entity.publication_status is None:
+        # Not flushed yet: the column default (published) applies on insert.
+        return True
+    from util.suggestions import can_view_publication
+
+    return can_view_publication(entity, user)
 
 
 def _entity_models() -> dict:
