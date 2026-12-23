@@ -49,32 +49,22 @@ def upgrade():
 
 
 def _resanitize(connection, table_name: str, column_name: str, clean) -> None:
-    rows = (
-        connection.execute(
-            sa.text(
-                f"""
+    rows = connection.execute(sa.text(f"""
             SELECT id, {column_name} AS content
             FROM {table_name}
             WHERE {column_name} IS NOT NULL
               AND {column_name} LIKE '%<%'
-            """
-            )
-        )
-        .mappings()
-        .all()
-    )
+            """)).mappings().all()
     for row in rows:
         cleaned = clean(row["content"])
         if cleaned == row["content"]:
             continue
         connection.execute(
-            sa.text(
-                f"""
+            sa.text(f"""
                 UPDATE {table_name}
                 SET {column_name} = :content
                 WHERE id = :id
-                """
-            ),
+                """),
             {"content": cleaned, "id": row["id"]},
         )
 

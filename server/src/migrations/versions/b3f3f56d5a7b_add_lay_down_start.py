@@ -17,11 +17,9 @@ depends_on = None
 
 def upgrade():
     # Add 'LAYDOWN' to the StartingPositionEnum type
-    op.execute(
-        """
+    op.execute("""
         ALTER TYPE startingpositionenum ADD VALUE IF NOT EXISTS 'LAYDOWN';
-    """
-    )
+    """)
 
 
 def downgrade():

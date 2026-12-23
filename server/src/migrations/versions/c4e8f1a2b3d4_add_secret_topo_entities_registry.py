@@ -25,8 +25,7 @@ def upgrade():
         sa.PrimaryKeyConstraint("entity_id"),
     )
 
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO secret_topo_entities (entity_id, entity_type)
         SELECT id, 'Crag' FROM crags WHERE secret IS TRUE
         UNION ALL
@@ -35,8 +34,7 @@ def upgrade():
         SELECT id, 'Area' FROM areas WHERE secret IS TRUE
         UNION ALL
         SELECT id, 'Line' FROM lines WHERE secret IS TRUE
-        """
-    )
+        """)
 
     with op.batch_alter_table("tags", schema=None) as batch_op:
         batch_op.drop_column("secret")
@@ -70,30 +68,22 @@ def downgrade():
     with op.batch_alter_table("crags", schema=None) as batch_op:
         batch_op.add_column(sa.Column("secret", sa.Boolean(), nullable=True, server_default="0"))
 
-    op.execute(
-        """
+    op.execute("""
         UPDATE lines l SET secret = TRUE
         FROM secret_topo_entities ste WHERE l.id = ste.entity_id
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         UPDATE areas a SET secret = TRUE
         FROM secret_topo_entities ste WHERE a.id = ste.entity_id
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         UPDATE sectors s SET secret = TRUE
         FROM secret_topo_entities ste WHERE s.id = ste.entity_id
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         UPDATE crags c SET secret = TRUE
         FROM secret_topo_entities ste WHERE c.id = ste.entity_id
-        """
-    )
+        """)
 
     with op.batch_alter_table("searchables", schema=None) as batch_op:
         batch_op.add_column(sa.Column("secret", sa.Boolean(), server_default="0", nullable=True))
@@ -101,23 +91,19 @@ def downgrade():
     with op.batch_alter_table("tags", schema=None) as batch_op:
         batch_op.add_column(sa.Column("secret", sa.Boolean(), server_default="0", nullable=True))
 
-    op.execute(
-        """
+    op.execute("""
         UPDATE searchables s
         SET secret = TRUE
         FROM secret_topo_entities ste
         WHERE s.id = ste.entity_id
-        """
-    )
+        """)
 
-    op.execute(
-        """
+    op.execute("""
         UPDATE tags t
         SET secret = TRUE
         FROM secret_topo_entities ste
         WHERE t.object_id = ste.entity_id
           AND t.object_type IN ('Crag', 'Sector', 'Area', 'Line')
-        """
-    )
+        """)
 
     op.drop_table("secret_topo_entities")

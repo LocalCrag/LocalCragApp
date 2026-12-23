@@ -16,8 +16,7 @@ depends_on = None
 
 
 def upgrade():
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO searchables (id, type, name)
         SELECT id, 'ROCK_EXPLORER_FEATURE', title
         FROM rock_explorer_features
@@ -25,8 +24,7 @@ def upgrade():
           AND title IS NOT NULL
           AND btrim(title) <> ''
         ON CONFLICT DO NOTHING
-        """
-    )
+        """)
 
 
 def downgrade():

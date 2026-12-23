@@ -35,7 +35,7 @@ pytest-mock = "==3.*"
 moto = "==5.*"
 flake8 = "==7.*"
 flake8-print = "==5.*"
-black = "==25.*"
+black = "==26.*"
 isort = "==6.*"
 jsonschema = "==4.*"
 

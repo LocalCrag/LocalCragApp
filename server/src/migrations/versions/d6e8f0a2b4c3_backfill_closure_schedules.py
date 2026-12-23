@@ -143,13 +143,11 @@ def _compute_own_closures(lines, areas, sectors, crags):
 
 def _insert_schedule(connection, fk_column, entity_id, reason):
     connection.execute(
-        sa.text(
-            f"""
+        sa.text(f"""
             INSERT INTO closure_schedules
             (id, schedule_type, reason, {fk_column}, time_created)
             VALUES (gen_random_uuid(), 'PERMANENT', :reason, :entity_id, CURRENT_TIMESTAMP)
-            """
-        ),
+            """),
         {"reason": reason, "entity_id": entity_id},
     )
 

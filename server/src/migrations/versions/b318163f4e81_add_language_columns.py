@@ -23,8 +23,7 @@ def upgrade():
     # set existing rows to 'de' to keep current behavior,
     # but only for DBs that already have meaningful content
     # (actively used instances have at least one line and are most probably German)
-    op.execute(
-        """
+    op.execute("""
         DO $$
         BEGIN
             IF (SELECT COUNT(*) FROM lines) > 0 THEN
@@ -32,8 +31,7 @@ def upgrade():
                 UPDATE account_settings SET language='de';
             END IF;
         END $$;
-        """
-    )
+        """)
 
     op.drop_column("users", "language")
 

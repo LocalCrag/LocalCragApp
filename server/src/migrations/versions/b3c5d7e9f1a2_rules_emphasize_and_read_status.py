@@ -26,16 +26,12 @@ def upgrade():
         # Seed rules_updated_at for existing entities that already have rules so
         # read-status / "updated since last view" comparisons work after upgrade.
         # Prefer time_updated; fall back to time_created when never updated.
-        op.execute(
-            sa.text(
-                f"""
+        op.execute(sa.text(f"""
                 UPDATE {table_name}
                 SET rules_updated_at = COALESCE(time_updated, time_created)
                 WHERE rules IS NOT NULL
                   AND rules_updated_at IS NULL
-                """
-            )
-        )
+                """))
 
     op.create_table(
         "rules_read_status",

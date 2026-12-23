@@ -213,12 +213,10 @@ def _count(bucket: str, client_key: str, window_seconds: int) -> int:
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=window_seconds)
     with db.engine.begin() as connection:
         return connection.execute(
-            text(
-                """
+            text("""
                 SELECT count(*) FROM rate_limit_hits
                 WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
-                """
-            ),
+                """),
             {"bucket": bucket, "client_key": client_key, "since": since},
         ).scalar_one()
 
@@ -248,21 +246,17 @@ def count_account_attempt(bucket: str, account: str, window_seconds: int) -> int
             {"lock_key": f"{bucket}:{client_key}"},
         )
         connection.execute(
-            text(
-                """
+            text("""
                 INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
                 VALUES (:bucket, :client_key, :hit_at)
-                """
-            ),
+                """),
             {"bucket": bucket, "client_key": client_key, "hit_at": now},
         )
         return connection.execute(
-            text(
-                """
+            text("""
                 SELECT count(*) FROM rate_limit_hits
                 WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
-                """
-            ),
+                """),
             {"bucket": bucket, "client_key": client_key, "since": since},
         ).scalar_one()
 
@@ -286,19 +280,16 @@ def _enforce(bucket: str, max_calls: int | None, window_seconds: int, client_key
             {"lock_key": f"{bucket}:{client_key}"},
         )
         connection.execute(
-            text(
-                """
+            text("""
                 DELETE FROM rate_limit_hits
                 WHERE bucket = :bucket AND client_key = :client_key AND hit_at < :since
-                """
-            ),
+                """),
             {"bucket": bucket, "client_key": client_key, "since": since},
         )
         # Drop long-expired rows for other clients without waiting on a row another
         # worker is already cleaning up.
         connection.execute(
-            text(
-                """
+            text("""
                 DELETE FROM rate_limit_hits
                 WHERE id IN (
                     SELECT id FROM rate_limit_hits
@@ -306,27 +297,22 @@ def _enforce(bucket: str, max_calls: int | None, window_seconds: int, client_key
                     LIMIT 200
                     FOR UPDATE SKIP LOCKED
                 )
-                """
-            ),
+                """),
             {"oldest": now - max(window, _RETENTION)},
         )
         count = connection.execute(
-            text(
-                """
+            text("""
                 SELECT count(*) FROM rate_limit_hits
                 WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
-                """
-            ),
+                """),
             {"bucket": bucket, "client_key": client_key, "since": since},
         ).scalar_one()
         if max_calls is None or count < max_calls:
             connection.execute(
-                text(
-                    """
+                text("""
                     INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
                     VALUES (:bucket, :client_key, :hit_at)
-                    """
-                ),
+                    """),
                 {"bucket": bucket, "client_key": client_key, "hit_at": now},
             )
             allowed = True

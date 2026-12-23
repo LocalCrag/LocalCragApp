@@ -32,9 +32,7 @@ def upgrade():
         sa.ForeignKeyConstraint(["topo_image_id"], ["topo_images.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("topo_image_id", "id"),
     )
-    op.execute(
-        sa.text(
-            """
+    op.execute(sa.text("""
             INSERT INTO tabu_areas (id, topo_image_id, path, order_index, created_by_id, time_created)
             SELECT area_id, topo_image_id, area_path, order_index, superadmin_id, CURRENT_TIMESTAMP
             FROM (
@@ -59,9 +57,7 @@ def upgrade():
                   AND COALESCE(elem->'path', elem->'points') IS NOT NULL
                 ORDER BY topo_images.id, elem->>'id', ordinality
             ) AS copied
-            """
-        )
-    )
+            """))
     op.drop_column("topo_images", "tabu_areas")
 
 
@@ -75,9 +71,7 @@ def downgrade():
             server_default=sa.text("'[]'::json"),
         ),
     )
-    op.execute(
-        sa.text(
-            """
+    op.execute(sa.text("""
             UPDATE topo_images
             SET tabu_areas = COALESCE(
                 (
@@ -90,7 +84,5 @@ def downgrade():
                 ),
                 '[]'::json
             )
-            """
-        )
-    )
+            """))
     op.drop_table("tabu_areas")
