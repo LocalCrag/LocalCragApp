@@ -22,6 +22,7 @@ from marshmallow_schemas.user_schema import (
     paginated_users_schema,
     user_min_schema,
     user_public_schema,
+    user_role_schema,
     user_schema,
 )
 from messages.marshalling_objects import SimpleMessage
@@ -619,7 +620,9 @@ class PromoteUser(MethodView):
 
         db.session.add(user)
         db.session.commit()
-        return user_schema.dump(user), 200
+        # Moderators may change roles but not read account data such as the email
+        # address or the two-factor state, so the answer carries the roles only.
+        return user_role_schema.dump(user), 200
 
 
 class GetUserGrades(MethodView):
