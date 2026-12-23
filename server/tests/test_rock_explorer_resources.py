@@ -336,3 +336,22 @@ def test_search_rock_explorer_feature_creators(client, member_token, admin_token
     admin_search = client.get("/api/rock-explorer/creators?q=admin", token=member_token)
     assert admin_search.status_code == 200
     assert all(row["id"] != str(admin.id) for row in admin_search.json)
+
+
+def test_search_rock_explorer_feature_creators_matches_wildcards_literally(client, member_token):
+    client.post(
+        "/api/rock-explorer/features",
+        token=member_token,
+        json=_point_payload(title="Wildcard search target"),
+    )
+
+    # Sanity check: the creator is found by name.
+    named = client.get("/api/rock-explorer/creators?q=mem", token=member_token)
+    assert named.status_code == 200
+    assert len(named.json) == 1
+
+    # LIKE wildcards and the escape character must match literally, not every name.
+    for wildcard in ["%", "_", "m_mber", "m%r", "\\", "\\%"]:
+        rv = client.get("/api/rock-explorer/creators", query_string={"q": wildcard}, token=member_token)
+        assert rv.status_code == 200, rv.text
+        assert rv.json == [], wildcard

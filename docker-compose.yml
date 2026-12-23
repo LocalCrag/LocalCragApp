@@ -15,7 +15,7 @@ services:
       - postgresql:/var/lib/postgresql
 
   database:
-    image: postgres:18.7
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     container_name: ${COMPOSE_PROJECT_NAME}_database
     depends_on:
       database_upgrade:
@@ -37,7 +37,7 @@ services:
   # database, on every start. POSTGRES_USER stays the superuser and only this
   # one-shot container uses it; the server connects with the app role.
   database_app_role:
-    image: postgres:18.7
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     container_name: ${COMPOSE_PROJECT_NAME}_database_app_role
     depends_on:
       database:
@@ -56,7 +56,7 @@ services:
   # Writes the SeaweedFS identity file. The "anonymous" identity may only read,
   # so uploaded files stay publicly readable.
   seaweedfs_config:
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs_config
     environment:
       S3_USER: ${S3_USER}
@@ -73,7 +73,7 @@ services:
         printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" > /config/s3.json
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.59
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs
     depends_on:
       seaweedfs_config:
@@ -167,7 +167,7 @@ services:
   # above that never happens, so set LOCALCRAG_VERSION=latest to use it.
   watchtower:
     profiles: [ "autoupdate" ]
-    image: containrrr/watchtower:1.7.1
+    image: containrrr/watchtower:1.7.1@sha256:6dd50763bbd632a83cb154d5451700530d1e44200b268a4e9488fefdfcf2b038
     container_name: ${COMPOSE_PROJECT_NAME}_watchtower
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     volumes:
