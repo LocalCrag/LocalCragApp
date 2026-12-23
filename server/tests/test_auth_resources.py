@@ -1037,3 +1037,167 @@ def test_session_check_matches_the_upload_endpoint(client, user_token, s3_mock):
     upload = client.post("/api/upload", data={}, content_type="multipart/form-data")
     assert check.status_code == 401
     assert upload.status_code == 401
+
+
+def test_client_network_groups_ipv6_by_64():
+    from util.rate_limit import client_network
+
+    assert client_network("203.0.113.5") == "203.0.113.5"
+    assert client_network("::ffff:203.0.113.5") == "203.0.113.5"
+    assert client_network("2001:db8:1:2:aaaa:bbbb:cccc:dddd") == "2001:db8:1:2::/64"
+    assert client_network("2001:db8:1:2::1") == client_network("2001:db8:1:2:ffff::9")
+    assert client_network("2001:db8:1:2::1") != client_network("2001:db8:1:3::1")
+    assert client_network("fe80::1%eth0") == "fe80::/64"
+    assert client_network("") == ""
+    assert client_network("unix-socket") == "unix-socket"
+
+
+def test_ipv6_addresses_of_one_64_share_the_login_limit(client):
+    def run():
+        # Every attempt from a new address of the same /64 counts against one bucket.
+        for index in range(10):
+            assert _login_from(client, f"2001:db8:1:2::{index + 1:x}").status_code == 401
+        limited = _login_from(client, "2001:db8:1:2:ffff:ffff:ffff:fffe", password="admin")
+        assert limited.status_code == 429
+        # The next /64 is another client.
+        assert _login_from(client, "2001:db8:1:3::1", password="admin").status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_ipv4_mapped_addresses_count_as_ipv4(client):
+    def run():
+        for _ in range(5):
+            assert _login_from(client, "203.0.113.7").status_code == 401
+        for _ in range(5):
+            assert _login_from(client, "::ffff:203.0.113.7").status_code == 401
+        assert _login_from(client, "203.0.113.7").status_code == 429
+        # Neighbouring IPv4 addresses keep their own buckets.
+        assert _login_from(client, "203.0.113.8", password="admin").status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_known_address_can_log_in_past_the_account_ceiling(client, mocker):
+    _small_login_limits(mocker)
+
+    def run():
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        assert _login_from(client, "2001:db8:5:6::1", password="admin").status_code == 202
+        for index in range(12):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        # Unknown addresses are held at the account ceiling, even with the right password.
+        assert _login_from(client, "198.51.100.2", password="admin").status_code == 429
+        assert _login_from(client, "2001:db8:5:7::1", password="admin").status_code == 429
+        # Where the owner signed in before, the right password still works.
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        assert _login_from(client, "2001:db8:5:6:abcd::2", password="admin").status_code == 202
+        # The per-address limit still applies to a known address.
+        for _ in range(3):
+            assert _login_from(client, "198.51.100.1").status_code == 401
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 429
+
+    _with_rate_limits(run)
+
+
+def test_address_is_known_only_after_the_second_factor(client, mocker, smtp_mock):
+    _small_login_limits(mocker)
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="111111")
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    user.email_two_factor_enabled = True
+    db.session.add(user)
+    db.session.commit()
+
+    def run():
+        started = _login_from(client, "198.51.100.1", password="admin")
+        assert started.status_code == 202
+        assert "challengeToken" in started.json
+        for index in range(12):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        # The password alone did not make the address known.
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 429
+
+        completed = client.post(
+            "/api/login/two-factor",
+            json={"challengeToken": started.json["challengeToken"], "code": "111111"},
+            headers={"X-Forwarded-For": "198.51.100.1"},
+        )
+        assert completed.status_code == 202
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_password_reset_forgets_known_addresses(client, mocker):
+    from resources.auth_resources import apply_password_reset
+
+    _small_login_limits(mocker)
+
+    def run():
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        user = User.find_by_email("admin@localcrag.invalid.org")
+        apply_password_reset(user, User.generate_hash("a-new-password-1"))
+        db.session.commit()
+        for index in range(12):
+            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        assert _login_from(client, "198.51.100.1", password="a-new-password-1").status_code == 429
+
+    _with_rate_limits(run)
+
+
+def test_known_addresses_outlive_the_hit_cleanup(client):
+    from sqlalchemy import update
+
+    from models.rate_limit_hit import RateLimitHit
+
+    def run():
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        with db.engine.begin() as connection:
+            connection.execute(
+                update(RateLimitHit)
+                .where(RateLimitHit.bucket.like("known-address:%"))
+                .values(hit_at=datetime.now(pytz.utc) - timedelta(days=30))
+            )
+        # Any counted request runs the cleanup of old rows.
+        assert _login_from(client, "203.0.113.1").status_code == 401
+        with db.engine.begin() as connection:
+            rows = connection.execute(
+                RateLimitHit.__table__.select().where(RateLimitHit.bucket.like("known-address:%"))
+            ).all()
+        assert len(rows) == 1
+
+        # Past the lifetime, the next sign-in drops them.
+        with db.engine.begin() as connection:
+            connection.execute(
+                update(RateLimitHit)
+                .where(RateLimitHit.bucket.like("known-address:%"))
+                .values(hit_at=datetime.now(pytz.utc) - timedelta(days=61))
+            )
+        assert (
+            _login_from(
+                client, "198.51.100.2", email="moderator@localcrag.invalid.org", password="moderator"
+            ).status_code
+            == 202
+        )
+        with db.engine.begin() as connection:
+            rows = connection.execute(
+                RateLimitHit.__table__.select().where(RateLimitHit.bucket.like("known-address:%"))
+            ).all()
+        assert len(rows) == 1
+
+    _with_rate_limits(run)
+
+
+def test_known_address_can_ask_for_a_reset_past_the_recipient_ceiling(client, smtp_mock):
+    def run():
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+        for index in range(15):
+            assert _forgot_password_from(client, f"203.0.113.{index}").status_code == 200
+        assert _forgot_password_from(client, "198.51.100.2").status_code == 429
+        assert _forgot_password_from(client, "198.51.100.1").status_code == 200
+        # Its own per-address limit still applies.
+        for _ in range(2):
+            assert _forgot_password_from(client, "198.51.100.1").status_code == 200
+        assert _forgot_password_from(client, "198.51.100.1").status_code == 429
+
+    _with_rate_limits(run)

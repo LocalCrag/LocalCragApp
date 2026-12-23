@@ -4,12 +4,14 @@ Counts live in Postgres so every Gunicorn worker enforces the same limit.
 The client address is the socket peer unless TRUSTED_PROXY_HOPS says how many
 reverse proxies append X-Forwarded-For. With one hop, a header of
 "spoofed, 203.0.113.5" counts as 203.0.113.5, the address the proxy added.
+IPv6 clients are counted by their /64 network (see client_network).
 The stored key is an HMAC of that address, so the table does not contain the IP.
 """
 
 import datetime
 import hashlib
 import hmac
+import ipaddress
 from functools import wraps
 
 from flask import current_app, request
@@ -25,6 +27,17 @@ from models.rate_limit_hit import (  # noqa: F401  (registers the table for crea
 # Longest configured window is one hour. Keep rows a little longer so a count
 # is never deleted while it still falls inside its window.
 _RETENTION = datetime.timedelta(hours=2)
+
+# An IPv6 host is usually given a whole /64 and can send from any address in it,
+# so all addresses of one /64 share a count. IPv4 addresses count one by one.
+IPV6_CLIENT_PREFIX = 64
+
+# Client networks that completed a sign-in to an account. The account-wide ceilings on
+# failed logins and reset mails do not apply to them, so requests sent from elsewhere
+# cannot lock the owner out from where they usually sign in. The per-address limits
+# still apply. Rows live much longer than counted hits, so the general cleanup skips them.
+KNOWN_ADDRESS_BUCKET = "known-address"
+KNOWN_ADDRESS_TTL = datetime.timedelta(days=60)
 
 
 def rate_limits_enabled() -> bool:
@@ -92,11 +105,15 @@ def limit_by_account_and_address(
     Counts one request for an account from this client address, and one for the account overall.
 
     Raises TooManyRequests when either limit is reached. The per-address limit is checked first,
-    so requests it rejects do not count against the account. Skipped when rate limits are off.
+    so requests it rejects do not count against the account. A known address (see
+    remember_known_address) is held to its own limit only and does not count against the
+    account. Skipped when rate limits are off.
     """
     if not rate_limits_enabled():
         return
     _enforce(_account_address_bucket(bucket, account), per_address_max, window_seconds)
+    if is_known_address(account):
+        return
     _enforce(bucket, account_max, window_seconds, client_key=_account_key(account))
 
 
@@ -108,13 +125,15 @@ def failures_limit_reached(
 
     Reading does not count an attempt. Callers count failures with record_failure, so a
     correct attempt from an address under its limit is not blocked by failures from others
-    until the much higher account ceiling is reached.
+    until the much higher account ceiling is reached. The account ceiling does not apply to
+    a known address (see remember_known_address), so failures sent from elsewhere cannot
+    lock the owner out from where they usually sign in.
     """
     if not rate_limits_enabled():
         return False
-    return _count(_account_address_bucket(bucket, account), _client_key(), window_seconds) >= per_address_max or (
-        _count(bucket, _account_key(account), window_seconds) >= account_max
-    )
+    if _count(_account_address_bucket(bucket, account), _client_key(), window_seconds) >= per_address_max:
+        return True
+    return _count(bucket, _account_key(account), window_seconds) >= account_max and not is_known_address(account)
 
 
 def record_failure(bucket: str, account: str, window_seconds: int) -> None:
@@ -131,7 +150,8 @@ def clear_failures(bucket: str, account: str, this_address_only: bool = False) -
 
     With this_address_only, only the count of the current client address is dropped and the
     account-wide count stays, so a successful login does not reset the bound on guessing.
-    Otherwise every address and the account-wide count are dropped, for example after a reset.
+    Otherwise every address and the account-wide count are dropped, for example after a reset,
+    and the addresses that signed in to the account are forgotten.
     """
     address_bucket = _account_address_bucket(bucket, account)
     with db.engine.begin() as connection:
@@ -146,6 +166,59 @@ def clear_failures(bucket: str, account: str, this_address_only: bool = False) -
             text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
             {"bucket": bucket, "client_key": _account_key(account)},
         )
+        connection.execute(
+            text("DELETE FROM rate_limit_hits WHERE bucket = :bucket"),
+            {"bucket": _account_address_bucket(KNOWN_ADDRESS_BUCKET, account)},
+        )
+
+
+def remember_known_address(account: str) -> None:
+    """
+    Marks the current client network as one that signed in to an account, for KNOWN_ADDRESS_TTL.
+
+    Call it once a sign-in is complete, after every factor. Another sign-in from the same
+    network starts the period again. Skipped when rate limits are off.
+    """
+    if not rate_limits_enabled():
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    bucket = _account_address_bucket(KNOWN_ADDRESS_BUCKET, account)
+    client_key = _client_key()
+    with db.engine.begin() as connection:
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key)::bigint)"),
+            {"lock_key": f"{bucket}:{client_key}"},
+        )
+        connection.execute(
+            text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
+            {"bucket": bucket, "client_key": client_key},
+        )
+        connection.execute(
+            text("""
+                INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
+                VALUES (:bucket, :client_key, :hit_at)
+                """),
+            {"bucket": bucket, "client_key": client_key, "hit_at": now},
+        )
+        # Known addresses are skipped by the cleanup in _enforce, so expire them here.
+        connection.execute(
+            text("""
+                DELETE FROM rate_limit_hits
+                WHERE id IN (
+                    SELECT id FROM rate_limit_hits
+                    WHERE bucket LIKE :known_prefix AND hit_at < :oldest
+                    LIMIT 200
+                    FOR UPDATE SKIP LOCKED
+                )
+                """),
+            {"known_prefix": f"{KNOWN_ADDRESS_BUCKET}:%", "oldest": now - KNOWN_ADDRESS_TTL},
+        )
+
+
+def is_known_address(account: str) -> bool:
+    """Whether the current client network signed in to an account within KNOWN_ADDRESS_TTL."""
+    window = int(KNOWN_ADDRESS_TTL.total_seconds())
+    return _count(_account_address_bucket(KNOWN_ADDRESS_BUCKET, account), _client_key(), window) > 0
 
 
 def _account_address_bucket(bucket: str, account: str) -> str:
@@ -177,6 +250,25 @@ def hash_client_address(address: str) -> str:
     return hmac.new(secret, address.encode(), hashlib.sha256).hexdigest()
 
 
+def client_network(address: str) -> str:
+    """
+    The network an address is counted under: the IPv4 address itself, or its IPv6 /64.
+
+    An IPv4-mapped IPv6 address (::ffff:203.0.113.5) counts as the IPv4 address. A value
+    that is not an IP address is returned as it is.
+    """
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        # Built from the integer, so a zone index (fe80::1%eth0) does not end up in the key.
+        return str(ipaddress.IPv6Network((int(ip), IPV6_CLIENT_PREFIX), strict=False))
+    return str(ip)
+
+
 def _client_key() -> str:
     address = request.remote_addr or ""
     hops = int(current_app.config.get("TRUSTED_PROXY_HOPS") or 0)
@@ -187,7 +279,7 @@ def _client_key() -> str:
             # The trusted proxy appends the peer it saw. Earlier values are the
             # client's own header and are ignored.
             address = parts[-hops]
-    return hash_client_address(address)
+    return hash_client_address(client_network(address))
 
 
 def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int) -> None:
@@ -293,12 +385,12 @@ def _enforce(bucket: str, max_calls: int | None, window_seconds: int, client_key
                 DELETE FROM rate_limit_hits
                 WHERE id IN (
                     SELECT id FROM rate_limit_hits
-                    WHERE hit_at < :oldest
+                    WHERE hit_at < :oldest AND bucket NOT LIKE :known_prefix
                     LIMIT 200
                     FOR UPDATE SKIP LOCKED
                 )
                 """),
-            {"oldest": now - max(window, _RETENTION)},
+            {"oldest": now - max(window, _RETENTION), "known_prefix": f"{KNOWN_ADDRESS_BUCKET}:%"},
         )
         count = connection.execute(
             text("""
