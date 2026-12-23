@@ -10,6 +10,7 @@ from webargs.flaskparser import parser
 from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
+from helpers.user_helpers import drop_pre_activation_sign_ins
 from marshmallow_schemas.auth_response_schema import auth_response_schema
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from messages.marshalling_objects import AuthResponse, SimpleMessage
@@ -326,6 +327,9 @@ class ActivateAccount(MethodView):
         if user.password:
             if not data.get("password") or not User.verify_hash(data["password"], user.password):
                 raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+            # Passkeys and second factors of an unactivated account were set up before anyone
+            # proved the inbox. The mailed password is what proves it here, so they go.
+            drop_pre_activation_sign_ins(user)
         else:
             # The link proves the inbox. The passkey proves it is the same person who registered.
             credential = data.get("credential")

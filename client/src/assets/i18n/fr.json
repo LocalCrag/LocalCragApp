@@ -1120,6 +1120,8 @@
   "notifications.UPLOAD_RATE_LIMITED_MESSAGE": "Vous avez envoyé beaucoup de fichiers au cours de la dernière heure. Veuillez réessayer plus tard.",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_TITLE": "Trop de fichiers",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_MESSAGE": "Trop de fichiers ont été sélectionnés à la fois. Envoyez-les en plus petits groupes.",
+  "notifications.VIDEO_PROCESSING_FAILED_TITLE": "Impossible de traiter la vidéo",
+  "notifications.VIDEO_PROCESSING_FAILED_MESSAGE": "La vidéo n'a pas été enregistrée, car ses métadonnées, comme le lieu d'enregistrement, n'ont pas pu être supprimées. Essayez un autre fichier ou contactez les administrateurs.",
   "notifications.INVALID_IMAGE_TRANSFORM_TITLE": "Impossible de modifier l'image",
   "notifications.INVALID_IMAGE_TRANSFORM_MESSAGE": "La rotation ou le recadrage n'est pas possible pour ce fichier.",
   "notifications.FORBIDDEN_TITLE": "Non autorisé",

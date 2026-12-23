@@ -572,3 +572,88 @@ def test_login_options_purge_expired_challenges(client):
 
     assert client.post("/api/passkeys/login/options", json={}).status_code == 200
     assert WebAuthnChallenge.query.filter_by(challenge=b"expired-login-challenge").count() == 0
+
+
+def _passkey_login(client, authenticator: VirtualPasskey):
+    options = client.post("/api/passkeys/login/options", json={})
+    assertion = authenticator.authentication_credential(options.json, ORIGIN)
+    return client.post("/api/passkeys/login/verify", json={"credential": assertion})
+
+
+def test_resent_invite_drops_a_passkey_registered_by_someone_else(client, admin_token, smtp_mock, mocker):
+    email = "victim-invite@example.com"
+    attacker_authenticator, _ = _signup_passkey(client, email)
+    victim = User.find_by_email(email)
+    victim_id = victim.id
+    assert PasskeyCredential.query.filter_by(user_id=victim_id).count() == 1
+
+    # Whatever else got attached to the account before activation goes as well.
+    victim.totp_secret = "planted"
+    victim.totp_pending_secret = "planted"
+    victim.email_two_factor_enabled = True
+    db.session.add(victim)
+    db.session.add(
+        WebAuthnChallenge(
+            id=WebAuthnChallenge.generate_id(),
+            challenge=b"pending-challenge",
+            user_id=victim_id,
+            kind="authentication",
+            expires_at=datetime.now(pytz.utc) + timedelta(minutes=5),
+        )
+    )
+    db.session.commit()
+
+    mocker.patch("resources.user_resources.generate_password", return_value="Mailed-Password-93")
+    resent = client.put(f"/api/users/{victim_id}/resend-user-create-mail", token=admin_token)
+    assert resent.status_code == 200
+    db.session.expire_all()
+    victim = db.session.get(User, victim_id)
+    assert PasskeyCredential.query.filter_by(user_id=victim_id).count() == 0
+    assert WebAuthnChallenge.query.filter_by(user_id=victim_id).count() == 0
+    assert victim.totp_secret is None
+    assert victim.totp_pending_secret is None
+    assert victim.email_two_factor_enabled is False
+
+    activation_hash = set_activation_token(victim)
+    activated = client.post(
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": "Mailed-Password-93"},
+    )
+    assert activated.status_code == 202
+    assert activated.json["message"] == ResponseMessage.LOGIN_SUCCESS.value
+
+    denied = _passkey_login(client, attacker_authenticator)
+    assert denied.status_code == 401
+    assert User.find_by_email(email).activated is True
+
+
+def test_password_activation_drops_passkeys_registered_before_activation(client):
+    email = "password-activation@example.com"
+    attacker_authenticator, activation_hash = _signup_passkey(client, email)
+    user = User.find_by_email(email)
+    user.password = User.generate_hash("Owner-Password-58")
+    db.session.add(user)
+    db.session.commit()
+
+    wrong_password = client.post(
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": "not-it"},
+    )
+    assert wrong_password.status_code == 401
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
+
+    activated = client.post(
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email, "password": "Owner-Password-58"},
+    )
+    assert activated.status_code == 202
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 0
+    assert _passkey_login(client, attacker_authenticator).status_code == 401
+
+
+def test_passkey_activation_keeps_the_passkey(client):
+    email = "passkey-activation-keeps@example.com"
+    authenticator, activation_hash = _signup_passkey(client, email)
+    user = _activate_passkey(client, email, authenticator, activation_hash)
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
+    assert _passkey_login(client, authenticator).status_code == 202

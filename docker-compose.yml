@@ -96,6 +96,11 @@ services:
       - sh
       - "-c"
       - |
+        # The S3 account is only as strong as its secret key.
+        if [ "$${#S3_PASSWORD}" -lt 16 ]; then
+          echo "S3_PASSWORD must be at least 16 characters. Set a random value in .env, e.g. the output of \`openssl rand -hex 32\`." >&2
+          exit 1
+        fi
         escape() { printf '%s' "$$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
         AK=$$(escape "$$S3_USER")
         SK=$$(escape "$$S3_PASSWORD")

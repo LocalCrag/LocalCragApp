@@ -27,6 +27,7 @@ from uploader.upload_handler_utils import (
     store_tmp_file,
     stream_size,
 )
+from uploader.video_metadata import strip_video_metadata
 from util.storage_usage import assert_storage_room
 from util.upload_quota import assert_within_upload_quota
 
@@ -248,17 +249,24 @@ def handle_video_upload(
     reserved_bytes: int = 0,
     quota_bytes: int | None = None,
 ) -> File:
-    """Stores an uploaded video without image thumbnails."""
+    """
+    Stores an uploaded video without image thumbnails.
+    The container is rewritten first, so location, device and recording time metadata are not stored.
+    """
     s3_client = get_s3_client()
     filename = f"{qquuid}.{extension}"
-    assert_within_upload_quota(os.path.getsize(path), quota_bytes, reserved_bytes)
-    assert_storage_room(os.path.getsize(path), reserved_bytes)
-    with open(path, "rb") as stored:
+    # Written next to the upload, so the temporary folder cleanup removes it too.
+    stripped_path = os.path.join(os.path.dirname(path), f"stripped.{extension}")
+    strip_video_metadata(path, stripped_path, content_type)
+    file_size = os.path.getsize(stripped_path)
+    assert_within_upload_quota(file_size, quota_bytes, reserved_bytes)
+    assert_storage_room(file_size, reserved_bytes)
+    with open(stripped_path, "rb") as stored:
         upload_file(s3_client, stored, filename, content_type=content_type)
     file_entity = File()
     file_entity.filename = filename[:120]
     file_entity.original_filename = display_filename(file.filename, filename)
-    file_entity.file_size = os.path.getsize(path)
+    file_entity.file_size = file_size
     return file_entity
 
 

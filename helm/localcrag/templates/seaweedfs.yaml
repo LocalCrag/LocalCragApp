@@ -95,6 +95,19 @@ spec:
             - sh
             - -c
             - |
+              # Refuse short secret keys: the storage accounts are only as strong as these.
+              # The chart README generates them with `openssl rand -hex 32`.
+              require_length() {
+                if [ "${#2}" -lt 16 ]; then
+                  echo "Secret key $1 (a SeaweedFS secret key) is shorter than 16 characters. Replace it with a random value, e.g. the output of \`openssl rand -hex 32\`, see the chart README." >&2
+                  exit 1
+                fi
+              }
+              require_length '{{ default "rootPassword" .Values.existingSecret.keys.s3Password }}' "$SECRET_KEY"
+              require_length '{{ include "localcrag.s3.appPasswordKey" . }}' "$APP_SECRET_KEY"
+              if [ -n "${BACKUP_ACCESS_KEY:-}" ]; then
+                require_length '{{ include "localcrag.backups.s3PasswordKey" . }}' "$BACKUP_SECRET_KEY"
+              fi
               escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
               AK=$(escape "$ACCESS_KEY")
               SK=$(escape "$SECRET_KEY")

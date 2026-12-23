@@ -982,3 +982,52 @@ def test_comment_on_hidden_line_matches_line_visibility(client, member_token, us
     db.session.commit()
     rejected = client.post("/api/comments", token=member_token, json=payload)
     assert rejected.status_code == 404
+
+
+def test_comments_on_hidden_line_are_only_listed_for_viewers_of_the_line(
+    client, member_token, user_token, moderator_token
+):
+    created = _create_draft_line(client, member_token, "Hidden Comment Thread")
+    assert created.status_code == 201, created.text
+    line_id = created.json["id"]
+    root = client.post(
+        "/api/comments",
+        token=member_token,
+        json={"message": "Draft note", "objectType": "Line", "objectId": line_id},
+    )
+    assert root.status_code == 201, root.text
+    root_id = root.json["id"]
+    reply = client.post(
+        "/api/comments",
+        token=moderator_token,
+        json={"message": "Draft reply", "objectType": "Line", "objectId": line_id, "parentId": root_id},
+    )
+    assert reply.status_code == 201, reply.text
+
+    top_level_url = f"/api/comments?object-type=Line&object-id={line_id}&per-page=50"
+    replies_url = f"/api/comments?root-id={root_id}&per-page=50"
+
+    for token in (None, user_token):
+        assert client.get(top_level_url, token=token).status_code == 404
+        assert client.get(replies_url, token=token).status_code == 404
+
+    for token in (member_token, moderator_token):
+        top_level = client.get(top_level_url, token=token)
+        assert top_level.status_code == 200, top_level.text
+        assert [c["id"] for c in top_level.json["items"]] == [root_id]
+        replies = client.get(replies_url, token=token)
+        assert replies.status_code == 200, replies.text
+        assert [c["id"] for c in replies.json["items"]] == [reply.json["id"]]
+
+    line = Line.find_by_id(line_id)
+    line.publication_status = PublicationStatusEnum.REJECTED
+    db.session.commit()
+    for token in (None, user_token, member_token, moderator_token):
+        assert client.get(top_level_url, token=token).status_code == 404
+        assert client.get(replies_url, token=token).status_code == 404
+
+    line.publication_status = PublicationStatusEnum.PUBLISHED
+    db.session.commit()
+    for token in (None, user_token):
+        assert client.get(top_level_url, token=token).status_code == 200
+        assert client.get(replies_url, token=token).status_code == 200

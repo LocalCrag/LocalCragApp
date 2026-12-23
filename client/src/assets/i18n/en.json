@@ -1120,6 +1120,8 @@
   "notifications.UPLOAD_RATE_LIMITED_MESSAGE": "You have uploaded a lot of files in the last hour. Please try again later.",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_TITLE": "Too many files",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_MESSAGE": "Too many files were selected at once. Upload them in smaller groups.",
+  "notifications.VIDEO_PROCESSING_FAILED_TITLE": "Video could not be processed",
+  "notifications.VIDEO_PROCESSING_FAILED_MESSAGE": "The video was not saved because its metadata, such as the recording location, could not be removed. Try another file or contact the admins.",
   "notifications.INVALID_IMAGE_TRANSFORM_TITLE": "Image could not be edited",
   "notifications.INVALID_IMAGE_TRANSFORM_MESSAGE": "Rotate and crop is not available for this file.",
   "notifications.FORBIDDEN_TITLE": "Not allowed",

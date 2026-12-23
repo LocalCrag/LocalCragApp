@@ -80,7 +80,7 @@ You will get an E-Mail with the initial password for this user.
 
 LocalCrag keeps uploaded images in the S3-compatible object store SeaweedFS (`seaweedfs` service). Its S3 port 8333 serves the files; the filer UI on 8888 browses them.
 
-Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy: anonymous callers can only download objects of `S3_BUCKET`, and uploads, deletes and listing require the `S3_USER` / `S3_PASSWORD` credentials. That account is the server's and is limited to `S3_BUCKET`; it cannot create buckets or change SeaweedFS settings. Never proxy the filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach it through an SSH tunnel instead (`ssh -L 8888:127.0.0.1:8888 your-server`).
+Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy, and only for downloads: browsers fetch files with `GET` and `HEAD`, while the server uploads over the internal Docker network (`S3_ENDPOINT`). The example below refuses every other method on the S3 host with `limit_except`, so the `S3_USER` / `S3_PASSWORD` account cannot upload, delete or list from the internet even if its key leaks. Anonymous callers can only download objects of `S3_BUCKET`. The server's account is limited to `S3_BUCKET`; it cannot create buckets or change SeaweedFS settings. Never proxy the filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach it through an SSH tunnel instead (`ssh -L 8888:127.0.0.1:8888 your-server`).
 
 > **Upgrading from MinIO:** LocalCrag 2.0 no longer ships MinIO or the tools to copy its files. If your `.env` does not set `S3_ENDPOINT=http://seaweedfs:8333`, your uploads are probably still in MinIO. Migrate on LocalCrag 1.80.0 first, following [its migration steps](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs), then upgrade. The MinIO volume (`<project>_storage`) is no longer part of `docker-compose.yml`, so Compose leaves it alone. Delete it with `docker volume rm` once you no longer need it.
 
@@ -150,10 +150,14 @@ server {
 server {
     listen 80;
     server_name s3.your-domain.com;
-    
-    client_max_body_size 50M; # Adjust as needed for your S3 storage
 
     location / {
+        # Browsers only download files here; the server uploads over the internal
+        # network. Refuse every other method (PUT, POST, DELETE, ...), so the storage
+        # account cannot be used from the internet even if its key leaks.
+        limit_except GET HEAD {
+            deny all;
+        }
         proxy_pass http://localhost:8333;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
