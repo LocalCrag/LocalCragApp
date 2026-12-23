@@ -34,6 +34,7 @@ from util.rate_limit import (
     limit_mail_recipient,
     limit_reset_mail_recipient,
     record_failure,
+    remember_known_address,
 )
 from util.token_hash import hash_token, new_link_token
 from util.two_factor import (
@@ -59,11 +60,17 @@ def _reject_if_not_activated(user: User):
 
 
 def record_user_login(user: User):
-    """Stores the time of a completed sign-in."""
+    """
+    Stores the time of a completed sign-in and remembers the client network for the account.
+
+    The account-wide ceiling on failed logins does not block a remembered network, so
+    failures sent from elsewhere cannot lock the owner out from where they usually sign in.
+    """
     now = datetime.now(pytz.utc)
     user.last_login_at = now
     user.last_seen_at = now
     db.session.add(user)
+    remember_known_address(user.email)
 
 
 def _auth_response(message: str, user: User, status: int = 200):
@@ -75,8 +82,10 @@ def _auth_response(message: str, user: User, status: int = 200):
 
 # Only wrong passwords count. Each client address gets a few for an account, so one client
 # cannot lock the owner out. All addresses together get many more, which still bounds
-# guessing from many addresses. A successful login clears the count of its own address,
-# and a password reset clears every count for the account.
+# guessing from many addresses. That account-wide ceiling does not apply to an address
+# that completed a sign-in to the account before (see record_user_login), so it cannot be
+# used to lock the owner out either. A successful login clears the count of its own address,
+# and a password reset clears every count for the account and forgets the known addresses.
 LOGIN_FAILURE_BUCKET = "login-failed"
 LOGIN_FAILURE_PER_ADDRESS_MAX = 10
 LOGIN_FAILURE_ACCOUNT_MAX = 100
