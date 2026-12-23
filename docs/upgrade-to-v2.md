@@ -43,10 +43,11 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
 - **The server reads only these keys from the Secret:**
   - `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`;
   - the SMTP and `SUPERADMIN_*` keys and its storage account;
-  - optionally `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` while `server.sentryEnabled` is off.
+  - optionally `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` while `server.sentryEnabled` is off.
 
   Any other setting you kept in the Secret for the server no longer reaches it. Move it into your values.
 - **`SESSION_COOKIE_SECURE`:** if the Secret sets it to `false`, remove it or set it to `true`. With an `https://` `server.frontendHost`, the server no longer starts with `false`.
+- **Rate limits:** `MAIL_RATE_LIMIT_ENABLED` is removed and no longer read from the Secret. If you set it to `false`, set `server.rateLimitEnabled: false` instead; it turns off every limit, as the old setting did. Turn limits off only on test installs.
 - **Image tags:** if you pin `server.image.tag`, `client.image.tag` or `backups.image.tag`, pin them to 2.0.0 or later.
   - An older client image fails to start: it can't write its config on the now read-only filesystem.
   - An older backup image's `pg_dump` cannot dump Postgres 18.
@@ -98,6 +99,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 | `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy and never change it. |
 | `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
 | `FRONTEND_HOST` | Yes | The public URL of the site. The server now refuses to start without it. |
+| `RATE_LIMIT_ENABLED` | No | Replaces `MAIL_RATE_LIMIT_ENABLED`, which is removed. `false` turns off every rate limit; only for test installs. Default `true`. |
 
 **Storage accounts:** the `S3_USER` account may now only read, write and list objects in `S3_BUCKET`, as the server needs; it is no longer a SeaweedFS admin. Anonymous visitors can download objects of `S3_BUCKET` only. If you put other buckets on the bundled SeaweedFS, they are no longer publicly readable, and `S3_USER` cannot reach them.
 

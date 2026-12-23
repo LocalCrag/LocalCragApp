@@ -42,6 +42,12 @@ import {
   lucideX,
 } from '@ng-icons/lucide';
 
+/** What the password field below the passkey list confirms. */
+type PasswordProof =
+  | { action: 'add' }
+  | { action: 'removePassword' }
+  | { action: 'delete'; passkey: PasskeyCredentialSummary };
+
 @Component({
   selector: 'lc-account-passkeys',
   templateUrl: './account-passkeys.component.html',
@@ -77,8 +83,10 @@ export class AccountPasskeysComponent implements OnInit {
   public supported = isPasskeySupported();
   public loading = signal(false);
   public adding = signal(false);
-  public proving = signal(false);
-  public addPassword = '';
+  public proving = signal<PasswordProof | null>(null);
+  /** Banana-box target for the password that confirms the action in proving(). */
+  public proofPassword = '';
+  public deleting = signal(false);
   public removingPassword = signal(false);
   public hasPassword = signal(true);
   public editingId = signal<string | null>(null);
@@ -140,19 +148,38 @@ export class AccountPasskeysComponent implements OnInit {
     }
   }
 
-  public cancelAdd(): void {
-    this.proving.set(false);
-    this.addPassword = '';
+  public cancelProof(): void {
+    this.proving.set(null);
+    this.proofPassword = '';
+  }
+
+  /** Runs the action the password field confirms. */
+  public submitProof(): void {
+    const proof = this.proving();
+    if (!proof || !this.proofPassword.trim()) {
+      return;
+    }
+    if (proof.action === 'add') {
+      this.add();
+    } else if (proof.action === 'removePassword') {
+      this.removePassword();
+    } else {
+      this.delete(proof.passkey);
+    }
+  }
+
+  public proofBusy(): boolean {
+    return this.adding() || this.removingPassword() || this.deleting();
   }
 
   public async add(): Promise<void> {
-    if (this.hasPassword() && !this.addPassword.trim()) {
-      this.proving.set(true);
+    if (this.hasPassword() && !this.proofPassword.trim()) {
+      this.askForPassword({ action: 'add' });
       return;
     }
     this.adding.set(true);
     try {
-      const password = this.hasPassword() ? this.addPassword : null;
+      const password = this.hasPassword() ? this.proofPassword : null;
       let stepUpCredential: Record<string, unknown> | null = null;
       if (!this.hasPassword()) {
         const loginOptions = await firstValueFrom(
@@ -173,7 +200,7 @@ export class AccountPasskeysComponent implements OnInit {
           stepUpCredential,
         }),
       );
-      this.cancelAdd();
+      this.cancelProof();
       this.store.dispatch(toastNotification('PASSKEY_ADDED'));
       this.load();
     } catch (error) {
@@ -196,8 +223,19 @@ export class AccountPasskeysComponent implements OnInit {
       marker('accountPasskeys.confirmDelete'),
       marker('accountPasskeys.yesDelete'),
       marker('accountPasskeys.noDontDelete'),
-      () => this.delete(passkey),
+      () => {
+        if (this.hasPassword()) {
+          this.askForPassword({ action: 'delete', passkey });
+        } else {
+          this.delete(passkey);
+        }
+      },
     );
+  }
+
+  private askForPassword(proof: PasswordProof): void {
+    this.proofPassword = '';
+    this.proving.set(proof);
   }
 
   private openConfirm(
@@ -237,40 +275,66 @@ export class AccountPasskeysComponent implements OnInit {
       marker('accountPasskeys.confirmRemovePassword'),
       marker('accountPasskeys.yesRemovePassword'),
       marker('accountPasskeys.keepPassword'),
-      () => this.removePassword(),
+      () => this.askForPassword({ action: 'removePassword' }),
     );
   }
 
-  private delete(passkey: PasskeyCredentialSummary): void {
-    this.passkeyService.delete(passkey.id).subscribe({
-      next: () => {
-        this.passkeys.set(
-          this.passkeys().filter((item) => item.id !== passkey.id),
-        );
-        this.store.dispatch(toastNotification('PASSKEY_REMOVED'));
-      },
-      error: (error) => {
-        if (error?.error?.message !== 'CANNOT_REMOVE_LAST_PASSKEY') {
-          this.store.dispatch(toastNotification('PASSKEY_ERROR'));
-        }
-      },
-    });
+  /**
+   * The server wants the password, or a passkey assertion when the account has
+   * none. The passkey being removed may give that assertion.
+   */
+  private async delete(passkey: PasskeyCredentialSummary): Promise<void> {
+    this.deleting.set(true);
+    try {
+      const proof = this.hasPassword()
+        ? { password: this.proofPassword }
+        : { stepUpCredential: await this.existingPasskey() };
+      await firstValueFrom(this.passkeyService.delete(passkey.id, proof));
+      this.cancelProof();
+      this.passkeys.set(
+        this.passkeys().filter((item) => item.id !== passkey.id),
+      );
+      this.store.dispatch(toastNotification('PASSKEY_REMOVED'));
+    } catch (error) {
+      if (!isPasskeyCancellation(error) && !this.alreadyNotified(error)) {
+        this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+      }
+    } finally {
+      this.deleting.set(false);
+    }
   }
 
   private removePassword(): void {
     this.removingPassword.set(true);
-    this.passkeyService.removePassword().subscribe({
+    this.passkeyService.removePassword(this.proofPassword).subscribe({
       next: (user) => {
         this.removingPassword.set(false);
+        this.cancelProof();
         this.store.dispatch(updateAccountSettings({ user }));
         this.store.dispatch(toastNotification('PASSWORD_REMOVED'));
       },
       error: (error) => {
         this.removingPassword.set(false);
-        if (error?.error?.message !== 'CANNOT_REMOVE_PASSWORD') {
+        if (!this.alreadyNotified(error)) {
           this.store.dispatch(toastNotification('PASSKEY_ERROR'));
         }
       },
     });
+  }
+
+  private async existingPasskey(): Promise<Record<string, unknown>> {
+    const options = await firstValueFrom(this.passkeyService.loginOptions());
+    return getPasskey(options);
+  }
+
+  /** Errors the server names get their own notification elsewhere. */
+  private alreadyNotified(error: unknown): boolean {
+    const message =
+      error instanceof HttpErrorResponse ? error.error?.message : null;
+    return [
+      'CANNOT_REMOVE_LAST_PASSKEY',
+      'CANNOT_REMOVE_PASSWORD',
+      'OLD_PASSWORD_INCORRECT',
+    ].includes(message);
   }
 }

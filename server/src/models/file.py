@@ -1,6 +1,5 @@
 import logging
 
-from flask import current_app
 from sqlalchemy import event
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Session
@@ -8,6 +7,7 @@ from sqlalchemy.orm import Session
 from extensions import db
 from models.base_entity import BaseEntity
 from uploader.file_storage import delete_storage_keys, storage_keys_for_deleted_file
+from util.bucket_placeholders import storage_base_url
 
 logger = logging.getLogger(__name__)
 
@@ -38,17 +38,10 @@ class File(BaseEntity):
 
     @hybrid_property
     def filename_with_host(self):
-        if not current_app.config["S3_ENDPOINT"] and not current_app.config["S3_ACCESS_ENDPOINT"]:
+        base_url = storage_base_url()
+        if base_url is None:
             return self.filename
-        endpoint = current_app.config["S3_ENDPOINT"]
-        if current_app.config["S3_ACCESS_ENDPOINT"]:
-            endpoint = current_app.config["S3_ACCESS_ENDPOINT"]
-        protocol, host = endpoint.split("://", 1)
-        if current_app.config["S3_ADDRESSING"] == "path":
-            result = "{}://{}/{}/{}".format(protocol, host, current_app.config["S3_BUCKET"], self.filename)
-        else:  # S3_ADDRESSING = 'virtual'
-            result = "{}://{}.{}/{}".format(protocol, current_app.config["S3_BUCKET"], host, self.filename)
-        return result
+        return "{}/{}".format(base_url, self.filename)
 
 
 def _pending_storage_deletes(session: Session) -> set[str]:

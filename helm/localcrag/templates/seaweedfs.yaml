@@ -47,7 +47,8 @@ spec:
         {{- include "localcrag.nonRootPodSecurityContext" 1000 | nindent 8 }}
       initContainers:
         - name: render-s3-config
-          image: busybox:1.36
+          image: {{ include "localcrag.busyboxImage" . | quote }}
+          imagePullPolicy: {{ .Values.busybox.image.pullPolicy }}
           securityContext:
             {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           env:

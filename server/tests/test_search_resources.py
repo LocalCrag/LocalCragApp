@@ -330,7 +330,7 @@ def test_search_is_rate_limited_per_client_address(client):
     from util.rate_limit import reset_mail_rate_limits
 
     _enable_fuzzystrmatch()
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(SEARCH_RATE_LIMIT_MAX):
@@ -343,5 +343,5 @@ def test_search_is_rate_limited_per_client_address(client):
         other = client.get("/api/search/superspread", environ_base={"REMOTE_ADDR": "203.0.113.9"})
         assert other.status_code == 200, other.text
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()

@@ -17,7 +17,7 @@ from util.token_hash import hash_token
 def test_login_is_rate_limited(client):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(10):
@@ -27,8 +27,40 @@ def test_login_is_rate_limited(client):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
+
+
+def test_rate_limit_switch_turns_off_login_limit(client):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["RATE_LIMIT_ENABLED"] = False
+    reset_mail_rate_limits()
+    try:
+        for _ in range(11):
+            rv = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+            assert rv.status_code == 401
+    finally:
+        reset_mail_rate_limits()
+
+
+def test_rate_limit_switch_logs_warning_at_startup(caplog):
+    from flask import Flask
+
+    from util.rate_limit import warn_if_rate_limits_disabled
+
+    app = Flask("rate-limit-warning-test")
+    app.logger.propagate = True
+
+    app.config.update(RATE_LIMIT_ENABLED=True)
+    with caplog.at_level("WARNING", logger=app.logger.name):
+        warn_if_rate_limits_disabled(app)
+    assert not caplog.records
+
+    app.config.update(RATE_LIMIT_ENABLED=False)
+    with caplog.at_level("WARNING", logger=app.logger.name):
+        warn_if_rate_limits_disabled(app)
+    assert "RATE_LIMIT_ENABLED is off" in caplog.text
 
 
 def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
@@ -36,7 +68,7 @@ def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         # No trusted proxy: a client-supplied X-Forwarded-For does not get its own bucket.
@@ -83,7 +115,7 @@ def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
         assert all(len(key) == 64 and "." not in key for key in stored_keys)
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -203,17 +235,18 @@ def test_csrf_required_for_mutating_authenticated_request(client, admin_token):
 def test_forgot_password_is_rate_limited(client, smtp_mock):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
-        for _ in range(5):
-            rv = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
+        # Different recipients, so only the per-client limit applies.
+        for index in range(5):
+            rv = client.post("/api/forgot-password", json={"email": f"nobody{index}@example.com"})
             assert rv.status_code == 200
-        limited = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
+        limited = client.post("/api/forgot-password", json={"email": "nobody5@example.com"})
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -297,9 +330,9 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert token != old_token
     assert stored.activation_hash == hash_token(token)
-    old = client.get(f"/api/activate-account/{old_token}")
+    old = client.post("/api/activate-account/details", json={"activationHash": old_token})
     assert old.status_code == 401
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}
 
@@ -348,14 +381,14 @@ def test_resend_activation_for_a_passkey_account(client, smtp_mock):
     assert "with a passkey" in html
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert stored.activation_hash == hash_token(token)
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.json == {"hasPassword": False}
 
 
 def test_resend_activation_is_rate_limited(client, smtp_mock):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(5):
@@ -365,7 +398,7 @@ def test_resend_activation_is_rate_limited(client, smtp_mock):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -696,58 +729,119 @@ def _with_rate_limits(test):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     current_app.config["TRUSTED_PROXY_HOPS"] = 1
     reset_mail_rate_limits()
     try:
         test()
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
-def test_login_limits_attempts_per_account_across_addresses(client):
+def _small_login_limits(mocker, per_address=3, account=12):
+    import resources.auth_resources as auth_resources
+
+    mocker.patch.object(auth_resources, "LOGIN_FAILURE_PER_ADDRESS_MAX", per_address)
+    mocker.patch.object(auth_resources, "LOGIN_FAILURE_ACCOUNT_MAX", account)
+
+
+def test_failed_logins_from_one_address_do_not_lock_out_the_owner(client):
+    from sqlalchemy import delete
+
+    from models.rate_limit_hit import RateLimitHit
+
     def run():
-        for index in range(20):
+        # Spread over time, one address can send more attempts than the per-address limit
+        # on all logins lets through at once. Dropping those rows stands in for the wait.
+        for attempt in range(25):
+            if attempt % 5 == 0:
+                with db.engine.begin() as connection:
+                    connection.execute(delete(RateLimitHit).where(RateLimitHit.bucket == "login"))
+            expected = 401 if attempt < 10 else 429
+            assert _login_from(client, "203.0.113.1").status_code == expected
+        # The address that guessed is blocked, even with the right password.
+        blocked = _login_from(client, "203.0.113.1", password="admin")
+        assert blocked.status_code == 429
+        assert blocked.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # The owner, from another address, still gets in.
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_only_failed_logins_count(client, mocker):
+    _small_login_limits(mocker)
+
+    def run():
+        for _ in range(5):
+            assert _login_from(client, "203.0.113.1", password="admin").status_code == 202
+        for _ in range(3):
+            assert _login_from(client, "203.0.113.1").status_code == 401
+        assert _login_from(client, "203.0.113.1", password="admin").status_code == 429
+
+    _with_rate_limits(run)
+
+
+def test_login_limits_failures_per_account_across_addresses(client, mocker):
+    _small_login_limits(mocker)
+
+    def run():
+        for index in range(12):
             assert _login_from(client, f"203.0.113.{index}").status_code == 401
-        # A fresh address does not help, not even with the right password.
+        # Past the account ceiling a fresh address does not help, not even with the right password.
         locked = _login_from(client, "198.51.100.1", password="admin")
         assert locked.status_code == 429
         assert locked.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
         # The same holds for an address without an account, so the limit reveals nothing.
-        for index in range(20):
+        for _ in range(3):
+            assert _login_from(client, "192.0.2.1", email="nobody@localcrag.invalid.org").status_code == 401
+        assert _login_from(client, "192.0.2.1", email="nobody@localcrag.invalid.org").status_code == 429
+        for index in range(9):
             assert _login_from(client, f"203.0.113.{index}", email="nobody@localcrag.invalid.org").status_code == 401
         assert _login_from(client, "198.51.100.2", email="nobody@localcrag.invalid.org").status_code == 429
         # Other accounts are not affected.
-        other = _login_from(client, "198.51.100.3", email="moderator@localcrag.invalid.org")
+        other = _login_from(client, "203.0.113.1", email="moderator@localcrag.invalid.org")
         assert other.status_code == 401
 
     _with_rate_limits(run)
 
 
-def test_successful_login_clears_the_account_count(client):
+def test_successful_login_clears_only_its_own_address(client, mocker):
+    _small_login_limits(mocker)
+
     def run():
-        for index in range(19):
-            assert _login_from(client, f"203.0.113.{index}").status_code == 401
-        assert _login_from(client, "198.51.100.1", password="admin").status_code == 202
-        for index in range(20):
+        for _ in range(2):
+            assert _login_from(client, "203.0.113.1").status_code == 401
+        assert _login_from(client, "203.0.113.1", password="admin").status_code == 202
+        # This address starts over.
+        for _ in range(3):
+            assert _login_from(client, "203.0.113.1").status_code == 401
+        assert _login_from(client, "203.0.113.1").status_code == 429
+        # The account-wide count was not reset: 5 failures so far, 7 more reach the ceiling.
+        for index in range(7):
             assert _login_from(client, f"192.0.2.{index}").status_code == 401
-        assert _login_from(client, "198.51.100.2").status_code == 429
+        assert _login_from(client, "198.51.100.1", password="admin").status_code == 429
 
     _with_rate_limits(run)
 
 
-def test_password_reset_clears_the_account_count(client):
+def test_password_reset_clears_the_failure_counts(client, mocker):
     from resources.auth_resources import apply_password_reset
 
+    _small_login_limits(mocker)
+
     def run():
-        for index in range(20):
-            assert _login_from(client, f"203.0.113.{index}").status_code == 401
+        for _ in range(3):
+            assert _login_from(client, "203.0.113.1").status_code == 401
+        for index in range(9):
+            assert _login_from(client, f"192.0.2.{index}").status_code == 401
         assert _login_from(client, "198.51.100.1", password="admin").status_code == 429
         user = User.find_by_email("admin@localcrag.invalid.org")
         apply_password_reset(user, User.generate_hash("a-new-password-1"))
         db.session.commit()
+        assert _login_from(client, "203.0.113.1", password="a-new-password-1").status_code == 202
         assert _login_from(client, "198.51.100.2", password="a-new-password-1").status_code == 202
 
     _with_rate_limits(run)
@@ -770,29 +864,37 @@ def test_login_hashes_for_unknown_and_passwordless_accounts(client, mocker):
     assert verify.call_count == 2
 
 
-def test_mails_to_one_address_are_limited_across_clients(client, smtp_mock):
+def _forgot_password_from(client, address, email="admin@localcrag.invalid.org"):
+    return client.post("/api/forgot-password", json={"email": email}, headers={"X-Forwarded-For": address})
+
+
+def test_reset_mails_to_one_address_are_limited_across_clients(client, smtp_mock):
     def run():
-        for index in range(5):
-            rv = client.post(
-                "/api/forgot-password",
-                json={"email": "admin@localcrag.invalid.org"},
-                headers={"X-Forwarded-For": f"203.0.113.{index}"},
-            )
-            assert rv.status_code == 200
-        limited = client.post(
-            "/api/forgot-password",
-            json={"email": "ADMIN@localcrag.invalid.org"},
-            headers={"X-Forwarded-For": "198.51.100.1"},
-        )
+        for index in range(15):
+            assert _forgot_password_from(client, f"203.0.113.{index}").status_code == 200
+        limited = _forgot_password_from(client, "198.51.100.1", email="ADMIN@localcrag.invalid.org")
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
         # Another recipient is not affected.
-        other = client.post(
-            "/api/forgot-password",
-            json={"email": "moderator@localcrag.invalid.org"},
-            headers={"X-Forwarded-For": "198.51.100.2"},
-        )
-        assert other.status_code == 200
+        assert _forgot_password_from(client, "198.51.100.2", email="moderator@localcrag.invalid.org").status_code == 200
+
+    _with_rate_limits(run)
+
+
+def test_one_client_cannot_use_up_the_reset_mails_of_an_address(client, smtp_mock):
+    def run():
+        for _ in range(3):
+            assert _forgot_password_from(client, "203.0.113.1").status_code == 200
+        limited = _forgot_password_from(client, "203.0.113.1")
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # Rejected requests do not count against the recipient, and the owner can still ask.
+        _forgot_password_from(client, "203.0.113.1")
+        assert _forgot_password_from(client, "198.51.100.1").status_code == 200
+        # Unknown addresses behave the same.
+        for _ in range(3):
+            assert _forgot_password_from(client, "192.0.2.1", email="nobody@example.com").status_code == 200
+        assert _forgot_password_from(client, "192.0.2.1", email="nobody@example.com").status_code == 429
 
     _with_rate_limits(run)
 

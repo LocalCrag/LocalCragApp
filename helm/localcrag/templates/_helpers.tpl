@@ -89,6 +89,13 @@ Secret key with the password of the server's own database role (server.database.
 {{- end -}}
 
 {{/*
+Image for the busybox init containers.
+*/}}
+{{- define "localcrag.busyboxImage" -}}
+{{- printf "%s:%s" .Values.busybox.image.repository .Values.busybox.image.tag -}}
+{{- end -}}
+
+{{/*
 psql for the db-app-role init container: the image the Postgres subchart runs.
 */}}
 {{- define "localcrag.postgres.clientImage" -}}
@@ -149,6 +156,67 @@ part.
 {{- end -}}
 {{- end -}}
 
+{{/*
+Secret keys that hold passwords or keys, as a list of (Secret name, key) pairs. Backup
+destination credentials count only when backups or a restore are on.
+*/}}
+{{- define "localcrag.secrets.sensitiveKeys" -}}
+{{- $main := include "localcrag.secrets.name" . -}}
+{{- $keys := .Values.existingSecret.keys | default dict -}}
+{{- $pairs := list
+  (list (include "localcrag.postgres.secretName" .) .Values.postgres.auth.secretKeys.adminPasswordKey)
+  (list $main (default "POSTGRES_PASSWORD" $keys.postgresPassword))
+  (list $main (include "localcrag.postgres.appPasswordKey" .))
+  (list $main (default "SECRET_KEY" $keys.secretKey))
+  (list $main (default "TOTP_ENCRYPTION_KEY" $keys.totpEncryptionKey))
+  (list $main (default "SMTP_PASSWORD" $keys.smtpPassword))
+  (list $main (default "rootPassword" $keys.s3Password))
+  (list $main (include "localcrag.s3.appPasswordKey" .))
+-}}
+{{- if or .Values.backups.enabled .Values.backups.restore.enabled -}}
+{{- $backupKeys := .Values.backups.target.secretKeys | default dict -}}
+{{- $pairs = append $pairs (list $main (default "BACKUP_S3_ACCESS_KEY" $backupKeys.accessKeyKey)) -}}
+{{- $pairs = append $pairs (list $main (default "BACKUP_S3_SECRET_KEY" $backupKeys.secretKeyKey)) -}}
+{{- $pairs = append $pairs (list $main (include "localcrag.backups.encryptionPasswordKey" .)) -}}
+{{- end -}}
+{{- if .Values.backups.enabled -}}
+{{- $pairs = append $pairs (list $main (include "localcrag.backups.dbPasswordKey" .)) -}}
+{{- $pairs = append $pairs (list $main (include "localcrag.backups.s3PasswordKey" .)) -}}
+{{- end -}}
+{{- toJson $pairs -}}
+{{- end -}}
+
+{{/*
+Fails when a secret value still starts with "changeme", the placeholder of the README
+example. Takes a dict with "name" (the Secret's name), "key" and "data" (the Secret's
+base64-encoded data). The value itself never appears in the message.
+*/}}
+{{- define "localcrag.secrets.rejectPlaceholder" -}}
+{{- $value := get (.data | default dict) .key | b64dec | trim | lower -}}
+{{- if hasPrefix "changeme" $value -}}
+{{- fail (printf "Secret %s key %s still holds a placeholder value (\"changeme...\"). Replace it with a random value, e.g. the output of `openssl rand -hex 32`, see the chart README." .name .key) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade against a live cluster when a password or key in the Secret
+still holds the README's "changeme" placeholder. `helm template` and `helm lint` cannot
+read the Secret and skip this check; the server also refuses such values at startup.
+*/}}
+{{- define "localcrag.secrets.validateNoPlaceholders" -}}
+{{- $secrets := dict -}}
+{{- range $pair := include "localcrag.secrets.sensitiveKeys" . | fromJsonArray -}}
+{{- $name := index $pair 0 -}}
+{{- if not (hasKey $secrets $name) -}}
+{{- $_ := set $secrets $name (lookup "v1" "Secret" $.Release.Namespace $name) -}}
+{{- end -}}
+{{- $secret := get $secrets $name -}}
+{{- if $secret -}}
+{{- include "localcrag.secrets.rejectPlaceholder" (dict "name" $name "key" (index $pair 1) "data" $secret.data) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "localcrag.seaweedfs.fullname" -}}
 {{- printf "%s-seaweedfs" .Release.Name -}}
 {{- end -}}
@@ -197,6 +265,7 @@ This template is included in the main deployments to ensure all mandatory values
 {{- include "localcrag.s3.validate" . }}
 {{- include "localcrag.s3.validateAppCredentials" . }}
 {{- include "localcrag.postgres.validateAppCredentials" . }}
+{{- include "localcrag.secrets.validateNoPlaceholders" . }}
 {{- if eq .Values.server.database.user .Values.postgres.auth.username }}
 {{- fail "server.database.user must differ from postgres.auth.username, which is the Postgres superuser." }}
 {{- end }}

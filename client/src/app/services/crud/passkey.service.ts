@@ -7,6 +7,7 @@ import { MessageResponse } from './auth-crud.service';
 import { User } from '../../models/user';
 import { ApiService } from '../core/api.service';
 import { PasskeyCredentialSummary } from '../../utility/webauthn';
+import { StepUpProof, stepUpBody } from './two-factor.service';
 
 /**
  * HTTP calls for passkey registration, sign-in, and account management.
@@ -65,8 +66,11 @@ export class PasskeyService {
     return this.http.get<PasskeyCredentialSummary[]>(this.api.auth.passkeys());
   }
 
-  public delete(passkeyId: string): Observable<void> {
-    return this.http.delete<void>(this.api.auth.passkey(passkeyId));
+  /** Needs the password, or a passkey assertion when the account has no password. */
+  public delete(passkeyId: string, proof: StepUpProof): Observable<void> {
+    return this.http.delete<void>(this.api.auth.passkey(passkeyId), {
+      body: stepUpBody(proof),
+    });
   }
 
   public rename(
@@ -103,9 +107,12 @@ export class PasskeyService {
     );
   }
 
-  public removePassword(): Observable<User> {
+  /** Needs the current password. */
+  public removePassword(password: string): Observable<User> {
     return this.http
-      .delete(this.api.account.removePassword())
+      .delete(this.api.account.removePassword(), {
+        body: stepUpBody({ password }),
+      })
       .pipe(map((res) => User.deserialize(res)));
   }
 }

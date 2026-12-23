@@ -7,10 +7,28 @@
     "enabled": false
   },
   "dependencyDashboard": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "maintenance",
+      "security"
+    ],
+    "schedule": ["at any time"],
+    "major": {
+      "enabled": true
+    }
+  },
   "lockFileMaintenance": {
     "enabled": true
   },
   "packageRules": [
+    {
+      "description": "Pin third-party images by digest (tag@sha256:...) and keep the digests current. LocalCrag's own images are set to the release version by semantic-release.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["!ghcr.io/localcrag/**"],
+      "pinDigests": true
+    },
     {
       "description": "Stay on Python 3.15. Newer interpreters have no wheels yet for cffi, Pillow, and psycopg-binary.",
       "matchDatasources": ["docker"],

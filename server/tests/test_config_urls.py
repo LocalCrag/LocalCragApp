@@ -1,6 +1,11 @@
 import pytest
 
-from config.validate_config import normalize_config_urls, validate_config
+from app import app
+from config.validate_config import (
+    normalize_config_urls,
+    reject_placeholder_secrets,
+    validate_config,
+)
 
 
 @pytest.mark.parametrize(
@@ -77,3 +82,28 @@ def test_insecure_session_cookie_is_refused_behind_https(frontend_host):
 
 def test_insecure_session_cookie_is_allowed_for_local_http():
     validate_config(_valid_config(FRONTEND_HOST="http://localhost:4200", SESSION_COOKIE_SECURE=False))
+
+
+@pytest.mark.parametrize("key", ["SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PASSWORD"])
+@pytest.mark.parametrize("value", ["changeme", "changeme-to-openssl-rand-hex-32-output", " ChangeMe-too"])
+def test_reject_placeholder_secrets(key, value):
+    with pytest.raises(Exception, match=f"{key} still holds a placeholder"):
+        reject_placeholder_secrets({key: value})
+
+
+def test_reject_placeholder_secrets_accepts_real_values():
+    reject_placeholder_secrets(
+        {
+            "SECRET_KEY": "3f9c0d1e7a",
+            "TOTP_ENCRYPTION_KEY": "a" * 64,
+            "SMTP_PASSWORD": "not-a-placeholder-changeme",
+            "S3_PASSWORD": None,
+        }
+    )
+
+
+def test_validate_config_rejects_placeholder_secret_key():
+    config = dict(app.config)
+    config["SECRET_KEY"] = "changeme"
+    with pytest.raises(Exception, match="SECRET_KEY still holds a placeholder"):
+        validate_config(config)

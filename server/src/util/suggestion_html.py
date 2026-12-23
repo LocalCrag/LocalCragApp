@@ -9,7 +9,7 @@ HTML cannot tell attribute values from text and can move text into a tag.
 import html
 import re
 from html.parser import HTMLParser
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from util.videos import embed_src_for_url
 
@@ -40,20 +40,28 @@ _ALIGN = {"left", "right", "center", "justify", "start", "end"}
 _WIDTH = re.compile(r"^(?:\d{1,4}px|100%)$")
 # Scripts and same-origin so the player runs. No top navigation, so the frame cannot replace this page.
 _IFRAME_SANDBOX = "allow-scripts allow-same-origin allow-popups allow-presentation"
+# Object key below the storage base URL: uploads are stored as `<uuid>.<ext>` and `<uuid>_<size>.<ext>`.
+_STORAGE_KEY = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)*")
 
 
-def restrict_suggestion_html(value):
-    """Drop markup the editor does not produce."""
+def restrict_suggestion_html(value, storage_prefixes=None):
+    """Drop markup the editor does not produce.
+
+    With `storage_prefixes`, `img` and `video` sources must start with one of these
+    prefixes (the app's own storage). Without it, any http(s) source is kept.
+    Sources under `/api/` are always dropped.
+    """
     if not value or not isinstance(value, str):
         return value
     if _HTML_TAG.search(value) is None:
         return value
-    return _SuggestionSanitizer().feed_text(value)
+    return _SuggestionSanitizer(storage_prefixes).feed_text(value)
 
 
 class _SuggestionSanitizer(HTMLParser):
-    def __init__(self):
+    def __init__(self, storage_prefixes=None):
         super().__init__(convert_charrefs=True)
+        self.storage_prefixes = tuple(storage_prefixes) if storage_prefixes is not None else None
         self.parts: list[str] = []
         self.open_tags: list[str] = []
         self.drop = 0
@@ -100,7 +108,7 @@ class _SuggestionSanitizer(HTMLParser):
             self.parts.append("<br>")
             return
         if tag in {"img", "iframe", "video"}:
-            rendered = _media_tag(tag, attributes)
+            rendered = _media_tag(tag, attributes, self.storage_prefixes)
             if rendered:
                 self.parts.append(rendered)
             return
@@ -158,19 +166,17 @@ def _anchor_attributes(attributes: dict[str, str]) -> str | None:
     return f'{_common_attributes("a", attributes)} href="{html.escape(href, quote=True)}"'
 
 
-def _media_tag(tag: str, attributes: dict[str, str]) -> str | None:
+def _media_tag(tag: str, attributes: dict[str, str], storage_prefixes: tuple[str, ...] | None) -> str | None:
     raw_src = attributes.get("src", "").strip()
     if tag == "iframe":
         src = embed_src_for_url(raw_src)
         if src is None:
             return None
-    elif tag == "img":
-        src = _image_src(raw_src)
-        if src is None:
-            return None
     else:
-        src = _http_url(raw_src)
-        if src is None:
+        src = _image_src(raw_src) if tag == "img" else _http_url(raw_src)
+        if src is None or _targets_api(src):
+            return None
+        if storage_prefixes is not None and not _from_storage(src, storage_prefixes):
             return None
     pieces = [f' src="{html.escape(src, quote=True)}"']
     if tag == "iframe":
@@ -260,6 +266,31 @@ def _image_src(value: str) -> str | None:
     if src.startswith("{{BUCKET_PLACEHOLDER}}/") and ".." not in src and "\\" not in src:
         return src
     return _http_url(src)
+
+
+def _targets_api(src: str) -> bool:
+    """True when the URL path resolves to `/api/...` on whatever host it names.
+
+    A browser loading such a source sends the viewer's cookies to the API when the
+    host is this app. The path is decoded and its dot segments resolved first, as
+    the browser would.
+    """
+    segments: list[str] = []
+    for segment in unquote(urlparse(src).path).split("/"):
+        if segment in {"", "."}:
+            continue
+        if segment == "..":
+            if segments:
+                segments.pop()
+            continue
+        segments.append(segment)
+    return bool(segments) and segments[0].lower() == "api"
+
+
+def _from_storage(src: str, prefixes: tuple[str, ...]) -> bool:
+    return any(
+        src.startswith(prefix) and _STORAGE_KEY.fullmatch(src.removeprefix(prefix)) is not None for prefix in prefixes
+    )
 
 
 def _http_url(value: str) -> str | None:
