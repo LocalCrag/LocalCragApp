@@ -111,8 +111,18 @@ export async function logout(page: Page): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(button).toBeInViewport();
   await button.click();
+  // Start both waits before the click. With a saved passkey and a virtual authenticator
+  // that approves on its own, the login page can sign the user in again right away and
+  // move on, so the page may have left /login by the time a later URL check runs.
+  const loggedOut = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith('/api/logout') &&
+      response.request().method() === 'POST',
+  );
+  const reachedLogin = page.waitForURL(/\/login/, { waitUntil: 'commit' });
   await item.click();
-  await expect(page).toHaveURL(/\/login/);
+  expect((await loggedOut).status()).toBe(200);
+  await reachedLogin;
 }
 
 export async function expectSession(page: Page): Promise<void> {
