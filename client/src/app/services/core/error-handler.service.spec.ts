@@ -25,6 +25,7 @@ describe('ErrorHandlerService', () => {
   it.each([
     [400, 'UPLOAD_QUOTA_EXCEEDED'],
     [400, 'TOO_MANY_FILES_IN_UPLOAD'],
+    [400, 'VIDEO_PROCESSING_FAILED'],
     [429, 'UPLOAD_RATE_LIMITED'],
   ] as const)(
     'shows a toast for an upload refused with %s %s',

@@ -96,6 +96,7 @@ from resources.history_resources import GetHistory
 from resources.instance_settings_resources import (
     GetInstanceSettings,
     GetStorageUsage,
+    GetTrackerScriptSource,
     UpdateInstanceSettings,
 )
 from resources.line_path_resources import (
@@ -311,6 +312,9 @@ def configure_api(app):
     instance_settings_bp.add_url_rule("", view_func=GetInstanceSettings.as_view("get_instance_settings"))
     instance_settings_bp.add_url_rule("", view_func=UpdateInstanceSettings.as_view("update_instance_settings"))
     instance_settings_bp.add_url_rule("/storage", view_func=GetStorageUsage.as_view("get_storage_usage"))
+    instance_settings_bp.add_url_rule(
+        "/tracker-script-source", view_func=GetTrackerScriptSource.as_view("get_tracker_script_source")
+    )
     app.register_blueprint(instance_settings_bp, url_prefix="/api/instance-settings")
 
     # Upload API

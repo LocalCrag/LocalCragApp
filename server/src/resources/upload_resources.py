@@ -12,6 +12,7 @@ from uploader.errors import (
     StorageFull,
     TooManyFilesInUpload,
     UploadQuotaExceeded,
+    VideoProcessingFailed,
 )
 from uploader.media_upload_handler import handle_file_upload
 from uploader.upload_handler_utils import get_max_file_size, get_max_image_size
@@ -71,6 +72,8 @@ class UploadFile(MethodView):
             raise BadRequest(ResponseMessage.STORAGE_FULL.value)
         except UploadQuotaExceeded:
             raise BadRequest(ResponseMessage.UPLOAD_QUOTA_EXCEEDED.value)
+        except VideoProcessingFailed:
+            raise BadRequest(ResponseMessage.VIDEO_PROCESSING_FAILED.value)
         except TooManyFilesInUpload as e:
             raise BadRequest(ResponseMessage.TOO_MANY_FILES_IN_UPLOAD.value, extras=e.max_files)
         except RequestEntityTooLarge:

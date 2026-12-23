@@ -1,7 +1,7 @@
 import datetime
 import threading
 
-from flask import jsonify, request
+from flask import current_app, jsonify, request
 from flask.views import MethodView
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
@@ -102,6 +102,20 @@ def _ctx_update_grades_and_rating(line_id: str):
 
     with app.app_context():
         return update_grades_and_rating(line_id)
+
+
+def _update_grades_and_rating_after_commit(line_id: str):
+    """
+    Recomputes the line's community grade and rating after an ascent changed.
+
+    Runs on a background thread so the request does not wait for it. The tests turn this off
+    (ASCENT_GRADE_UPDATE_IN_BACKGROUND): they run every test in one transaction on a single
+    connection, and a second thread using that connection can hang the test run.
+    """
+    if current_app.config.get("ASCENT_GRADE_UPDATE_IN_BACKGROUND", True):
+        threading.Thread(target=_ctx_update_grades_and_rating, args=(line_id,)).start()
+    else:
+        update_grades_and_rating(line_id)
 
 
 class GetAscents(MethodView):
@@ -287,8 +301,7 @@ class CreateAscent(MethodView):
         db.session.add(ascent)
         db.session.commit()
 
-        thread = threading.Thread(target=_ctx_update_grades_and_rating, args=(line.id,))
-        thread.start()
+        _update_grades_and_rating_after_commit(line.id)
 
         return ascent_schema.dump(ascent), 201
 
@@ -333,8 +346,7 @@ class UpdateAscent(MethodView):
         db.session.add(ascent)
         db.session.commit()
 
-        thread = threading.Thread(target=_ctx_update_grades_and_rating, args=(line.id,))
-        thread.start()
+        _update_grades_and_rating_after_commit(line.id)
 
         return ascent_schema.dump(ascent), 201
 
@@ -413,7 +425,6 @@ class DeleteAscent(MethodView):
         db.session.delete(ascent)
         db.session.commit()
 
-        thread = threading.Thread(target=_ctx_update_grades_and_rating, args=(line_id,))
-        thread.start()
+        _update_grades_and_rating_after_commit(line_id)
 
         return jsonify(None), 204
