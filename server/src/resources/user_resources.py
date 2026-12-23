@@ -286,16 +286,19 @@ def _notify_admins_of_registration(app, user_id, user_count):
 
 class ResendUserCreateMail(MethodView):
 
-    @session_required(moderator=True)
+    @session_required(admin=True)
     def put(self, user_id):
         """
         Resends the user created mail for a user. The password is re-generated in this step. Only works for
-        inactive users.
+        inactive users. Admins only, because it replaces the password a self-registered user chose.
         """
         user: User = User.find_by_id(user_id)
 
         if user.activated:
             raise BadRequest(ResponseMessage.USER_ALREADY_ACTIVATED.value)
+
+        # Checked before the password changes, so a refused request leaves the account as it was.
+        limit_mail_recipient("create-user-mail-recipient", user.email)
 
         password = generate_password()
         user.password = User.generate_hash(password)

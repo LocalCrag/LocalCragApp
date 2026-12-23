@@ -9,9 +9,12 @@ permissions: {}
 
 jobs:
   auto-approve:
-    # Only for same-repo PRs by dorthrithil (fork PRs have no bot secrets)
+    # Only for same-repo PRs opened by dorthrithil and pushed to by dorthrithil (fork PRs
+    # have no bot secrets). Checking the PR author as well as the actor keeps a push by
+    # dorthrithil to someone else's PR from approving that PR.
     if: >
       github.actor == 'dorthrithil' &&
+      github.event.pull_request.user.login == 'dorthrithil' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -23,6 +26,7 @@ jobs:
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-pull-requests: write
 
       - name: Auto-approve
         env:
@@ -33,6 +37,7 @@ jobs:
     # Ensure contributor / fork PRs get a green check instead of an empty failed run
     if: >
       github.actor != 'dorthrithil' ||
+      github.event.pull_request.user.login != 'dorthrithil' ||
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:

@@ -95,8 +95,18 @@ const EMBED_HOSTS = new Set([
   'player.vimeo.com',
   'www.instagram.com',
 ]);
-const IFRAME_SANDBOX =
+/** Matches `_IFRAME_SANDBOX` in server/src/util/suggestion_html.py. */
+export const IFRAME_SANDBOX =
   'allow-scripts allow-same-origin allow-popups allow-presentation';
+
+/** True for an https iframe src on one of the hosts the server keeps. */
+export function isAllowedEmbedSrc(src: string | null | undefined): boolean {
+  if (!src) {
+    return false;
+  }
+  const url = parseUrl(src.trim());
+  return !!url && url.protocol === 'https:' && EMBED_HOSTS.has(url.hostname);
+}
 
 const purifier = DOMPurify();
 
@@ -255,10 +265,7 @@ function linkHref(value: string): string | null {
 function mediaSrc(tag: string, value: string): string | null {
   const src = value.trim();
   if (tag === 'iframe') {
-    const url = parseUrl(src);
-    return url && url.protocol === 'https:' && EMBED_HOSTS.has(url.hostname)
-      ? src
-      : null;
+    return isAllowedEmbedSrc(src) ? src : null;
   }
   if (tag === 'img') {
     return linkHref(src);
