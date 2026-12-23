@@ -30,7 +30,6 @@ from util.rate_limit import (
     clear_account_limit,
     limit_by_account,
     limit_by_ip,
-    limit_mail,
     limit_mail_recipient,
 )
 from util.token_hash import hash_token, new_link_token
@@ -41,7 +40,10 @@ from util.two_factor import (
     user_has_two_factor,
 )
 from util.webauthn_passkeys import authenticate_passkey
-from webargs_schemas.activate_account_args import activate_account_args
+from webargs_schemas.activate_account_args import (
+    activate_account_args,
+    activation_details_args,
+)
 from webargs_schemas.forgot_password_args import forgot_password_args
 from webargs_schemas.login_args import login_args
 from webargs_schemas.reset_password_args import reset_password_args
@@ -156,7 +158,7 @@ class SessionCheck(MethodView):
 
 
 class ForgotPassword(MethodView):
-    @limit_mail("forgot-password", 5, 60 * 60)
+    @limit_by_ip("forgot-password", 5, 60 * 60)
     def post(self):
         """
         Sends a password reset mail when the address belongs to an account.
@@ -180,7 +182,7 @@ class ForgotPassword(MethodView):
 
 
 class ResendActivation(MethodView):
-    @limit_mail("resend-activation", 5, 60 * 60)
+    @limit_by_ip("resend-activation", 5, 60 * 60)
     def post(self):
         """
         Sends a new activation mail when the address belongs to an account that is not active yet.
@@ -284,22 +286,25 @@ def _user_for_activation(activation_hash):
     return user
 
 
-class ActivateAccount(MethodView):
-    def get(self, activation_hash):
+class ActivationDetails(MethodView):
+    def post(self):
         """
         Says whether this link belongs to a password account or a passkey account.
         Does not return the address and does not activate the account.
         """
-        user = _user_for_activation(activation_hash)
+        data = parser.parse(activation_details_args, request)
+        user = _user_for_activation(data["activationHash"])
         return {"hasPassword": user.password is not None}, 200
 
-    def post(self, activation_hash):
+
+class ActivateAccount(MethodView):
+    def post(self):
         """
         Activates the account and signs in when the password matches.
         A wrong password leaves the account unchanged.
         """
         data = parser.parse(activate_account_args, request)
-        user = _user_for_activation(activation_hash)
+        user = _user_for_activation(data["activationHash"])
         email = data["email"].lower()
         if user.email != email:
             raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)

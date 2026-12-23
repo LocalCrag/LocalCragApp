@@ -46,6 +46,7 @@ from resources.ascent_resources import (
 )
 from resources.auth_resources import (
     ActivateAccount,
+    ActivationDetails,
     CurrentUser,
     ForgotPassword,
     ResendActivation,
@@ -422,10 +423,8 @@ def configure_api(app):
     auth_bp.add_url_rule("/forgot-password", view_func=ForgotPassword.as_view("forgot_password_api"))
     auth_bp.add_url_rule("/resend-activation", view_func=ResendActivation.as_view("resend_activation_api"))
     auth_bp.add_url_rule("/reset-password", view_func=ResetPassword.as_view("reset_password_api"))
-    auth_bp.add_url_rule(
-        "/activate-account/<string:activation_hash>",
-        view_func=ActivateAccount.as_view("activate_account_api"),
-    )
+    auth_bp.add_url_rule("/activate-account", view_func=ActivateAccount.as_view("activate_account_api"))
+    auth_bp.add_url_rule("/activate-account/details", view_func=ActivationDetails.as_view("activation_details_api"))
     auth_bp.add_url_rule("/change-password", view_func=ChangePassword.as_view("change_password"))
     auth_bp.add_url_rule(
         "/passkeys/register/options",

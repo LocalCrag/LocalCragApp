@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.base_entity_schema import BaseEntitySchema
@@ -31,7 +30,7 @@ class GenericRelatedHistoryField(fields.Field):
 
 
 class HistorySchema(BaseEntitySchema):
-    type = EnumField(HistoryItemTypeEnum)
+    type = fields.Enum(HistoryItemTypeEnum)
     object = GenericRelatedHistoryField(attribute="object")
     objectType = fields.String(attribute="object_type")
     oldValue = fields.String(attribute="old_value")

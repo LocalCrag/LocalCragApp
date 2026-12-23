@@ -8,6 +8,7 @@ from PIL.TiffImagePlugin import IFDRational
 from werkzeug.datastructures import FileStorage
 
 from extensions import db
+from models.crag import Crag
 from models.file import File
 from models.user import User
 
@@ -200,3 +201,55 @@ def test_transform_requires_login(client, user_token, s3_mock):
         json={"rotation": 90},
     )
     assert rv.status_code == 401
+
+
+def _crag_portrait_original_filename(client, token=None):
+    rv = client.get("/api/crags/brione", token=token)
+    assert rv.status_code == 200
+    return rv.json["portraitImage"]["originalFilename"]
+
+
+def _set_brione_portrait(client, user_token):
+    uploaded = _upload_test_image(client, user_token)
+    crag = db.session.get(Crag, Crag.get_id_by_slug("brione"))
+    crag.portrait_image_id = uploaded["id"]
+    db.session.commit()
+    return uploaded
+
+
+def test_upload_response_includes_original_filename_for_uploader(client, user_token, s3_mock):
+    uploaded = _upload_test_image(client, user_token)
+    assert uploaded["originalFilename"] == "test_image_271_186.jpeg"
+
+
+def test_original_filename_hidden_from_anonymous(client, user_token, s3_mock):
+    _set_brione_portrait(client, user_token)
+    assert _crag_portrait_original_filename(client) is None
+
+
+def test_original_filename_hidden_from_other_user(client, user_token, member_token, s3_mock):
+    _set_brione_portrait(client, user_token)
+    assert _crag_portrait_original_filename(client, member_token) is None
+
+
+def test_original_filename_visible_to_uploader(client, user_token, s3_mock):
+    _set_brione_portrait(client, user_token)
+    assert _crag_portrait_original_filename(client, user_token) == "test_image_271_186.jpeg"
+
+
+def test_original_filename_visible_to_moderator(client, user_token, moderator_token, s3_mock):
+    _set_brione_portrait(client, user_token)
+    assert _crag_portrait_original_filename(client, moderator_token) == "test_image_271_186.jpeg"
+
+
+def test_original_filename_visible_to_admin(client, user_token, admin_token, s3_mock):
+    _set_brione_portrait(client, user_token)
+    assert _crag_portrait_original_filename(client, admin_token) == "test_image_271_186.jpeg"
+
+
+def test_original_filename_hidden_when_file_has_no_creator(client, user_token, s3_mock):
+    uploaded = _set_brione_portrait(client, user_token)
+    source = db.session.get(File, uploaded["id"])
+    source.created_by_id = None
+    db.session.commit()
+    assert _crag_portrait_original_filename(client, user_token) is None

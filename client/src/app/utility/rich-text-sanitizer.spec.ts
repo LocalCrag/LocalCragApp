@@ -105,4 +105,29 @@ describe('sanitizeRichText', () => {
       ),
     ).not.toContain('srcdoc');
   });
+
+  it('drops image and video sources under /api/', () => {
+    for (const src of [
+      '/api/users',
+      '/files/../api/users',
+      'https://localcrag.example/api/users',
+      'https://localcrag.example/API/users',
+      'https://localcrag.example/%2e%2e/api/users',
+      'https://localcrag.example/%61pi/users',
+      'https://localcrag.example//api/users',
+    ]) {
+      expect(sanitizeRichText(`<p><img src="${src}"></p>`)).toBe('<p></p>');
+      expect(
+        sanitizeRichText(`<p><video src="${src}" controls></video></p>`),
+      ).toBe('<p></p>');
+    }
+  });
+
+  it('keeps storage and external image and video sources', () => {
+    const html =
+      '<p><img src="https://bucket.storage.example.com/a_xl.jpg">' +
+      '<img src="https://cdn.example.com/apis/a.png">' +
+      '<video src="https://bucket.storage.example.com/a.mp4" controls=""></video></p>';
+    expect(sanitizeRichText(html)).toBe(html);
+  });
 });

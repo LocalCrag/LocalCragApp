@@ -1,3 +1,4 @@
+from flask import current_app
 from sqlalchemy import text
 
 from extensions import db
@@ -285,3 +286,62 @@ def test_search_accepts_queries_longer_than_levenshtein_allows(client):
     _enable_fuzzystrmatch()
     rv = client.get("/api/search/" + "a" * 300)
     assert rv.status_code == 200, rv.text
+
+
+def test_search_caps_query_length(client):
+    from sqlalchemy import event
+
+    from resources.search_resources import MAX_SEARCH_QUERY_LENGTH
+
+    _enable_fuzzystrmatch()
+    sent_strings = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        values = parameters.values() if isinstance(parameters, dict) else parameters or []
+        sent_strings.extend(value for value in values if isinstance(value, str))
+
+    engine = db.session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        rv = client.get("/api/search/" + "superspread" + "x" * 200)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert rv.status_code == 200, rv.text
+    assert any(value.startswith("superspread") for value in sent_strings)
+    assert all(len(value) <= MAX_SEARCH_QUERY_LENGTH for value in sent_strings if value.startswith("superspread"))
+
+
+def test_search_rejects_control_characters(client):
+    _enable_fuzzystrmatch()
+    for query in ["super%00spread", "super%0Aspread", "super%1Bspread", "super%7Fspread", "super%C2%85spread"]:
+        rv = client.get("/api/search/" + query)
+        assert rv.status_code == 400, query
+
+
+def test_search_allows_non_ascii_names(client):
+    _enable_fuzzystrmatch()
+    rv = client.get("/api/search/Gr%C3%BCne%20W%C3%A4nd")
+    assert rv.status_code == 200, rv.text
+
+
+def test_search_is_rate_limited_per_client_address(client):
+    from messages.messages import ResponseMessage
+    from resources.search_resources import SEARCH_RATE_LIMIT_MAX
+    from util.rate_limit import reset_mail_rate_limits
+
+    _enable_fuzzystrmatch()
+    current_app.config["RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(SEARCH_RATE_LIMIT_MAX):
+            rv = client.get("/api/search/superspread", environ_base={"REMOTE_ADDR": "203.0.113.5"})
+            assert rv.status_code == 200, rv.text
+        limited = client.get("/api/search/superspread", environ_base={"REMOTE_ADDR": "203.0.113.5"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # Other clients have their own budget.
+        other = client.get("/api/search/superspread", environ_base={"REMOTE_ADDR": "203.0.113.9"})
+        assert other.status_code == 200, other.text
+    finally:
+        current_app.config["RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()

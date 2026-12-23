@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import get_history
 
 from models.enums.notification_type_enum import NotificationTypeEnum
+from models.notification import Notification
 from models.user import User
 from util.notifications import create_notification_for_user
 
@@ -58,6 +59,8 @@ def notify_user_mentions_before_flush(session: Session, _flush_context, _instanc
     The previous HTML comes from SQLAlchemy's attribute history, so save methods
     do not keep their own copies. A user already mentioned in any text on the
     object is not notified again when another of its texts mentions them too.
+    A user is notified at most once per object: removing a mention and adding
+    it back in a later save does not notify them again.
     """
     if session.info.get("notifying_user_mentions"):
         return
@@ -103,12 +106,13 @@ def _create_mention_notifications(session: Session, actor_id) -> None:
             (
                 obj,
                 entity_type,
-                [user_id for user_id in ids if user_id in found and user_can_see_entity(found[user_id], obj)],
+                {user_id for user_id in ids if user_id in found and user_can_see_entity(found[user_id], obj)},
             )
             for obj, entity_type, ids in pending
         ]
-    for obj, entity_type, user_ids in visible:
-        for user_id in user_ids:
+    for obj, entity_type, ids in visible:
+        ids = ids - _already_notified(session, entity_type, obj.id, ids)
+        for user_id in ids:
             session.add(
                 create_notification_for_user(
                     user_id,
@@ -118,6 +122,28 @@ def _create_mention_notifications(session: Session, actor_id) -> None:
                     entity_id=obj.id,
                 )
             )
+
+
+def _already_notified(session: Session, entity_type: str, entity_id, user_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Users who already have a mention notification for this object."""
+    if not user_ids:
+        return set()
+    with session.no_autoflush:
+        rows = (
+            session.query(Notification.user_id)
+            .filter(
+                Notification.type == NotificationTypeEnum.USER_MENTION,
+                Notification.entity_type == entity_type,
+                Notification.entity_id == entity_id,
+                Notification.user_id.in_(user_ids),
+            )
+            .all()
+        )
+    return {_as_uuid(row.user_id) for row in rows}
+
+
+def _as_uuid(value) -> uuid.UUID:
+    return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
 
 
 def _html_before_and_after(obj, fields: tuple[str, ...]) -> tuple[list[str], list[str]]:

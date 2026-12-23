@@ -17,7 +17,7 @@ from util.token_hash import hash_token
 def test_login_is_rate_limited(client):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(10):
@@ -27,8 +27,40 @@ def test_login_is_rate_limited(client):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
+
+
+def test_rate_limit_switch_turns_off_login_limit(client):
+    from util.rate_limit import reset_mail_rate_limits
+
+    current_app.config["RATE_LIMIT_ENABLED"] = False
+    reset_mail_rate_limits()
+    try:
+        for _ in range(11):
+            rv = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
+            assert rv.status_code == 401
+    finally:
+        reset_mail_rate_limits()
+
+
+def test_rate_limit_switch_logs_warning_at_startup(caplog):
+    from flask import Flask
+
+    from util.rate_limit import warn_if_rate_limits_disabled
+
+    app = Flask("rate-limit-warning-test")
+    app.logger.propagate = True
+
+    app.config.update(RATE_LIMIT_ENABLED=True)
+    with caplog.at_level("WARNING", logger=app.logger.name):
+        warn_if_rate_limits_disabled(app)
+    assert not caplog.records
+
+    app.config.update(RATE_LIMIT_ENABLED=False)
+    with caplog.at_level("WARNING", logger=app.logger.name):
+        warn_if_rate_limits_disabled(app)
+    assert "RATE_LIMIT_ENABLED is off" in caplog.text
 
 
 def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
@@ -36,7 +68,7 @@ def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         # No trusted proxy: a client-supplied X-Forwarded-For does not get its own bucket.
@@ -83,7 +115,7 @@ def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):
         assert all(len(key) == 64 and "." not in key for key in stored_keys)
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -203,7 +235,7 @@ def test_csrf_required_for_mutating_authenticated_request(client, admin_token):
 def test_forgot_password_is_rate_limited(client, smtp_mock):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(5):
@@ -213,7 +245,7 @@ def test_forgot_password_is_rate_limited(client, smtp_mock):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -297,9 +329,9 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert token != old_token
     assert stored.activation_hash == hash_token(token)
-    old = client.get(f"/api/activate-account/{old_token}")
+    old = client.post("/api/activate-account/details", json={"activationHash": old_token})
     assert old.status_code == 401
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}
 
@@ -348,14 +380,14 @@ def test_resend_activation_for_a_passkey_account(client, smtp_mock):
     assert "with a passkey" in html
     token = mailed_token(smtp_mock, email, "activate-account#")
     assert stored.activation_hash == hash_token(token)
-    details = client.get(f"/api/activate-account/{token}")
+    details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.json == {"hasPassword": False}
 
 
 def test_resend_activation_is_rate_limited(client, smtp_mock):
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(5):
@@ -365,7 +397,7 @@ def test_resend_activation_is_rate_limited(client, smtp_mock):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -696,14 +728,14 @@ def _with_rate_limits(test):
     from util.rate_limit import reset_mail_rate_limits
 
     previous_hops = current_app.config["TRUSTED_PROXY_HOPS"]
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     current_app.config["TRUSTED_PROXY_HOPS"] = 1
     reset_mail_rate_limits()
     try:
         test()
     finally:
         current_app.config["TRUSTED_PROXY_HOPS"] = previous_hops
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

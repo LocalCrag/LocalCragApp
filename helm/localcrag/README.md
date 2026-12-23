@@ -13,6 +13,7 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101) and SeaweedFS (uid 1000) now run as non-root users. Server and client also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile. The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
 - **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
+- **Image pinning:** third-party images (Postgres, SeaweedFS and the busybox init containers) are pinned by digest (`tag@sha256:…`). The busybox image moved from the templates to `busybox.image`. Server and client now default to `pullPolicy: IfNotPresent`, because release tags never move. If you point `server.image.tag` or `client.image.tag` at a moving tag such as `latest` or `next`, also set their `pullPolicy: Always`. If you override `postgres.image.tag`, the digest is optional.
 
 ## Installation
 
@@ -47,6 +48,9 @@ server:
   # Optional: Sentry (disabled by default)
   # sentryEnabled: true
   # sentryDsn: "https://examplePublicKey@o0.ingest.sentry.io/0"
+  # Optional: rate limits on login, two-factor and mail endpoints (on by default).
+  # false turns off every limit; only for test installs.
+  # rateLimitEnabled: true
 
 # REQUIRED: S3 / SeaweedFS configuration
 appS3:
@@ -116,9 +120,9 @@ The Secret must include the following keys:
 - `rootPassword` (storage admin account secret)
 - `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; must differ from `rootUser` / `rootPassword`)
 
-The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
+The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
 
-Create a file (e.g., `localcrag-secrets.yaml`):
+Create a file (e.g., `localcrag-secrets.yaml`). Fill in every empty value before you apply it. Generate each password and key with its own run of `openssl rand -hex 32`; hex output is URL-safe, which `APP_DB_PASSWORD` needs.
 
 ```yaml
 apiVersion: v1
@@ -129,25 +133,25 @@ metadata:
 type: Opaque
 stringData:
   # Postgres
-  POSTGRES_PASSWORD: "changeme"
-  APP_DB_PASSWORD: "changeme-hex-only"
+  POSTGRES_PASSWORD: ""                            # openssl rand -hex 32
+  APP_DB_PASSWORD: ""                              # openssl rand -hex 32 (URL-safe)
 
   # LocalCrag server
-  SECRET_KEY: "changeme"
-  TOTP_ENCRYPTION_KEY: "changeme-to-openssl-rand-hex-32-output"
+  SECRET_KEY: ""                                   # openssl rand -hex 32
+  TOTP_ENCRYPTION_KEY: ""                          # openssl rand -hex 32; do not change it later
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
   # SeaweedFS admin account (backups, restore)
   rootUser: "localcrag"
-  rootPassword: "changeme"
+  rootPassword: ""                                 # openssl rand -hex 32
   # The server's own SeaweedFS account, limited to the app bucket
   appS3User: "localcrag-app"
-  appS3Password: "changeme-too"
+  appS3Password: ""                                # openssl rand -hex 32
 
   # SMTP auth
   SMTP_USER: "noreply@example.com"
-  SMTP_PASSWORD: "changeme"
+  SMTP_PASSWORD: ""                                # From your mail provider
 
   # First user created by the server
   SUPERADMIN_FIRSTNAME: "Admin"
@@ -158,10 +162,12 @@ stringData:
   BACKUP_S3_ENDPOINT: "https://s3.example.com"     # Your S3-compatible endpoint
   BACKUP_S3_BUCKET: "localcrag-backups"
   BACKUP_S3_PREFIX: "localcrag"                    # Directory for this installation's snapshots
-  BACKUP_S3_ACCESS_KEY: "changeme"
-  BACKUP_S3_SECRET_KEY: "changeme"
-  BACKUP_ENCRYPTION_PASSWORD: "changeme"           # openssl rand -base64 32; keep a copy outside the cluster
+  BACKUP_S3_ACCESS_KEY: ""                         # From your backup storage provider
+  BACKUP_S3_SECRET_KEY: ""                         # From your backup storage provider
+  BACKUP_ENCRYPTION_PASSWORD: ""                   # openssl rand -base64 32; keep a copy outside the cluster
 ```
+
+`helm install`/`upgrade` fails when one of these passwords or keys still starts with `changeme`, and the server refuses to start when `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_PASSWORD` or its storage password does.
 
 Apply the secret:
 

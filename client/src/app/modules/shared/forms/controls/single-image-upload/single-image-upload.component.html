@@ -54,7 +54,7 @@
             <img
               class="image-focus-preview__image"
               [src]="file.path"
-              [alt]="file.originalFilename"
+              [alt]="file.originalFilename ?? ''"
               width="250"
               draggable="false"
             />
@@ -99,7 +99,7 @@
           >
             <img
               [src]="file.path"
-              [alt]="file.originalFilename"
+              [alt]="file.originalFilename ?? ''"
               [width]="fullWidth ? undefined : 250"
             />
             @if (!isDisabled()) {

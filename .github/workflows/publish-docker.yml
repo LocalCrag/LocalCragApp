@@ -21,6 +21,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Signed build provenance (actions/attest): the OIDC token for the Sigstore signing
+      # certificate, storing the attestation, and the artifact storage record.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
 
     if: >
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
@@ -34,63 +39,31 @@ jobs:
         with:
           node-version: 24
 
-      - name: Extract version from package.json
-        id: get-version
+      # Releases push the version and latest, builds from next push next. The client from
+      # next also gets a build id (commit and time) for its footer.
+      - name: Compute image tags
+        id: meta
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push client Docker image
-        run: |
-          IMAGE_NAME=ghcr.io/localcrag/localcrag-client
-          SHORT_SHA=$(git rev-parse --short=7 HEAD)
-          COMMIT_TIME=$(TZ=UTC git log -1 --format=%cd --date=format-local:'%Y-%m-%d %H:%M')
-          cd client
           if [ "${{ github.event_name }}" == "workflow_run" ]; then
-            TAG=$VERSION
-            docker build -t $IMAGE_NAME:$TAG -t $IMAGE_NAME:latest -f Dockerfile .
-            docker push $IMAGE_NAME:$TAG
-            docker push $IMAGE_NAME:latest
+            VERSION=$(node -p "require('./package.json').version")
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "app_version=" >> "$GITHUB_OUTPUT"
           else
-            TAG=next
-            docker build \
-              --build-arg APP_VERSION="next@${SHORT_SHA} · ${COMMIT_TIME} UTC" \
-              -t $IMAGE_NAME:$TAG \
-              -f Dockerfile .
-            docker push $IMAGE_NAME:$TAG
+            SHORT_SHA=$(git rev-parse --short=7 HEAD)
+            COMMIT_TIME=$(TZ=UTC git log -1 --format=%cd --date=format-local:'%Y-%m-%d %H:%M')
+            echo "version=next" >> "$GITHUB_OUTPUT"
+            echo "app_version=next@${SHORT_SHA} · ${COMMIT_TIME} UTC" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build and push server Docker image
+      - name: Read Postgres base image for the backup image
+        id: postgres
         run: |
-          IMAGE_NAME=ghcr.io/localcrag/localcrag-server
-          cd server
-          if [ "${{ github.event_name }}" == "workflow_run" ]; then
-            TAG=$VERSION
-            docker build -t $IMAGE_NAME:$TAG -t $IMAGE_NAME:latest -f Dockerfile .
-            docker push $IMAGE_NAME:$TAG
-            docker push $IMAGE_NAME:latest
-          else
-            TAG=next
-            docker build -t $IMAGE_NAME:$TAG -f Dockerfile .
-            docker push $IMAGE_NAME:$TAG
-          fi
-
-      - name: Build and push backup Docker image
-        run: |
-          IMAGE_NAME=ghcr.io/localcrag/localcrag-backup
           POSTGRES_TAG=$(awk '
             /^postgres:/ { in_pg=1; next }
             in_pg && /^[^ ]/ { exit }
             in_pg && /^  image:/ { in_img=1; next }
             in_img && /^  [^ ]/ { exit }
-            in_img && /tag:/ {
+            in_img && /^    tag:/ {
               gsub(/"/, "", $2)
               print $2
               exit
@@ -101,38 +74,99 @@ jobs:
             exit 1
           fi
           echo "Building backup image from postgres:${POSTGRES_TAG}"
-          if [ "${{ github.event_name }}" == "workflow_run" ]; then
-            TAG=$VERSION
-            docker build \
-              --build-arg POSTGRES_TAG="$POSTGRES_TAG" \
-              -t $IMAGE_NAME:$TAG \
-              -t $IMAGE_NAME:latest \
-              -f backup/Dockerfile \
-              backup
-            docker push $IMAGE_NAME:$TAG
-            docker push $IMAGE_NAME:latest
-          else
-            TAG=next
-            docker build \
-              --build-arg POSTGRES_TAG="$POSTGRES_TAG" \
-              -t $IMAGE_NAME:$TAG \
-              -f backup/Dockerfile \
-              backup
-            docker push $IMAGE_NAME:$TAG
-          fi
+          echo "tag=${POSTGRES_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The docker-container builder can attach provenance and SBOM attestations to the
+      # pushed images; the default docker driver cannot.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push client Docker image
+        id: client
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: client
+          file: client/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.app_version }}
+          tags: |
+            ${{ format('ghcr.io/localcrag/localcrag-client:{0}', steps.meta.outputs.version) }}
+            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-client:latest' || '' }}
+      - name: Attest client Docker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/localcrag/localcrag-client
+          subject-digest: ${{ steps.client.outputs.digest }}
+          push-to-registry: true
+
+      - name: Build and push server Docker image
+        id: server
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: server
+          file: server/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ format('ghcr.io/localcrag/localcrag-server:{0}', steps.meta.outputs.version) }}
+            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-server:latest' || '' }}
+      - name: Attest server Docker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/localcrag/localcrag-server
+          subject-digest: ${{ steps.server.outputs.digest }}
+          push-to-registry: true
+
+      - name: Build and push backup Docker image
+        id: backup
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backup
+          file: backup/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            POSTGRES_TAG=${{ steps.postgres.outputs.tag }}
+          tags: |
+            ${{ format('ghcr.io/localcrag/localcrag-backup:{0}', steps.meta.outputs.version) }}
+            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-backup:latest' || '' }}
+      - name: Attest backup Docker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/localcrag/localcrag-backup
+          subject-digest: ${{ steps.backup.outputs.digest }}
+          push-to-registry: true
 
       # Used once to upgrade Postgres 17 data to 18 (helm values.yaml postgres.initContainers,
       # docker-compose.yml database_upgrade). It runs against the database directory of every
       # installation, so like the images above it is tagged with the release version, which
       # later runs never push again and which semantic-release writes into both files. Builds from next only get the tag
-      # "next", which no default configuration references.
+      # "next", which no default configuration references. It gets no latest tag.
       - name: Build and push Postgres upgrade Docker image
-        run: |
-          IMAGE_NAME=ghcr.io/localcrag/localcrag-postgres-upgrade
-          if [ "${{ github.event_name }}" == "workflow_run" ]; then
-            TAG=$VERSION
-          else
-            TAG=next
-          fi
-          docker build -t "$IMAGE_NAME:$TAG" -f postgres-upgrade/Dockerfile postgres-upgrade
-          docker push "$IMAGE_NAME:$TAG"
+        id: postgres_upgrade
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: postgres-upgrade
+          file: postgres-upgrade/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ format('ghcr.io/localcrag/localcrag-postgres-upgrade:{0}', steps.meta.outputs.version) }}
+      - name: Attest Postgres upgrade Docker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/localcrag/localcrag-postgres-upgrade
+          subject-digest: ${{ steps.postgres_upgrade.outputs.digest }}
+          push-to-registry: true

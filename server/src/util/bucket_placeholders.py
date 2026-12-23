@@ -30,3 +30,25 @@ def replace_bucket_placeholders(text):
         return text.replace(bucket_placeholder, bucket_placeholder_target)
     else:
         return text
+
+
+def storage_base_url():
+    """Base URL that `File.filename_with_host` puts in front of an object key, or None without storage."""
+    if not current_app.config["S3_ENDPOINT"] and not current_app.config["S3_ACCESS_ENDPOINT"]:
+        return None
+    endpoint = current_app.config["S3_ACCESS_ENDPOINT"] or current_app.config["S3_ENDPOINT"]
+    protocol, host = endpoint.split("://", 1)
+    if current_app.config["S3_ADDRESSING"] == "path":
+        return "{}://{}/{}".format(protocol, host, current_app.config["S3_BUCKET"])
+    # S3_ADDRESSING = 'virtual'
+    return "{}://{}.{}".format(protocol, current_app.config["S3_BUCKET"], host)
+
+
+def storage_url_prefixes():
+    """URL prefixes of files in the app's own storage, each ending in a slash."""
+    bucket_placeholder, bucket_placeholder_target = get_bucket_placeholders()
+    prefixes = {bucket_placeholder + "/", bucket_placeholder_target.rstrip("/") + "/"}
+    base_url = storage_base_url()
+    if base_url:
+        prefixes.add(base_url + "/")
+    return tuple(sorted(prefixes))
