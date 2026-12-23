@@ -860,6 +860,8 @@
   "accountTwoFactor.passwordPlaceholder": "Mot de passe actuel",
   "accountTwoFactor.passwordHint": "Saisissez votre mot de passe pour désactiver ceci.",
   "accountTwoFactor.passwordHintEnable": "Saisissez votre mot de passe pour activer ceci.",
+  "accountTwoFactor.passwordAndCodeHintDisable": "Saisissez votre mot de passe et un code de votre application d'authentification pour désactiver ceci.",
+  "accountTwoFactor.codeHintDisable": "Saisissez un code de votre application d'authentification pour désactiver ceci.",
   "notifications.TWO_FACTOR_ENABLED_TITLE": "Authentification à deux facteurs activée",
   "notifications.TWO_FACTOR_ENABLED_MESSAGE": "La connexion par mot de passe demande maintenant un second code.",
   "notifications.TWO_FACTOR_DISABLED_TITLE": "Authentification à deux facteurs désactivée",

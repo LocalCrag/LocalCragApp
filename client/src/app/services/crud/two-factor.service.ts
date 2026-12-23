@@ -58,9 +58,11 @@ export class TwoFactorService {
       .pipe(map((payload) => User.deserialize(payload)));
   }
 
-  public disableTotp(proof: StepUpProof): Observable<User> {
+  public disableTotp(proof: TotpStepUp): Observable<User> {
     return this.http
-      .delete(this.api.account.totp(), { body: stepUpBody(proof) })
+      .delete(this.api.account.totp(), {
+        body: { ...stepUpBody(proof), currentCode: proof.currentCode ?? null },
+      })
       .pipe(map((payload) => User.deserialize(payload)));
   }
 

@@ -860,6 +860,8 @@
   "accountTwoFactor.passwordPlaceholder": "Current password",
   "accountTwoFactor.passwordHint": "Enter your password to turn this off.",
   "accountTwoFactor.passwordHintEnable": "Enter your password to turn this on.",
+  "accountTwoFactor.passwordAndCodeHintDisable": "Enter your password and a code from your authenticator app to turn this off.",
+  "accountTwoFactor.codeHintDisable": "Enter a code from your authenticator app to turn this off.",
   "notifications.TWO_FACTOR_ENABLED_TITLE": "Two-factor authentication on",
   "notifications.TWO_FACTOR_ENABLED_MESSAGE": "Password sign-in now asks for a second code.",
   "notifications.TWO_FACTOR_DISABLED_TITLE": "Two-factor authentication off",

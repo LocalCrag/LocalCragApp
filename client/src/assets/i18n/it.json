@@ -860,6 +860,8 @@
   "accountTwoFactor.passwordPlaceholder": "Password attuale",
   "accountTwoFactor.passwordHint": "Inserisci la password per disattivare questa opzione.",
   "accountTwoFactor.passwordHintEnable": "Inserisci la password per attivare questa opzione.",
+  "accountTwoFactor.passwordAndCodeHintDisable": "Inserisci la password e un codice dalla tua app di autenticazione per disattivare questa opzione.",
+  "accountTwoFactor.codeHintDisable": "Inserisci un codice dalla tua app di autenticazione per disattivare questa opzione.",
   "notifications.TWO_FACTOR_ENABLED_TITLE": "Autenticazione a due fattori attiva",
   "notifications.TWO_FACTOR_ENABLED_MESSAGE": "L'accesso con password ora chiede un secondo codice.",
   "notifications.TWO_FACTOR_DISABLED_TITLE": "Autenticazione a due fattori disattivata",

@@ -39,6 +39,7 @@ from webargs_schemas.two_factor_args import (
     two_factor_login_args,
     two_factor_setup_args,
     two_factor_token_args,
+    two_factor_totp_disable_args,
 )
 
 
@@ -88,6 +89,7 @@ class TotpTwoFactor(MethodView):
 
         Requires the password, or an existing passkey when the account has none.
         Replacing an authenticator also requires a code from the current secret.
+        The code is used up and cannot be presented again.
         """
         data = parser.parse(two_factor_setup_args, request)
         user = current_user
@@ -100,10 +102,12 @@ class TotpTwoFactor(MethodView):
         """
         Turns the authenticator off.
 
-        Requires the password, or an existing passkey when the account has none.
+        Requires the password, or an existing passkey when the account has none,
+        and a code from the current secret.
         """
-        data = parser.parse(two_factor_disable_args, request)
+        data = parser.parse(two_factor_totp_disable_args, request)
         require_step_up(current_user, data.get("password"), data.get("stepUpCredential"))
+        require_current_totp(current_user, data.get("currentCode"))
         disable_totp(current_user)
         return user_schema.dump(current_user), 200
 
@@ -115,13 +119,13 @@ class TotpConfirm(MethodView):
         Turns the authenticator on after a valid code.
 
         Requires the same password or existing passkey as setup. Replacing the
-        current secret also requires a code from that secret.
+        current secret also requires a code from that secret. That code is used up,
+        so it has to be newer than the one given when setup started.
         """
         data = parser.parse(two_factor_code_args, request)
         user = current_user
         require_step_up(user, data.get("password"), data.get("stepUpCredential"))
-        require_current_totp(user, data.get("currentCode"))
-        confirm_totp_setup(user, data["code"])
+        confirm_totp_setup(user, data["code"], data.get("currentCode"))
         return user_schema.dump(user), 200
 
 

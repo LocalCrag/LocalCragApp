@@ -8,10 +8,13 @@ import { TwoFactorService } from '../../../services/crud/two-factor.service';
 import { AccountTwoFactorComponent } from './account-two-factor.component';
 
 describe('AccountTwoFactorComponent', () => {
-  let twoFactor: { confirmEmail: ReturnType<typeof vi.fn> };
+  let twoFactor: {
+    confirmEmail: ReturnType<typeof vi.fn>;
+    disableTotp: ReturnType<typeof vi.fn>;
+  };
 
   function create(): AccountTwoFactorComponent {
-    twoFactor = { confirmEmail: vi.fn() };
+    twoFactor = { confirmEmail: vi.fn(), disableTotp: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: TwoFactorService, useValue: twoFactor },
@@ -71,5 +74,33 @@ describe('AccountTwoFactorComponent', () => {
     expect(component.emailSetup()).toBe(true);
     expect(component.emailCode()).toBe('000000');
     expect(component.busy()).toBe(false);
+  });
+
+  it('asks for a current code before turning the authenticator off', async () => {
+    const component = create();
+    component.totpEnabled.set(true);
+    component.disablePassword = 'secret';
+
+    await component.disable('totp');
+
+    expect(component.disabling()).toBe('totp');
+    expect(twoFactor.disableTotp).not.toHaveBeenCalled();
+  });
+
+  it('sends the password and the current code to turn the authenticator off', async () => {
+    const component = create();
+    component.totpEnabled.set(true);
+    component.disablePassword = 'secret';
+    component.disableCode.set(' 123456 ');
+    twoFactor.disableTotp.mockReturnValue(of({ totpEnabled: false }));
+
+    await component.disable('totp');
+
+    expect(twoFactor.disableTotp).toHaveBeenCalledWith({
+      password: 'secret',
+      currentCode: '123456',
+    });
+    expect(component.disabling()).toBeNull();
+    expect(component.disableCode()).toBe('');
   });
 });
