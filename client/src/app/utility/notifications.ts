@@ -698,6 +698,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.TOO_MANY_FILES_IN_UPLOAD_TITLE'),
     message: marker('notifications.TOO_MANY_FILES_IN_UPLOAD_MESSAGE'),
   },
+  VIDEO_PROCESSING_FAILED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.VIDEO_PROCESSING_FAILED_TITLE'),
+    message: marker('notifications.VIDEO_PROCESSING_FAILED_MESSAGE'),
+  },
 } satisfies { [key: string]: NotificationDefinition };
 
 export type NotificationKey = keyof typeof NOTIFICATIONS;

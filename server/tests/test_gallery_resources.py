@@ -506,3 +506,97 @@ def test_gallery_image_keeps_existing_tags_when_target_turns_secret(client, user
 
     rv = client.put(f"/api/gallery/{created.json['id']}", token=user_token, json=_gallery_put_payload(tags, "New"))
     assert rv.status_code == 200
+
+
+def _post_gallery_image(client, token, tags):
+    rv = client.post("/api/gallery", token=token, json={"fileId": _gallery_file_id(), "tags": tags})
+    assert rv.status_code == 201, rv.text
+    return rv.json["id"]
+
+
+def _listed_image(client, image_id, token=None, query=""):
+    rv = client.get(f"/api/gallery?per_page=100{query}", token=token)
+    assert rv.status_code == 200
+    return next((item for item in rv.json["items"] if item["id"] == image_id), None)
+
+
+def _tag_slugs(item):
+    return {tag["object"]["slug"] for tag in item["tags"] if tag["object"]}
+
+
+def test_gallery_hides_draft_line_tags_from_other_users(client, member_token, user_token, moderator_token):
+    created = _create_draft_line(client, member_token, "Gallery Draft Line")
+    assert created.status_code == 201, created.text
+    slug = created.json["slug"]
+    area = Area.find_by_slug("shark-attack")
+    image_id = _post_gallery_image(
+        client,
+        member_token,
+        [{"objectType": "Line", "objectId": created.json["id"]}, {"objectType": "Area", "objectId": str(area.id)}],
+    )
+
+    for token in (None, user_token):
+        item = _listed_image(client, image_id, token)
+        assert item is not None
+        assert slug not in _tag_slugs(item)
+        assert "shark-attack" in _tag_slugs(item)
+        item = _listed_image(client, image_id, token, "&tag-object-type=Area&tag-object-slug=shark-attack")
+        assert slug not in _tag_slugs(item)
+        rv = client.get(f"/api/gallery?tag-object-type=Line&tag-object-slug={slug}", token=token)
+        assert rv.status_code == 200
+        assert rv.json["items"] == []
+        assert slug not in rv.text
+
+    for token in (member_token, moderator_token):
+        item = _listed_image(client, image_id, token)
+        assert slug in _tag_slugs(item)
+        rv = client.get(f"/api/gallery?tag-object-type=Line&tag-object-slug={slug}", token=token)
+        assert image_id in {item["id"] for item in rv.json["items"]}
+
+
+def test_gallery_hides_images_tagged_only_with_draft_lines(client, member_token, user_token):
+    created = _create_draft_line(client, member_token, "Gallery Only Draft")
+    assert created.status_code == 201, created.text
+    image_id = _post_gallery_image(client, member_token, [{"objectType": "Line", "objectId": created.json["id"]}])
+
+    assert _listed_image(client, image_id) is None
+    assert _listed_image(client, image_id, user_token) is None
+    assert _listed_image(client, image_id, query="&tag-object-type=Area&tag-object-slug=shark-attack") is None
+    assert _listed_image(client, image_id, member_token) is not None
+
+    anonymous_count = client.get("/api/areas/shark-attack").json["imageCount"]
+    owner_count = client.get("/api/areas/shark-attack", token=member_token).json["imageCount"]
+    assert owner_count == anonymous_count + 1
+
+
+def test_gallery_hides_rejected_line_tags(client, member_token, moderator_token):
+    created = _create_draft_line(client, member_token, "Gallery Rejected Line")
+    assert created.status_code == 201, created.text
+    slug = created.json["slug"]
+    area = Area.find_by_slug("shark-attack")
+    image_id = _post_gallery_image(
+        client,
+        member_token,
+        [{"objectType": "Line", "objectId": created.json["id"]}, {"objectType": "Area", "objectId": str(area.id)}],
+    )
+    rv = client.post(f"/api/lines/{slug}/reject", token=moderator_token, json={"message": "Duplicate"})
+    assert rv.status_code == 204, rv.text
+
+    for token in (None, member_token, moderator_token):
+        item = _listed_image(client, image_id, token)
+        assert item is not None
+        assert slug not in _tag_slugs(item)
+
+
+def test_gallery_keeps_published_line_tags(client, member_token, moderator_token):
+    created = _create_draft_line(client, member_token, "Gallery Published Line")
+    assert created.status_code == 201, created.text
+    slug = created.json["slug"]
+    image_id = _post_gallery_image(client, member_token, [{"objectType": "Line", "objectId": created.json["id"]}])
+    rv = client.post(f"/api/lines/{slug}/publish", token=moderator_token, json={"message": "Looks good"})
+    assert rv.status_code == 200, rv.text
+
+    item = _listed_image(client, image_id)
+    assert slug in _tag_slugs(item)
+    rv = client.get(f"/api/gallery?tag-object-type=Line&tag-object-slug={slug}")
+    assert image_id in {item["id"] for item in rv.json["items"]}

@@ -6,7 +6,11 @@ from sqlalchemy import and_, or_
 from extensions import db
 from models.account_settings import AccountSettings
 from models.instance_settings import InstanceSettings
+from models.passkey_credential import PasskeyCredential
+from models.session import Session
+from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
+from models.webauthn_challenge import WebAuthnChallenge
 from util.email import send_create_user_email
 from util.password_util import generate_password
 from util.token_hash import new_link_token
@@ -64,6 +68,27 @@ def account_blocking_signup(email: str, replace: bool = True) -> User | None:
         db.session.delete(existing)
         db.session.flush()
     return None
+
+
+def drop_pre_activation_sign_ins(user: User) -> None:
+    """
+    Removes every way into an unactivated account except its password. The caller commits.
+
+    Anyone can sign up with an address they do not own and register their own passkey.
+    Activating with the password the real owner got by mail must not keep that passkey,
+    or any second factor or session set up before activation, alive.
+    """
+    PasskeyCredential.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    WebAuthnChallenge.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    TwoFactorChallenge.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    Session.revoke_all_for_user(user.id)
+    user.totp_secret = None
+    user.totp_pending_secret = None
+    user.totp_last_counter = None
+    user.email_two_factor_enabled = False
+    user.email_two_factor_setup_hash = None
+    user.email_two_factor_setup_expires = None
+    db.session.add(user)
 
 
 def create_user(user_data, created_by=None) -> User:

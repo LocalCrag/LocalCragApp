@@ -1,7 +1,10 @@
+from sqlalchemy import or_, select, union_all
+
 from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from models.area import Area
 from models.crag import Crag
+from models.enums.publication_status_enum import PublicationStatusEnum
 from models.line import Line
 from models.sector import Sector
 from models.tag import Tag
@@ -29,6 +32,36 @@ def can_tag_object(object_type, object_id) -> bool:
     from util.suggestions import can_view_publication, optional_request_user
 
     return can_view_publication(entity, optional_request_user())
+
+
+def tag_target_visible(tag, user) -> bool:
+    """
+    Whether a tag's topo target may be shown to the user.
+
+    Drafts are shown to their creator and to moderators. Rejected targets are hidden from everyone.
+    Tags of other types, and tags whose target is gone, are not filtered here.
+    """
+    if tag.object_type not in TOPO_TAG_MODELS or tag.object is None:
+        return True
+    from util.suggestions import can_view_publication
+
+    return can_view_publication(tag.object, user)
+
+
+def hidden_tag_ids_subquery(user):
+    """Select the ids of tags whose topo target fails :func:`tag_target_visible` for the user."""
+    from util.suggestions import publication_visibility_clause
+
+    selects = []
+    for object_type, model in TOPO_TAG_MODELS.items():
+        visible = or_(
+            publication_visibility_clause(model, user, include_covered_projects=True),
+            model.publication_status == PublicationStatusEnum.ARCHIVED,
+        )
+        selects.append(
+            select(Tag.id).join(model, Tag.object_id == model.id).where(Tag.object_type == object_type, ~visible)
+        )
+    return select(union_all(*selects).subquery().c.id)
 
 
 def set_tags(owner, tag_data, *, attribute: str = "tags", allowed_types: set[str] | None = None) -> None:

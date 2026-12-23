@@ -27,6 +27,7 @@ from scheduler_jobs.topo_quality_week import reschedule_topo_quality_week_job
 from util.auth_session import session_required
 from util.scheduled_closure import request_closure_materialization
 from util.storage_usage import category_bytes, storage_capacity_bytes
+from util.tracker_script_source import tracker_script_source
 from util.validators import http_url_validator
 from webargs_schemas.instance_settings_args import (
     instance_settings_schema_cls,
@@ -245,6 +246,25 @@ class GetInstanceSettings(MethodView):
         instance_settings_response = instance_settings_schema.dump(instance_settings)
         instance_settings_response = add_fixed_instance_settings(instance_settings_response)
         return instance_settings_response, 200
+
+
+class GetTrackerScriptSource(MethodView):
+    def get(self):
+        """
+        Answers 204 with the Matomo tracker's script source in X-Script-Src, or without
+        that header when no https tracker is configured.
+
+        The client nginx asks for it with auth_request when it serves index.html and adds
+        the value to the script-src of its Content-Security-Policy. That way only the
+        configured tracker can load scripts, and a changed tracker URL applies on the next
+        page load without touching the nginx config.
+        """
+        instance_settings: InstanceSettings = InstanceSettings.return_it()
+        headers = {}
+        source = tracker_script_source(instance_settings.matomo_tracker_url)
+        if source:
+            headers["X-Script-Src"] = source
+        return "", 204, headers
 
 
 def check_tracker_url_change(current_payload: dict, patch_payload: dict) -> None:

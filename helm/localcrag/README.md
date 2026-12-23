@@ -15,6 +15,8 @@ Upgrading from LocalCrag 1.x? Follow the [2.0 upgrade guide](../../docs/upgrade-
 - **Server environment:** the server no longer loads every key of the Secret (`envFrom`), so it stops seeing the storage admin and backup credentials. It reads the keys listed under [Required Secret Keys](#required-secret-keys). Any other variable you kept in the Secret for the server is no longer passed on.
 - **Security contexts:** the server (uid 10001), client (uid 101), SeaweedFS (uid 1000) and the backup and restore jobs (uid 999) now run as non-root users. Server, client and the jobs also have a read-only root filesystem with an `emptyDir` at `/tmp`. Every container of this chart drops all Linux capabilities and runs with the `RuntimeDefault` seccomp profile, and no pod gets a Kubernetes API token (`automountServiceAccountToken: false`). The client needs a client image from this release or later, which writes its nginx config to `/tmp`. Pinning `client.image.tag` to an older image makes the client fail to start.
 - **Security headers:** every ingress now sends `Strict-Transport-Security` (one year), `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` through a Traefik middleware. The chart already redirected HTTP to HTTPS; with HSTS, browsers also remember that for a year. If a host might have to serve plain HTTP again, set `client.ingress.hsts.enabled: false` before upgrading. See [Security headers](#security-headers).
+- **Public S3 host is download-only:** `s3.ingress.s3Host` is now served by two Traefik `IngressRoute`s (`<release>-s3` for HTTP, `<release>-s3-tls` for HTTPS) that pass only `GET` and `HEAD` to SeaweedFS; every other method gets Traefik's `404`. The host stays on the main ingress's certificate. Anything that wrote to the bucket through the public host must use the in-cluster Service `<release>-seaweedfs:8333` instead; the server, backups and restore already do. See [Storage host](#storage-host).
+- **Secret lengths:** `SECRET_KEY` must have at least 32 characters, and `rootPassword`, `appS3Password` and `backupS3Password` at least 16. `helm upgrade` stops with a message naming a shorter key, SeaweedFS's `render-s3-config` init container refuses a short storage key (also under Argo CD), and the server refuses a short `SECRET_KEY` or storage password when `server.frontendHost` starts with `https://`. Values made with `openssl rand -hex 32`, as below, have 64.
 - **Image pinning:** third-party images (Postgres, SeaweedFS and the busybox init containers) are pinned by digest (`tag@sha256:…`). The busybox image moved from the templates to `busybox.image`. Server and client now default to `pullPolicy: IfNotPresent`, because release tags never move. If you point `server.image.tag` or `client.image.tag` at a moving tag such as `latest` or `next`, also set their `pullPolicy: Always`. If you override `postgres.image.tag`, the digest is optional.
 
 ## Installation
@@ -179,7 +181,7 @@ stringData:
   backupS3Password: ""                             # openssl rand -hex 32
 ```
 
-`helm install`/`upgrade` fails when one of these passwords or keys still starts with `changeme`, and the server refuses to start when `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_PASSWORD` or its storage password does.
+`helm install`/`upgrade` fails when one of these passwords or keys still starts with `changeme`, and the server refuses to start when `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_PASSWORD` or its storage password does. It also fails when `SECRET_KEY` is shorter than 32 characters or `rootPassword`, `appS3Password` or `backupS3Password` is shorter than 16; the SeaweedFS pod's `render-s3-config` init container and the server check the same at startup.
 
 Apply the secret:
 
@@ -214,6 +216,10 @@ helm install localcrag ./helm/localcrag \
   --set existingSecret.name=my-custom-secret \
   --set postgres.auth.existingSecret=my-custom-secret
 ```
+
+## Storage host
+
+Browsers load uploaded files from `s3.ingress.s3Host` (`appS3.accessEndpoint`) with anonymous `GET` and `HEAD` requests. The server, the backup CronJob and the restore Job talk to SeaweedFS through its in-cluster Service. So the public host passes only `GET` and `HEAD` on: a plain Ingress cannot match HTTP methods, so the chart routes the host with two Traefik `IngressRoute`s, `<release>-s3` (HTTP, redirected to HTTPS) and `<release>-s3-tls` (HTTPS, with the certificate of the main ingress, which still lists the host for cert-manager). Uploads, deletes, listings and admin calls from the internet get Traefik's `404`, even with valid storage credentials.
 
 ## Security headers
 

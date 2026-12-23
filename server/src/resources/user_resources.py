@@ -12,7 +12,11 @@ from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
-from helpers.user_helpers import account_blocking_signup, create_user
+from helpers.user_helpers import (
+    account_blocking_signup,
+    create_user,
+    drop_pre_activation_sign_ins,
+)
 from marshmallow_schemas.simple_message_schema import simple_message_schema
 from marshmallow_schemas.user_schema import (
     paginated_users_schema,
@@ -303,6 +307,8 @@ class ResendUserCreateMail(MethodView):
 
         password = generate_password()
         user.password = User.generate_hash(password)
+        # Whoever signed up with this address may not own it. The mailed password becomes the only way in.
+        drop_pre_activation_sign_ins(user)
         token, user.activation_hash = new_link_token()
         user.activation_hash_created = datetime.now(pytz.utc)
         db.session.add(user)
