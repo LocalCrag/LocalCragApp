@@ -54,6 +54,9 @@ from util.topo_contribution import award_topo_points
 app.config["RATE_LIMIT_ENABLED"] = False
 # Tests count SMTP calls right after a request, so mails are sent inside it.
 app.config["MAIL_SEND_IN_BACKGROUND"] = False
+# Each test runs in one transaction on a single connection. The grade update thread would share that
+# connection with the test and its teardown, which can hang the run.
+app.config["ASCENT_GRADE_UPDATE_IN_BACKGROUND"] = False
 
 TestAuth = namedtuple("TestAuth", ["session_id", "csrf_token"])
 
