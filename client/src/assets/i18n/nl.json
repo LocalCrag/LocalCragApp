@@ -860,6 +860,8 @@
   "accountTwoFactor.passwordPlaceholder": "Huidig wachtwoord",
   "accountTwoFactor.passwordHint": "Voer je wachtwoord in om dit uit te zetten.",
   "accountTwoFactor.passwordHintEnable": "Voer je wachtwoord in om dit aan te zetten.",
+  "accountTwoFactor.passwordAndCodeHintDisable": "Voer je wachtwoord en een code uit je authenticator-app in om dit uit te zetten.",
+  "accountTwoFactor.codeHintDisable": "Voer een code uit je authenticator-app in om dit uit te zetten.",
   "notifications.TWO_FACTOR_ENABLED_TITLE": "Tweestapsverificatie aan",
   "notifications.TWO_FACTOR_ENABLED_MESSAGE": "Inloggen met een wachtwoord vraagt nu om een tweede code.",
   "notifications.TWO_FACTOR_DISABLED_TITLE": "Tweestapsverificatie uit",

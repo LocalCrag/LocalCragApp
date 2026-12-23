@@ -169,10 +169,15 @@ def start_totp_setup(user: User) -> dict:
     return {"secret": secret, "otpauthUri": uri, "qrCode": qr_data_uri(uri)}
 
 
-def confirm_totp_setup(user: User, code: str) -> None:
+def confirm_totp_setup(user: User, code: str, current_code: str | None = None) -> None:
+    """
+    Turns the pending secret on when code matches it. Replacing an active secret
+    also uses up current_code from that secret (see require_current_totp).
+    """
     counter = match_totp(user.totp_pending_secret, code, None)
     if counter is None:
         raise BadRequest(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    require_current_totp(user, current_code)
     user.totp_secret = user.totp_pending_secret
     user.totp_pending_secret = None
     user.totp_last_counter = counter
@@ -189,13 +194,23 @@ def clear_authenticator(user: User) -> None:
 
 def require_current_totp(user: User, code: str | None) -> None:
     """
-    A new authenticator secret may replace the current one only with a live code
-    from that current secret. The counter is left unchanged so the same code can
-    still be presented when the new secret is confirmed.
+    Changing or removing the authenticator requires a live code from the current secret.
+
+    The code is used up like a login code: totp_last_counter advances, so the same code
+    is rejected afterwards, here and at login. The update only applies while the stored
+    counter is still lower, so two parallel requests cannot both use one code. The
+    caller commits.
     """
     if not user.totp_secret:
         return
-    if match_totp(user.totp_secret, code or "", user.totp_last_counter) is None:
+    counter = match_totp(user.totp_secret, code or "", user.totp_last_counter)
+    if counter is None:
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    updated = User.query.filter(
+        User.id == user.id,
+        or_(User.totp_last_counter.is_(None), User.totp_last_counter < counter),
+    ).update({User.totp_last_counter: counter}, synchronize_session="fetch")
+    if not updated:
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
 
 

@@ -60,6 +60,8 @@ export class AccountTwoFactorComponent implements OnInit {
   public proving = signal<Method | null>(null);
   /** Banana-box target for the disable-password field. */
   public disablePassword = '';
+  /** Code from the current authenticator, required to turn it off. */
+  public disableCode = signal('');
   /** Banana-box target for the enable-password field. Kept until the new secret is confirmed. */
   public setupPassword = '';
   public busy = signal(false);
@@ -173,7 +175,9 @@ export class AccountTwoFactorComponent implements OnInit {
   }
 
   public async disable(method: Method): Promise<void> {
-    if (this.hasPassword() && !this.disablePassword) {
+    const missingCode =
+      method === 'totp' && this.disableCode().trim().length !== 6;
+    if ((this.hasPassword() && !this.disablePassword) || missingCode) {
       this.disabling.set(method);
       return;
     }
@@ -184,12 +188,16 @@ export class AccountTwoFactorComponent implements OnInit {
         : { stepUpCredential: await this.existingPasskey() };
       const user = await firstValueFrom(
         method === 'totp'
-          ? this.twoFactor.disableTotp(proof)
+          ? this.twoFactor.disableTotp({
+              ...proof,
+              currentCode: this.disableCode().trim(),
+            })
           : this.twoFactor.disableEmail(proof),
       );
       this.finish(user, 'TWO_FACTOR_DISABLED');
       this.disabling.set(null);
       this.disablePassword = '';
+      this.disableCode.set('');
       this.cdr.markForCheck();
     } catch {
       this.busy.set(false);
@@ -205,6 +213,7 @@ export class AccountTwoFactorComponent implements OnInit {
     this.disabling.set(null);
     this.proving.set(null);
     this.disablePassword = '';
+    this.disableCode.set('');
     this.setupPassword = '';
     this.cdr.markForCheck();
   }

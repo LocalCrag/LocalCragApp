@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime
 from functools import wraps
 from typing import TYPE_CHECKING, Optional
@@ -176,8 +177,16 @@ def require_csrf_if_authenticated():
 
     header_token = request.headers.get(CSRF_HEADER_NAME)
     cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
-    if not header_token or not cookie_token or header_token != cookie_token or header_token != session.csrf_token:
+    if not _tokens_match(header_token, cookie_token, session.csrf_token):
         raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+
+
+def _tokens_match(*tokens: Optional[str]) -> bool:
+    """True when every token is a non-empty string and all are equal. Compared in constant time."""
+    if not all(isinstance(token, str) and token for token in tokens):
+        return False
+    first = tokens[0].encode()
+    return all(secrets.compare_digest(first, token.encode()) for token in tokens[1:])
 
 
 def session_required(optional: bool = False, admin: bool = False, moderator: bool = False, member: bool = False):

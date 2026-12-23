@@ -187,7 +187,7 @@ class ForgotPassword(MethodView):
         user = User.find_by_email(email_canonical)
         if user and user.activated:
             token, user.reset_password_hash = new_link_token()
-            user.reset_password_hash_created = datetime.now()
+            user.reset_password_hash_created = datetime.now(pytz.utc)
             db.session.add(user)
             db.session.commit()
             send_forgot_password_email(user, token)

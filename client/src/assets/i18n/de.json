@@ -860,6 +860,8 @@
   "accountTwoFactor.passwordPlaceholder": "Aktuelles Passwort",
   "accountTwoFactor.passwordHint": "Gib dein Passwort ein, um das auszuschalten.",
   "accountTwoFactor.passwordHintEnable": "Gib dein Passwort ein, um das einzuschalten.",
+  "accountTwoFactor.passwordAndCodeHintDisable": "Gib dein Passwort und einen Code aus deiner Authenticator-App ein, um das auszuschalten.",
+  "accountTwoFactor.codeHintDisable": "Gib einen Code aus deiner Authenticator-App ein, um das auszuschalten.",
   "notifications.TWO_FACTOR_ENABLED_TITLE": "Zwei-Faktor-Authentifizierung aktiv",
   "notifications.TWO_FACTOR_ENABLED_MESSAGE": "Die Anmeldung mit Passwort fragt jetzt nach einem zweiten Code.",
   "notifications.TWO_FACTOR_DISABLED_TITLE": "Zwei-Faktor-Authentifizierung aus",

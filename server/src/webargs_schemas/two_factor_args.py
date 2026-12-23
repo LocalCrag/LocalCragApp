@@ -24,3 +24,8 @@ two_factor_token_args = {
 }
 
 two_factor_disable_args = step_up_fields()
+
+two_factor_totp_disable_args = {
+    "currentCode": fields.Str(required=False, allow_none=True, validate=validate.Length(max=12)),
+    **step_up_fields(),
+}
