@@ -36,6 +36,10 @@ jobs:
         with:
           python-version: 3.15
 
+      - name: Install ffmpeg
+        # Video uploads are remuxed with ffmpeg to remove their metadata.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Install pipenv
         run: pip install pipenv
 

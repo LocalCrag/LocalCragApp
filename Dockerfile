@@ -2,6 +2,8 @@
 # For production separate Dockerfiles are provided in the server and client directories
 
 FROM python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3 AS localcragapp-server
+# Video uploads are remuxed with ffmpeg to remove their metadata.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN pip install pipenv
 ENV PYTHONPATH=/localcragapp/src
 RUN mkdir /.local && chown 1000:1000 /.local
