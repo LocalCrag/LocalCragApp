@@ -28,3 +28,17 @@ class StorageFull(Exception):
     """Raised when the upload would not fit in the configured disk."""
 
     pass
+
+
+class UploadQuotaExceeded(Exception):
+    """Raised when a user's files that are not used anywhere yet would pass their upload quota."""
+
+    pass
+
+
+class TooManyFilesInUpload(Exception):
+    """Raised when one upload request carries more files than allowed."""
+
+    def __init__(self, max_files):
+        self.max_files = max_files
+        super().__init__()

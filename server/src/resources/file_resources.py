@@ -10,9 +10,10 @@ from marshmallow_schemas.file_schema import file_schema
 from messages.messages import ResponseMessage
 from models.file import File
 from models.user import User
-from uploader.errors import InvalidImageTransform
+from uploader.errors import InvalidImageTransform, StorageFull, UploadQuotaExceeded
 from uploader.media_upload_handler import transform_stored_image
 from util.auth_session import get_current_user, session_required
+from util.upload_quota import enforce_upload_rate_limit, remaining_upload_bytes
 from webargs_schemas.file_args import file_focus_args, file_transform_args
 
 
@@ -55,14 +56,24 @@ class TransformFile(MethodView):
         if not source:
             raise NotFound()
 
-        if not user_can_transform_file(get_current_user(), source):
+        user = get_current_user()
+        if not user_can_transform_file(user, source):
             raise Forbidden(ResponseMessage.FORBIDDEN.value)
 
         transform = parser.parse(file_transform_args, request)
+        # A transformed copy is a new stored file, so it counts like an upload.
+        enforce_upload_rate_limit(user)
         try:
-            transformed = transform_stored_image(source, transform["rotation"], transform.get("crop"))
+            quota_bytes = remaining_upload_bytes(user)
+            transformed = transform_stored_image(
+                source, transform["rotation"], transform.get("crop"), quota_bytes=quota_bytes
+            )
         except InvalidImageTransform:
             raise BadRequest(ResponseMessage.INVALID_IMAGE_TRANSFORM.value)
+        except UploadQuotaExceeded:
+            raise BadRequest(ResponseMessage.UPLOAD_QUOTA_EXCEEDED.value)
+        except StorageFull:
+            raise BadRequest(ResponseMessage.STORAGE_FULL.value)
 
         if transformed is source:
             return file_schema.dump(source)

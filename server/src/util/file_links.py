@@ -176,7 +176,12 @@ def delete_unattached_file_rows(connection, now: datetime | None = None) -> list
 
 
 def unattached_files_where_sql() -> str:
-    clauses = ["(files.time_created IS NULL OR files.time_created < :cutoff)"]
+    return "(files.time_created IS NULL OR files.time_created < :cutoff) AND " + unreferenced_files_where_sql()
+
+
+def unreferenced_files_where_sql() -> str:
+    """SQL condition for file rows that no foreign key and no link point at, whatever their age."""
+    clauses = []
     for table, column in file_reference_tables():
         clauses.append("NOT EXISTS (SELECT 1 FROM " f"{table} AS attachment WHERE attachment.{column} = files.id)")
     clauses.append("NOT EXISTS (SELECT 1 FROM file_links WHERE file_links.file_id = files.id)")
