@@ -1,7 +1,7 @@
 # This Dockerfile is used to build the localcragapp images for development purposes
 # For production separate Dockerfiles are provided in the server and client directories
 
-FROM python:3.15 AS localcragapp-server
+FROM python:3.15@sha256:df4a11766eb1fc814c2c6ee97f40f2b1344721187b8ba625cd4339577823c1c3 AS localcragapp-server
 RUN pip install pipenv
 ENV PYTHONPATH=/localcragapp/src
 RUN mkdir /.local && chown 1000:1000 /.local
@@ -23,7 +23,7 @@ RUN chown -R 1000:1000 /localcragapp
 USER 1000:1000
 WORKDIR /localcragapp/src
 
-FROM node:24 AS localcragapp-client
+FROM node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS localcragapp-client
 USER 1000:1000
 WORKDIR /localcragapp
 COPY ./client .

@@ -20,12 +20,19 @@ jobs:
             exit 1
           fi
 
+      # Only the permissions the release needs. Administration lets the bot push to the
+      # protected main branch; issues and pull requests let semantic-release comment on
+      # and label what a release contains.
       - name: Generate token
         id: generate_token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-administration: write
+          permission-issues: write
+          permission-pull-requests: write
 
       - name: Checkout code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -33,6 +40,9 @@ jobs:
           ref: main
           fetch-depth: 0
           token: ${{ steps.generate_token.outputs.token }}
+          # Don't leave the bot token in .git/config, where the dependency install below
+          # could read it. The push and semantic-release get the token explicitly.
+          persist-credentials: false
 
       - name: Configure Git
         run: |
@@ -43,9 +53,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: |
-          git fetch origin next  
-          git merge --no-ff origin/next -m "Merge branch 'next' into main" 
-          git push origin main  
+          git fetch origin next
+          git merge --no-ff origin/next -m "Merge branch 'next' into main"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -53,7 +63,10 @@ jobs:
           node-version: 24
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      # semantic-release builds an authenticated remote URL from GITHUB_TOKEN for its
+      # own pushes (release commit and tag), so it doesn't need persisted credentials.
 
       - name: Run Semantic Release
         env:
@@ -64,12 +77,15 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     steps:
+      # Only the permissions needed to push to the protected next branch.
       - name: Generate token
         id: generate_token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-administration: write
 
       - name: Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
