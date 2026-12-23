@@ -1,3 +1,4 @@
+import { isAllowedEmbedSrc } from '../../../../utility/rich-text-sanitizer';
 import { videoEmbed } from '../../../../utility/video-source';
 import { safeMediaUrl } from './wysiwyg-html';
 import {
@@ -17,5 +18,8 @@ export function videoNodeForUrl(url: string) {
     return $createWysiwygVideoNode(embed.embedUrl, 'iframe');
   }
   const kind: WysiwygVideoKind = FILE_EXTENSION.test(safe) ? 'file' : 'iframe';
+  if (kind === 'iframe' && !isAllowedEmbedSrc(safe)) {
+    return null;
+  }
   return $createWysiwygVideoNode(safe, kind);
 }

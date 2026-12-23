@@ -874,6 +874,8 @@
   "notifications.TWO_FACTOR_CODE_INVALID_MESSAGE": "Ce code ne correspond pas. Réessayez.",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_TITLE": "Connexion expirée",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_MESSAGE": "Connectez-vous à nouveau avec votre mot de passe.",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_TITLE": "Trop de codes erronés",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_MESSAGE": "Ce code n'est plus valable. Demandez un nouveau code pour activer les codes par e-mail.",
   "releaseNotes.notes.passkeysAndTwoFactor_title": "Clés d'accès et authentification à deux facteurs",
   "releaseNotes.notes.passkeysAndTwoFactor": "Vous pouvez vous connecter avec une clé d'accès. La connexion par mot de passe peut aussi être protégée par une application d'authentification ou un code envoyé par e-mail. Si la connexion par mot de passe est active sans second facteur, un avertissement s'affiche dans les paramètres du compte.",
   "releaseNotes.notes.mentions_title": "Mentionner des lignes, des sites et des personnes",

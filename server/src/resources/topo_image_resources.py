@@ -32,6 +32,7 @@ from util.suggestions import (
     assert_can_view_publication,
     can_edit_publication,
     delete_topo_image,
+    limit_suggestion_creation,
     line_path_listed,
     notify_moderators_of_submission,
     optional_request_user,
@@ -88,6 +89,7 @@ class AddTopoImage(MethodView):
         assert_ancestors_not_archived(area)
         area_id = area.id
         topo_image_data = parser.parse(topo_image_args, request)
+        limit_suggestion_creation(actor)
 
         new_topo_image: TopoImage = TopoImage()
         new_topo_image.file_id = topo_image_data["image"]

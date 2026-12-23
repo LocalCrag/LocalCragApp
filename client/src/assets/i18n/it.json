@@ -874,6 +874,8 @@
   "notifications.TWO_FACTOR_CODE_INVALID_MESSAGE": "Il codice non corrisponde. Riprova.",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_TITLE": "Accesso scaduto",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_MESSAGE": "Accedi di nuovo con la password.",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_TITLE": "Troppi codici errati",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_MESSAGE": "Questo codice non è più valido. Richiedi un nuovo codice per attivare i codici via email.",
   "releaseNotes.notes.passkeysAndTwoFactor_title": "Passkey e autenticazione a due fattori",
   "releaseNotes.notes.passkeysAndTwoFactor": "Puoi accedere con una passkey. L'accesso con password può essere protetto anche con un'app di autenticazione o con un codice inviato via e-mail. Se l'accesso con password è attivo senza un secondo fattore, le impostazioni dell'account mostrano un avviso.",
   "releaseNotes.notes.mentions_title": "Menzionare linee, zone e persone",

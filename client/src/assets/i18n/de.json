@@ -874,6 +874,8 @@
   "notifications.TWO_FACTOR_CODE_INVALID_MESSAGE": "Der Code stimmt nicht. Versuch es noch einmal.",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_TITLE": "Anmeldung abgelaufen",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_MESSAGE": "Melde dich erneut mit deinem Passwort an.",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_TITLE": "Zu viele falsche Codes",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_MESSAGE": "Dieser Code ist nicht mehr gültig. Fordere einen neuen Code an, um E-Mail-Codes einzuschalten.",
   "releaseNotes.notes.passkeysAndTwoFactor_title": "Passkeys und Zwei-Faktor-Authentifizierung",
   "releaseNotes.notes.passkeysAndTwoFactor": "Du kannst dich ab jetzt mit einem Passkey anmelden. Die Anmeldung mit Passwort lässt sich zusätzlich mit einer Authenticator-App oder einem Code per E-Mail schützen. Aus Sicherheitsgründen, empfehlen wir dir, eine der neuen Optionen zu nutzen!",
   "releaseNotes.notes.mentions_title": "Linien, Gebiete und Personen erwähnen",
