@@ -872,6 +872,8 @@
   "notifications.TWO_FACTOR_CODE_INVALID_MESSAGE": "That code does not match. Try again.",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_TITLE": "Sign-in expired",
   "notifications.TWO_FACTOR_CHALLENGE_INVALID_MESSAGE": "Sign in again with your password.",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_TITLE": "Too many wrong codes",
+  "notifications.TWO_FACTOR_SETUP_CODE_INVALIDATED_MESSAGE": "This code no longer works. Request a new code to turn on email codes.",
   "releaseNotes.notes.passkeysAndTwoFactor_title": "Passkeys and two-factor authentication",
   "releaseNotes.notes.passkeysAndTwoFactor": "You can sign in with a passkey. Password sign-in can also be protected with an authenticator app or a code sent by email. If password sign-in is on without a second factor, your account settings show a warning.",
   "releaseNotes.notes.mentions_title": "Mention lines, crags, and people",
