@@ -133,7 +133,7 @@ test.describe('Auth', () => {
     await fillPassword(page, 'login-form-password', password);
     const loginResponsePromise = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/activate-account/') &&
+        new URL(response.url()).pathname.endsWith('/api/activate-account') &&
         response.request().method() === 'POST',
     );
     await page.locator('[data-cy="login-form-submit"]').click();
@@ -398,7 +398,7 @@ test.describe('Auth', () => {
     await page.locator('[data-cy="login-form-email"]').fill(email);
     const activated = page.waitForResponse(
       (response) =>
-        response.url().includes('/api/activate-account/') &&
+        new URL(response.url()).pathname.endsWith('/api/activate-account') &&
         response.request().method() === 'POST',
     );
     await page.locator('[data-cy="activate-account-passkey"]').click();
@@ -511,7 +511,7 @@ async function activateFromMail(
   await fillPassword(page, 'login-form-password', password);
   const loginResponsePromise = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/activate-account/') &&
+      new URL(response.url()).pathname.endsWith('/api/activate-account') &&
       response.request().method() === 'POST',
   );
   await page.locator('[data-cy="login-form-submit"]').click();

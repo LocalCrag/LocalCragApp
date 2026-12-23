@@ -146,22 +146,23 @@ def _activate_passkey(client, email: str, authenticator: VirtualPasskey, activat
     assert blocked.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
     assert User.find_by_email(email).activated is False
 
-    details = client.get(f"/api/activate-account/{activation_hash}")
+    details = client.post("/api/activate-account/details", json={"activationHash": activation_hash})
     assert details.status_code == 200
     assert details.json == {"hasPassword": False}
     assert "email" not in details.json
 
     missing_passkey = client.post(
-        f"/api/activate-account/{activation_hash}",
-        json={"email": email},
+        "/api/activate-account",
+        json={"activationHash": activation_hash, "email": email},
     )
     assert missing_passkey.status_code == 401
     assert User.find_by_email(email).activated is False
 
     login_options = client.post("/api/passkeys/login/options", json={})
     activated = client.post(
-        f"/api/activate-account/{activation_hash}",
+        "/api/activate-account",
         json={
+            "activationHash": activation_hash,
             "email": email,
             "credential": authenticator.authentication_credential(login_options.json, ORIGIN),
         },
@@ -322,7 +323,7 @@ def test_passkey_signup_replaces_an_unactivated_account(client, smtp_mock):
         json={"credential": squatter_authenticator.authentication_credential(options.json, ORIGIN)},
     )
     assert stale.status_code == 401
-    assert client.get(f"/api/activate-account/{squatter_hash}").status_code == 401
+    assert client.post("/api/activate-account/details", json={"activationHash": squatter_hash}).status_code == 401
 
     activated = _activate_passkey(client, email, owner_authenticator, owner_hash)
     assert activated.id == owner.id

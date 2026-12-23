@@ -75,8 +75,9 @@ export class AuthCrudService {
   public activationDetails(activationHash: string): Observable<{
     hasPassword: boolean;
   }> {
-    return this.http.get<{ hasPassword: boolean }>(
-      this.api.auth.activateAccount(activationHash),
+    return this.http.post<{ hasPassword: boolean }>(
+      this.api.auth.activationDetails(),
+      { activationHash },
     );
   }
 
@@ -98,7 +99,11 @@ export class AuthCrudService {
     password: string,
   ): Observable<PasswordAuthResult> {
     return this.http
-      .post(this.api.auth.activateAccount(activationHash), { email, password })
+      .post(this.api.auth.activateAccount(), {
+        activationHash,
+        email,
+        password,
+      })
       .pipe(map((res) => deserializePasswordAuth(res)));
   }
 
@@ -111,7 +116,8 @@ export class AuthCrudService {
     credential: Record<string, unknown>,
   ): Observable<PasswordAuthResult> {
     return this.http
-      .post(this.api.auth.activateAccount(activationHash), {
+      .post(this.api.auth.activateAccount(), {
+        activationHash,
         email,
         credential,
       })

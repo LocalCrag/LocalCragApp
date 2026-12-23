@@ -42,8 +42,8 @@ SENSITIVE_KEYS = [
     "smtp_password",
 ]
 
-# One-time tokens that travel in the URL path.
-_TOKEN_IN_PATH = re.compile(r"(/activate-account/)[^/?#]+")
+# Activation tokens now travel in the request body. Old cached clients may still put them in the path.
+_TOKEN_IN_PATH = re.compile(r"(/activate-account/)(?!details(?:[/?#]|$))[^/?#]+")
 _FILTERED = "[Filtered]"
 
 
