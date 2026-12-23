@@ -7,6 +7,18 @@
     "enabled": false
   },
   "dependencyDashboard": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "maintenance",
+      "security"
+    ],
+    "schedule": ["at any time"],
+    "major": {
+      "enabled": true
+    }
+  },
   "lockFileMaintenance": {
     "enabled": true
   },

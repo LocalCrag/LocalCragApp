@@ -1,5 +1,4 @@
 from marshmallow import fields, post_dump
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.base_entity_schema import BaseEntitySchema
@@ -14,13 +13,13 @@ from models.enums.rock_explorer_rock_type_enum import RockExplorerRockTypeEnum
 class RockExplorerFeatureSchema(BaseEntitySchema):
     title = fields.String(allow_none=True)
     description = fields.String(allow_none=True)
-    status = EnumField(RockExplorerFeatureStatusEnum, by_value=True)
+    status = fields.Enum(RockExplorerFeatureStatusEnum, by_value=True)
     recordingDeviceId = fields.String(attribute="recording_device_id", allow_none=True)
     recordingUpdatedAt = fields.DateTime(attribute="recording_updated_at", allow_none=True)
-    potential = EnumField(RockExplorerPotentialEnum, by_value=True, allow_none=True)
-    rockQuality = EnumField(RockExplorerRockQualityEnum, by_value=True, attribute="rock_quality", allow_none=True)
-    rockType = EnumField(RockExplorerRockTypeEnum, by_value=True, attribute="rock_type", allow_none=True)
-    gradeLineType = EnumField(LineTypeEnum, by_value=True, attribute="grade_line_type", allow_none=True)
+    potential = fields.Enum(RockExplorerPotentialEnum, by_value=True, allow_none=True)
+    rockQuality = fields.Enum(RockExplorerRockQualityEnum, by_value=True, attribute="rock_quality", allow_none=True)
+    rockType = fields.Enum(RockExplorerRockTypeEnum, by_value=True, attribute="rock_type", allow_none=True)
+    gradeLineType = fields.Enum(LineTypeEnum, by_value=True, attribute="grade_line_type", allow_none=True)
     gradeScale = fields.String(attribute="grade_scale", allow_none=True)
     gradeValueMin = fields.Integer(attribute="grade_value_min", allow_none=True)
     gradeValueMax = fields.Integer(attribute="grade_value_max", allow_none=True)
@@ -37,9 +36,9 @@ class RockExplorerGeoJSONFeatureSchema(ma.Schema):
     id = fields.String()
     geometry = fields.Dict()
     title = fields.String(allow_none=True)
-    potential = EnumField(RockExplorerPotentialEnum, by_value=True, allow_none=True)
-    rockQuality = EnumField(RockExplorerRockQualityEnum, by_value=True, attribute="rock_quality", allow_none=True)
-    rockType = EnumField(RockExplorerRockTypeEnum, by_value=True, attribute="rock_type", allow_none=True)
+    potential = fields.Enum(RockExplorerPotentialEnum, by_value=True, allow_none=True)
+    rockQuality = fields.Enum(RockExplorerRockQualityEnum, by_value=True, attribute="rock_quality", allow_none=True)
+    rockType = fields.Enum(RockExplorerRockTypeEnum, by_value=True, attribute="rock_type", allow_none=True)
 
     @post_dump
     def to_geojson_feature(self, data, **kwargs):

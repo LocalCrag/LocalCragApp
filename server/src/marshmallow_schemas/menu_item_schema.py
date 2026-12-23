@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from marshmallow_schemas.base_entity_schema import BaseEntityMinSchema
 from marshmallow_schemas.menu_page_schema import menu_page_min_schema
@@ -8,8 +7,8 @@ from models.enums.menu_item_type_enum import MenuItemTypeEnum
 
 
 class MenuItemSchema(BaseEntityMinSchema):
-    type = EnumField(MenuItemTypeEnum, by_value=True)
-    position = EnumField(MenuItemPositionEnum, by_value=True)
+    type = fields.Enum(MenuItemTypeEnum, by_value=True)
+    position = fields.Enum(MenuItemPositionEnum, by_value=True)
     icon = fields.String()
     url = fields.String()
     title = fields.String()

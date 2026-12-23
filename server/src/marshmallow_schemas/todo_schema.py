@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.area_schema import AscentAndTodoAreaSchema
@@ -15,7 +14,7 @@ class TodoSchema(BaseEntitySchema):
     crag = fields.Nested(AscentAndTodoCragSchema())
     sector = fields.Nested(AscentAndTodoSectorSchema())
     area = fields.Nested(AscentAndTodoAreaSchema())
-    priority = EnumField(TodoPriorityEnum, by_value=True)
+    priority = fields.Enum(TodoPriorityEnum, by_value=True)
 
 
 class PaginatedTodosSchema(ma.SQLAlchemySchema):

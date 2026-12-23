@@ -1,5 +1,4 @@
 from marshmallow import fields
-from marshmallow_enum import EnumField
 
 from extensions import ma
 from marshmallow_schemas.line_schema import LineFaUserSchema
@@ -15,7 +14,7 @@ class RatingControversyLineSchema(ma.Schema):
     id = fields.String()
     name = fields.String()
     slug = fields.String()
-    type = EnumField(LineTypeEnum, by_value=True)
+    type = fields.Enum(LineTypeEnum, by_value=True)
     gradeScale = fields.String(attribute="grade_scale")
     authorGradeValue = fields.Integer(attribute="author_grade_value")
     userGradeValue = fields.Integer(attribute="user_grade_value")
