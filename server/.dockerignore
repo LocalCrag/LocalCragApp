@@ -11,7 +11,10 @@ package.json
 package-lock.json
 tests
 scripts
+# Local dev uploads (src/uploads is served at /uploads in development). Patterns match from the
+# build context root, so "uploads" alone does not cover src/uploads.
 uploads
+src/uploads
 # Local config files can hold secrets; production configures through environment variables.
 src/config/*.cfg
 !src/config/template.cfg
