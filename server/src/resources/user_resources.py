@@ -58,7 +58,7 @@ from util.password_util import generate_password
 from util.rate_limit import limit_mail, limit_mail_recipient
 from util.regexes import is_valid_email
 from util.secret_service import SecretService
-from util.step_up import require_step_up
+from util.step_up import clear_step_up_attempts, count_step_up_attempt, require_step_up
 from util.token_hash import new_link_token
 from util.two_factor import clear_authenticator, discard_password_reset_challenges
 from util.webauthn_passkeys import authenticate_passkey
@@ -468,11 +468,13 @@ def _drop_reset_link(user: User):
 
 
 def _require_email_change_proof(user: User, user_data: dict):
-    """Password, or a passkey when the account has no password."""
+    """Password, or a passkey when the account has no password. Shares the step-up limit."""
+    count_step_up_attempt(user)
     if user.password is not None:
         password = user_data.get("currentPassword") or ""
         if not password or not User.verify_hash(password, user.password):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
+        clear_step_up_attempts(user)
         return
     credential = user_data.get("passkey")
     if not credential:
@@ -481,6 +483,7 @@ def _require_email_change_proof(user: User, user_data: dict):
     if authenticated.id != user.id:
         db.session.rollback()
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+    clear_step_up_attempts(user)
 
 
 def _user_for_pending_email_change(user: User | None) -> User:
