@@ -217,6 +217,47 @@ read the Secret and skip this check; the server also refuses such values at star
 {{- end -}}
 {{- end -}}
 
+{{/*
+Minimum lengths of secrets in the Secret, as a list of (key, length) pairs: SECRET_KEY
+signs the session cookies, and the SeaweedFS secret keys guard the storage accounts.
+The README generates each with `openssl rand -hex 32` (64 characters). The server
+checks SECRET_KEY and its storage password again at startup, and the render-s3-config
+init container checks the storage passwords, so releases rendered with `helm template`
+or Argo CD are covered as well.
+*/}}
+{{- define "localcrag.secrets.minLengths" -}}
+{{- $keys := .Values.existingSecret.keys | default dict -}}
+{{- $pairs := list
+  (list (default "SECRET_KEY" $keys.secretKey) 32)
+  (list (default "rootPassword" $keys.s3Password) 16)
+  (list (include "localcrag.s3.appPasswordKey" .) 16)
+-}}
+{{- if .Values.backups.enabled -}}
+{{- $pairs = append $pairs (list (include "localcrag.backups.s3PasswordKey" .) 16) -}}
+{{- end -}}
+{{- toJson $pairs -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade against a live cluster when one of the secrets above is
+shorter than its minimum. Missing keys are reported by the checks for each account.
+`helm template` and `helm lint` cannot read the Secret and skip this check.
+*/}}
+{{- define "localcrag.secrets.validateMinLengths" -}}
+{{- $name := include "localcrag.secrets.name" . -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace $name -}}
+{{- if $secret -}}
+{{- range $pair := include "localcrag.secrets.minLengths" . | fromJsonArray -}}
+{{- $key := index $pair 0 -}}
+{{- $min := index $pair 1 | int -}}
+{{- $value := get ($secret.data | default dict) $key | b64dec -}}
+{{- if and $value (lt (len $value) $min) -}}
+{{- fail (printf "Secret %s key %s is shorter than %d characters. Replace it with a random value, e.g. the output of `openssl rand -hex 32`, see the chart README." $name $key $min) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "localcrag.seaweedfs.fullname" -}}
 {{- printf "%s-seaweedfs" .Release.Name -}}
 {{- end -}}
@@ -266,6 +307,7 @@ This template is included in the main deployments to ensure all mandatory values
 {{- include "localcrag.s3.validateAppCredentials" . }}
 {{- include "localcrag.postgres.validateAppCredentials" . }}
 {{- include "localcrag.secrets.validateNoPlaceholders" . }}
+{{- include "localcrag.secrets.validateMinLengths" . }}
 {{- if eq .Values.server.database.user .Values.postgres.auth.username }}
 {{- fail "server.database.user must differ from postgres.auth.username, which is the Postgres superuser." }}
 {{- end }}
