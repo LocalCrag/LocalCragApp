@@ -33,17 +33,13 @@ def add_backup_user():
             return
 
         # Create the backup user with the fetched password
-        db.session.execute(
-            text(
-                f"""
+        db.session.execute(text(f"""
         DO $$ BEGIN
             IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'backup') THEN
                 EXECUTE format('CREATE USER backup WITH PASSWORD %L', '{backup_password}');
             END IF;
         END $$;
-        """
-            )
-        )
+        """))
         db.session.commit()
         logger.info("Backup user created or already exists.")
 

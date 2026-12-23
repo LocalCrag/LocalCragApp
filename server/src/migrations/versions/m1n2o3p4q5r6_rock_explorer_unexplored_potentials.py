@@ -36,8 +36,7 @@ _OLD_VALUES = (
 def upgrade():
     # Map legacy UNEXPLORED → UNEXPLORED_MEDIUM while recreating the enum type.
     op.execute("CREATE TYPE rockexplorerpotentialenum_new AS ENUM(" + ", ".join(f"'{v}'" for v in _NEW_VALUES) + ")")
-    op.execute(
-        """
+    op.execute("""
         ALTER TABLE rock_explorer_features
         ALTER COLUMN potential TYPE rockexplorerpotentialenum_new
         USING (
@@ -46,16 +45,14 @@ def upgrade():
                 ELSE potential::text
             END
         )::rockexplorerpotentialenum_new
-        """
-    )
+        """)
     op.execute("DROP TYPE rockexplorerpotentialenum")
     op.execute("ALTER TYPE rockexplorerpotentialenum_new RENAME TO rockexplorerpotentialenum")
 
 
 def downgrade():
     op.execute("CREATE TYPE rockexplorerpotentialenum_old AS ENUM(" + ", ".join(f"'{v}'" for v in _OLD_VALUES) + ")")
-    op.execute(
-        """
+    op.execute("""
         ALTER TABLE rock_explorer_features
         ALTER COLUMN potential TYPE rockexplorerpotentialenum_old
         USING (
@@ -66,7 +63,6 @@ def downgrade():
                 ELSE potential::text
             END
         )::rockexplorerpotentialenum_old
-        """
-    )
+        """)
     op.execute("DROP TYPE rockexplorerpotentialenum")
     op.execute("ALTER TYPE rockexplorerpotentialenum_old RENAME TO rockexplorerpotentialenum")

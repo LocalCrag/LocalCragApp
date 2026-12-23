@@ -36,8 +36,7 @@ _DISK_SPACE_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)")
 # A file is counted once. Videos win over gallery, gallery over topo images
 # and the header images of crags, sectors, areas, and regions. Everything
 # else, including avatars, is "other".
-_CATEGORY_BYTES = sa.text(
-    """
+_CATEGORY_BYTES = sa.text("""
     WITH video_ids AS (
         SELECT DISTINCT file_id
         FROM videos
@@ -76,8 +75,7 @@ _CATEGORY_BYTES = sa.text(
               AND files.id NOT IN (SELECT file_id FROM topo_ids)
         ), 0) AS other
     FROM files
-    """
-)
+    """)
 
 
 def category_bytes(connection) -> dict[str, int]:

@@ -28,17 +28,13 @@ def upgrade():
         )
 
     connection = op.get_bind()
-    connection.execute(
-        sa.text(
-            """
+    connection.execute(sa.text("""
             UPDATE regions
             SET image_id = instance_settings.main_bg_image_id
             FROM instance_settings
             WHERE regions.image_id IS NULL
               AND instance_settings.main_bg_image_id IS NOT NULL
-            """
-        )
-    )
+            """))
 
 
 def downgrade():

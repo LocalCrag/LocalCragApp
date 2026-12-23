@@ -20,9 +20,7 @@ def upgrade():
         batch_op.add_column(sa.Column("timezone", sa.String(length=64), nullable=True))
 
     connection = op.get_bind()
-    connection.execute(
-        sa.text(
-            """
+    connection.execute(sa.text("""
             UPDATE instance_settings
             SET timezone = CASE language
                 WHEN 'de' THEN 'Europe/Berlin'
@@ -31,9 +29,7 @@ def upgrade():
                 WHEN 'nl' THEN 'Europe/Amsterdam'
                 ELSE 'Europe/London'
             END
-            """
-        )
-    )
+            """))
 
     with op.batch_alter_table("instance_settings", schema=None) as batch_op:
         batch_op.alter_column("timezone", nullable=False, server_default="UTC")

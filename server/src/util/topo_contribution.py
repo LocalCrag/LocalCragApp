@@ -582,13 +582,11 @@ def _description_delta(session: Session, area_id, gym: bool) -> tuple[int, dict]
     # The database is the before picture. Inserts, deletes, and edits in this
     # flush are applied on a copy so the quota can be compared.
     rows = session.connection().execute(
-        text(
-            """
+        text("""
             SELECT id, publication_status, description, created_by_id, time_created
             FROM lines
             WHERE area_id = :area_id
-            """
-        ),
+            """),
         {"area_id": area_id},
     )
     before = {}

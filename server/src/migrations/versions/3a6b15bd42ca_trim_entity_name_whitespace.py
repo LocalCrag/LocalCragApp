@@ -16,48 +16,34 @@ depends_on = None
 
 
 def upgrade():
-    op.execute(
-        """
+    op.execute("""
     UPDATE areas
     SET name = TRIM(name)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE crags
     SET name = TRIM(name)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE sectors
     SET name = TRIM(name)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE lines
     SET name = TRIM(name)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE regions
     SET name = TRIM(name)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE menu_pages
     SET title = TRIM(title)
-    """
-    )
-    op.execute(
-        """
+    """)
+    op.execute("""
     UPDATE posts
     SET title = TRIM(title)
-    """
-    )
+    """)
 
 
 def downgrade():

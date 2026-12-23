@@ -25,8 +25,7 @@ def upgrade():
         "topo_point_events",
         sa.Column("opening_balance", sa.Boolean(), nullable=False, server_default="false"),
     )
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO topo_point_events (id, user_id, points, time_created, opening_balance)
         SELECT gen_random_uuid(),
                users.id,
@@ -40,20 +39,17 @@ def upgrade():
             GROUP BY user_id
         ) AS sums ON sums.user_id = users.id
         WHERE users.topo_points - COALESCE(sums.points, 0) > 0
-        """
-    )
+        """)
     op.drop_column("users", "topo_points")
 
 
 def downgrade():
     op.add_column("users", sa.Column("topo_points", sa.Integer(), nullable=False, server_default="0"))
-    op.execute(
-        """
+    op.execute("""
         UPDATE users
         SET topo_points = COALESCE((
             SELECT SUM(points) FROM topo_point_events WHERE user_id = users.id
         ), 0)
-        """
-    )
+        """)
     op.execute("DELETE FROM topo_point_events WHERE opening_balance IS TRUE")
     op.drop_column("topo_point_events", "opening_balance")

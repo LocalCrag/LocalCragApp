@@ -134,9 +134,7 @@ def _wipe_content(db, superadmin_id):
 
 
 def _outbound_foreign_keys(db):
-    rows = db.session.execute(
-        text(
-            """
+    rows = db.session.execute(text("""
             SELECT src.relname AS table_name,
                    dst.relname AS referenced_table,
                    con.conname AS constraint_name,
@@ -146,9 +144,7 @@ def _outbound_foreign_keys(db):
             JOIN pg_namespace ns ON ns.oid = src.relnamespace
             JOIN pg_class dst ON dst.oid = con.confrelid
             WHERE con.contype = 'f' AND ns.nspname = 'public'
-            """
-        )
-    )
+            """))
     outbound = []
     for row in rows:
         if row.table_name not in KEEP_TABLES or row.referenced_table in KEEP_TABLES:

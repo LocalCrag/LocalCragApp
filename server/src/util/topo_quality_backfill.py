@@ -26,18 +26,11 @@ _GPS_TYPE = {"crag": "CRAG", "sector": "SECTOR", "area": "AREA"}
 def backfill_creator_points(connection) -> None:
     gym = bool(connection.execute(sa.text("SELECT gym_mode FROM instance_settings LIMIT 1")).scalar())
     drawn_ids = {row.id for row in connection.execute(sa.text("SELECT DISTINCT line_id AS id FROM line_paths"))}
-    gps_topos = {
-        row.id
-        for row in connection.execute(
-            sa.text(
-                """
+    gps_topos = {row.id for row in connection.execute(sa.text("""
                 SELECT DISTINCT topo_image_id AS id
                 FROM map_markers
                 WHERE topo_image_id IS NOT NULL AND lat IS NOT NULL AND lng IS NOT NULL
-                """
-            )
-        )
-    }
+                """))}
     spot_flags = _spot_flags(connection)
 
     crag_ids = _published_ids(connection, "crags")
@@ -52,8 +45,7 @@ def backfill_creator_points(connection) -> None:
     if area_ids:
         style_columns = ", ".join(STYLE_FIELDS)
         line_rows = connection.execute(
-            sa.text(
-                f"""
+            sa.text(f"""
                 SELECT id, name, area_id, created_by_id, time_created, description,
                        EXISTS (
                            SELECT 1 FROM videos
@@ -63,8 +55,7 @@ def backfill_creator_points(connection) -> None:
                        {style_columns}
                 FROM lines
                 WHERE publication_status = 'published' AND area_id IN :area_ids
-                """
-            ).bindparams(sa.bindparam("area_ids", expanding=True)),
+                """).bindparams(sa.bindparam("area_ids", expanding=True)),
             {"area_ids": list(area_ids)},
         ).mappings()
     else:
@@ -95,13 +86,11 @@ def backfill_creator_points(connection) -> None:
     topos = []
     if area_ids:
         topo_rows = connection.execute(
-            sa.text(
-                """
+            sa.text("""
                 SELECT id, title, area_id, created_by_id
                 FROM topo_images
                 WHERE publication_status = 'published' AND area_id IN :area_ids
-                """
-            ).bindparams(sa.bindparam("area_ids", expanding=True)),
+                """).bindparams(sa.bindparam("area_ids", expanding=True)),
             {"area_ids": list(area_ids)},
         ).mappings()
     else:
@@ -135,23 +124,19 @@ def backfill_creator_points(connection) -> None:
             )
         if has_events:
             connection.execute(
-                sa.text(
-                    """
+                sa.text("""
                     DELETE FROM topo_point_events
                     WHERE user_id = :user_id AND opening_balance IS TRUE
-                    """
-                ),
+                    """),
                 {"user_id": user_id},
             )
             if points:
                 connection.execute(
-                    sa.text(
-                        """
+                    sa.text("""
                         INSERT INTO topo_point_events
                             (id, user_id, points, time_created, opening_balance)
                         VALUES (gen_random_uuid(), :user_id, :points, NOW(), TRUE)
-                        """
-                    ),
+                        """),
                     {"points": points, "user_id": user_id},
                 )
 
@@ -175,13 +160,11 @@ def _spots(connection, level: str, table: str, flags: dict, only_ids) -> list[Sp
     if not only_ids:
         return []
     rows = connection.execute(
-        sa.text(
-            f"""
+        sa.text(f"""
             SELECT id, name, created_by_id, description, short_description, portrait_image_id
             FROM {table}
             WHERE id IN :ids
-            """
-        ).bindparams(sa.bindparam("ids", expanding=True)),
+            """).bindparams(sa.bindparam("ids", expanding=True)),
         {"ids": list(only_ids)},
     ).mappings()
     spots = []
@@ -211,15 +194,11 @@ def _spots(connection, level: str, table: str, flags: dict, only_ids) -> list[Sp
 
 def _spot_flags(connection) -> dict:
     flags = {}
-    rows = connection.execute(
-        sa.text(
-            """
+    rows = connection.execute(sa.text("""
             SELECT crag_id, sector_id, area_id, type, lat, lng
             FROM map_markers
             WHERE lat IS NOT NULL AND lng IS NOT NULL
-            """
-        )
-    ).mappings()
+            """)).mappings()
     for row in rows:
         marker_type = row["type"].value if hasattr(row["type"], "value") else row["type"]
         for level, fk in (("crag", "crag_id"), ("sector", "sector_id"), ("area", "area_id")):

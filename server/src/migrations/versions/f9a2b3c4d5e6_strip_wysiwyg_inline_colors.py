@@ -54,9 +54,7 @@ def upgrade():
     connection = op.get_bind()
 
     for table_name, column_name in _WYSIWYG_HTML_TARGETS:
-        rows = connection.execute(
-            sa.text(
-                f"""
+        rows = connection.execute(sa.text(f"""
                 SELECT id, {column_name} AS content
                 FROM {table_name}
                 WHERE {column_name} IS NOT NULL
@@ -66,9 +64,7 @@ def upgrade():
                     OR {column_name} ILIKE '% color=%'
                     OR {column_name} ILIKE '%<font%'
                   )
-                """
-            )
-        ).mappings()
+                """)).mappings()
 
         for row in rows:
             original = row["content"]
@@ -78,13 +74,11 @@ def upgrade():
             if cleaned == original:
                 continue
             connection.execute(
-                sa.text(
-                    f"""
+                sa.text(f"""
                     UPDATE {table_name}
                     SET {column_name} = :content
                     WHERE id = :id
-                    """
-                ),
+                    """),
                 {"content": cleaned, "id": row["id"]},
             )
 

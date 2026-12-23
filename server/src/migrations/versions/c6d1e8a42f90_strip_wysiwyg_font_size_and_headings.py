@@ -39,9 +39,7 @@ _WYSIWYG_HTML_COLUMNS = (
 def upgrade():
     connection = op.get_bind()
     for table_name, column_name in _WYSIWYG_HTML_COLUMNS:
-        rows = connection.execute(
-            sa.text(
-                f"""
+        rows = connection.execute(sa.text(f"""
                 SELECT id, {column_name} AS content
                 FROM {table_name}
                 WHERE {column_name} IS NOT NULL
@@ -50,21 +48,17 @@ def upgrade():
                     OR {column_name} ILIKE '%font-size%'
                     OR {column_name} ILIKE '%<font%'
                   )
-                """
-            )
-        ).mappings()
+                """)).mappings()
         for row in rows:
             converted = replace_wysiwyg_headings_and_font_size(row["content"])
             if converted == row["content"]:
                 continue
             connection.execute(
-                sa.text(
-                    f"""
+                sa.text(f"""
                     UPDATE {table_name}
                     SET {column_name} = :content
                     WHERE id = :id
-                    """
-                ),
+                    """),
                 {"content": converted, "id": row["id"]},
             )
 

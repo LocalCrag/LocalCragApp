@@ -21,8 +21,7 @@ depends_on = None
 
 _UUID = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
-_COPY_LINE_VIDEOS = sa.text(
-    f"""
+_COPY_LINE_VIDEOS = sa.text(f"""
     INSERT INTO videos (
         id, line_id, ascent_id, order_index, url, title, source, file_id, start_seconds,
         created_by_id, time_created
@@ -56,8 +55,7 @@ _COPY_LINE_VIDEOS = sa.text(
     WHERE jsonb_typeof(COALESCE(lines.videos, '[]'::json)::jsonb) = 'array'
       AND jsonb_typeof(elem) = 'object'
       AND COALESCE(elem->>'url', '') <> ''
-    """
-)
+    """)
 
 
 def upgrade():
@@ -100,9 +98,7 @@ def upgrade():
 
 def downgrade():
     op.add_column("lines", sa.Column("videos", postgresql.JSON(astext_type=sa.Text()), nullable=True))
-    op.execute(
-        sa.text(
-            """
+    op.execute(sa.text("""
             UPDATE lines
             SET videos = (
                 SELECT json_agg(
@@ -118,9 +114,7 @@ def downgrade():
                 FROM videos
                 WHERE videos.line_id = lines.id
             )
-            """
-        )
-    )
+            """))
     op.drop_index("ix_videos_ascent_id", table_name="videos")
     op.drop_index("ix_videos_line_id", table_name="videos")
     op.drop_table("videos")

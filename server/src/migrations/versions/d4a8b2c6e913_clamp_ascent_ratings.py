@@ -32,16 +32,12 @@ def upgrade():
 
     conn.execute(sa.text("UPDATE ascents SET rating = 5 WHERE rating > 5"))
     conn.execute(sa.text("UPDATE ascents SET rating = 1 WHERE rating < 1"))
-    conn.execute(
-        sa.text(
-            """
+    conn.execute(sa.text("""
             UPDATE ascents AS a
             SET rating = CASE WHEN l.author_rating BETWEEN 1 AND 5 THEN l.author_rating ELSE 3 END
             FROM lines AS l
             WHERE a.line_id = l.id AND a.rating IS NULL
-            """
-        )
-    )
+            """))
 
     for line_id in affected_line_ids:
         ratings = [
