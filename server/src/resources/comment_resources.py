@@ -63,6 +63,13 @@ def _assert_can_view_rock_explorer_comment_target(obj_type: str, target) -> None
     assert_can_view_feature(target, user)
 
 
+def _assert_can_view_line_comment_target(obj_type: str, obj_id) -> None:
+    """Comments on a line are visible only to users who may see the line itself (drafts, rejected lines)."""
+    if obj_type != "Line":
+        return
+    assert_can_view_publication(Line.find_by_id(obj_id))
+
+
 # New comments per author. Each one notifies every admin, so the cap also bounds that.
 COMMENT_CREATE_BUCKET = "comment-create"
 COMMENT_CREATE_MAX = 30
@@ -275,6 +282,7 @@ class GetComments(MethodView):
             if root.object_type == "RockExplorerFeature":
                 feature = RockExplorerFeature.find_by_id(root.object_id)
                 _assert_can_view_rock_explorer_comment_target(root.object_type, feature)
+            _assert_can_view_line_comment_target(root.object_type, root.object_id)
             filters.extend([Comment.root_id == root_id])
             order_by_cols = [Comment.time_created.asc(), Comment.id]
         else:
@@ -289,6 +297,7 @@ class GetComments(MethodView):
             if obj_type == "RockExplorerFeature":
                 feature = RockExplorerFeature.find_by_id(obj_id)
                 _assert_can_view_rock_explorer_comment_target(obj_type, feature)
+            _assert_can_view_line_comment_target(obj_type, obj_id)
             if obj_type == "Ascent":
                 ascent = Ascent.find_by_id(obj_id)
                 if ascent.line and ascent.line.secret and not SecretService.can_view_secrets():

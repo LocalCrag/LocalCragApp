@@ -20,6 +20,15 @@ from util.tags import set_tags
 TOPO_LINK_OBJECT_TYPES = {"Line", "Area", "Sector", "Crag"}
 
 
+def can_view_feature(feature, user) -> bool:
+    """Members see published features. A draft is visible to its creator only."""
+    if user is None or not user.member:
+        return False
+    if feature.status != RockExplorerFeatureStatusEnum.DRAFT:
+        return True
+    return feature.created_by_id == user.id
+
+
 def assert_can_view_feature(feature, user) -> None:
     """Published: any member (caller already member-gated). Draft: owner only."""
     if feature.status != RockExplorerFeatureStatusEnum.DRAFT:
