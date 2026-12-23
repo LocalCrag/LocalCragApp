@@ -64,6 +64,96 @@ def limit_mail_recipient(bucket: str, recipient: str) -> None:
     limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW)
 
 
+# Password reset mails to one address. One client address may ask for a few, and all
+# addresses together for more, so one client cannot use up the quota of the account owner.
+RESET_MAIL_PER_ADDRESS_MAX = 3
+RESET_MAIL_RECIPIENT_MAX = 15
+RESET_MAIL_WINDOW = 60 * 60
+
+
+def limit_reset_mail_recipient(bucket: str, recipient: str) -> None:
+    """
+    Limits reset mails to one recipient, first per client address, then across all addresses.
+
+    A client that reached its own limit is turned away before its request counts against
+    the shared ceiling, so it can take at most RESET_MAIL_PER_ADDRESS_MAX of that ceiling.
+    The key is the address whether or not an account exists, so the limit does not reveal
+    registered addresses.
+    """
+    limit_by_account_and_address(
+        bucket, recipient, RESET_MAIL_PER_ADDRESS_MAX, RESET_MAIL_RECIPIENT_MAX, RESET_MAIL_WINDOW
+    )
+
+
+def limit_by_account_and_address(
+    bucket: str, account: str, per_address_max: int, account_max: int, window_seconds: int
+) -> None:
+    """
+    Counts one request for an account from this client address, and one for the account overall.
+
+    Raises TooManyRequests when either limit is reached. The per-address limit is checked first,
+    so requests it rejects do not count against the account. Skipped when rate limits are off.
+    """
+    if not rate_limits_enabled():
+        return
+    _enforce(_account_address_bucket(bucket, account), per_address_max, window_seconds)
+    _enforce(bucket, account_max, window_seconds, client_key=_account_key(account))
+
+
+def failures_limit_reached(
+    bucket: str, account: str, per_address_max: int, account_max: int, window_seconds: int
+) -> bool:
+    """
+    Whether this client address, or all addresses together, used up the failed attempts for an account.
+
+    Reading does not count an attempt. Callers count failures with record_failure, so a
+    correct attempt from an address under its limit is not blocked by failures from others
+    until the much higher account ceiling is reached.
+    """
+    if not rate_limits_enabled():
+        return False
+    return _count(_account_address_bucket(bucket, account), _client_key(), window_seconds) >= per_address_max or (
+        _count(bucket, _account_key(account), window_seconds) >= account_max
+    )
+
+
+def record_failure(bucket: str, account: str, window_seconds: int) -> None:
+    """Counts one failed attempt for an account, from this client address and for the account overall."""
+    if not rate_limits_enabled():
+        return
+    _enforce(_account_address_bucket(bucket, account), None, window_seconds)
+    _enforce(bucket, None, window_seconds, client_key=_account_key(account))
+
+
+def clear_failures(bucket: str, account: str, this_address_only: bool = False) -> None:
+    """
+    Forgets failed attempts for an account.
+
+    With this_address_only, only the count of the current client address is dropped and the
+    account-wide count stays, so a successful login does not reset the bound on guessing.
+    Otherwise every address and the account-wide count are dropped, for example after a reset.
+    """
+    address_bucket = _account_address_bucket(bucket, account)
+    with db.engine.begin() as connection:
+        if this_address_only:
+            connection.execute(
+                text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
+                {"bucket": address_bucket, "client_key": _client_key()},
+            )
+            return
+        connection.execute(text("DELETE FROM rate_limit_hits WHERE bucket = :bucket"), {"bucket": address_bucket})
+        connection.execute(
+            text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
+            {"bucket": bucket, "client_key": _account_key(account)},
+        )
+
+
+def _account_address_bucket(bucket: str, account: str) -> str:
+    """Bucket for one account and any client address. The client key then holds the address."""
+    # bucket is at most 64 characters: up to 15 for the name, a colon and 48 of the account HMAC.
+    return f"{bucket[:15]}:{_account_key(account)[:48]}"
+
+
 def warn_if_rate_limits_disabled(app) -> None:
     """Logs a warning at startup when rate limits are off."""
     if not app.config.get("RATE_LIMIT_ENABLED", True):
@@ -116,18 +206,21 @@ def account_limit_reached(bucket: str, account: str, max_calls: int, window_seco
     """Whether an account already used up its attempts, without counting a new one."""
     if not rate_limits_enabled():
         return False
+    return _count(bucket, _account_key(account), window_seconds) >= max_calls
+
+
+def _count(bucket: str, client_key: str, window_seconds: int) -> int:
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=window_seconds)
     with db.engine.begin() as connection:
-        count = connection.execute(
+        return connection.execute(
             text(
                 """
                 SELECT count(*) FROM rate_limit_hits
                 WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
                 """
             ),
-            {"bucket": bucket, "client_key": _account_key(account), "since": since},
+            {"bucket": bucket, "client_key": client_key, "since": since},
         ).scalar_one()
-    return count >= max_calls
 
 
 def clear_account_limit(bucket: str, account: str) -> None:
@@ -178,7 +271,8 @@ def _account_key(account: str) -> str:
     return hash_client_address(f"account:{account.strip().lower()}")
 
 
-def _enforce(bucket: str, max_calls: int, window_seconds: int, client_key: str | None = None) -> None:
+def _enforce(bucket: str, max_calls: int | None, window_seconds: int, client_key: str | None = None) -> None:
+    """Counts one hit, or raises TooManyRequests when max_calls is reached. None only counts."""
     now = datetime.datetime.now(datetime.timezone.utc)
     window = datetime.timedelta(seconds=window_seconds)
     since = now - window
@@ -225,7 +319,7 @@ def _enforce(bucket: str, max_calls: int, window_seconds: int, client_key: str |
             ),
             {"bucket": bucket, "client_key": client_key, "since": since},
         ).scalar_one()
-        if count < max_calls:
+        if max_calls is None or count < max_calls:
             connection.execute(
                 text(
                     """
