@@ -1,5 +1,5 @@
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytz
@@ -681,3 +681,34 @@ def test_email_setup_code_is_discarded_after_five_wrong_codes(client, admin_toke
     confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "222222"}, token=admin_token)
     assert confirmed.status_code == 200
     assert confirmed.json["emailTwoFactorEnabled"] is True
+
+
+def _other_session(email="admin@localcrag.invalid.org"):
+    """A second browser of the same account, as an earlier sign-in would leave behind."""
+    session = Session.create_for_user(User.find_by_email(email), timedelta(days=1))
+    db.session.commit()
+    return session.id
+
+
+def test_turning_the_authenticator_on_ends_other_sessions(client, admin_token):
+    other_id = _other_session()
+
+    _enable_totp(client, admin_token)
+
+    assert Session.query.filter_by(id=other_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
+
+
+def test_turning_email_two_factor_on_ends_other_sessions(client, admin_token, mocker):
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    other_id = _other_session()
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+
+    wrong = client.post("/api/account/two-factor/email/confirm", json={"code": "000000"}, token=admin_token)
+    assert wrong.status_code == 400
+    assert Session.query.filter_by(id=other_id).first() is not None
+
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
+    assert confirmed.status_code == 200
+    assert Session.query.filter_by(id=other_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
