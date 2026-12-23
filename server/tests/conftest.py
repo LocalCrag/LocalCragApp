@@ -51,7 +51,7 @@ from util.auth_session import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME
 from util.topo_contribution import award_topo_points
 
 # Every test client shares one address, so the per-IP login and mail limits would trip mid-suite.
-app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+app.config["RATE_LIMIT_ENABLED"] = False
 # Tests count SMTP calls right after a request, so mails are sent inside it.
 app.config["MAIL_SEND_IN_BACKGROUND"] = False
 

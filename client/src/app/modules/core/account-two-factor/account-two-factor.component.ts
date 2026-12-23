@@ -6,6 +6,7 @@ import {
   ChangeDetectorRef,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
@@ -158,8 +159,16 @@ export class AccountTwoFactorComponent implements OnInit {
       );
       this.finish(user, 'TWO_FACTOR_ENABLED');
       this.emailSetup.set(false);
-    } catch {
+    } catch (error) {
       this.busy.set(false);
+      if (
+        error instanceof HttpErrorResponse &&
+        error.error?.message === 'TWO_FACTOR_SETUP_CODE_INVALIDATED'
+      ) {
+        // The server discarded the code. Show the button that sends a new one.
+        this.emailSetup.set(false);
+        this.emailCode.set('');
+      }
     }
   }
 
