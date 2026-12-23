@@ -7,6 +7,10 @@ import {
   type NodeKey,
 } from 'lexical';
 import {
+  IFRAME_SANDBOX,
+  isAllowedEmbedSrc,
+} from '../../../../utility/rich-text-sanitizer';
+import {
   imageWidth,
   safeMediaUrl,
   writeMediaWidth,
@@ -96,7 +100,7 @@ export class WysiwygVideoNode extends ElementNode {
       return true;
     }
     if (prevNode.__src !== this.__src) {
-      media.setAttribute('src', this.__src);
+      return true;
     }
     if (prevNode.__width !== this.__width) {
       writeMediaWidth(media, this.__width);
@@ -150,11 +154,14 @@ function buildMediaElement(
     kind === 'file'
       ? document.createElement('video')
       : document.createElement('iframe');
-  media.setAttribute('src', src);
+  if (kind === 'file' || isAllowedEmbedSrc(src)) {
+    media.setAttribute('src', src);
+  }
   if (kind === 'file') {
     media.setAttribute('controls', 'true');
     media.setAttribute('playsinline', 'true');
   } else {
+    media.setAttribute('sandbox', IFRAME_SANDBOX);
     media.setAttribute('frameborder', '0');
     media.setAttribute('allowfullscreen', 'true');
   }
@@ -167,7 +174,7 @@ function $convertWysiwygVideo(
   kind: WysiwygVideoKind,
 ): DOMConversionOutput {
   const src = safeMediaUrl(domNode.getAttribute('src'));
-  if (!src) {
+  if (!src || (kind === 'iframe' && !isAllowedEmbedSrc(src))) {
     return { node: null };
   }
   return { node: $createWysiwygVideoNode(src, kind, imageWidth(domNode)) };

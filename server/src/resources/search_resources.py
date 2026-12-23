@@ -1,4 +1,5 @@
 import datetime
+import unicodedata
 
 import pytz
 from flask import jsonify, request
@@ -18,6 +19,7 @@ from util.auth_session import (
     session_required,
 )
 from util.generic_relationships import check_object_exists
+from util.rate_limit import limit_by_ip
 from util.search_result_serialization import (
     searchable_type_to_object_type,
     serialize_search_result,
@@ -27,6 +29,15 @@ from util.security_util import current_user_is_member
 from webargs_schemas.recent_search_args import recent_search_create_args
 
 MAX_RECENT_SEARCHES = 10
+
+# Longer queries are cut to this length. Names in the search index are short, and every
+# request ranks the whole index by edit distance, so a long query only adds cost.
+MAX_SEARCH_QUERY_LENGTH = 64
+
+# Search is public and runs on every keystroke in some inputs, so the limit is generous
+# per client address but stops one client from keeping the database busy.
+SEARCH_RATE_LIMIT_MAX = 180
+SEARCH_RATE_LIMIT_WINDOW = 60
 
 _OBJECT_TYPE_ALIASES = {
     "line": "Line",
@@ -76,12 +87,18 @@ def _parse_type_filter(object_type: str) -> SearchableItemTypeEnum:
         raise BadRequest(f"Invalid objectType '{object_type}'. Allowed values: {allowed}.") from e
 
 
+def _has_control_characters(value: str) -> bool:
+    return any(unicodedata.category(char) == "Cc" for char in value)
+
+
 class Search(MethodView):
+    @limit_by_ip("search", SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW)
     def get(self, query):
         if not query:
             raise BadRequest("A search query is required.")
-        # PostgreSQL's levenshtein() rejects arguments longer than 255 characters.
-        query = query[:255]
+        if _has_control_characters(query):
+            raise BadRequest("The search query must not contain control characters.")
+        query = query[:MAX_SEARCH_QUERY_LENGTH]
 
         # Optional filter: restrict search results to a single object type.
         # API expects values like: Crag, Sector, Area, Line, User, RockExplorerFeature.

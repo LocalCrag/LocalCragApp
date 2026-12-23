@@ -12,11 +12,13 @@ from webauthn.helpers.encode_cbor import encode_cbor
 
 
 class VirtualPasskey:
-    def __init__(self, user_handle: str):
+    def __init__(self, user_handle: str, user_verified: bool = True):
         self.private_key = ec.generate_private_key(ec.SECP256R1())
         self.credential_id = secrets.token_bytes(32)
         self.user_handle = user_handle
         self.sign_count = 0
+        # Mirrors an authenticator that checks a PIN or biometric (the UV flag in authenticator data).
+        self.user_verified = user_verified
 
     def registration_credential(self, options: dict, origin: str) -> dict:
         auth_data = self._authenticator_data(
@@ -83,7 +85,9 @@ class VirtualPasskey:
         }
 
     def _authenticator_data(self, rp_id: str, sign_count: int, attested: bool) -> bytes:
-        flags = 0x01 | 0x04
+        flags = 0x01  # user present
+        if self.user_verified:
+            flags |= 0x04
         attested_data = b""
         if attested:
             flags |= 0x40
