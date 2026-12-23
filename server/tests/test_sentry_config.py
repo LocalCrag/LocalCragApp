@@ -68,3 +68,8 @@ def test_activation_hashes_are_removed_from_urls():
     scrubbed = json.dumps(scrub_token_urls(event))
     assert "abc123" not in scrubbed
     assert "/api/activate-account/[Filtered]?x=1" in scrubbed
+
+
+def test_activation_details_route_is_not_filtered():
+    event = {"request": {"url": "https://example.com/api/activate-account/details"}}
+    assert scrub_token_urls(event)["request"]["url"] == "https://example.com/api/activate-account/details"
