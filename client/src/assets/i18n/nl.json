@@ -1118,6 +1118,8 @@
   "notifications.UPLOAD_RATE_LIMITED_MESSAGE": "Je hebt het afgelopen uur veel bestanden geüpload. Probeer het later opnieuw.",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_TITLE": "Te veel bestanden",
   "notifications.TOO_MANY_FILES_IN_UPLOAD_MESSAGE": "Er zijn te veel bestanden tegelijk geselecteerd. Upload ze in kleinere groepen.",
+  "notifications.VIDEO_PROCESSING_FAILED_TITLE": "Video kon niet worden verwerkt",
+  "notifications.VIDEO_PROCESSING_FAILED_MESSAGE": "De video is niet opgeslagen, omdat de metadata, zoals de opnamelocatie, niet konden worden verwijderd. Probeer een ander bestand of neem contact op met de beheerders.",
   "notifications.INVALID_IMAGE_TRANSFORM_TITLE": "Afbeelding kan niet worden bewerkt",
   "notifications.INVALID_IMAGE_TRANSFORM_MESSAGE": "Draaien of bijsnijden is voor dit bestand niet mogelijk.",
   "notifications.FORBIDDEN_TITLE": "Niet toegestaan",
