@@ -28,7 +28,8 @@ spec:
         {{- include "localcrag.nonRootPodSecurityContext" 10001 | nindent 8 }}
       initContainers:
         - name: wait-for-dependencies
-          image: busybox:1.36
+          image: {{ include "localcrag.busyboxImage" . | quote }}
+          imagePullPolicy: {{ .Values.busybox.image.pullPolicy }}
           securityContext:
             {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           command:
