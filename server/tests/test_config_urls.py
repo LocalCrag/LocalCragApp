@@ -1,6 +1,11 @@
 import pytest
 
-from config.validate_config import normalize_config_urls
+from app import app
+from config.validate_config import (
+    normalize_config_urls,
+    reject_placeholder_secrets,
+    validate_config,
+)
 
 
 @pytest.mark.parametrize(
@@ -37,3 +42,28 @@ def test_normalize_s3_endpoints_none_unchanged():
     normalize_config_urls(config)
     assert config["S3_ENDPOINT"] is None
     assert config["S3_ACCESS_ENDPOINT"] is None
+
+
+@pytest.mark.parametrize("key", ["SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PASSWORD"])
+@pytest.mark.parametrize("value", ["changeme", "changeme-to-openssl-rand-hex-32-output", " ChangeMe-too"])
+def test_reject_placeholder_secrets(key, value):
+    with pytest.raises(Exception, match=f"{key} still holds a placeholder"):
+        reject_placeholder_secrets({key: value})
+
+
+def test_reject_placeholder_secrets_accepts_real_values():
+    reject_placeholder_secrets(
+        {
+            "SECRET_KEY": "3f9c0d1e7a",
+            "TOTP_ENCRYPTION_KEY": "a" * 64,
+            "SMTP_PASSWORD": "not-a-placeholder-changeme",
+            "S3_PASSWORD": None,
+        }
+    )
+
+
+def test_validate_config_rejects_placeholder_secret_key():
+    config = dict(app.config)
+    config["SECRET_KEY"] = "changeme"
+    with pytest.raises(Exception, match="SECRET_KEY still holds a placeholder"):
+        validate_config(config)

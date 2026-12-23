@@ -15,7 +15,7 @@ from models.notification import Notification
 from models.post import Post
 from models.session import Session
 from models.user import User
-from resources.comment_resources import COMMENT_CREATE_MAX
+from resources.comment_resources import COMMENT_CREATE_MAX, COMMENT_UPDATE_MAX
 from tests.test_suggestions import _create_draft_line
 from util.notification_digest_builder import build_digest_items
 from util.rate_limit import reset_mail_rate_limits
@@ -676,6 +676,32 @@ def test_comment_creation_is_rate_limited_per_author(client, member_token, user_
         assert refused.json["message"] == "TOO_MANY_REQUESTS"
         # The limit is per author, so other users can still comment.
         assert client.post("/api/comments", token=user_token, json=body).status_code == 201
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_comment_editing_is_rate_limited_per_author(client, member_token, user_token):
+    line_id = str(Line.get_id_by_slug("the-vessel"))
+    body = {"message": "Original", "objectType": "Line", "objectId": line_id}
+    own = client.post("/api/comments", token=member_token, json=body)
+    other = client.post("/api/comments", token=user_token, json=body)
+    assert own.status_code == 201 and other.status_code == 201
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    try:
+        for index in range(COMMENT_UPDATE_MAX):
+            edited = client.put(
+                f"/api/comments/{own.json['id']}", token=member_token, json={"message": f"Edit {index}"}
+            )
+            assert edited.status_code == 200, edited.text
+        refused = client.put(f"/api/comments/{own.json['id']}", token=member_token, json={"message": "One more"})
+        assert refused.status_code == 429
+        assert refused.json["message"] == "TOO_MANY_REQUESTS"
+        # The limit is per author, so other users can still edit their comments.
+        assert (
+            client.put(f"/api/comments/{other.json['id']}", token=user_token, json={"message": "Fine"}).status_code
+            == 200
+        )
     finally:
         current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
