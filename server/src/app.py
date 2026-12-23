@@ -14,6 +14,7 @@ from util.auth_session import get_current_user, require_csrf_if_authenticated
 from util.file_links import register_file_listeners
 from util.flask_environment import is_development_mode
 from util.logging_config import configure_app_logging
+from util.rate_limit import warn_if_rate_limits_disabled
 from util.sentry_config import sentry_options
 from util.topo_contribution import register_topo_contribution_listener
 from util.user_mentions import register_user_mention_listener
@@ -57,6 +58,7 @@ def create_app():
     validate_config(application.config)
 
     configure_app_logging(application)
+    warn_if_rate_limits_disabled(application)
 
     init_sentry_sdk(application)
 

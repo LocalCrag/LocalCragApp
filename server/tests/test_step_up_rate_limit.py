@@ -7,12 +7,12 @@ from util.step_up import STEP_UP_MAX_ATTEMPTS
 
 
 def _with_rate_limits(test):
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         test()
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

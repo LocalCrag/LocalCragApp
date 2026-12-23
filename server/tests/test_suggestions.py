@@ -964,7 +964,7 @@ def test_suggestion_creation_is_rate_limited_per_author(client, member_token, us
     monkeypatch.setattr("util.suggestions.SUGGESTION_CREATE_MAX", 3)
     file = File.query.first()
     image_body = {"image": str(file.id), "title": "Rate limited wall", "description": None, "mapMarkers": []}
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     try:
         # Draft lines and draft topo images share one cap.
         assert _create_draft_line(client, member_token, "Limited 1").status_code == 201
@@ -984,7 +984,7 @@ def test_suggestion_creation_is_rate_limited_per_author(client, member_token, us
             published = _create_draft_line(client, moderator_token, f"Moderator Line {index}")
             assert published.status_code == 201, published.text
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

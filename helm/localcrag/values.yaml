@@ -84,6 +84,9 @@ server:
   # Disabled by default (env var omitted so the app default False applies).
   sentryEnabled: false
   sentryDsn: ""
+  # Rate limits on login, two-factor and mail endpoints. false turns off every limit;
+  # keep it true on any instance reachable from the internet.
+  rateLimitEnabled: true
   resources:
     requests:
       cpu: 100m

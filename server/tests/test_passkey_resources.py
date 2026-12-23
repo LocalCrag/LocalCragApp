@@ -490,7 +490,7 @@ def test_passkey_login_options_are_rate_limited(client):
     from resources.passkey_resources import PASSKEY_LOGIN_OPTIONS_MAX
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(PASSKEY_LOGIN_OPTIONS_MAX):
@@ -501,7 +501,7 @@ def test_passkey_login_options_are_rate_limited(client):
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
         assert WebAuthnChallenge.query.count() == challenges
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
@@ -511,7 +511,7 @@ def test_passkey_login_verify_is_rate_limited(client):
     from resources.passkey_resources import PASSKEY_LOGIN_VERIFY_MAX
     from util.rate_limit import reset_mail_rate_limits
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(PASSKEY_LOGIN_VERIFY_MAX):
@@ -521,7 +521,7 @@ def test_passkey_login_verify_is_rate_limited(client):
         assert limited.status_code == 429
         assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

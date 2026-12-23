@@ -47,7 +47,7 @@ ACCOUNT_WINDOW_SECONDS = 60 * 60
 
 
 # Wrong codes for one email setup code. The code is discarded when they are used up.
-# Unlike the login limits above, this cap does not depend on MAIL_RATE_LIMIT_ENABLED.
+# Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
 SETUP_BUCKET = "two-factor-email-setup"
 
 CODE_MAIL_MAX = 5

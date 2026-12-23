@@ -137,6 +137,8 @@ services:
       # The client container's nginx sets X-Forwarded-For to the one client address
       # it resolved, so the API trusts exactly that hop for its rate limits.
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      # Empty keeps the default (true). See .env.example.
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:5000/api/health" ]
       interval: 30s

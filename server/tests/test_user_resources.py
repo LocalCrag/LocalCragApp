@@ -210,7 +210,7 @@ def test_resend_invite_mail_is_rate_limited_per_recipient(client, admin_token, s
     db.session.add(user)
     db.session.commit()
 
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
         for _ in range(5):
@@ -225,7 +225,7 @@ def test_resend_invite_mail_is_rate_limited_per_recipient(client, admin_token, s
         assert User.find_by_slug("user-user").password == password_before
         assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 5
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 
