@@ -8,7 +8,10 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { SearchService } from '../../../services/crud/search.service';
+import {
+  MAX_SEARCH_QUERY_LENGTH,
+  SearchService,
+} from '../../../services/crud/search.service';
 import { Searchable } from '../../../models/searchable';
 import { RecentSearchHistoryService } from '../../../services/core/recent-search-history.service';
 
@@ -42,6 +45,7 @@ import { take } from 'rxjs/operators';
 })
 export class SearchDialogComponent {
   public query = '';
+  public readonly maxQueryLength = MAX_SEARCH_QUERY_LENGTH;
   public readonly searchables = signal<Searchable[]>([]);
   public readonly recentSearchables = signal<Searchable[]>([]);
   public readonly loading = signal(false);
