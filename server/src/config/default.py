@@ -59,6 +59,8 @@ class DefaultConfig(object):
     UPLOAD_MAX_FILES_PER_REQUEST = 20
     # Hand mails to the SMTP server on a background thread instead of inside the request.
     MAIL_SEND_IN_BACKGROUND = True
+    # Recompute a line's community grade and rating on a background thread after an ascent changes.
+    ASCENT_GRADE_UPDATE_IN_BACKGROUND = True
     # How many reverse proxies append X-Forwarded-For. 0 trusts only the socket
     # peer, which is correct when the server is reached directly. The Helm chart
     # sets 1 because Traefik is the only proxy in front of the pod.
