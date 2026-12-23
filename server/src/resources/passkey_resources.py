@@ -99,7 +99,11 @@ class DeletePasskey(MethodView):
     def delete(self, passkey_id):
         """
         Removes one of the current user's passkeys.
+
+        Requires the password, or an assertion from a passkey on the account when
+        there is no password. The passkey being removed may provide that assertion.
         """
+        data = parser.parse(step_up_args, request)
         user = current_user
         credential = PasskeyCredential.query.filter_by(id=passkey_id, user_id=user.id).first()
         if credential is None:
@@ -109,6 +113,7 @@ class DeletePasskey(MethodView):
         ).count()
         if remaining == 0 and user.password is None:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_LAST_PASSKEY.value)
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
         db.session.delete(credential)
         db.session.commit()
         return "", 204
@@ -205,10 +210,14 @@ class RemovePassword(MethodView):
     def delete(self):
         """
         Removes password sign-in when the account still has a passkey.
+
+        Requires the current password.
         """
+        data = parser.parse(step_up_args, request)
         user = current_user
         if PasskeyCredential.query.filter_by(user_id=user.id).count() < 1:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_PASSWORD.value)
+        require_step_up(user, data.get("password"), None)
         user.password = None
         current = load_request_session()
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
