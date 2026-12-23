@@ -30,7 +30,6 @@ from util.rate_limit import (
     clear_account_limit,
     limit_by_account,
     limit_by_ip,
-    limit_mail,
     limit_mail_recipient,
 )
 from util.token_hash import hash_token, new_link_token
@@ -156,7 +155,7 @@ class SessionCheck(MethodView):
 
 
 class ForgotPassword(MethodView):
-    @limit_mail("forgot-password", 5, 60 * 60)
+    @limit_by_ip("forgot-password", 5, 60 * 60)
     def post(self):
         """
         Sends a password reset mail when the address belongs to an account.
@@ -180,7 +179,7 @@ class ForgotPassword(MethodView):
 
 
 class ResendActivation(MethodView):
-    @limit_mail("resend-activation", 5, 60 * 60)
+    @limit_by_ip("resend-activation", 5, 60 * 60)
     def post(self):
         """
         Sends a new activation mail when the address belongs to an account that is not active yet.

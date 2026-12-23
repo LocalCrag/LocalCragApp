@@ -47,7 +47,7 @@ ACCOUNT_WINDOW_SECONDS = 60 * 60
 
 
 # Wrong codes for one email setup code. The code is discarded when they are used up.
-# Unlike the login limits above, this cap does not depend on MAIL_RATE_LIMIT_ENABLED.
+# Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
 SETUP_BUCKET = "two-factor-email-setup"
 
 CODE_MAIL_MAX = 5
@@ -56,7 +56,7 @@ CODE_MAIL_WINDOW_SECONDS = 10 * 60
 
 def _limit_code_mails(user: User) -> None:
     """Login code mails per user, whether a login or a resend asks for them."""
-    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS, mail=True)
+    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS)
 
 
 def _reject_if_account_locked(user: User) -> None:

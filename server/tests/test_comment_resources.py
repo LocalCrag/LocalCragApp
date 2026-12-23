@@ -687,7 +687,7 @@ def test_comment_editing_is_rate_limited_per_author(client, member_token, user_t
     own = client.post("/api/comments", token=member_token, json=body)
     other = client.post("/api/comments", token=user_token, json=body)
     assert own.status_code == 201 and other.status_code == 201
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    current_app.config["RATE_LIMIT_ENABLED"] = True
     try:
         for index in range(COMMENT_UPDATE_MAX):
             edited = client.put(
@@ -703,7 +703,7 @@ def test_comment_editing_is_rate_limited_per_author(client, member_token, user_t
             == 200
         )
     finally:
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
 
 

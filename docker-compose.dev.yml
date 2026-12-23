@@ -81,7 +81,6 @@ services:
       SESSION_COOKIE_SECURE: "false"
       # Empty keeps the default (true). Set to false in the shell to test without limits.
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
-      MAIL_RATE_LIMIT_ENABLED: ${MAIL_RATE_LIMIT_ENABLED:-}
     volumes:
       - ./server/src:/localcragapp/src
       - ./server/tests:/localcragapp/tests

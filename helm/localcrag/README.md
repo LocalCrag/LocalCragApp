@@ -48,10 +48,9 @@ server:
   # Optional: Sentry (disabled by default)
   # sentryEnabled: true
   # sentryDsn: "https://examplePublicKey@o0.ingest.sentry.io/0"
-  # Optional: rate limits (both on by default). mailRateLimitEnabled: false turns off only
-  # the limits on mail-sending endpoints; rateLimitEnabled: false turns off every limit.
+  # Optional: rate limits on login, two-factor and mail endpoints (on by default).
+  # false turns off every limit; only for test installs.
   # rateLimitEnabled: true
-  # mailRateLimitEnabled: true
 
 # REQUIRED: S3 / SeaweedFS configuration
 appS3:
@@ -121,7 +120,7 @@ The Secret must include the following keys:
 - `rootPassword` (storage admin account secret)
 - `appS3User` / `appS3Password` (the server's own SeaweedFS account, limited to reading, writing and listing objects in `appS3.bucket`; must differ from `rootUser` / `rootPassword`)
 
-The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
+The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED` (deprecated, see `server.rateLimitEnabled`), `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
 
 Create a file (e.g., `localcrag-secrets.yaml`). Fill in every empty value before you apply it. Generate each password and key with its own run of `openssl rand -hex 32`; hex output is URL-safe, which `APP_DB_PASSWORD` needs.
 

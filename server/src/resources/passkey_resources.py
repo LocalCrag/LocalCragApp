@@ -29,7 +29,7 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.email import send_create_user_email
-from util.rate_limit import limit_by_ip, limit_mail, limit_mail_recipient
+from util.rate_limit import limit_by_ip, limit_mail_recipient
 from util.step_up import require_step_up
 from util.webauthn_passkeys import (
     authenticate_passkey,
@@ -165,7 +165,7 @@ class PasskeyLoginVerify(MethodView):
 
 
 class PasskeySignupOptions(MethodView):
-    @limit_mail("passkey-signup-options", 5, 60 * 60)
+    @limit_by_ip("passkey-signup-options", 5, 60 * 60)
     def post(self):
         """
         Starts a passkey ceremony that will create an account with no password.
@@ -176,7 +176,7 @@ class PasskeySignupOptions(MethodView):
 
 
 class PasskeySignupVerify(MethodView):
-    @limit_mail("passkey-signup-verify", 5, 60 * 60)
+    @limit_by_ip("passkey-signup-verify", 5, 60 * 60)
     def post(self):
         """
         Creates an inactive account after the passkey ceremony and mails the activation link.

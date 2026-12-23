@@ -27,38 +27,35 @@ from models.rate_limit_hit import (  # noqa: F401  (registers the table for crea
 _RETENTION = datetime.timedelta(hours=2)
 
 
-def rate_limits_enabled(mail: bool = False) -> bool:
+def rate_limits_enabled() -> bool:
     """
-    Whether a limit is enforced.
+    Whether rate limits are enforced. RATE_LIMIT_ENABLED switches every limit.
 
-    RATE_LIMIT_ENABLED switches every limit. MAIL_RATE_LIMIT_ENABLED switches only the
-    limits on views that send mail, so turning it off keeps the login and two-factor limits.
+    MAIL_RATE_LIMIT_ENABLED is its deprecated former name: set to false, it also turns
+    every limit off. It is unset by default.
     """
-    if not current_app.config.get("RATE_LIMIT_ENABLED", True):
-        return False
-    if mail and not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
-        return False
-    return True
+    return _enabled(current_app.config)
 
 
-def limit_by_ip(bucket: str, max_calls: int, window_seconds: int, mail: bool = False):
+def _enabled(config) -> bool:
+    if not config.get("RATE_LIMIT_ENABLED", True):
+        return False
+    return config.get("MAIL_RATE_LIMIT_ENABLED") is not False
+
+
+def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
     """Limit a view by client address. Skipped when rate limits are off (see rate_limits_enabled)."""
 
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
-            if rate_limits_enabled(mail=mail):
+            if rate_limits_enabled():
                 _enforce(bucket, max_calls, window_seconds)
             return fn(*args, **kwargs)
 
         return wrapper
 
     return decorator
-
-
-def limit_mail(bucket: str, max_calls: int, window_seconds: int):
-    """Per-address limit for views that send mail. MAIL_RATE_LIMIT_ENABLED also switches it."""
-    return limit_by_ip(bucket, max_calls, window_seconds, mail=True)
 
 
 # Mails to one address, whichever clients ask for them. Sign-up by password and by passkey
@@ -75,20 +72,20 @@ def limit_mail_recipient(bucket: str, recipient: str) -> None:
     inbox. The key is the address whether or not an account exists, so the limit
     does not reveal registered addresses.
     """
-    limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW, mail=True)
+    limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW)
 
 
 def warn_if_rate_limits_disabled(app) -> None:
-    """Logs a warning at startup when a rate-limit switch is off."""
-    if not app.config.get("RATE_LIMIT_ENABLED", True):
+    """Logs a warning at startup when rate limits are off or the deprecated switch is set."""
+    if app.config.get("MAIL_RATE_LIMIT_ENABLED") is not None:
         app.logger.warning(
-            "RATE_LIMIT_ENABLED is off: login, two-factor and mail endpoints are not rate limited. "
-            "Do not run a public instance like this."
+            "MAIL_RATE_LIMIT_ENABLED is deprecated and will be removed. Use RATE_LIMIT_ENABLED; "
+            "MAIL_RATE_LIMIT_ENABLED=false turns off every rate limit, as it always did."
         )
-    elif not app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not _enabled(app.config):
         app.logger.warning(
-            "MAIL_RATE_LIMIT_ENABLED is off: endpoints that send mail are not rate limited. "
-            "Login and two-factor limits stay on."
+            "Rate limits are off: login, two-factor and mail endpoints are not rate limited. "
+            "Do not run a public instance like this."
         )
 
 
@@ -119,16 +116,15 @@ def _client_key() -> str:
     return hash_client_address(address)
 
 
-def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int, mail: bool = False) -> None:
+def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: int) -> None:
     """
     Counts one attempt for an account, whichever address it comes from.
 
     Guessing one account's password from many addresses passes the per-address limit,
     so login also counts by account. The key is an HMAC of the account name, so unknown
-    and known accounts behave the same. Skipped when rate limits are off; pass mail=True
-    for limits on sending mail, which MAIL_RATE_LIMIT_ENABLED also switches.
+    and known accounts behave the same. Skipped when rate limits are off.
     """
-    if rate_limits_enabled(mail=mail):
+    if rate_limits_enabled():
         _enforce(bucket, max_calls, window_seconds, client_key=_account_key(account))
 
 
@@ -163,7 +159,7 @@ def count_account_attempt(bucket: str, account: str, window_seconds: int) -> int
     """
     Records one attempt for an account and returns how many fall inside the window.
 
-    Unlike limit_by_account this never raises and ignores MAIL_RATE_LIMIT_ENABLED.
+    Unlike limit_by_account this never raises and ignores RATE_LIMIT_ENABLED.
     Callers use it as a hard cap on guesses for one code, not as a request rate limit.
     """
     now = datetime.datetime.now(datetime.timezone.utc)

@@ -139,7 +139,6 @@ services:
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       # Empty keeps the default (true). See .env.example.
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
-      MAIL_RATE_LIMIT_ENABLED: ${MAIL_RATE_LIMIT_ENABLED:-}
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:5000/api/health" ]
       interval: 30s

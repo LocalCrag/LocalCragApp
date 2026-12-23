@@ -55,7 +55,7 @@ from util.email import (
 )
 from util.password_policy import validate_new_password
 from util.password_util import generate_password
-from util.rate_limit import limit_mail, limit_mail_recipient
+from util.rate_limit import limit_by_ip, limit_mail_recipient
 from util.regexes import is_valid_email
 from util.secret_service import SecretService
 from util.step_up import clear_step_up_attempts, count_step_up_attempt, require_step_up
@@ -532,7 +532,7 @@ class CancelEmailChange(MethodView):
 
 class RegisterUser(MethodView):
 
-    @limit_mail("register", 5, 60 * 60)
+    @limit_by_ip("register", 5, 60 * 60)
     def post(self):
         user_data = parser.parse(user_registration_args, request)
         email_canonical = user_data["email"].lower()
