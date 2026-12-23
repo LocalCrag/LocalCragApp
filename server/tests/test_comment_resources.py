@@ -15,7 +15,11 @@ from models.notification import Notification
 from models.post import Post
 from models.session import Session
 from models.user import User
-from resources.comment_resources import COMMENT_CREATE_MAX, COMMENT_UPDATE_MAX
+from resources.comment_resources import (
+    COMMENT_CREATE_MAX,
+    COMMENT_MAX_USER_MENTIONS,
+    COMMENT_UPDATE_MAX,
+)
 from tests.test_suggestions import _create_draft_line
 from util.notification_digest_builder import build_digest_items
 from util.rate_limit import reset_mail_rate_limits
@@ -43,6 +47,43 @@ def test_create_comment_strips_formatting_and_keeps_a_mention(client, member_tok
     assert "alert" not in message
     assert "See this " in message
     assert 'data-mention-id="11111111-1111-4111-8111-111111111111"' in message
+
+
+def _message_mentioning_users(count):
+    import uuid
+
+    buttons = "".join(
+        f'<button type="button" data-mention-type="user" data-mention-id="{uuid.uuid4()}">x</button>'
+        for _ in range(count)
+    )
+    return f"<p>{buttons}</p>"
+
+
+def test_comment_cannot_mention_more_users_than_the_cap(client, member_token):
+    line_id = Line.get_id_by_slug("the-vessel")
+    payload = {
+        "message": _message_mentioning_users(COMMENT_MAX_USER_MENTIONS + 1),
+        "objectType": "Line",
+        "objectId": str(line_id),
+        "parentId": None,
+    }
+
+    rejected = client.post("/api/comments", token=member_token, json=payload)
+    assert rejected.status_code == 400
+    assert rejected.json["message"] == "TOO_MANY_MENTIONS"
+    assert rejected.json["extras"] == COMMENT_MAX_USER_MENTIONS
+
+    payload["message"] = _message_mentioning_users(COMMENT_MAX_USER_MENTIONS)
+    accepted = client.post("/api/comments", token=member_token, json=payload)
+    assert accepted.status_code == 201, accepted.text
+
+    edited = client.put(
+        f"/api/comments/{accepted.json['id']}",
+        token=member_token,
+        json={"message": _message_mentioning_users(COMMENT_MAX_USER_MENTIONS + 1)},
+    )
+    assert edited.status_code == 400
+    assert edited.json["message"] == "TOO_MANY_MENTIONS"
 
 
 def test_create_comment_on_line(client, member_token):
