@@ -31,25 +31,6 @@ def test_login_is_rate_limited(client):
         reset_mail_rate_limits()
 
 
-def test_deprecated_mail_rate_limit_switch_turns_off_every_limit(client, smtp_mock):
-    from util.rate_limit import reset_mail_rate_limits
-
-    current_app.config["RATE_LIMIT_ENABLED"] = True
-    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
-    reset_mail_rate_limits()
-    try:
-        for _ in range(6):
-            rv = client.post("/api/forgot-password", json={"email": "nobody@example.com"})
-            assert rv.status_code == 200
-        for _ in range(11):
-            rv = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "wrongpw"})
-            assert rv.status_code == 401
-    finally:
-        current_app.config["RATE_LIMIT_ENABLED"] = False
-        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = None
-        reset_mail_rate_limits()
-
-
 def test_rate_limit_switch_turns_off_login_limit(client):
     from util.rate_limit import reset_mail_rate_limits
 
@@ -63,7 +44,7 @@ def test_rate_limit_switch_turns_off_login_limit(client):
         reset_mail_rate_limits()
 
 
-def test_rate_limit_switches_log_warning_at_startup(caplog):
+def test_rate_limit_switch_logs_warning_at_startup(caplog):
     from flask import Flask
 
     from util.rate_limit import warn_if_rate_limits_disabled
@@ -71,7 +52,7 @@ def test_rate_limit_switches_log_warning_at_startup(caplog):
     app = Flask("rate-limit-warning-test")
     app.logger.propagate = True
 
-    app.config.update(RATE_LIMIT_ENABLED=True, MAIL_RATE_LIMIT_ENABLED=None)
+    app.config.update(RATE_LIMIT_ENABLED=True)
     with caplog.at_level("WARNING", logger=app.logger.name):
         warn_if_rate_limits_disabled(app)
     assert not caplog.records
@@ -79,22 +60,7 @@ def test_rate_limit_switches_log_warning_at_startup(caplog):
     app.config.update(RATE_LIMIT_ENABLED=False)
     with caplog.at_level("WARNING", logger=app.logger.name):
         warn_if_rate_limits_disabled(app)
-    assert "Rate limits are off" in caplog.text
-    assert "deprecated" not in caplog.text
-    caplog.clear()
-
-    app.config.update(RATE_LIMIT_ENABLED=True, MAIL_RATE_LIMIT_ENABLED=False)
-    with caplog.at_level("WARNING", logger=app.logger.name):
-        warn_if_rate_limits_disabled(app)
-    assert "MAIL_RATE_LIMIT_ENABLED is deprecated" in caplog.text
-    assert "Rate limits are off" in caplog.text
-    caplog.clear()
-
-    app.config.update(MAIL_RATE_LIMIT_ENABLED=True)
-    with caplog.at_level("WARNING", logger=app.logger.name):
-        warn_if_rate_limits_disabled(app)
-    assert "MAIL_RATE_LIMIT_ENABLED is deprecated" in caplog.text
-    assert "Rate limits are off" not in caplog.text
+    assert "RATE_LIMIT_ENABLED is off" in caplog.text
 
 
 def test_login_rate_limit_trusts_forwarded_for_only_for_configured_hops(client):

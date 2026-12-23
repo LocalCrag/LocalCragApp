@@ -133,7 +133,7 @@ spec:
                   key: {{ default "SMTP_PASSWORD" $keys.smtpPassword | quote }}
                   optional: true
             # Server settings that have no chart value and were read from the Secret so far.
-            {{- range list "SESSION_COOKIE_SECURE" "SESSION_COOKIE_SAMESITE" "S3_REGION" "MAIL_RATE_LIMIT_ENABLED" "UPLOAD_TMP_DIR" }}
+            {{- range list "SESSION_COOKIE_SECURE" "SESSION_COOKIE_SAMESITE" "S3_REGION" "UPLOAD_TMP_DIR" }}
             - name: {{ . }}
               valueFrom:
                 secretKeyRef:

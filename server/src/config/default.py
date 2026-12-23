@@ -48,8 +48,6 @@ class DefaultConfig(object):
     UPLOAD_TMP_DIR = None
     # Switches every rate limit (login, two-factor, mail). Keep it on for public instances.
     RATE_LIMIT_ENABLED = True
-    # Deprecated former name of RATE_LIMIT_ENABLED. Unset (None) by default; false turns off every limit.
-    MAIL_RATE_LIMIT_ENABLED = None
     # Hand mails to the SMTP server on a background thread instead of inside the request.
     MAIL_SEND_IN_BACKGROUND = True
     # How many reverse proxies append X-Forwarded-For. 0 trusts only the socket

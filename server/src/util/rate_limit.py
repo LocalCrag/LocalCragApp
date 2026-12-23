@@ -28,19 +28,8 @@ _RETENTION = datetime.timedelta(hours=2)
 
 
 def rate_limits_enabled() -> bool:
-    """
-    Whether rate limits are enforced. RATE_LIMIT_ENABLED switches every limit.
-
-    MAIL_RATE_LIMIT_ENABLED is its deprecated former name: set to false, it also turns
-    every limit off. It is unset by default.
-    """
-    return _enabled(current_app.config)
-
-
-def _enabled(config) -> bool:
-    if not config.get("RATE_LIMIT_ENABLED", True):
-        return False
-    return config.get("MAIL_RATE_LIMIT_ENABLED") is not False
+    """Whether rate limits are enforced. RATE_LIMIT_ENABLED switches every limit."""
+    return bool(current_app.config.get("RATE_LIMIT_ENABLED", True))
 
 
 def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
@@ -76,15 +65,10 @@ def limit_mail_recipient(bucket: str, recipient: str) -> None:
 
 
 def warn_if_rate_limits_disabled(app) -> None:
-    """Logs a warning at startup when rate limits are off or the deprecated switch is set."""
-    if app.config.get("MAIL_RATE_LIMIT_ENABLED") is not None:
+    """Logs a warning at startup when rate limits are off."""
+    if not app.config.get("RATE_LIMIT_ENABLED", True):
         app.logger.warning(
-            "MAIL_RATE_LIMIT_ENABLED is deprecated and will be removed. Use RATE_LIMIT_ENABLED; "
-            "MAIL_RATE_LIMIT_ENABLED=false turns off every rate limit, as it always did."
-        )
-    if not _enabled(app.config):
-        app.logger.warning(
-            "Rate limits are off: login, two-factor and mail endpoints are not rate limited. "
+            "RATE_LIMIT_ENABLED is off: login, two-factor and mail endpoints are not rate limited. "
             "Do not run a public instance like this."
         )
 
