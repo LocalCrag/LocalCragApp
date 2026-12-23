@@ -1,5 +1,5 @@
 # Build stage: compilers and headers are only needed to build wheels.
-FROM python:3.15-slim AS build
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS build
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -21,7 +21,7 @@ RUN pipenv verify \
     && /opt/venv/bin/pip install --require-hashes -r requirements.txt
 
 # Runtime stage: no compilers, no pipenv, no tests.
-FROM python:3.15-slim
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -27,24 +27,24 @@ from models.rate_limit_hit import (  # noqa: F401  (registers the table for crea
 _RETENTION = datetime.timedelta(hours=2)
 
 
+def rate_limits_enabled() -> bool:
+    """Whether rate limits are enforced. RATE_LIMIT_ENABLED switches every limit."""
+    return bool(current_app.config.get("RATE_LIMIT_ENABLED", True))
+
+
 def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
-    """Limit a view by client address. Skipped when MAIL_RATE_LIMIT_ENABLED is off."""
+    """Limit a view by client address. Skipped when rate limits are off (see rate_limits_enabled)."""
 
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
-            if current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+            if rate_limits_enabled():
                 _enforce(bucket, max_calls, window_seconds)
             return fn(*args, **kwargs)
 
         return wrapper
 
     return decorator
-
-
-def limit_mail(bucket: str, max_calls: int, window_seconds: int):
-    """Mail-sending views use the same per-address limit as other public routes."""
-    return limit_by_ip(bucket, max_calls, window_seconds)
 
 
 # Mails to one address, whichever clients ask for them. Sign-up by password and by passkey
@@ -92,9 +92,9 @@ def limit_by_account_and_address(
     Counts one request for an account from this client address, and one for the account overall.
 
     Raises TooManyRequests when either limit is reached. The per-address limit is checked first,
-    so requests it rejects do not count against the account. Skipped when MAIL_RATE_LIMIT_ENABLED is off.
+    so requests it rejects do not count against the account. Skipped when rate limits are off.
     """
-    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not rate_limits_enabled():
         return
     _enforce(_account_address_bucket(bucket, account), per_address_max, window_seconds)
     _enforce(bucket, account_max, window_seconds, client_key=_account_key(account))
@@ -110,7 +110,7 @@ def failures_limit_reached(
     correct attempt from an address under its limit is not blocked by failures from others
     until the much higher account ceiling is reached.
     """
-    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not rate_limits_enabled():
         return False
     return _count(_account_address_bucket(bucket, account), _client_key(), window_seconds) >= per_address_max or (
         _count(bucket, _account_key(account), window_seconds) >= account_max
@@ -119,7 +119,7 @@ def failures_limit_reached(
 
 def record_failure(bucket: str, account: str, window_seconds: int) -> None:
     """Counts one failed attempt for an account, from this client address and for the account overall."""
-    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not rate_limits_enabled():
         return
     _enforce(_account_address_bucket(bucket, account), None, window_seconds)
     _enforce(bucket, None, window_seconds, client_key=_account_key(account))
@@ -152,6 +152,15 @@ def _account_address_bucket(bucket: str, account: str) -> str:
     """Bucket for one account and any client address. The client key then holds the address."""
     # bucket is at most 64 characters: up to 15 for the name, a colon and 48 of the account HMAC.
     return f"{bucket[:15]}:{_account_key(account)[:48]}"
+
+
+def warn_if_rate_limits_disabled(app) -> None:
+    """Logs a warning at startup when rate limits are off."""
+    if not app.config.get("RATE_LIMIT_ENABLED", True):
+        app.logger.warning(
+            "RATE_LIMIT_ENABLED is off: login, two-factor and mail endpoints are not rate limited. "
+            "Do not run a public instance like this."
+        )
 
 
 def reset_mail_rate_limits() -> None:
@@ -187,15 +196,15 @@ def limit_by_account(bucket: str, account: str, max_calls: int, window_seconds: 
 
     Guessing one account's password from many addresses passes the per-address limit,
     so login also counts by account. The key is an HMAC of the account name, so unknown
-    and known accounts behave the same. Skipped when MAIL_RATE_LIMIT_ENABLED is off.
+    and known accounts behave the same. Skipped when rate limits are off.
     """
-    if current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if rate_limits_enabled():
         _enforce(bucket, max_calls, window_seconds, client_key=_account_key(account))
 
 
 def account_limit_reached(bucket: str, account: str, max_calls: int, window_seconds: int) -> bool:
     """Whether an account already used up its attempts, without counting a new one."""
-    if not current_app.config.get("MAIL_RATE_LIMIT_ENABLED", True):
+    if not rate_limits_enabled():
         return False
     return _count(bucket, _account_key(account), window_seconds) >= max_calls
 
@@ -221,6 +230,41 @@ def clear_account_limit(bucket: str, account: str) -> None:
             text("DELETE FROM rate_limit_hits WHERE bucket = :bucket AND client_key = :client_key"),
             {"bucket": bucket, "client_key": _account_key(account)},
         )
+
+
+def count_account_attempt(bucket: str, account: str, window_seconds: int) -> int:
+    """
+    Records one attempt for an account and returns how many fall inside the window.
+
+    Unlike limit_by_account this never raises and ignores RATE_LIMIT_ENABLED.
+    Callers use it as a hard cap on guesses for one code, not as a request rate limit.
+    """
+    now = datetime.datetime.now(datetime.timezone.utc)
+    since = now - datetime.timedelta(seconds=window_seconds)
+    client_key = _account_key(account)
+    with db.engine.begin() as connection:
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key)::bigint)"),
+            {"lock_key": f"{bucket}:{client_key}"},
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
+                VALUES (:bucket, :client_key, :hit_at)
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "hit_at": now},
+        )
+        return connection.execute(
+            text(
+                """
+                SELECT count(*) FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
+                """
+            ),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        ).scalar_one()
 
 
 def _account_key(account: str) -> str:

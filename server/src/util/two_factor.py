@@ -23,7 +23,12 @@ from models.instance_settings import InstanceSettings
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.email import send_two_factor_email
-from util.rate_limit import account_limit_reached, clear_account_limit, limit_by_account
+from util.rate_limit import (
+    account_limit_reached,
+    clear_account_limit,
+    count_account_attempt,
+    limit_by_account,
+)
 from util.token_hash import hash_token
 from util.totp_secret_box import (
     open_totp_secret,
@@ -40,6 +45,10 @@ ACCOUNT_BUCKET = "two-factor-account"
 ACCOUNT_MAX_ATTEMPTS = 10
 ACCOUNT_WINDOW_SECONDS = 60 * 60
 
+
+# Wrong codes for one email setup code. The code is discarded when they are used up.
+# Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
+SETUP_BUCKET = "two-factor-email-setup"
 
 CODE_MAIL_MAX = 5
 CODE_MAIL_WINDOW_SECONDS = 10 * 60
@@ -202,27 +211,48 @@ def start_email_setup(user: User) -> None:
     user.email_two_factor_setup_expires = _now() + EMAIL_CODE_TTL
     db.session.add(user)
     db.session.commit()
+    # A new code starts with the full number of attempts.
+    clear_account_limit(SETUP_BUCKET, str(user.id))
     send_two_factor_email(user, code)
 
 
-def confirm_email_setup(user: User, code: str) -> None:
-    expires = _aware(user.email_two_factor_setup_expires)
-    if not user.email_two_factor_setup_hash or expires is None or expires < _now():
-        raise BadRequest(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
-    if not code_matches(user.email_two_factor_setup_hash, code):
-        raise BadRequest(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
-    user.email_two_factor_enabled = True
+def _discard_email_setup_code(user: User) -> None:
+    """Drops the pending setup code and its attempt count. The caller commits."""
     user.email_two_factor_setup_hash = None
     user.email_two_factor_setup_expires = None
     db.session.add(user)
+    clear_account_limit(SETUP_BUCKET, str(user.id))
+
+
+def confirm_email_setup(user: User, code: str) -> None:
+    """
+    Turns email two-factor authentication on when the emailed setup code matches.
+
+    The user row is locked for the whole check, so parallel guesses are counted one
+    after the other. After MAX_ATTEMPTS wrong codes the setup code is discarded and
+    the user has to request a new one.
+    """
+    user = User.query.filter_by(id=user.id).populate_existing().with_for_update().one()
+    expires = _aware(user.email_two_factor_setup_expires)
+    if not user.email_two_factor_setup_hash or expires is None or expires < _now():
+        db.session.commit()
+        raise BadRequest(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    if not code_matches(user.email_two_factor_setup_hash, code):
+        window = int(EMAIL_CODE_TTL.total_seconds())
+        if count_account_attempt(SETUP_BUCKET, str(user.id), window) >= MAX_ATTEMPTS:
+            _discard_email_setup_code(user)
+            db.session.commit()
+            raise BadRequest(ResponseMessage.TWO_FACTOR_SETUP_CODE_INVALIDATED.value)
+        db.session.commit()
+        raise BadRequest(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    user.email_two_factor_enabled = True
+    _discard_email_setup_code(user)
     db.session.commit()
 
 
 def disable_email_two_factor(user: User) -> None:
     user.email_two_factor_enabled = False
-    user.email_two_factor_setup_hash = None
-    user.email_two_factor_setup_expires = None
-    db.session.add(user)
+    _discard_email_setup_code(user)
     db.session.commit()
 
 
