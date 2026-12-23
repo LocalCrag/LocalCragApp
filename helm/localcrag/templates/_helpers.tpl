@@ -55,7 +55,7 @@ PVC with the uploads in it while the server switched to an empty SeaweedFS.
 {{/*
 Secret keys for the server's own SeaweedFS account. It may only read, write, list and
 tag objects in appS3.bucket; rootUser/rootPassword stay the admin account for the
-backup and restore jobs.
+restore job.
 */}}
 {{- define "localcrag.s3.appUserKey" -}}
 {{- default "appS3User" .Values.existingSecret.keys.appS3User -}}
@@ -118,6 +118,45 @@ of the server's database role. `helm template` and `helm lint` skip this check.
 {{- end -}}
 
 {{/*
+Read-only accounts of the backup CronJob: a SeaweedFS identity that may only read and
+list appS3.bucket, and a Postgres role (backups.database.user) that may only read. The
+restore Job keeps rootUser and the Postgres superuser, because it replaces the bucket
+and the database.
+*/}}
+{{- define "localcrag.backups.s3UserKey" -}}
+{{- default "backupS3User" .Values.existingSecret.keys.backupS3User -}}
+{{- end -}}
+
+{{- define "localcrag.backups.s3PasswordKey" -}}
+{{- default "backupS3Password" .Values.existingSecret.keys.backupS3Password -}}
+{{- end -}}
+
+{{- define "localcrag.backups.dbPasswordKey" -}}
+{{- default "BACKUP_DB_PASSWORD" .Values.existingSecret.keys.backupDbPassword -}}
+{{- end -}}
+
+{{/*
+Fails an install or upgrade with backups enabled when backups.database.user names
+another role of the chart, or, against a live cluster, when the Secret lacks the
+backup accounts. `helm template` and `helm lint` cannot read the Secret and skip that
+part.
+*/}}
+{{- define "localcrag.backups.validateReadOnlyCredentials" -}}
+{{- $user := required "backups.database.user is required when backups are enabled" .Values.backups.database.user -}}
+{{- if or (eq $user .Values.postgres.auth.username) (eq $user .Values.server.database.user) -}}
+{{- fail "backups.database.user must differ from postgres.auth.username and server.database.user: the backup CronJob uses its own read-only role." -}}
+{{- end -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (include "localcrag.secrets.name" .) -}}
+{{- if $secret -}}
+{{- range $key := list (include "localcrag.backups.s3UserKey" $) (include "localcrag.backups.s3PasswordKey" $) (include "localcrag.backups.dbPasswordKey" $) -}}
+{{- if not (get ($secret.data | default dict) $key | b64dec) -}}
+{{- fail (printf "Secret %s has no %s, or it is empty. The backup CronJob reads with its own read-only accounts: add backupS3User, backupS3Password and BACKUP_DB_PASSWORD to the Secret, see the chart README." (include "localcrag.secrets.name" $) $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Secret keys that hold passwords or keys, as a list of (Secret name, key) pairs. Backup
 destination credentials count only when backups or a restore are on.
 */}}
@@ -139,6 +178,10 @@ destination credentials count only when backups or a restore are on.
 {{- $pairs = append $pairs (list $main (default "BACKUP_S3_ACCESS_KEY" $backupKeys.accessKeyKey)) -}}
 {{- $pairs = append $pairs (list $main (default "BACKUP_S3_SECRET_KEY" $backupKeys.secretKeyKey)) -}}
 {{- $pairs = append $pairs (list $main (include "localcrag.backups.encryptionPasswordKey" .)) -}}
+{{- end -}}
+{{- if .Values.backups.enabled -}}
+{{- $pairs = append $pairs (list $main (include "localcrag.backups.dbPasswordKey" .)) -}}
+{{- $pairs = append $pairs (list $main (include "localcrag.backups.s3PasswordKey" .)) -}}
 {{- end -}}
 {{- toJson $pairs -}}
 {{- end -}}
@@ -230,15 +273,10 @@ This template is included in the main deployments to ensure all mandatory values
 
 {{/*
 Security contexts. Every pod uses the runtime's default seccomp profile, and no
-container may gain privileges or keep Linux capabilities. The server and client
-images also run as their unprivileged users on a read-only root filesystem, with
-an emptyDir at /tmp for everything they write.
+container may gain privileges or keep Linux capabilities. The server, client and
+backup images also run as their unprivileged users on a read-only root filesystem,
+with an emptyDir at /tmp for everything they write.
 */}}
-{{- define "localcrag.podSecurityContext" -}}
-seccompProfile:
-  type: RuntimeDefault
-{{- end -}}
-
 {{- define "localcrag.containerSecurityContext" -}}
 allowPrivilegeEscalation: false
 capabilities:

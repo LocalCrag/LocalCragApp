@@ -1,5 +1,6 @@
 {{- if .Values.backups.enabled }}
 {{- include "localcrag.backups.validate" . }}
+{{- include "localcrag.backups.validateReadOnlyCredentials" . }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -30,8 +31,11 @@ spec:
           # container restarted in place, and that restart used up backoffLimit: the job
           # then deleted the running pod, without any error in the log.
           restartPolicy: Never
+          # The job does not call the Kubernetes API.
+          automountServiceAccountToken: false
+          # The backup image's postgres user (uid 999 in the official Postgres image).
           securityContext:
-            {{- include "localcrag.podSecurityContext" . | nindent 12 }}
+            {{- include "localcrag.nonRootPodSecurityContext" 999 | nindent 12 }}
           {{- if .Values.backups.serviceAccountName }}
           serviceAccountName: {{ .Values.backups.serviceAccountName | quote }}
           {{- end }}
@@ -40,8 +44,14 @@ spec:
               image: "{{ .Values.backups.image.repository }}:{{ .Values.backups.image.tag }}"
               imagePullPolicy: {{ .Values.backups.image.pullPolicy }}
               securityContext:
-                {{- include "localcrag.containerSecurityContext" . | nindent 16 }}
+                {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 16 }}
+              # The dump and rclone's files go to /tmp; HOME points there for rclone.
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
               env:
+                - name: HOME
+                  value: /tmp
                 - name: BACKUP_RETENTION_KEEP
                   value: {{ default 3 .Values.backups.retention.keep | int | quote }}
 
@@ -80,29 +90,31 @@ spec:
                   value: {{ include "localcrag.postgres.fullname" . | quote }}
                 - name: PGPORT
                   value: "5432"
+                # The read-only backup role (files/db-backup-role.sql), not the superuser.
                 - name: PGUSER
-                  value: {{ .Values.postgres.auth.username | quote }}
+                  value: {{ .Values.backups.database.user | quote }}
                 - name: PGDATABASE
                   value: {{ .Values.postgres.auth.database | quote }}
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
                       name: {{ include "localcrag.secrets.name" . | quote }}
-                      key: {{ default "POSTGRES_PASSWORD" .Values.existingSecret.keys.postgresPassword | quote }}
+                      key: {{ include "localcrag.backups.dbPasswordKey" . | quote }}
 
-                # Object storage (SeaweedFS)
+                # Object storage (SeaweedFS): the backup identity, which may only read
+                # and list the app bucket.
                 - name: SRC_ENDPOINT
                   value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
                 - name: SRC_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
                       name: {{ include "localcrag.secrets.name" . | quote }}
-                      key: {{ default "rootUser" .Values.existingSecret.keys.s3User | quote }}
+                      key: {{ include "localcrag.backups.s3UserKey" . | quote }}
                 - name: SRC_SECRET_KEY
                   valueFrom:
                     secretKeyRef:
                       name: {{ include "localcrag.secrets.name" . | quote }}
-                      key: {{ default "rootPassword" .Values.existingSecret.keys.s3Password | quote }}
+                      key: {{ include "localcrag.backups.s3PasswordKey" . | quote }}
                 - name: SRC_BUCKET
                   value: {{ .Values.appS3.bucket | quote }}
 
@@ -243,4 +255,8 @@ spec:
                   echo "Bundled backup complete."
               resources:
                 {{- toYaml .Values.backups.resources | nindent 16 }}
+          volumes:
+            # Holds the compressed database dump until it is uploaded.
+            - name: tmp
+              emptyDir: {}
 {{- end }}

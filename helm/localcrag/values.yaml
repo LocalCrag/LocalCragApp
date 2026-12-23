@@ -75,7 +75,7 @@ server:
   # The server's own Postgres role. It owns the LocalCrag database but is no superuser.
   # An init container creates it and sets its password from the Secret key APP_DB_PASSWORD
   # (rename with existingSecret.keys.appDbPassword). postgres.auth.username stays the
-  # superuser, used only by that init container and the backup and restore jobs.
+  # superuser, used only by that init container and the restore job.
   database:
     user: localcrag_app
   # Application log level (DEBUG, INFO, WARNING, ERROR). Logs go to stdout for kubectl logs.
@@ -249,8 +249,21 @@ backups:
     successful: 1
     failed: 1
 
-  # Optional: run backups under a specific service account.
+  # Optional: run backups under a specific service account. Its API token is not
+  # mounted into the pod.
   serviceAccountName: ""
+
+  # The backup CronJob reads with its own accounts, which cannot change anything:
+  # - Postgres: this role, with pg_read_all_data and read-only sessions. The server
+  #   pod's db-app-role init container creates it and sets its password from the
+  #   Secret key BACKUP_DB_PASSWORD (rename with existingSecret.keys.backupDbPassword).
+  # - SeaweedFS: an identity that may only read and list appS3.bucket, from the Secret
+  #   keys backupS3User and backupS3Password (existingSecret.keys.backupS3User and
+  #   backupS3Password).
+  # The restore Job uses the Postgres superuser and rootUser/rootPassword, because it
+  # replaces the database and the bucket.
+  database:
+    user: localcrag_backup
 
   # How many backup snapshots to keep under the prefix.
   # Oldest snapshots are deleted when exceeding this limit.
