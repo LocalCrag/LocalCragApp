@@ -71,6 +71,28 @@
           "type": "string",
           "description": "Sentry DSN (required when sentryEnabled is true)"
         },
+        "uploadLimits": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Upload limits for users who are not moderators",
+          "properties": {
+            "pendingBytes": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+)?\\s*([KkMmGgTt][Ii]?[Bb]?|[Bb])?$",
+              "description": "Total size of a user's unused uploads, e.g. 4Gi or a byte count. 0 turns the limit off"
+            },
+            "ratePerHour": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Upload requests per user and hour. 0 turns the limit off"
+            },
+            "maxFilesPerRequest": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Files in one upload request. 0 turns the limit off"
+            }
+          }
+        },
         "rateLimitEnabled": {
           "type": "boolean",
           "description": "Enable every rate limit (login, two-factor and mail endpoints). Keep true on public instances."

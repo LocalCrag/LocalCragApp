@@ -84,6 +84,10 @@ def validate_config(config):
         raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be 0 or greater.")
     config["TRUSTED_PROXY_HOPS"] = hops
 
+    config["UPLOAD_PENDING_BYTES_LIMIT"] = _upload_bytes_limit(config.get("UPLOAD_PENDING_BYTES_LIMIT"))
+    for key in ("UPLOAD_RATE_LIMIT_PER_HOUR", "UPLOAD_MAX_FILES_PER_REQUEST"):
+        config[key] = _non_negative_int(config, key)
+
     # Only the upload endpoint takes large bodies: the largest allowed upload, plus one megabyte
     # for the multipart wrapper. Every other request is capped at MAX_REQUEST_BODY_BYTES.
     # Werkzeug refuses a larger Content-Length before the body is read.
@@ -112,4 +116,27 @@ def _positive_megabytes(config, key):
     if size < 1:
         raise Exception(f"Invalid config: {key} must be at least 1.")
     config[key] = size
+    return size
+
+
+def _non_negative_int(config, key):
+    raw = config.get(key, 0)
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise Exception(f"Invalid config: {key} must be a whole number.")
+    if value < 0:
+        raise Exception(f"Invalid config: {key} must be 0 or greater.")
+    return value
+
+
+def _upload_bytes_limit(raw):
+    """Bytes from a size such as "4Gi" or a byte count. Empty or 0 turns the limit off."""
+    from util.storage_usage import parse_disk_space
+
+    if raw is None or str(raw).strip() in ("", "0"):
+        return 0
+    size = parse_disk_space(raw)
+    if size is None:
+        raise Exception('Invalid config: UPLOAD_PENDING_BYTES_LIMIT must be a size such as "4Gi" or a byte count.')
     return size

@@ -32,6 +32,7 @@ For the full local toolchain (Docker vs native, Husky, object storage), see [doc
     - `S3_ACCESS_ENDPOINT` Access endpoint of the S3 object storage
     - `S3_ADDRESSING` S3 object storage addressing mode: `virtual` or `path`
     - `STORAGE_DISK_SPACE` Total upload-disk size for the admin storage bar when SeaweedFS is not reporting it (for example `100Gi`). An upload is refused when the new file would not fit.
+    - `UPLOAD_PENDING_BYTES_LIMIT`, `UPLOAD_RATE_LIMIT_PER_HOUR`, `UPLOAD_MAX_FILES_PER_REQUEST` Upload limits for users who are not moderators (defaults `4Gi` of unused uploads, 60 requests per hour, 20 files per request; `0` turns a limit off). See `docs/environment-variables.md`.
     - `SENTRY_DSN` DSN for Sentry error tracking (used by server and exposed to the client)
     - `SENTRY_ENABLED` If set to True, Sentry will be enabled with the configured DSN on server and client
     - `LOG_LEVEL` Application log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). Defaults to `INFO`. Logs are written to stdout.

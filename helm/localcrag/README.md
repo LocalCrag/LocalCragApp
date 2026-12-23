@@ -48,6 +48,11 @@ server:
   # Optional: Sentry (disabled by default)
   # sentryEnabled: true
   # sentryDsn: "https://examplePublicKey@o0.ingest.sentry.io/0"
+  # Optional: upload limits for users who are not moderators (defaults shown, 0 = off)
+  # uploadLimits:
+  #   pendingBytes: "4Gi"
+  #   ratePerHour: 60
+  #   maxFilesPerRequest: 20
   # Optional: rate limits on login, two-factor and mail endpoints (on by default).
   # false turns off every limit; only for test installs.
   # rateLimitEnabled: true
