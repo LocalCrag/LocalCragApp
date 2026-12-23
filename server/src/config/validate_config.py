@@ -6,6 +6,12 @@ MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
 SECRET_SETTINGS = ("SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PASSWORD")
 PLACEHOLDER_SECRET_PREFIX = "changeme"
 
+# Minimum lengths of secrets on a public instance (FRONTEND_HOST with https://). SECRET_KEY
+# signs the session cookies. S3_PASSWORD is the storage account's secret key; hosted S3
+# providers issue keys of 30 characters and more. The documented `openssl rand -hex 32`
+# gives 64 characters.
+MIN_SECRET_LENGTHS = {"SECRET_KEY": 32, "S3_PASSWORD": 16}
+
 
 def normalize_config_urls(config):
     """Strip trailing slashes from URL-like settings after env / file load.
@@ -25,6 +31,7 @@ def validate_config(config):
     if not config["SECRET_KEY"]:
         raise Exception("Invalid config: SECRET_KEY needs to be set.")
     reject_placeholder_secrets(config)
+    reject_short_secrets(config)
 
     totp_key = config.get("TOTP_ENCRYPTION_KEY") or ""
     if totp_key and len(totp_key) < 32:
@@ -116,6 +123,22 @@ def reject_placeholder_secrets(config):
             raise Exception(
                 f"Invalid config: {key} still holds a placeholder value. Set a random secret, "
                 "e.g. the output of `openssl rand -hex 32`."
+            )
+
+
+def reject_short_secrets(config):
+    """Refuse short secrets on a public instance, i.e. when FRONTEND_HOST uses https://.
+
+    Local development and the tests run on http:// with short throwaway keys.
+    """
+    if not (config.get("FRONTEND_HOST") or "").lower().startswith("https://"):
+        return
+    for key, min_length in MIN_SECRET_LENGTHS.items():
+        value = config.get(key)
+        if isinstance(value, str) and value and len(value) < min_length:
+            raise Exception(
+                f"Invalid config: {key} must be at least {min_length} characters when FRONTEND_HOST uses https://."
+                " Set a random secret, e.g. the output of `openssl rand -hex 32`."
             )
 
 

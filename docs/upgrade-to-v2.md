@@ -9,6 +9,7 @@ What changes for operators:
 - **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
 - **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
 - **Session cookies:** the server refuses to start with `SESSION_COOKIE_SECURE=false` while `FRONTEND_HOST` starts with `https://`, and it needs `FRONTEND_HOST` to be set.
+- **Storage:** the public S3 host passes only downloads (`GET`, `HEAD`) to SeaweedFS, and the storage secret keys need at least 16 characters (`SECRET_KEY` at least 32 behind `https://`).
 - **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default. Backups are encrypted, need a passphrase, and read with their own read-only accounts.
 - **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only. The server's SeaweedFS account is limited to the app bucket, and every container runs without Linux capabilities on a read-only filesystem.
 
@@ -32,6 +33,8 @@ What changes for operators:
 | `BACKUP_ENCRYPTION_PASSWORD` | Yes, if `backups.enabled` (the default) | Passphrase that encrypts the backups, e.g. `openssl rand -base64 32`. Keep a copy outside the cluster and do not change it: without it, no backup can be restored. |
 | `BACKUP_DB_PASSWORD` | Yes, if `backups.enabled` (the default) | Password of the backup CronJob's read-only database role (`backups.database.user`, default `localcrag_backup`), e.g. `openssl rand -hex 32`. |
 | `backupS3User` / `backupS3Password` | Yes, if `backups.enabled` (the default) | The backup CronJob's SeaweedFS account, which may only read and list the app bucket. Must differ from the other storage accounts. |
+
+**Minimum lengths:** `SECRET_KEY` needs at least 32 characters, and `rootPassword`, `appS3Password` and `backupS3Password` at least 16 each. Replace shorter values before you upgrade, e.g. with `openssl rand -hex 32`. Changing `rootPassword`, `appS3Password` or `backupS3Password` takes effect when the SeaweedFS pod restarts; changing `SECRET_KEY` signs everyone out.
 
 `helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a server pod stuck in `CreateContainerConfigError`, so add the keys before you sync.
 
@@ -59,6 +62,7 @@ If your Secret uses other key names, map them with `existingSecret.keys.appDbPas
   - The backup CronJob reads with its own accounts: a Postgres role with read-only access (`backups.database.user`) and a SeaweedFS account that may only read and list the app bucket. The restore Job still uses the Postgres superuser and `rootUser`.
   - The restore Job refuses the unencrypted snapshots written by 1.x. To restore one, for example right after the upgrade, set `backups.restore.allowUnencrypted: true` for that restore. This trusts everyone who could write to the backup bucket.
 - **`postgres.initContainers`:** if you set it yourself, keep the chart's `postgres-upgrade` entry in it until the upgrade is done. Copy it from the `values.yaml` of the chart version you install: its image tag is that release's version, and the image is pulled only if the node does not have it yet (`imagePullPolicy: IfNotPresent`).
+- **The S3 host only serves downloads.** `s3.ingress.s3Host` now passes only `GET` and `HEAD` to SeaweedFS, through Traefik `IngressRoute`s instead of the main Ingress. If you uploaded or synced files through that host from outside the cluster, use the in-cluster Service or `kubectl port-forward` instead.
 - **NetworkPolicies are on by default** (`networkPolicy.enabled`). Each component then accepts connections only from the pods that use it, and the client, the server and the uploads only from the ingress controller. The default selector matches Traefik as shipped with k3s, in `kube-system`. If your ingress controller runs elsewhere, set `networkPolicy.ingressController` before you upgrade, or the site becomes unreachable. Anything else that connects to these pods, such as a Prometheus scraping them, needs its own policy. To keep the old behaviour, set `networkPolicy.enabled: false`. See the [chart README](../helm/localcrag/README.md#network-policies).
 
 ### 3. Upgrade
@@ -99,6 +103,8 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 | `TOTP_ENCRYPTION_KEY` | Yes, if anyone uses an authenticator app; recommended always | At least 32 characters, e.g. `openssl rand -hex 32`. Keep a copy and never change it. |
 | `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
 | `FRONTEND_HOST` | Yes | The public URL of the site. The server now refuses to start without it. |
+| `S3_PASSWORD` | Yes | Now at least 16 characters; the `seaweedfs_config` service refuses a shorter one. To change it, set the new value and run `docker compose up -d`, which updates SeaweedFS and the server together. |
+| `SECRET_KEY` | Yes | Now at least 32 characters when `FRONTEND_HOST` starts with `https://`, e.g. `openssl rand -hex 32`. A new key signs everyone out. |
 | `RATE_LIMIT_ENABLED` | No | Replaces `MAIL_RATE_LIMIT_ENABLED`, which is removed. `false` turns off every rate limit; only for test installs. Default `true`. |
 
 **Storage accounts:** the `S3_USER` account may now only read, write and list objects in `S3_BUCKET`, as the server needs; it is no longer a SeaweedFS admin. Anonymous visitors can download objects of `S3_BUCKET` only. If you put other buckets on the bundled SeaweedFS, they are no longer publicly readable, and `S3_USER` cannot reach them.
@@ -118,6 +124,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 
 All ports are now bound to `127.0.0.1`: the client (4200), the API (5000) and SeaweedFS (8333).
 - **If visitors reached a port directly,** put a reverse proxy with HTTPS on the same server first.
+- **The S3 host should only pass downloads.** Add `limit_except GET HEAD { deny all; }` to its `location`, as in the [Nginx example](./docker-compose-installation.md#configure-nginx), and drop its `client_max_body_size`. Browsers only download from this host; the server writes to SeaweedFS over the Docker network. With another proxy, allow only `GET` and `HEAD` there too.
 - **The proxy must point at SeaweedFS (8333)** for the S3 host, and send `X-Forwarded-For`. The [installation guide](./docker-compose-installation.md#example-deployment-on-ubuntu-server) has an Nginx example. Without `X-Forwarded-For`, all visitors share one rate limit for login, password reset and sign-up.
 
 ### 3. Upgrade

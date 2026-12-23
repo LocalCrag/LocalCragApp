@@ -1,6 +1,14 @@
+import datetime
+
+import pytz
+from flask import current_app
+
+from extensions import db
 from models.ascent import Ascent
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.notification import Notification
+from resources.reaction_resources import REACTION_CREATE_MAX
+from util.rate_limit import reset_mail_rate_limits
 
 
 def test_ascents_include_reactions_empty_by_default(client):
@@ -115,3 +123,55 @@ def test_cannot_react_to_own_ascent(client, admin_token):
         json={"emoji": "💪"},
     )
     assert rv.status_code == 400
+
+
+def _reaction_notifications(ascent):
+    return Notification.query.filter(
+        Notification.type == NotificationTypeEnum.REACTION, Notification.entity_id == ascent.id
+    )
+
+
+def test_reacting_again_does_not_notify_twice(client, member_token):
+    ascent = Ascent.query.first()
+    url = f"/api/reactions/ascent/{ascent.id}"
+
+    assert client.post(url, token=member_token, json={"emoji": "🔥"}).status_code == 201
+    assert _reaction_notifications(ascent).count() == 1
+
+    for _ in range(3):
+        assert client.delete(url, token=member_token).status_code == 200
+        assert client.post(url, token=member_token, json={"emoji": "💪"}).status_code == 201
+    assert _reaction_notifications(ascent).count() == 1
+
+
+def test_reacting_after_dismissal_notifies_again(client, member_token):
+    ascent = Ascent.query.first()
+    url = f"/api/reactions/ascent/{ascent.id}"
+
+    assert client.post(url, token=member_token, json={"emoji": "🔥"}).status_code == 201
+    notification = _reaction_notifications(ascent).one()
+    notification.dismissed_at = datetime.datetime.now(pytz.utc)
+    db.session.commit()
+
+    assert client.delete(url, token=member_token).status_code == 200
+    assert client.post(url, token=member_token, json={"emoji": "🔥"}).status_code == 201
+    assert _reaction_notifications(ascent).count() == 2
+    assert _reaction_notifications(ascent).filter(Notification.dismissed_at.is_(None)).count() == 1
+
+
+def test_reaction_creation_is_rate_limited_per_user(client, member_token, moderator_token):
+    ascent = Ascent.query.first()
+    url = f"/api/reactions/ascent/{ascent.id}"
+    current_app.config["RATE_LIMIT_ENABLED"] = True
+    try:
+        for _ in range(REACTION_CREATE_MAX):
+            assert client.post(url, token=member_token, json={"emoji": "🔥"}).status_code == 201
+            assert client.delete(url, token=member_token).status_code == 200
+        refused = client.post(url, token=member_token, json={"emoji": "🔥"})
+        assert refused.status_code == 429
+        assert refused.json["message"] == "TOO_MANY_REQUESTS"
+        # The limit is per user, so others can still react.
+        assert client.post(url, token=moderator_token, json={"emoji": "🔥"}).status_code == 201
+    finally:
+        current_app.config["RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()

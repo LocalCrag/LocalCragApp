@@ -42,3 +42,9 @@ class TooManyFilesInUpload(Exception):
     def __init__(self, max_files):
         self.max_files = max_files
         super().__init__()
+
+
+class VideoProcessingFailed(Exception):
+    """Raised when the metadata of an uploaded video cannot be removed, so the video is not stored."""
+
+    pass

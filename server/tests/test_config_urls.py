@@ -4,6 +4,7 @@ from app import app
 from config.validate_config import (
     normalize_config_urls,
     reject_placeholder_secrets,
+    reject_short_secrets,
     validate_config,
 )
 
@@ -46,7 +47,7 @@ def test_normalize_s3_endpoints_none_unchanged():
 
 def _valid_config(**overrides):
     config = {
-        "SECRET_KEY": "secret",
+        "SECRET_KEY": "s" * 32,
         "FRONTEND_HOST": "https://localcrag.example.com/",
         "SESSION_COOKIE_SECURE": True,
         "SENTRY_ENABLED": False,
@@ -106,4 +107,38 @@ def test_validate_config_rejects_placeholder_secret_key():
     config = dict(app.config)
     config["SECRET_KEY"] = "changeme"
     with pytest.raises(Exception, match="SECRET_KEY still holds a placeholder"):
+        validate_config(config)
+
+
+@pytest.mark.parametrize(("key", "min_length"), [("SECRET_KEY", 32), ("S3_PASSWORD", 16)])
+def test_short_secrets_are_refused_behind_https(key, min_length):
+    with pytest.raises(Exception, match=f"{key} must be at least {min_length} characters"):
+        reject_short_secrets({"FRONTEND_HOST": "https://localcrag.example.com", key: "x" * (min_length - 1)})
+    reject_short_secrets({"FRONTEND_HOST": "https://localcrag.example.com", key: "x" * min_length})
+
+
+def test_short_secrets_are_allowed_for_local_http():
+    reject_short_secrets({"FRONTEND_HOST": "http://localhost:4200", "SECRET_KEY": "dev-key", "S3_PASSWORD": "password"})
+
+
+def test_unset_s3_password_is_not_a_short_secret():
+    reject_short_secrets(
+        {"FRONTEND_HOST": "https://localcrag.example.com", "SECRET_KEY": "s" * 32, "S3_PASSWORD": None}
+    )
+
+
+def test_validate_config_rejects_short_secret_key_behind_https():
+    with pytest.raises(Exception, match="SECRET_KEY must be at least 32 characters"):
+        validate_config(_valid_config(SECRET_KEY="secret"))
+
+
+def test_validate_config_rejects_short_s3_password_behind_https():
+    config = _valid_config(
+        S3_ENDPOINT="http://seaweedfs:8333",
+        S3_BUCKET="localcrag",
+        S3_USER="localcrag",
+        S3_PASSWORD="password",
+        S3_ADDRESSING="path",
+    )
+    with pytest.raises(Exception, match="S3_PASSWORD must be at least 16 characters"):
         validate_config(config)

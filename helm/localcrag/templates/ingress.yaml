@@ -16,6 +16,8 @@ spec:
       hosts:
         - {{ .Values.client.ingress.host | quote }}
         - {{ printf "www.%s" .Values.client.ingress.host | quote }}
+        # The S3 host is routed by the IngressRoutes below; it is listed here so that
+        # cert-manager puts it on the same certificate.
         - {{ .Values.s3.ingress.s3Host | quote }}
   rules:
     - host: {{ .Values.client.ingress.host | quote }}
@@ -40,16 +42,6 @@ spec:
                 name: {{ include "localcrag.fullname" . }}-client
                 port:
                   number: 4200
-    - host: {{ .Values.s3.ingress.s3Host | quote }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ include "localcrag.s3.fullname" . }}
-                port:
-                  number: {{ include "localcrag.s3.port" . }}
 {{- $uploadMiddlewares := list "upload-in-flight" "upload-auth" "upload-buffering" }}
 {{- range $api := list (dict "suffix" "api" "path" "/api" "middlewares" (list "api-buffering")) (dict "suffix" "api-upload" "path" "/api/upload" "middlewares" $uploadMiddlewares) }}
 ---
@@ -87,4 +79,34 @@ spec:
                 name: {{ include "localcrag.fullname" $ }}-server
                 port:
                   number: 5000
+{{- end }}
+{{- range $route := list (dict "suffix" "s3" "tls" false) (dict "suffix" "s3-tls" "tls" true) }}
+---
+# Public S3 host: browsers only download uploaded files, so only GET and HEAD reach
+# SeaweedFS. The server writes through the in-cluster service, never through this host.
+# Any other method (PUT, POST, DELETE, ...) matches no router and gets Traefik's 404,
+# so the storage accounts cannot be used from the internet even if a key leaks.
+# A plain Ingress cannot match methods, hence Traefik IngressRoutes. Like an Ingress
+# with a tls section, there is one router for plain HTTP (redirected to HTTPS) and one
+# for HTTPS with the certificate the main ingress requests.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "localcrag.fullname" $ }}-{{ $route.suffix }}
+  labels:
+    {{- include "localcrag.labels" $ | nindent 4 }}
+spec:
+  routes:
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && (Method(`GET`) || Method(`HEAD`))" $.Values.s3.ingress.s3Host | quote }}
+      middlewares:
+        - name: {{ include "localcrag.fullname" $ }}-redirect-https
+        - name: {{ include "localcrag.fullname" $ }}-security-headers
+      services:
+        - name: {{ include "localcrag.s3.fullname" $ }}
+          port: {{ include "localcrag.s3.port" $ }}
+  {{- if $route.tls }}
+  tls:
+    secretName: {{ printf "%s-tls" $.Release.Name | quote }}
+  {{- end }}
 {{- end }}
