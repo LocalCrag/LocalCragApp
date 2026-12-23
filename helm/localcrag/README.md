@@ -119,7 +119,7 @@ The Secret must include the following keys:
 
 The server container does not get the whole Secret. It reads only `APP_DB_PASSWORD`, `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASSWORD`, the `SUPERADMIN_*` keys and its storage account, plus these optional settings if present: `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE`, `S3_REGION`, `MAIL_RATE_LIMIT_ENABLED`, `UPLOAD_TMP_DIR`, and `SENTRY_ENABLED` / `SENTRY_DSN` when `server.sentryEnabled` is off. If your Secret uses other key names for the secrets, map them with `existingSecret.keys.appDbPassword`, `secretKey`, `totpEncryptionKey`, `smtpUser`, `smtpPassword`, `superadminFirstname`, `superadminLastname` and `superadminEmail`. The Postgres superuser password (`POSTGRES_PASSWORD`) goes only to the `db-app-role` init container (key `postgres.auth.secretKeys.adminPasswordKey`) and the backup and restore jobs (key `existingSecret.keys.postgresPassword`).
 
-Create a file (e.g., `localcrag-secrets.yaml`):
+Create a file (e.g., `localcrag-secrets.yaml`). Fill in every empty value before you apply it. Generate each password and key with its own run of `openssl rand -hex 32`; hex output is URL-safe, which `APP_DB_PASSWORD` needs.
 
 ```yaml
 apiVersion: v1
@@ -130,25 +130,25 @@ metadata:
 type: Opaque
 stringData:
   # Postgres
-  POSTGRES_PASSWORD: "changeme"
-  APP_DB_PASSWORD: "changeme-hex-only"
+  POSTGRES_PASSWORD: ""                            # openssl rand -hex 32
+  APP_DB_PASSWORD: ""                              # openssl rand -hex 32 (URL-safe)
 
   # LocalCrag server
-  SECRET_KEY: "changeme"
-  TOTP_ENCRYPTION_KEY: "changeme-to-openssl-rand-hex-32-output"
+  SECRET_KEY: ""                                   # openssl rand -hex 32
+  TOTP_ENCRYPTION_KEY: ""                          # openssl rand -hex 32; do not change it later
   SESSION_COOKIE_SECURE: "true"
   SESSION_COOKIE_SAMESITE: "Lax"
 
   # SeaweedFS admin account (backups, restore)
   rootUser: "localcrag"
-  rootPassword: "changeme"
+  rootPassword: ""                                 # openssl rand -hex 32
   # The server's own SeaweedFS account, limited to the app bucket
   appS3User: "localcrag-app"
-  appS3Password: "changeme-too"
+  appS3Password: ""                                # openssl rand -hex 32
 
   # SMTP auth
   SMTP_USER: "noreply@example.com"
-  SMTP_PASSWORD: "changeme"
+  SMTP_PASSWORD: ""                                # From your mail provider
 
   # First user created by the server
   SUPERADMIN_FIRSTNAME: "Admin"
@@ -159,10 +159,12 @@ stringData:
   BACKUP_S3_ENDPOINT: "https://s3.example.com"     # Your S3-compatible endpoint
   BACKUP_S3_BUCKET: "localcrag-backups"
   BACKUP_S3_PREFIX: "localcrag"                    # Directory for this installation's snapshots
-  BACKUP_S3_ACCESS_KEY: "changeme"
-  BACKUP_S3_SECRET_KEY: "changeme"
-  BACKUP_ENCRYPTION_PASSWORD: "changeme"           # openssl rand -base64 32; keep a copy outside the cluster
+  BACKUP_S3_ACCESS_KEY: ""                         # From your backup storage provider
+  BACKUP_S3_SECRET_KEY: ""                         # From your backup storage provider
+  BACKUP_ENCRYPTION_PASSWORD: ""                   # openssl rand -base64 32; keep a copy outside the cluster
 ```
+
+`helm install`/`upgrade` fails when one of these passwords or keys still starts with `changeme`, and the server refuses to start when `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `SMTP_PASSWORD` or its storage password does.
 
 Apply the secret:
 
