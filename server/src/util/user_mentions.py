@@ -96,11 +96,22 @@ def _create_mention_notifications(session: Session, actor_id) -> None:
     if not pending:
         return
 
+    from util.notification_visibility import user_can_see_entity
+
     wanted = set().union(*(ids for _obj, _entity_type, ids in pending))
     with session.no_autoflush:
-        found = {user.id for user in session.query(User).filter(User.id.in_(wanted)).all()}
-    for obj, entity_type, ids in pending:
-        ids = (ids & found) - _already_notified(session, entity_type, obj.id, ids & found)
+        found = {user.id: user for user in session.query(User).filter(User.id.in_(wanted)).all()}
+        # Skip recipients who may not see the mentioned text, e.g. a secret spot or a moderator task.
+        visible = [
+            (
+                obj,
+                entity_type,
+                {user_id for user_id in ids if user_id in found and user_can_see_entity(found[user_id], obj)},
+            )
+            for obj, entity_type, ids in pending
+        ]
+    for obj, entity_type, ids in visible:
+        ids = ids - _already_notified(session, entity_type, obj.id, ids)
         for user_id in ids:
             session.add(
                 create_notification_for_user(
