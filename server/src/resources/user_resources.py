@@ -1,10 +1,11 @@
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytz
 from flask import current_app, jsonify, make_response, request
 from flask.views import MethodView
 from sqlalchemy import case, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -286,16 +287,19 @@ def _notify_admins_of_registration(app, user_id, user_count):
 
 class ResendUserCreateMail(MethodView):
 
-    @session_required(moderator=True)
+    @session_required(admin=True)
     def put(self, user_id):
         """
         Resends the user created mail for a user. The password is re-generated in this step. Only works for
-        inactive users.
+        inactive users. Admins only, because it replaces the password a self-registered user chose.
         """
         user: User = User.find_by_id(user_id)
 
         if user.activated:
             raise BadRequest(ResponseMessage.USER_ALREADY_ACTIVATED.value)
+
+        # Checked before the password changes, so a refused request leaves the account as it was.
+        limit_mail_recipient("create-user-mail-recipient", user.email)
 
         password = generate_password()
         user.password = User.generate_hash(password)
@@ -353,12 +357,70 @@ class ClearUserAuthenticator(MethodView):
         return user_schema.dump(user), 200
 
 
+EMAIL_CHANGE_LINK_LIFETIME = timedelta(days=1)
+
+
+def _pending_email_change_expired(user: User) -> bool:
+    """True when the user's email change links are older than their lifetime."""
+    if user.new_email_hash_created is None:
+        return True
+    created = user.new_email_hash_created
+    if created.tzinfo is None:
+        created = pytz.utc.localize(created)
+    return datetime.now(pytz.utc) - created >= EMAIL_CHANGE_LINK_LIFETIME
+
+
 def _email_belongs_to_someone_else(email, user) -> bool:
     """True when another account already uses this address."""
     if not email:
         return False
     owner = User.find_by_email(email.lower())
     return owner is not None and owner.id != user.id
+
+
+def _email_reserved_by_someone_else(email, user) -> bool:
+    """True when another account uses this address or waits for a valid change to it.
+
+    Another account's expired pending change to the address is dropped, so it
+    cannot hold the address forever.
+    """
+    if _email_belongs_to_someone_else(email, user):
+        return True
+    pending_owner = User.query.filter(User.new_email == email.lower(), User.id != user.id).first()
+    if pending_owner is None:
+        return False
+    if _pending_email_change_expired(pending_owner):
+        _clear_pending_email(pending_owner)
+        db.session.add(pending_owner)
+        db.session.flush()
+        return False
+    return True
+
+
+def _start_email_change(user: User, email: str) -> tuple[str, str] | None:
+    """Stores a pending change to `email` and returns its (confirm, cancel) tokens.
+
+    Returns None, with the user's pending change cleared, when the address is taken
+    or reserved by another account's valid pending change.
+    """
+    if _email_reserved_by_someone_else(email, user):
+        _clear_pending_email(user)
+        return None
+    # Flush the other edits first, so a failed savepoint does not discard them.
+    db.session.add(user)
+    db.session.flush()
+    try:
+        with db.session.begin_nested():
+            user.new_email = email
+            # Separate tokens: the current inbox must not be able to confirm the change.
+            confirm_token, user.new_email_hash = new_link_token()
+            cancel_token, user.new_email_cancel_hash = new_link_token()
+            user.new_email_hash_created = datetime.now(pytz.utc)
+    except IntegrityError:
+        # Another request reserved the address after the check above.
+        _clear_pending_email(user)
+        return None
+    return confirm_token, cancel_token
 
 
 class UpdateAccount(MethodView):
@@ -380,14 +442,9 @@ class UpdateAccount(MethodView):
             # Same response either way, and only after the account holder proves
             # they still have the password or passkey. A session cookie is not enough.
             _require_email_change_proof(user, user_data)
-            if _email_belongs_to_someone_else(email_canonical, user):
-                _clear_pending_email(user)
-            else:
-                user.new_email = email_canonical
-                # Separate tokens: the current inbox must not be able to confirm the change.
-                confirm_token, user.new_email_hash = new_link_token()
-                cancel_token, user.new_email_cancel_hash = new_link_token()
-                user.new_email_hash_created = datetime.now()
+            tokens = _start_email_change(user, email_canonical)
+            if tokens is not None:
+                confirm_token, cancel_token = tokens
                 send_change_email_address_email(user, confirm_token)
                 send_email_change_notice(user, cancel_token)
 
@@ -439,10 +496,7 @@ def _user_for_pending_email_change(user: User | None) -> User:
         db.session.add(user)
         db.session.commit()
         raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
-    now = datetime.now(pytz.utc)
-    hash_age = now - user.new_email_hash_created
-    # Hash must be younger than 24 hours
-    if divmod(hash_age.total_seconds(), 60 * 60 * 24)[0] > 0.0:
+    if _pending_email_change_expired(user):
         raise Unauthorized(ResponseMessage.NEW_EMAIL_HASH_INVALID.value)
     return user
 
