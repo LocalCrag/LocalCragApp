@@ -822,6 +822,78 @@ def test_update_user_taken_email_matches_a_free_address(client, mocker, member_t
     assert stored.new_email_hash is None
 
 
+def _request_email_change(client, member_token, email):
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Test",
+        "email": email,
+        "avatar": None,
+        "currentPassword": "member",
+    }
+    return client.put("/api/account", token=member_token, json=data)
+
+
+def test_update_user_email_held_by_an_expired_pending_change(client, member_token, smtp_mock):
+    """Another account's expired pending change does not block the address."""
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+    other = User.find_by_email("admin@localcrag.invalid.org")
+    other.new_email_hash_created = datetime.now(pytz.utc) - timedelta(days=1, minutes=1)
+    db.session.add(other)
+    db.session.commit()
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["firstname"] == "Thorsten"
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.new_email == "wanted@example.com"
+    assert stored.new_email_hash is not None
+    assert mailed_token(smtp_mock, "wanted@example.com", "change-email/")
+
+    other = User.find_by_email("admin@localcrag.invalid.org")
+    assert other.new_email is None
+    assert other.new_email_hash is None
+    assert other.new_email_cancel_hash is None
+    assert other.new_email_hash_created is None
+
+
+def test_update_user_email_held_by_a_valid_pending_change(client, mocker, member_token):
+    """Another account's valid pending change gets the same answer as a taken address."""
+    send_mail = mocker.patch("resources.user_resources.send_change_email_address_email")
+    send_notice = mocker.patch("resources.user_resources.send_email_change_notice")
+    _pending_email_change("member@localcrag.invalid.org", "own-old-request@example.com")
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["email"] == "member@localcrag.invalid.org"
+    assert rv.json["firstname"] == "Thorsten"
+    send_mail.assert_not_called()
+    send_notice.assert_not_called()
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.firstname == "Thorsten"
+    assert stored.new_email is None
+    assert stored.new_email_hash is None
+    assert User.find_by_email("admin@localcrag.invalid.org").new_email == "wanted@example.com"
+
+
+def test_update_user_email_race_on_pending_change(client, mocker, member_token):
+    """A unique violation from a concurrent request gets the taken-address answer, not a 500."""
+    send_mail = mocker.patch("resources.user_resources.send_change_email_address_email")
+    mocker.patch("resources.user_resources._email_reserved_by_someone_else", return_value=False)
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["firstname"] == "Thorsten"
+    send_mail.assert_not_called()
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.firstname == "Thorsten"
+    assert stored.new_email is None
+
+
 def test_update_user_invalid_email(client, member_token):
     data = {
         "firstname": "Thorsten",
