@@ -89,6 +89,13 @@ Secret key with the password of the server's own database role (server.database.
 {{- end -}}
 
 {{/*
+Image for the busybox init containers.
+*/}}
+{{- define "localcrag.busyboxImage" -}}
+{{- printf "%s:%s" .Values.busybox.image.repository .Values.busybox.image.tag -}}
+{{- end -}}
+
+{{/*
 psql for the db-app-role init container: the image the Postgres subchart runs.
 */}}
 {{- define "localcrag.postgres.clientImage" -}}
