@@ -37,6 +37,8 @@ spec:
         {{- include "localcrag.labels" . | nindent 8 }}
         app.kubernetes.io/component: seaweedfs
     spec:
+      # No component of LocalCrag calls the Kubernetes API.
+      automountServiceAccountToken: false
       # Start as the image's seaweed user (1000). Started as root, its entrypoint would chown
       # /data and switch users with su-exec, which needs capabilities the container no
       # longer has. Volumes it already chowned, and fsGroup, give that user the data.
@@ -71,6 +73,19 @@ spec:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: '{{ include "localcrag.s3.appPasswordKey" . }}'
+            {{- if .Values.backups.enabled }}
+            # The backup CronJob's account.
+            - name: BACKUP_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ include "localcrag.backups.s3UserKey" . | quote }}
+            - name: BACKUP_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ include "localcrag.backups.s3PasswordKey" . | quote }}
+            {{- end }}
             - name: BUCKET
               value: {{ .Values.appS3.bucket | quote }}
           volumeMounts:
@@ -83,13 +98,24 @@ spec:
               escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
               AK=$(escape "$ACCESS_KEY")
               SK=$(escape "$SECRET_KEY")
-              # rootUser/rootPassword: admin account for the backup and restore jobs.
-              # appS3User/appS3Password: the server, limited to objects in its bucket. WriteAcp is
-              # needed because uploads are stored with the public-read ACL.
               B=$(escape "$BUCKET")
               APP_AK=$(escape "$APP_ACCESS_KEY")
               APP_SK=$(escape "$APP_SECRET_KEY")
-              printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${AK}\",\"secretKey\":\"${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"${APP_AK}\",\"secretKey\":\"${APP_SK}\"}],\"actions\":[\"Read:${B}\",\"Write:${B}\",\"List:${B}\",\"Tagging:${B}\",\"WriteAcp:${B}\"]}]}" > /config/s3.json
+              # anonymous: downloads objects of the app bucket, and of no other bucket.
+              # rootUser/rootPassword: admin account for the restore job.
+              # appS3User/appS3Password: the server, limited to objects in its bucket. WriteAcp is
+              # needed because uploads are stored with the public-read ACL.
+              # backupS3User/backupS3Password (with backups enabled): the backup CronJob, which
+              # may only read and list the app bucket.
+              IDENTITIES="{\"name\":\"anonymous\",\"actions\":[\"Read:${B}\"]}"
+              IDENTITIES="${IDENTITIES},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${AK}\",\"secretKey\":\"${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}"
+              IDENTITIES="${IDENTITIES},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"${APP_AK}\",\"secretKey\":\"${APP_SK}\"}],\"actions\":[\"Read:${B}\",\"Write:${B}\",\"List:${B}\",\"Tagging:${B}\",\"WriteAcp:${B}\"]}"
+              if [ -n "${BACKUP_ACCESS_KEY:-}" ]; then
+                BK_AK=$(escape "$BACKUP_ACCESS_KEY")
+                BK_SK=$(escape "$BACKUP_SECRET_KEY")
+                IDENTITIES="${IDENTITIES},{\"name\":\"backup\",\"credentials\":[{\"accessKey\":\"${BK_AK}\",\"secretKey\":\"${BK_SK}\"}],\"actions\":[\"Read:${B}\",\"List:${B}\"]}"
+              fi
+              printf '%s\n' "{\"identities\":[${IDENTITIES}]}" > /config/s3.json
       containers:
         - name: seaweedfs
           image: "{{ .Values.s3.seaweedfs.image.repository }}:{{ .Values.s3.seaweedfs.image.tag }}"

@@ -1,3 +1,11 @@
+# Hardening shared by every service: no Linux capabilities, no privilege gain through
+# setuid binaries, and a read-only root filesystem. A service that writes outside its
+# volumes gets a tmpfs or a volume for exactly that directory.
+x-hardening: &hardening
+  cap_drop: [ ALL ]
+  security_opt: [ "no-new-privileges:true" ]
+  read_only: true
+
 services:
   # Moves the data of Postgres 17 (volume "database", used before LocalCrag 2.0) to
   # Postgres 18 (volume "postgresql") with pg_upgrade, before the database starts. It
@@ -7,6 +15,10 @@ services:
   database_upgrade:
     image: ghcr.io/localcrag/localcrag-postgres-upgrade:1.80.0
     container_name: ${COMPOSE_PROJECT_NAME}_database_upgrade
+    <<: *hardening
+    # Runs as the image's postgres user and talks to its temporary servers over a
+    # Unix socket in the data volume.
+    network_mode: none
     environment:
       OLD_PGDATA: /var/lib/postgresql-17
       NEW_PGDATA: /var/lib/postgresql/18/docker
@@ -17,6 +29,14 @@ services:
   database:
     image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     container_name: ${COMPOSE_PROJECT_NAME}_database
+    <<: *hardening
+    # The image's postgres user, which owns the data volume. Started as root, the
+    # entrypoint would need capabilities to chown the data and switch users.
+    user: "999:999"
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    networks: [ backend ]
     depends_on:
       database_upgrade:
         condition: service_completed_successfully
@@ -39,6 +59,9 @@ services:
   database_app_role:
     image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     container_name: ${COMPOSE_PROJECT_NAME}_database_app_role
+    <<: *hardening
+    user: "999:999"
+    networks: [ backend ]
     depends_on:
       database:
         condition: service_healthy
@@ -53,14 +76,20 @@ services:
       - ./helm/localcrag/files/db-app-role.sql:/sql/db-app-role.sql:ro
     command: [ "psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql" ]
 
-  # Writes the SeaweedFS identity file. The "anonymous" identity may only read,
-  # so uploaded files stay publicly readable.
+  # Writes the SeaweedFS identity file. The "anonymous" identity may only read
+  # objects of S3_BUCKET, so uploaded files stay publicly readable and any other
+  # bucket stays private. The server's account (S3_USER) may only read, write, list
+  # and tag objects in S3_BUCKET; WriteAcp is needed because uploads are stored with
+  # the public-read ACL.
   seaweedfs_config:
     image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs_config
+    <<: *hardening
+    network_mode: none
     environment:
       S3_USER: ${S3_USER}
       S3_PASSWORD: ${S3_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET}
     volumes:
       - seaweedfs_config:/config
     command:
@@ -70,11 +99,19 @@ services:
         escape() { printf '%s' "$$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
         AK=$$(escape "$$S3_USER")
         SK=$$(escape "$$S3_PASSWORD")
-        printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" > /config/s3.json
+        B=$$(escape "$$S3_BUCKET")
+        printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read:$${B}\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Read:$${B}\",\"Write:$${B}\",\"List:$${B}\",\"Tagging:$${B}\",\"WriteAcp:$${B}\"]}]}" > /config/s3.json
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs
+    <<: *hardening
+    # The image's seaweed user, which owns /data. Started as root, the entrypoint would
+    # need capabilities to chown the data and switch users.
+    user: "1000:1000"
+    tmpfs:
+      - /tmp
+    networks: [ backend ]
     depends_on:
       seaweedfs_config:
         condition: service_completed_successfully
@@ -105,6 +142,12 @@ services:
       seaweedfs:
         condition: service_started
     container_name: ${COMPOSE_PROJECT_NAME}_server
+    <<: *hardening
+    # Uploads are buffered in /tmp, up to MAX_FILE_SIZE each, so it is a volume on
+    # disk rather than a tmpfs in memory.
+    volumes:
+      - server_tmp:/tmp
+    networks: [ backend, frontend ]
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     ports:
       # Loopback only. The client container reaches the API over the compose network,
@@ -152,6 +195,14 @@ services:
   client:
     image: ghcr.io/localcrag/localcrag-client:${LOCALCRAG_VERSION:-1.80.0}
     container_name: ${COMPOSE_PROJECT_NAME}_client
+    <<: *hardening
+    # nginx writes its rendered config, pid file and request buffers to /tmp. Request
+    # bodies can be as large as an upload, so it is a volume on disk.
+    volumes:
+      - client_tmp:/tmp
+    # Only the server: the client has no business with Postgres or SeaweedFS, whose
+    # filer has no authentication.
+    networks: [ frontend ]
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     depends_on:
       - server
@@ -174,6 +225,7 @@ services:
     profiles: [ "autoupdate" ]
     image: containrrr/watchtower:1.7.1@sha256:6dd50763bbd632a83cb154d5451700530d1e44200b268a4e9488fefdfcf2b038
     container_name: ${COMPOSE_PROJECT_NAME}_watchtower
+    <<: *hardening
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -194,3 +246,12 @@ volumes:
   postgresql:
   seaweedfs:
   seaweedfs_config:
+  # Scratch space of the server and client, see above.
+  server_tmp:
+  client_tmp:
+
+networks:
+  # Postgres, SeaweedFS and the server.
+  backend:
+  # The client and the server.
+  frontend:

@@ -29,8 +29,11 @@ spec:
         app.kubernetes.io/component: restore
     spec:
       restartPolicy: Never
+      # The job does not call the Kubernetes API.
+      automountServiceAccountToken: false
+      # The backup image's postgres user (uid 999 in the official Postgres image).
       securityContext:
-        {{- include "localcrag.podSecurityContext" . | nindent 8 }}
+        {{- include "localcrag.nonRootPodSecurityContext" 999 | nindent 8 }}
       {{- if .Values.backups.serviceAccountName }}
       serviceAccountName: {{ .Values.backups.serviceAccountName | quote }}
       {{- end }}
@@ -39,8 +42,14 @@ spec:
           image: "{{ .Values.backups.image.repository }}:{{ .Values.backups.image.tag }}"
           imagePullPolicy: {{ .Values.backups.image.pullPolicy }}
           securityContext:
-            {{- include "localcrag.containerSecurityContext" . | nindent 12 }}
+            {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
+          # The downloaded dump and rclone's files go to /tmp; HOME points there for rclone.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           env:
+            - name: HOME
+              value: /tmp
             - name: RESTORE_SNAPSHOT
               value: {{ $snapshot | quote }}
             - name: RESTORE_DATABASE
@@ -290,4 +299,8 @@ spec:
               echo "Restore of ${RESTORE_SNAPSHOT} complete."
           resources:
             {{- toYaml .Values.backups.resources | nindent 12 }}
+      volumes:
+        # Holds the downloaded database dump until it is loaded.
+        - name: tmp
+          emptyDir: {}
 {{- end }}

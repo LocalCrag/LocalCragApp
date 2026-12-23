@@ -17,6 +17,8 @@ spec:
         {{- include "localcrag.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: client
     spec:
+      # No component of LocalCrag calls the Kubernetes API.
+      automountServiceAccountToken: false
       # The client image runs nginx as its nginx user, uid 101 (client/Dockerfile).
       securityContext:
         {{- include "localcrag.nonRootPodSecurityContext" 101 | nindent 8 }}

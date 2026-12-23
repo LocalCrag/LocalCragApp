@@ -23,6 +23,8 @@ spec:
         {{- include "localcrag.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: server
     spec:
+      # No component of LocalCrag calls the Kubernetes API.
+      automountServiceAccountToken: false
       # The server image runs as uid 10001 (server/Dockerfile).
       securityContext:
         {{- include "localcrag.nonRootPodSecurityContext" 10001 | nindent 8 }}
@@ -52,13 +54,18 @@ spec:
               
               echo "All dependencies are ready!"
         # Creates the server's own non-superuser role and hands it the database, on
-        # every start, so tables restored by the superuser are handed over too. Only
+        # every start, so tables restored by the superuser are handed over too. With
+        # backups enabled, it also creates the backup CronJob's read-only role. Only
         # this container sees the superuser password.
         - name: db-app-role
           image: {{ include "localcrag.postgres.clientImage" . | quote }}
           securityContext:
             {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
+          {{- if .Values.backups.enabled }}
+          command: ["psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql", "-f", "/sql/db-backup-role.sql"]
+          {{- else }}
           command: ["psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql"]
+          {{- end }}
           env:
             - name: PGHOST
               value: {{ include "localcrag.postgres.fullname" . | quote }}
@@ -78,6 +85,15 @@ spec:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: {{ include "localcrag.postgres.appPasswordKey" . | quote }}
+            {{- if .Values.backups.enabled }}
+            - name: BACKUP_DB_USER
+              value: {{ .Values.backups.database.user | quote }}
+            - name: BACKUP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ include "localcrag.backups.dbPasswordKey" . | quote }}
+            {{- end }}
           volumeMounts:
             - name: db-app-role
               mountPath: /sql
@@ -265,6 +281,8 @@ metadata:
 data:
   db-app-role.sql: |
     {{- .Files.Get "files/db-app-role.sql" | nindent 4 }}
+  db-backup-role.sql: |
+    {{- .Files.Get "files/db-backup-role.sql" | nindent 4 }}
 ---
 apiVersion: v1
 kind: Service

@@ -313,6 +313,16 @@
             }
           }
         },
+        "database": {
+          "type": "object",
+          "properties": {
+            "user": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Read-only Postgres role of the backup CronJob. The server pod's db-app-role init container creates it with the password in the Secret key BACKUP_DB_PASSWORD. Must differ from postgres.auth.username and server.database.user."
+            }
+          }
+        },
         "restore": {
           "type": "object",
           "additionalProperties": false,
