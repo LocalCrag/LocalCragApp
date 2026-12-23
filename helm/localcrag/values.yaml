@@ -1,6 +1,9 @@
 postgres:
   image:
-    tag: "18.7"
+    # Pinned by digest, so the tag cannot be moved to a different image. The backup image is
+    # built from the same reference (.github/workflows/publish-docker.yml).
+    tag: "18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+    imagePullPolicy: IfNotPresent
   # Postgres 18 keeps its data in /var/lib/postgresql/18/docker on the volume; Postgres 17
   # (chart releases before LocalCrag 2.0) used /var/lib/postgresql/data/pgdata. This init
   # container moves existing data over with pg_upgrade on the first start, copying it, so
@@ -44,6 +47,14 @@ postgres:
     limits:
       memory: 1Gi
 
+# Small image for the init containers that wait for dependencies and render the SeaweedFS
+# configuration. Pinned by digest.
+busybox:
+  image:
+    repository: busybox
+    tag: "1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
+    pullPolicy: IfNotPresent
+
 existingSecret:
   # REQUIRED: Name of the Kubernetes Secret containing credentials
   # This secret contains credentials for the main application
@@ -55,7 +66,9 @@ server:
   image:
     repository: ghcr.io/localcrag/localcrag-server
     tag: 1.80.0
-    pullPolicy: Always
+    # Release tags are pushed once and never move, so a cached copy is the right image. Use
+    # Always if you point this at a moving tag such as latest or next.
+    pullPolicy: IfNotPresent
   # REQUIRED: The public URL of your frontend (with trailing slash).
   # Example: "https://localcrag.example.com/"
   frontendHost: ""
@@ -100,7 +113,7 @@ s3:
   seaweedfs:
     image:
       repository: chrislusf/seaweedfs
-      tag: "4.59"
+      tag: "4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef"
       pullPolicy: IfNotPresent
     persistence:
       enabled: true
@@ -129,7 +142,9 @@ client:
   image:
     repository: ghcr.io/localcrag/localcrag-client
     tag: 1.80.0
-    pullPolicy: Always
+    # Release tags are pushed once and never move, so a cached copy is the right image. Use
+    # Always if you point this at a moving tag such as latest or next.
+    pullPolicy: IfNotPresent
   resources:
     requests:
       cpu: 10m

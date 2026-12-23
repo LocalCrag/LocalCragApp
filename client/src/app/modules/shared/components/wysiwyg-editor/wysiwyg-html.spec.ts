@@ -6,6 +6,8 @@ import {
   writeWysiwygHtml,
 } from './wysiwyg-editor.session';
 import { sanitizePastedHtml, stripFontSizeAndHeadings } from './wysiwyg-paste';
+import { videoNodeForUrl } from './wysiwyg-video-url';
+import { IFRAME_SANDBOX } from '../../../../utility/rich-text-sanitizer';
 
 describe('wysiwyg html', () => {
   it('round-trips stored HTML through Lexical', () => {
@@ -21,7 +23,7 @@ describe('wysiwyg html', () => {
         '<p style="text-align: center"><strong>Hello</strong></p>',
         '<ul><li>One</li></ul>',
         '<p><img src="https://cdn.example.com/a.jpg" width="240" alt="topo"></p>',
-        '<p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></p>',
+        '<p><iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe></p>',
         '<p><span style="color: #e60000">Red</span></p>',
       ].join(''),
     );
@@ -33,7 +35,9 @@ describe('wysiwyg html', () => {
     expect(html).toContain('One');
     expect(html).toContain('https://cdn.example.com/a.jpg');
     expect(html).toContain('240');
-    expect(html).toContain('https://www.youtube.com/embed/dQw4w9WgXcQ');
+    expect(html).toContain(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
     expect(html).toContain('Hello');
     expect(html).toMatch(/color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i);
 
@@ -76,6 +80,100 @@ describe('wysiwyg html', () => {
     expect(html).toMatch(/color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i);
 
     root.remove();
+  });
+});
+
+describe('wysiwyg stored html', () => {
+  function mountEditor() {
+    const editor = createWysiwygEditor();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    registerWysiwygEditor(editor);
+    editor.setRootElement(root);
+    return { editor, root };
+  }
+
+  it('drops iframes from hosts the server does not allow', () => {
+    const { editor, root } = mountEditor();
+
+    writeWysiwygHtml(
+      editor,
+      '<p>Before<iframe src="https://example.com/embed"></iframe>After</p>',
+    );
+
+    expect(root.querySelector('iframe')).toBeNull();
+    const html = readWysiwygHtml(editor);
+    expect(html).not.toContain('example.com');
+    expect(html).not.toContain('<iframe');
+    expect(html).toContain('Before');
+    expect(html).toContain('After');
+
+    root.remove();
+  });
+
+  it('sandboxes allowed embeds in the editor and in the output', () => {
+    const { editor, root } = mountEditor();
+
+    writeWysiwygHtml(
+      editor,
+      '<p><iframe src="https://player.vimeo.com/video/123456789"></iframe></p>',
+    );
+
+    const frame = root.querySelector('iframe');
+    expect(frame?.getAttribute('src')).toBe(
+      'https://player.vimeo.com/video/123456789',
+    );
+    expect(frame?.getAttribute('sandbox')).toBe(IFRAME_SANDBOX);
+    const html = readWysiwygHtml(editor);
+    expect(html).toContain('https://player.vimeo.com/video/123456789');
+    expect(html).toContain(`sandbox="${IFRAME_SANDBOX}"`);
+
+    root.remove();
+  });
+
+  it('applies the allowlist before Lexical parses stored html', () => {
+    const { editor, root } = mountEditor();
+
+    writeWysiwygHtml(
+      editor,
+      [
+        '<p><a href="javascript:alert(1)">bad</a> <img src="x" onerror="alert(1)"></p>',
+        '<p><span style="color: #e60000; position: fixed">Red</span></p>',
+      ].join(''),
+    );
+
+    expect(root.querySelector('[onerror]')).toBeNull();
+    const html = readWysiwygHtml(editor);
+    expect(html).not.toMatch(/javascript:|onerror|position/i);
+    expect(html).toContain('bad');
+    expect(html).toMatch(/color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i);
+
+    root.remove();
+  });
+});
+
+describe('wysiwyg video url', () => {
+  it('builds a node only for provider embeds and video files', () => {
+    const editor = createWysiwygEditor();
+    const built: Record<string, boolean> = {};
+    // Lexical reports errors thrown inside update() to onError, so assert outside it.
+    editor.update(
+      () => {
+        for (const url of [
+          'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          'https://cdn.example.com/clip.mp4',
+          'https://example.com/embed',
+        ]) {
+          built[url] = videoNodeForUrl(url) !== null;
+        }
+      },
+      { discrete: true },
+    );
+    expect(built).toEqual({
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ': true,
+      'https://cdn.example.com/clip.mp4': true,
+      'https://example.com/embed': false,
+    });
   });
 });
 
