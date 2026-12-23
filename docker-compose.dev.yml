@@ -1,6 +1,6 @@
 services:
   database:
-    image: postgres:18.7
+    image: postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     volumes:
       - database:/var/lib/postgresql
     environment:
@@ -11,7 +11,7 @@ services:
   # The "anonymous" identity may only read, which keeps uploaded files
   # publicly readable for image URLs.
   storage_config:
-    image: busybox:1.38
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     volumes:
       - storage_config:/config
     command:
@@ -21,7 +21,7 @@ services:
         printf '%s\n' '{"identities":[{"name":"anonymous","actions":["Read"]},{"name":"localcrag","credentials":[{"accessKey":"localcrag","secretKey":"password"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' > /config/s3.json
 
   storage:
-    image: chrislusf/seaweedfs:4.59
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     depends_on:
       storage_config:
         condition: service_completed_successfully
@@ -36,12 +36,12 @@ services:
     command: ["mini", "-dir=/data", "-s3.config=/config/s3.json"]
 
   mails:
-    image: mailhog/mailhog
+    image: mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea
     ports:
       - "127.0.0.1:8025:8025"  # Web UI
 
   database_web:
-    image: michalhosna/adminer
+    image: michalhosna/adminer:latest@sha256:9669742bdfb8b3a590c5a110843144f0a9963f7797bd3583c2ef65674f7edce9
     ports:
       - "127.0.0.1:8080:8080"  # Web UI
     environment:
@@ -79,6 +79,8 @@ services:
       SECRET_KEY: dev-key
       TOTP_ENCRYPTION_KEY: dev-totp-key-0123456789abcdef0123456789
       SESSION_COOKIE_SECURE: "false"
+      # Empty keeps the default (true). Set to false in the shell to test without limits.
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
     volumes:
       - ./server/src:/localcragapp/src
       - ./server/tests:/localcragapp/tests

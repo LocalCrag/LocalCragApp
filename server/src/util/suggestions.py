@@ -31,6 +31,7 @@ from util import topo_contribution
 from util.auth_session import get_current_user, verify_session_in_request
 from util.moderator_task_notifications import moderator_recipient_ids_excluding
 from util.notifications import create_notification_for_user
+from util.rate_limit import limit_by_account
 from util.secret_service import SecretService
 from util.topo_entity_counts import attach_line_ascent_counts
 from util.videos import VideoValidationError, normalize_line_videos
@@ -64,6 +65,27 @@ def require_suggest_or_moderator(user):
     if user is not None and (user.moderator or can_suggest(user)):
         return
     raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+
+
+def require_not_suggestion_banned(user):
+    """Refuse accounts a moderator has barred from suggesting, even where the instance setting does not apply."""
+    if suggestions_enabled(user):
+        return
+    raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+
+
+# New drafts per author. Each one notifies every moderator, so the cap also bounds that.
+# Mapping an area can create many lines in one sitting, so the cap is higher than for comments.
+SUGGESTION_CREATE_BUCKET = "suggestion-create"
+SUGGESTION_CREATE_MAX = 60
+SUGGESTION_CREATE_WINDOW = 60 * 60
+
+
+def limit_suggestion_creation(user):
+    """Count one new draft line or topo image against the author's hourly cap. Moderators are not limited."""
+    if user.moderator:
+        return
+    limit_by_account(SUGGESTION_CREATE_BUCKET, str(user.id), SUGGESTION_CREATE_MAX, SUGGESTION_CREATE_WINDOW)
 
 
 def assert_ancestors_not_archived(area: Area):

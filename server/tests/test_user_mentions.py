@@ -183,3 +183,48 @@ def test_mention_in_two_fields_notifies_once(client, admin_token):
         ).count()
         == 1
     )
+
+
+def test_removing_and_re_adding_a_comment_mention_does_not_notify_again(client, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    line_id = Line.get_id_by_slug("the-vessel")
+    button = _mention_button("user", member.id, "Member")
+    created = client.post(
+        "/api/comments",
+        token=admin_token,
+        json={"message": button, "objectType": "Line", "objectId": str(line_id), "parentId": None},
+    )
+    assert created.status_code == 201, created.text
+    comment_id = created.json["id"]
+    assert len(_mention_notes(member.id, comment_id)) == 1
+
+    for message in ["<p>Nobody here</p>", button, "<p>Gone again</p>", button + "<p>Back</p>"]:
+        edited = client.put(f"/api/comments/{comment_id}", token=admin_token, json={"message": message})
+        assert edited.status_code == 200, edited.text
+
+    assert len(_mention_notes(member.id, comment_id)) == 1
+
+
+def test_removing_and_re_adding_a_mention_in_other_texts_does_not_notify_again(client, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    button = _mention_button("user", member.id, "Member")
+
+    def save_region(description):
+        saved = client.put(
+            "/api/region",
+            token=admin_token,
+            json={"name": "Ticino", "description": description, "rules": None, "rulesTitle": None, "image": None},
+        )
+        assert saved.status_code == 200, saved.text
+
+    for description in [button, "<p>No mention here</p>", button]:
+        save_region(description)
+
+    assert (
+        Notification.query.filter_by(
+            user_id=member.id,
+            type=NotificationTypeEnum.USER_MENTION,
+            entity_type="region",
+        ).count()
+        == 1
+    )

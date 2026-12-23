@@ -25,6 +25,7 @@ This document provides an overview of the environment variables used in the serv
 | `STORAGE_DISK_SPACE`      | `string` (e.g., `100Gi`, `100GB`, or a byte count)        | Total size of the upload disk for installations that do not use SeaweedFS. Scales the admin storage bar. An upload is refused when the new file would not fit. |
 | `FRONTEND_HOST`           | `string` (e.g., `http://localhost:4200`)                  | Base URL of the frontend application                                                   |
 | `SENTRY_DSN`              | `string`                                                  | Data Source Name (DSN) for Sentry error tracking (server + client).                    |
+| `RATE_LIMIT_ENABLED`      | `boolean` (default `true`)                                | Rate limits on login, two-factor and mail endpoints. `false` turns off every limit; only for test installs. |
 | `SENTRY_ENABLED`          | `boolean` (`true`, `false`)                               | Enable or disable Sentry for server and client.                                        |
 | `SUPERADMIN_EMAIL`        | `string` (e.g., `admin@example.com`)                      | Email address of the initial superadmin user.                                          |
 | `SUPERADMIN_FIRSTNAME`    | `string`                                                  | First name of the initial superadmin user.                                             |

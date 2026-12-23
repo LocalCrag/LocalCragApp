@@ -84,7 +84,8 @@ export class ApiService {
   };
 
   public search = {
-    search: (query: string): string => `${this.apiHost}search/${query}`,
+    search: (query: string): string =>
+      `${this.apiHost}search/${encodeURIComponent(query)}`,
   };
 
   public mentions = {
