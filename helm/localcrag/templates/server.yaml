@@ -28,7 +28,8 @@ spec:
         {{- include "localcrag.nonRootPodSecurityContext" 10001 | nindent 8 }}
       initContainers:
         - name: wait-for-dependencies
-          image: busybox:1.36
+          image: {{ include "localcrag.busyboxImage" . | quote }}
+          imagePullPolicy: {{ .Values.busybox.image.pullPolicy }}
           securityContext:
             {{- include "localcrag.readOnlyContainerSecurityContext" . | nindent 12 }}
           command:
@@ -132,7 +133,7 @@ spec:
                   key: {{ default "SMTP_PASSWORD" $keys.smtpPassword | quote }}
                   optional: true
             # Server settings that have no chart value and were read from the Secret so far.
-            {{- range list "SESSION_COOKIE_SECURE" "SESSION_COOKIE_SAMESITE" "S3_REGION" "MAIL_RATE_LIMIT_ENABLED" "UPLOAD_TMP_DIR" }}
+            {{- range list "SESSION_COOKIE_SECURE" "SESSION_COOKIE_SAMESITE" "S3_REGION" "UPLOAD_TMP_DIR" }}
             - name: {{ . }}
               valueFrom:
                 secretKeyRef:
@@ -201,6 +202,9 @@ spec:
             # X-Forwarded-For entry is the client address used for rate limits.
             - name: TRUSTED_PROXY_HOPS
               value: "1"
+            # Turning off rate limits is for test installs only.
+            - name: RATE_LIMIT_ENABLED
+              value: {{ if eq (toString .Values.server.rateLimitEnabled) "false" }}"false"{{ else }}"true"{{ end }}
 
             {{- if .Values.server.sentryEnabled }}
             - name: SENTRY_ENABLED

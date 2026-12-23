@@ -9,7 +9,11 @@
             [disabled]="isDisabled()"
             (click)="previewUrl = file.path"
           >
-            <img [src]="file.path" [alt]="file.originalFilename" width="250" />
+            <img
+              [src]="file.path"
+              [alt]="file.originalFilename ?? ''"
+              width="250"
+            />
             @if (!isDisabled()) {
               <span class="image-preview-mask">
                 <ng-icon name="lucideEye" />
