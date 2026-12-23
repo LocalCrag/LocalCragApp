@@ -9,6 +9,7 @@ from marshmallow_schemas.reactions_schema import ReactionUserListSchema
 from models.ascent import Ascent
 from models.comment import Comment
 from models.enums.notification_type_enum import NotificationTypeEnum
+from models.enums.rock_explorer_feature_status_enum import RockExplorerFeatureStatusEnum
 from models.reaction import Reaction
 from models.user import User
 from util.auth_session import (
@@ -17,22 +18,52 @@ from util.auth_session import (
 )
 from util.notifications import create_notification_for_user
 from util.reactions import get_reactions_by_user
+from util.secret_service import SecretService
+from util.suggestions import can_view_publication
 from webargs_schemas.reaction_args import reaction_args
 
 
-def _resolve_target(target_type: str, target_id: str):
-    """Resolve and validate that the target exists.
+def _can_view_ascent(ascent: Ascent) -> bool:
+    line = ascent.line
+    return not (line is not None and line.secret and not SecretService.can_view_secrets())
 
-    Keep this small; we can extend supported types later.
+
+def _can_view_comment_target(comment: Comment, user: User) -> bool:
+    """Mirror the visibility checks that comment creation applies to the commented object."""
+    obj_type = comment.object_type
+    target = comment.object
+    if target is None:
+        return False
+    if obj_type == "RockExplorerFeature":
+        if not user.member:
+            return False
+        if target.status == RockExplorerFeatureStatusEnum.DRAFT and target.created_by_id != user.id:
+            return False
+    if getattr(target, "secret", False) and not SecretService.can_view_secrets():
+        return False
+    if obj_type == "Ascent" and not _can_view_ascent(target):
+        return False
+    if obj_type == "Line" and not can_view_publication(target, user):
+        return False
+    return True
+
+
+def _resolve_target(target_type: str, target_id: str, user: User):
+    """Resolve the target, or raise not found if it does not exist or the caller may not see it.
+
+    A hidden target gets the same answer as a missing one, so its existence is not revealed.
     """
 
     if target_type == "ascent":
-        return Ascent.find_by_id(target_id)
+        ascent = Ascent.find_by_id(target_id)
+        if not _can_view_ascent(ascent):
+            raise NotFound()
+        return ascent
 
     if target_type == "comment":
         comment = Comment.find_by_id(target_id)
-        if comment and comment.is_deleted:
-            return None
+        if comment.is_deleted or not _can_view_comment_target(comment, user):
+            raise NotFound()
         return comment
 
     raise BadRequest("Unsupported target type")
@@ -46,9 +77,7 @@ class CreateReaction(MethodView):
 
         user: User = User.find_by_email(get_session_identity())
 
-        target = _resolve_target(target_type, target_id)
-        if not target:
-            raise NotFound("Target does not exist.")
+        target = _resolve_target(target_type, target_id, user)
 
         # Disallow reacting to own content
         if getattr(target, "created_by_id", None) == user.id:
@@ -97,9 +126,7 @@ class UpdateReaction(MethodView):
 
         user: User = User.find_by_email(get_session_identity())
 
-        target = _resolve_target(target_type, target_id)
-        if not target:
-            raise NotFound("Target does not exist.")
+        target = _resolve_target(target_type, target_id, user)
 
         # Disallow reacting to own content
         if getattr(target, "created_by_id", None) == user.id:
@@ -128,9 +155,7 @@ class DeleteReaction(MethodView):
     def delete(self, target_type: str, target_id: str):
         user: User = User.find_by_email(get_session_identity())
 
-        target = _resolve_target(target_type, target_id)
-        if not target:
-            raise NotFound("Target does not exist.")
+        target = _resolve_target(target_type, target_id, user)
 
         reaction = (
             Reaction.query.filter(Reaction.created_by_id == user.id)

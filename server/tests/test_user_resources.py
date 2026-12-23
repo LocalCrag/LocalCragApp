@@ -183,6 +183,52 @@ def test_successful_resend_invite_mail_role(client, admin_token, smtp_mock):
     assert User.find_by_slug("user-user").activation_hash is not None
 
 
+def test_resend_invite_mail_requires_admin(client, moderator_token, smtp_mock):
+    user = User.find_by_slug("user-user")
+    user.activated = False
+    db.session.add(user)
+    db.session.commit()
+    password_before = user.password
+    activation_hash_before = user.activation_hash
+
+    rv = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=moderator_token, json=None)
+    assert rv.status_code == 401
+
+    user = User.find_by_slug("user-user")
+    assert user.password == password_before
+    assert user.activation_hash == activation_hash_before
+    assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 0
+
+
+def test_resend_invite_mail_is_rate_limited_per_recipient(client, admin_token, smtp_mock):
+    from flask import current_app
+
+    from util.rate_limit import reset_mail_rate_limits
+
+    user = User.find_by_slug("user-user")
+    user.activated = False
+    db.session.add(user)
+    db.session.commit()
+
+    current_app.config["MAIL_RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(5):
+            rv = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=admin_token, json=None)
+            assert rv.status_code == 200, rv.text
+        password_before = User.find_by_slug("user-user").password
+
+        limited = client.put(f"/api/users/{user.id}/resend-user-create-mail", token=admin_token, json=None)
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # A refused request does not replace the password or send another mail.
+        assert User.find_by_slug("user-user").password == password_before
+        assert smtp_mock.return_value.__enter__.return_value.sendmail.call_count == 5
+    finally:
+        current_app.config["MAIL_RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_unsuccessful_resend_invite_mail_role(client, admin_token):
     user = User.find_by_slug("user-user")
 
@@ -774,6 +820,78 @@ def test_update_user_taken_email_matches_a_free_address(client, mocker, member_t
     stored = User.find_by_email("member@localcrag.invalid.org")
     assert stored.new_email is None
     assert stored.new_email_hash is None
+
+
+def _request_email_change(client, member_token, email):
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Test",
+        "email": email,
+        "avatar": None,
+        "currentPassword": "member",
+    }
+    return client.put("/api/account", token=member_token, json=data)
+
+
+def test_update_user_email_held_by_an_expired_pending_change(client, member_token, smtp_mock):
+    """Another account's expired pending change does not block the address."""
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+    other = User.find_by_email("admin@localcrag.invalid.org")
+    other.new_email_hash_created = datetime.now(pytz.utc) - timedelta(days=1, minutes=1)
+    db.session.add(other)
+    db.session.commit()
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["firstname"] == "Thorsten"
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.new_email == "wanted@example.com"
+    assert stored.new_email_hash is not None
+    assert mailed_token(smtp_mock, "wanted@example.com", "change-email/")
+
+    other = User.find_by_email("admin@localcrag.invalid.org")
+    assert other.new_email is None
+    assert other.new_email_hash is None
+    assert other.new_email_cancel_hash is None
+    assert other.new_email_hash_created is None
+
+
+def test_update_user_email_held_by_a_valid_pending_change(client, mocker, member_token):
+    """Another account's valid pending change gets the same answer as a taken address."""
+    send_mail = mocker.patch("resources.user_resources.send_change_email_address_email")
+    send_notice = mocker.patch("resources.user_resources.send_email_change_notice")
+    _pending_email_change("member@localcrag.invalid.org", "own-old-request@example.com")
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["email"] == "member@localcrag.invalid.org"
+    assert rv.json["firstname"] == "Thorsten"
+    send_mail.assert_not_called()
+    send_notice.assert_not_called()
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.firstname == "Thorsten"
+    assert stored.new_email is None
+    assert stored.new_email_hash is None
+    assert User.find_by_email("admin@localcrag.invalid.org").new_email == "wanted@example.com"
+
+
+def test_update_user_email_race_on_pending_change(client, mocker, member_token):
+    """A unique violation from a concurrent request gets the taken-address answer, not a 500."""
+    send_mail = mocker.patch("resources.user_resources.send_change_email_address_email")
+    mocker.patch("resources.user_resources._email_reserved_by_someone_else", return_value=False)
+    _pending_email_change("admin@localcrag.invalid.org", "wanted@example.com")
+
+    rv = _request_email_change(client, member_token, "wanted@example.com")
+    assert rv.status_code == 200, rv.text
+    assert rv.json["firstname"] == "Thorsten"
+    send_mail.assert_not_called()
+
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert stored.firstname == "Thorsten"
+    assert stored.new_email is None
 
 
 def test_update_user_invalid_email(client, member_token):
