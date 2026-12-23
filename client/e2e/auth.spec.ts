@@ -364,7 +364,7 @@ test.describe('Auth', () => {
     await test.step('authenticator login again', () =>
       signInWithAuthenticator(page, email, password, secret));
     await test.step('disable authenticator', () =>
-      disableTwoFactor(page, 'totp', password));
+      disableTwoFactor(page, 'totp', password, secret));
     await test.step('disable email', () =>
       disableTwoFactor(page, 'email', password));
     await test.step('logout after disabling', () => logout(page));
@@ -613,6 +613,7 @@ async function disableTwoFactor(
   page: Page,
   method: 'totp' | 'email',
   password: string,
+  secret?: string,
 ): Promise<void> {
   await page.goto('/account');
   await page
@@ -621,6 +622,12 @@ async function disableTwoFactor(
   await page
     .locator(`[data-cy="account-${method}-password"] input`)
     .fill(password, { timeout: 10000 });
+  if (secret) {
+    // The login just used the current code, so wait for the next one.
+    await page
+      .locator('[data-cy="account-totp-disable-code"]')
+      .fill(await nextTotp(secret));
+  }
   await page
     .locator(`[data-cy="account-${method}-disable"]`)
     .click({ timeout: 10000 });

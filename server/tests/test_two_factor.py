@@ -323,10 +323,11 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
     assert blocked.json["message"] == "TWO_FACTOR_CODE_INVALID"
     assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
 
-    current = _totp(secret, step=1)
+    # Setup and confirmation each use up a code, so allow the step before the current one.
+    _forget_used_totp_codes()
     started = client.post(
         "/api/account/two-factor/totp",
-        json={"password": "admin", "currentCode": current},
+        json={"password": "admin", "currentCode": _totp(secret)},
         token=admin_token,
     )
     assert started.status_code == 200
@@ -339,14 +340,115 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
     assert rejected.status_code == 401
     assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
 
+    replayed = client.post(
+        "/api/account/two-factor/totp/confirm",
+        json={"code": _totp(new_secret), "password": "admin", "currentCode": _totp(secret)},
+        token=admin_token,
+    )
+    assert replayed.status_code == 401
+    assert replayed.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
+
     confirmed = client.post(
         "/api/account/two-factor/totp/confirm",
-        json={"code": _totp(new_secret), "password": "admin", "currentCode": current},
+        json={"code": _totp(new_secret), "password": "admin", "currentCode": _totp(secret, step=1)},
         token=admin_token,
     )
     assert confirmed.status_code == 200
     assert confirmed.json["totpEnabled"] is True
     assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == new_secret
+
+
+def _forget_used_totp_codes(email="admin@localcrag.invalid.org"):
+    user = User.find_by_email(email)
+    user.totp_last_counter = None
+    db.session.add(user)
+    db.session.commit()
+
+
+def test_turning_the_authenticator_off_requires_the_current_code(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    missing = client.delete("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
+    assert missing.status_code == 401
+    assert missing.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    wrong = client.delete(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": "000000"},
+        token=admin_token,
+    )
+    assert wrong.status_code == 401
+    no_password = client.delete(
+        "/api/account/two-factor/totp",
+        json={"currentCode": _totp(secret, step=1)},
+        token=admin_token,
+    )
+    assert no_password.status_code == 401
+    assert no_password.json["message"] == "OLD_PASSWORD_INCORRECT"
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret is not None
+
+    disabled = client.delete(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": _totp(secret, step=1)},
+        token=admin_token,
+    )
+    assert disabled.status_code == 200
+    assert disabled.json["totpEnabled"] is False
+
+
+def test_a_code_used_at_login_cannot_turn_the_authenticator_off(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    code = _totp(secret, step=1)
+    challenge = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
+    completed = client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": challenge.json["challengeToken"], "code": code},
+    )
+    assert completed.status_code == 202
+
+    replayed = client.delete(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": code},
+        token=admin_token,
+    )
+    assert replayed.status_code == 401
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret is not None
+
+
+def test_a_code_used_for_a_step_up_cannot_be_replayed(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    code = _totp(secret, step=1)
+    started = client.post(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": code},
+        token=admin_token,
+    )
+    assert started.status_code == 200
+    db.session.expire_all()
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_last_counter == int(time.time()) // 30 + 1
+
+    again = client.post(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": code},
+        token=admin_token,
+    )
+    assert again.status_code == 401
+    assert again.json["message"] == "TWO_FACTOR_CODE_INVALID"
+
+    challenge = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
+    login = client.post(
+        "/api/login/two-factor",
+        json={"challengeToken": challenge.json["challengeToken"], "code": code},
+    )
+    assert login.status_code == 401
+    assert login.json["message"] == "TWO_FACTOR_CODE_INVALID"
+
+    disabled = client.delete(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": code},
+        token=admin_token,
+    )
+    assert disabled.status_code == 401
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_secret is not None
 
 
 def test_admin_can_clear_another_users_authenticator(client, admin_token, user_token):

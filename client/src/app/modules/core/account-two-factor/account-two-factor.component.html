@@ -103,10 +103,24 @@
           <p class="two-factor-meta">{{ t("passwordHintEnable") }}</p>
         } @else if (disabling() === "totp") {
           <div class="two-factor-actions">
-            <lc-password-input
-              [(ngModel)]="disablePassword"
-              [placeholder]="t('passwordPlaceholder')"
-              data-cy="account-totp-password"
+            @if (hasPassword()) {
+              <lc-password-input
+                [(ngModel)]="disablePassword"
+                [placeholder]="t('passwordPlaceholder')"
+                data-cy="account-totp-password"
+              />
+            }
+            <input
+              hlmInput
+              class="two-factor-code"
+              [value]="disableCode()"
+              (input)="disableCode.set($any($event.target).value)"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              [attr.aria-label]="t('codePlaceholder')"
+              [placeholder]="t('codePlaceholder')"
+              data-cy="account-totp-disable-code"
             />
             <button
               hlmBtn
@@ -127,7 +141,13 @@
               {{ t("cancel") }}
             </button>
           </div>
-          <p class="two-factor-meta">{{ t("passwordHint") }}</p>
+          <p class="two-factor-meta">
+            {{
+              hasPassword()
+                ? t("passwordAndCodeHintDisable")
+                : t("codeHintDisable")
+            }}
+          </p>
         }
       </div>
       @if (!totpSecret() && disabling() !== "totp" && proving() !== "totp") {

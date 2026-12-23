@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -232,6 +233,37 @@ def test_csrf_required_for_mutating_authenticated_request(client, admin_token):
     assert rv.status_code == 401
 
 
+def test_csrf_header_must_match_the_session_token(client, admin_token):
+    wrong = "x" * len(admin_token.csrf_token)
+    rv = client.post(
+        "/api/logout",
+        headers={
+            "Cookie": f"lc_session={admin_token.session_id}; lc_csrf={wrong}",
+            "X-CSRF-Token": wrong,
+        },
+    )
+    assert rv.status_code == 401
+    rv = client.post(
+        "/api/logout",
+        headers={
+            "Cookie": f"lc_session={admin_token.session_id}; lc_csrf={admin_token.csrf_token}",
+            "X-CSRF-Token": wrong,
+        },
+    )
+    assert rv.status_code == 401
+
+
+def test_csrf_tokens_match_only_when_all_are_equal_strings():
+    from util.auth_session import _tokens_match
+
+    assert _tokens_match("abc", "abc", "abc")
+    assert not _tokens_match("abc", "abc", "abd")
+    assert not _tokens_match("abc", None, "abc")
+    assert not _tokens_match("", "", "")
+    assert not _tokens_match("äbc", "abc", "abc")
+    assert _tokens_match("äbc", "äbc", "äbc")
+
+
 def test_forgot_password_is_rate_limited(client, smtp_mock):
     from util.rate_limit import reset_mail_rate_limits
 
@@ -280,6 +312,21 @@ def test_forgot_password_successful(client, smtp_mock):
     html = html_part.get_payload(decode=True).decode(html_part.get_content_charset() or "utf-8")
     assert "reset-password#" in html
     assert "reset-password/" not in html
+
+
+def test_forgot_password_stores_the_link_time_in_utc(client, smtp_mock, monkeypatch):
+    # A process clock far from the database time zone must not move the link's age.
+    monkeypatch.setenv("TZ", "Etc/GMT+12")
+    time.tzset()
+    try:
+        rv = client.post("/api/forgot-password", json={"email": "admin@localcrag.invalid.org"})
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert rv.status_code == 200
+    db.session.expire_all()
+    created = User.find_by_email("admin@localcrag.invalid.org").reset_password_hash_created
+    assert abs(datetime.now(pytz.utc) - created) < timedelta(minutes=1)
 
 
 def test_resend_activation_unknown_email_matches_success(client, smtp_mock):
