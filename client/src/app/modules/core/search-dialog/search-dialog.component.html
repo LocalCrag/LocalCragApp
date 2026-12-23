@@ -12,6 +12,7 @@
       hlmInputGroupInput
       type="text"
       [(ngModel)]="query"
+      [maxlength]="maxQueryLength"
       (ngModelChange)="search()"
       placeholder="{{ t('searchInputPlaceholder') }}"
     />
