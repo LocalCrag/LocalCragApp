@@ -1,6 +1,7 @@
 """Rock Explorer live-tracking drafts API tests ."""
 
 from models.file import File
+from tests.gallery_files import MEMBER, own_file
 
 
 def _draft_payload(**overrides):
@@ -52,7 +53,9 @@ def _gps_path(path_id="path-1", coords=None, source="gps"):
     }
 
 
-def _file_id():
+def _file_id(owner=None):
+    if owner:
+        return own_file("Hate it or love it.JPG", owner)
     return File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
 
 
@@ -214,7 +217,7 @@ def test_clone_draft_copies_paths_and_images(client, member_token, admin_token):
         "/api/gallery",
         token=member_token,
         json={
-            "fileId": _file_id(),
+            "fileId": _file_id(MEMBER),
             "tags": [{"objectType": "RockExplorerFeature", "objectId": source_id}],
         },
     )
@@ -369,7 +372,7 @@ def test_gallery_create_draft_tag_denied_for_non_owner(client, member_token, adm
     owner_ok = client.post(
         "/api/gallery",
         token=member_token,
-        json={"fileId": _file_id(), "tags": [tag]},
+        json={"fileId": _file_id(MEMBER), "tags": [tag]},
     )
     assert owner_ok.status_code == 201
 

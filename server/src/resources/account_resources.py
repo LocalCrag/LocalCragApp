@@ -6,16 +6,20 @@ from flask.views import MethodView
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from marshmallow_schemas.account_settings_schema import account_settings_schema
 from marshmallow_schemas.rules_read_status_schema import rules_read_status_list_schema
 from messages.messages import ResponseMessage
 from models.app_alert_dismissal import AppAlertDismissal
+from models.crag import Crag
 from models.enums.color_scheme_enum import ColorSchemeEnum
 from models.enums.notification_digest_frequency_enum import (
     NotificationDigestFrequencyEnum,
 )
+from models.region import Region
 from models.rules_read_status import RulesReadStatus
+from models.sector import Sector
 from models.user import User
 from util.auth_session import (
     get_session_identity,
@@ -106,6 +110,11 @@ class MarkRulesRead(MethodView):
         entity_type = data["entityType"]
         entity_id = data["entityId"]
         acknowledged_rules_updated_at = data["acknowledgedRulesUpdatedAt"]
+
+        # Only existing entities get a row, so a user cannot store more rows than there are entities.
+        model = {"Region": Region, "Crag": Crag, "Sector": Sector}[entity_type]
+        if db.session.get(model, entity_id) is None:
+            raise NotFound()
 
         existing = RulesReadStatus.query.filter_by(
             user_id=user.id,

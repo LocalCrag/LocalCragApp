@@ -5,6 +5,8 @@ from sqlalchemy.orm import joinedload, selectinload
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
+from error_handling.http_exceptions.forbidden import Forbidden
+from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.gallery_image_schema import (
@@ -15,6 +17,7 @@ from marshmallow_schemas.tag_schema import tag_schema
 from messages.messages import ResponseMessage
 from models.area import Area
 from models.crag import Crag
+from models.file import File
 from models.gallery_image import GalleryImage
 from models.line import Line
 from models.rock_explorer_feature import RockExplorerFeature
@@ -28,6 +31,7 @@ from util.auth_session import (
     verify_session_in_request,
 )
 from util.pagination import pagination_args
+from util.rate_limit import limit_by_account
 from util.rock_explorer import (
     assert_can_change_published_feature,
     assert_can_view_feature,
@@ -38,10 +42,16 @@ from util.security_util import current_user_is_member
 from util.suggestions import optional_request_user
 from util.tag_object_prefetch import prefetch_tag_objects
 from util.tags import hidden_tag_ids_subquery, set_tags, tag_target_visible
+from util.upload_quota import is_exempt_from_upload_limits
 from webargs_schemas.gallery_image_args import (
     gallery_image_post_args,
     gallery_image_put_args,
 )
+
+# Gallery images one account may create per hour. Moderators and admins are exempt.
+# Each image needs its own upload, and uploads default to 60 requests per hour, so the client stays below this.
+GALLERY_POST_BUCKET = "gallery-post"
+GALLERY_POSTS_PER_HOUR = 200
 
 
 def set_image_tags(image, tag_data):
@@ -68,6 +78,22 @@ def _assert_can_view_rock_explorer_tag_targets(tag_data, user, current_tags=()) 
         feature = RockExplorerFeature.find_by_id(tag["objectId"])
         assert_can_view_feature(feature, user)
         assert_can_change_published_feature(feature, user)
+
+
+def _assert_can_use_file(file_id, user) -> None:
+    """
+    The gallery file must be an uploaded image. Moderators may use any image, everyone else only
+    images they uploaded, so a known file id of someone else's upload cannot be put in the gallery.
+    """
+    file = db.session.get(File, file_id)
+    if file is None:
+        raise NotFound()
+    if not file.width or not file.height:
+        raise BadRequest("The gallery file must be an image.")
+    if is_exempt_from_upload_limits(user):
+        return
+    if file.created_by_id is None or file.created_by_id != user.id:
+        raise Forbidden(ResponseMessage.FORBIDDEN.value)
 
 
 class GetGalleryImages(MethodView):
@@ -160,7 +186,10 @@ class CreateGalleryImage(MethodView):
     def post(self):
         gallery_image_data = parser.parse(gallery_image_post_args, request)
         created_by = User.find_by_email(get_session_identity())
+        _assert_can_use_file(gallery_image_data["fileId"], created_by)
         _assert_can_view_rock_explorer_tag_targets(gallery_image_data["tags"], created_by)
+        if not is_exempt_from_upload_limits(created_by):
+            limit_by_account(GALLERY_POST_BUCKET, str(created_by.id), GALLERY_POSTS_PER_HOUR, 60 * 60)
         image = GalleryImage()
         image.file_id = gallery_image_data["fileId"]
         image.description = gallery_image_data.get("description") or None
