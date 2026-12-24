@@ -54,3 +54,16 @@ For the full local toolchain (Docker vs native, Husky, object storage), see [doc
 
 - Create a new config file for testing that points to a testing database
 - Run [pytest](https://docs.pytest.org/en/7.1.x/how-to/usage.html) using the new config in the `/tests` directory
+
+## Auditing dependencies
+
+[pip-audit](https://github.com/pypa/pip-audit) is a dev dependency. It checks the versions pinned in `Pipfile.lock` against the Python advisory databases:
+
+```bash
+cd server
+pipenv requirements --dev --hash | pipenv run pip-audit -r /dev/stdin --require-hashes --disable-pip
+```
+
+The command exits with a non-zero status when it finds an advisory. Add `--desc on` to print what each advisory is about. Leave out `--dev` to check only what runs in production.
+
+The `Dependency audit` workflow (`.github/workflows/dependency-audit.yml`) runs this command and `npm audit` every Monday and opens an issue when it finds an advisory. Advisories that are accepted for now are listed in that workflow as `--ignore-vuln` entries, each with its reason.
