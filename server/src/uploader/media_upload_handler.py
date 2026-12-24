@@ -15,6 +15,7 @@ from uploader.errors import (
     InvalidFiletypeUploaded,
     InvalidImageTransform,
 )
+from uploader.file_storage import discard_storage_keys
 from uploader.image_gps import extract_gps_from_image
 from uploader.image_transform import apply_rotation_and_crop, is_identity_transform
 from uploader.upload_handler_utils import (
@@ -194,8 +195,15 @@ def persist_processed_image(
 
     assert_within_upload_quota(file_size, quota_bytes, reserved_bytes)
     assert_storage_room(file_size, reserved_bytes)
-    for name, payload in pending:
-        upload_file(s3_client, payload, name, content_type=content_type)
+    written = []
+    try:
+        for name, payload in pending:
+            written.append(name)
+            upload_file(s3_client, payload, name, content_type=content_type)
+    except Exception:
+        # The original may be stored already when a thumbnail fails.
+        discard_storage_keys(written)
+        raise
 
     file_object.file_size = file_size
     return file_object
