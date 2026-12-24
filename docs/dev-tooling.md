@@ -51,7 +51,7 @@ Config reference: [environment-variables.md](./environment-variables.md).
 
 For native development, LocalCrag uses SeaweedFS as S3-compatible object storage. Align credentials with the `S3_*` values in `server/src/config/dev.cfg`.
 
-Write an identity file. The `anonymous` identity makes uploaded files publicly readable, which the application relies on for image URLs:
+Write an identity file. The `anonymous` identity makes uploaded files publicly readable, which the application relies on for image URLs. To also try the private files of secret spots ([secret-spot-files.md](./secret-spot-files.md)), limit it to keys that start with a hex digit, as `docker-compose.dev.yml` does. With the plain `Read` action below, those files stay public objects:
 
 ```bash
 cat > /tmp/seaweedfs-s3.json <<'EOF'

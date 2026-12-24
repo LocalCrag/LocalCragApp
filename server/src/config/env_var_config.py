@@ -35,6 +35,7 @@ def overwrite_config_by_env_vars(app):
         "S3_BUCKET",
         "S3_ACCESS_ENDPOINT",
         "S3_ADDRESSING",
+        "S3_PRIVATE_SECRET_FILES",
         "STORAGE_CAPACITY_URL",
         "STORAGE_DISK_SPACE",
         "FRONTEND_HOST",
@@ -54,7 +55,7 @@ def overwrite_config_by_env_vars(app):
         "UPLOAD_MAX_FILES_PER_REQUEST",
     ]
 
-    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "RATE_LIMIT_ENABLED"}
+    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "RATE_LIMIT_ENABLED", "S3_PRIVATE_SECRET_FILES"}
 
     for var_name in var_names:
         raw = None

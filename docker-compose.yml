@@ -77,10 +77,12 @@ services:
     command: [ "psql", "--no-psqlrc", "-q", "-f", "/sql/db-app-role.sql" ]
 
   # Writes the SeaweedFS identity file. The "anonymous" identity may only read
-  # objects of S3_BUCKET, so uploaded files stay publicly readable and any other
-  # bucket stays private. The server's account (S3_USER) may only read, write, list
-  # and tag objects in S3_BUCKET; WriteAcp is needed because uploads are stored with
-  # the public-read ACL.
+  # objects of S3_BUCKET whose key starts with a hex digit, so uploaded files stay
+  # publicly readable and any other bucket stays private. Uploads are named by a hex
+  # id. The files of secret spots are under "private/" in the same bucket, which this
+  # leaves out, and are served by the API (docs/secret-spot-files.md). The server's
+  # account (S3_USER) may only read, write, list and tag objects in S3_BUCKET; WriteAcp
+  # is needed because uploads are stored with the public-read ACL.
   seaweedfs_config:
     image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     container_name: ${COMPOSE_PROJECT_NAME}_seaweedfs_config
@@ -105,7 +107,9 @@ services:
         AK=$$(escape "$$S3_USER")
         SK=$$(escape "$$S3_PASSWORD")
         B=$$(escape "$$S3_BUCKET")
-        printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read:$${B}\"]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Read:$${B}\",\"Write:$${B}\",\"List:$${B}\",\"Tagging:$${B}\",\"WriteAcp:$${B}\"]}]}" > /config/s3.json
+        ANON=""
+        for H in 0 1 2 3 4 5 6 7 8 9 a b c d e f A B C D E F; do ANON="$${ANON}\"Read:$${B}/$${H}*\","; done
+        printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[$${ANON%,}]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"$${AK}\",\"secretKey\":\"$${SK}\"}],\"actions\":[\"Read:$${B}\",\"Write:$${B}\",\"List:$${B}\",\"Tagging:$${B}\",\"WriteAcp:$${B}\"]}]}" > /config/s3.json
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
@@ -171,6 +175,8 @@ services:
       S3_BUCKET: ${S3_BUCKET}
       S3_ACCESS_ENDPOINT: ${S3_ACCESS_ENDPOINT}
       S3_ADDRESSING: path
+      # Empty keeps the default (true). See docs/secret-spot-files.md.
+      S3_PRIVATE_SECRET_FILES: ${S3_PRIVATE_SECRET_FILES:-}
       SUPERADMIN_FIRSTNAME: ${SUPERADMIN_FIRSTNAME}
       SUPERADMIN_LASTNAME: ${SUPERADMIN_LASTNAME}
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}

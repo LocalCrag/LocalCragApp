@@ -114,13 +114,17 @@ spec:
               B=$(escape "$BUCKET")
               APP_AK=$(escape "$APP_ACCESS_KEY")
               APP_SK=$(escape "$APP_SECRET_KEY")
-              # anonymous: downloads objects of the app bucket, and of no other bucket.
+              # anonymous: downloads objects of the app bucket whose key starts with a hex digit,
+              # and of no other bucket. Uploads are named by a hex id. The files of secret spots
+              # are under "private/", which this leaves out, and are served by the API.
               # rootUser/rootPassword: admin account for the restore job.
               # appS3User/appS3Password: the server, limited to objects in its bucket. WriteAcp is
               # needed because uploads are stored with the public-read ACL.
               # backupS3User/backupS3Password (with backups enabled): the backup CronJob, which
               # may only read and list the app bucket.
-              IDENTITIES="{\"name\":\"anonymous\",\"actions\":[\"Read:${B}\"]}"
+              ANON=""
+              for H in 0 1 2 3 4 5 6 7 8 9 a b c d e f A B C D E F; do ANON="${ANON}\"Read:${B}/${H}*\","; done
+              IDENTITIES="{\"name\":\"anonymous\",\"actions\":[${ANON%,}]}"
               IDENTITIES="${IDENTITIES},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${AK}\",\"secretKey\":\"${SK}\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}"
               IDENTITIES="${IDENTITIES},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"${APP_AK}\",\"secretKey\":\"${APP_SK}\"}],\"actions\":[\"Read:${B}\",\"Write:${B}\",\"List:${B}\",\"Tagging:${B}\",\"WriteAcp:${B}\"]}"
               if [ -n "${BACKUP_ACCESS_KEY:-}" ]; then

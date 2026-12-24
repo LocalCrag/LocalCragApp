@@ -53,6 +53,7 @@ def test_referenced_keys_include_only_flagged_thumbnails():
 
 
 def test_deleted_file_keys_cover_every_thumbnail_size():
+    # The same keys under the private prefix are included: the objects of a file of a secret spot are there.
     assert storage_keys_for_deleted_file("abc.jpeg") == {
         "abc.jpeg",
         "abc_xs.jpeg",
@@ -60,6 +61,12 @@ def test_deleted_file_keys_cover_every_thumbnail_size():
         "abc_m.jpeg",
         "abc_l.jpeg",
         "abc_xl.jpeg",
+        "private/abc.jpeg",
+        "private/abc_xs.jpeg",
+        "private/abc_s.jpeg",
+        "private/abc_m.jpeg",
+        "private/abc_l.jpeg",
+        "private/abc_xl.jpeg",
     }
     assert storage_keys_for_deleted_file(None) == set()
 

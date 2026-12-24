@@ -8,8 +8,9 @@ services:
       POSTGRES_DB: localcrag
       POSTGRES_PASSWORD: password
 
-  # The "anonymous" identity may only read, which keeps uploaded files
-  # publicly readable for image URLs.
+  # The "anonymous" identity may only read objects whose key starts with a hex digit,
+  # which keeps uploaded files publicly readable for image URLs. The files of secret
+  # spots are under "private/" and are served by the API (docs/secret-spot-files.md).
   storage_config:
     image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     volumes:
@@ -18,7 +19,9 @@ services:
       - sh
       - "-c"
       - |
-        printf '%s\n' '{"identities":[{"name":"anonymous","actions":["Read"]},{"name":"localcrag","credentials":[{"accessKey":"localcrag","secretKey":"password"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' > /config/s3.json
+        ANON=""
+        for H in 0 1 2 3 4 5 6 7 8 9 a b c d e f A B C D E F; do ANON="$${ANON}\"Read:localcrag/$${H}*\","; done
+        printf '%s\n' "{\"identities\":[{\"name\":\"anonymous\",\"actions\":[$${ANON%,}]},{\"name\":\"localcrag\",\"credentials\":[{\"accessKey\":\"localcrag\",\"secretKey\":\"password\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}" > /config/s3.json
 
   storage:
     image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef

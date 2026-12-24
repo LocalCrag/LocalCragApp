@@ -1,6 +1,18 @@
 import { AbstractModel } from './abstract-model';
 import { ThumbnailWidths } from '../enums/thumbnail-widths';
 import { normalizeImageFocusY } from '../utility/image-focus';
+import { environment } from '../../environments/environment';
+
+/**
+ * Files of secret spots are served by the API. The server sends them as a path on the API
+ * ("/api/files/private/<name>"), which needs the API host in front. Every other file comes as a
+ * full URL of the object storage.
+ */
+export const resolveFileUrl = (
+  filename: string,
+  apiHost: string = environment.apiHost,
+): string =>
+  filename?.startsWith('/api/') ? `${apiHost}${filename}` : filename;
 
 /**
  * Model of a file object.
@@ -38,11 +50,11 @@ export class File extends AbstractModel {
   public static deserialize(payload: any): File {
     const media = new File();
     AbstractModel.deserializeAbstractAttributes(media, payload);
-    media.filename = payload.filename;
+    media.filename = resolveFileUrl(payload.filename);
     media.originalFilename = payload.originalFilename ?? null;
     media.width = payload.width;
     media.height = payload.height;
-    media.path = payload.filename;
+    media.path = media.filename;
     media.thumbnailXS = payload.thumbnailXS
       ? media.path.replace(/.([^.]*)$/, '_xs.' + '$1')
       : null;

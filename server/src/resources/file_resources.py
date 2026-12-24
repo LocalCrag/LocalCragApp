@@ -1,4 +1,7 @@
-from flask import request
+import re
+
+from botocore.exceptions import ClientError
+from flask import Response, redirect, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
@@ -13,9 +16,85 @@ from models.user import User
 from uploader.errors import InvalidImageTransform, StorageFull, UploadQuotaExceeded
 from uploader.file_storage import discard_stored_files
 from uploader.media_upload_handler import transform_stored_image
+from uploader.private_storage import is_missing_object_error, open_private_object
 from util.auth_session import get_current_user, session_required
+from util.bucket_placeholders import storage_base_url
+from util.file_links import normalize_storage_filename
+from util.secret_spots_auth import get_show_secret
 from util.upload_quota import enforce_upload_rate_limit, remaining_upload_bytes
 from webargs_schemas.file_args import file_focus_args, file_transform_args
+
+_STORAGE_KEY = re.compile(r"^[A-Za-z0-9_-]{1,110}\.[A-Za-z0-9]{1,10}$")
+_STREAM_CHUNK_BYTES = 64 * 1024
+# Browsers may keep the file for an hour, shared caches must not keep it at all.
+_PRIVATE_CACHE_CONTROL = "private, max-age=3600"
+
+
+def _stream_and_close(body):
+    """Yield the object in chunks and give the storage connection back, also when the client disconnects."""
+    try:
+        yield from body.iter_chunks(_STREAM_CHUNK_BYTES)
+    finally:
+        body.close()
+
+
+class GetPrivateFile(MethodView):
+    @session_required(optional=True)
+    def get(self, filename):
+        """
+        Returns a stored file of a secret spot, or one of its thumbnails.
+        Such files cannot be fetched from object storage directly. Only users who may see secret spots get them.
+        A file that is public (again) is answered with a redirect to its storage URL.
+        """
+        if not _STORAGE_KEY.fullmatch(filename):
+            raise NotFound()
+        file = File.query.filter(File.filename.in_({filename, normalize_storage_filename(filename)})).first()
+        if file is None:
+            raise NotFound()
+        if not file.private:
+            base_url = storage_base_url()
+            if base_url is None:
+                raise NotFound()
+            response = redirect(f"{base_url}/{filename}", code=302)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        # Answers like a missing file, as the secret entities themselves do.
+        if not get_show_secret():
+            raise NotFound()
+
+        try:
+            stored = open_private_object(
+                filename,
+                byte_range=request.headers.get("Range"),
+                if_none_match=request.headers.get("If-None-Match"),
+            )
+        except ClientError as error:
+            status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status == 304:
+                return Response(status=304, headers={"Cache-Control": _PRIVATE_CACHE_CONTROL})
+            if status == 416:
+                return Response(status=416)
+            if is_missing_object_error(error):
+                raise NotFound()
+            raise
+
+        headers = {
+            "Content-Length": str(stored["ContentLength"]),
+            "Accept-Ranges": "bytes",
+            "Cache-Control": _PRIVATE_CACHE_CONTROL,
+            "X-Content-Type-Options": "nosniff",
+        }
+        if stored.get("ETag"):
+            headers["ETag"] = stored["ETag"]
+        if stored.get("ContentRange"):
+            headers["Content-Range"] = stored["ContentRange"]
+        return Response(
+            _stream_and_close(stored["Body"]),
+            status=206 if stored.get("ContentRange") else 200,
+            headers=headers,
+            content_type=stored.get("ContentType") or "application/octet-stream",
+            direct_passthrough=True,
+        )
 
 
 class UpdateFile(MethodView):

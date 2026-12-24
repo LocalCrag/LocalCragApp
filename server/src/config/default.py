@@ -33,6 +33,10 @@ class DefaultConfig(object):
     S3_BUCKET = None
     S3_ACCESS_ENDPOINT = None
     S3_ADDRESSING = "virtual"
+    # Files that only belong to secret spots are moved under the "private/" key prefix and
+    # served by the API to users who may see secret spots. This only takes effect when
+    # anonymous clients cannot read that prefix, which the server checks before it moves a file.
+    S3_PRIVATE_SECRET_FILES = True
     # Set on Kubernetes when SeaweedFS is the object store. Points at the
     # volume server status endpoint, which reports the data disk size.
     STORAGE_CAPACITY_URL = None

@@ -15,6 +15,9 @@ from uploader.do_s3 import get_s3_client
 logger = logging.getLogger(__name__)
 
 THUMBNAIL_SIZES = ("xs", "s", "m", "l", "xl")
+# Files of secret spots are kept under this key prefix, which anonymous clients cannot
+# read (see uploader/private_storage.py). The prefix is not part of `File.filename`.
+PRIVATE_PREFIX = "private/"
 _DELETE_BATCH_SIZE = 1000
 
 
@@ -39,16 +42,23 @@ def referenced_storage_keys(rows: Iterable[Mapping | object]) -> set[str]:
     return keys
 
 
+def file_variant_keys(filename: str) -> list[str]:
+    """Original key and every thumbnail variant, without the private prefix."""
+    return [filename, *(thumbnail_storage_key(filename, size) for size in THUMBNAIL_SIZES)]
+
+
 def storage_keys_for_deleted_file(filename: str | None) -> set[str]:
     """Original key plus every thumbnail variant for a removed files row.
 
     Missing variants are ignored by object storage. Deleting all sizes covers
-    rows whose thumbnail flags do not match what was actually uploaded.
+    rows whose thumbnail flags do not match what was actually uploaded. The keys
+    under the private prefix are included, so it does not matter where the
+    objects of the file are at the moment.
     """
     if not filename:
         return set()
-    keys = {filename}
-    keys.update(thumbnail_storage_key(filename, size) for size in THUMBNAIL_SIZES)
+    keys = set(file_variant_keys(filename))
+    keys.update(PRIVATE_PREFIX + key for key in file_variant_keys(filename))
     return keys
 
 

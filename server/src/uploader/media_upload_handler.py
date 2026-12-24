@@ -15,7 +15,7 @@ from uploader.errors import (
     InvalidFiletypeUploaded,
     InvalidImageTransform,
 )
-from uploader.file_storage import discard_storage_keys
+from uploader.file_storage import PRIVATE_PREFIX, discard_storage_keys
 from uploader.image_gps import extract_gps_from_image
 from uploader.image_transform import apply_rotation_and_crop, is_identity_transform
 from uploader.upload_handler_utils import (
@@ -219,7 +219,7 @@ def transform_stored_image(source: File, rotation: int, crop: dict | None, quota
     if is_identity_transform(source.width, source.height, rotation, crop):
         return source
 
-    img = _load_stored_image(source.filename)
+    img = _load_stored_image(PRIVATE_PREFIX + source.filename if source.private else source.filename)
     ImageOps.exif_transpose(img, in_place=True)
     if img.width != source.width or img.height != source.height:
         raise InvalidImageTransform()

@@ -12,6 +12,7 @@ from util.bucket_placeholders import storage_base_url
 logger = logging.getLogger(__name__)
 
 _PENDING_STORAGE_DELETES = "pending_file_storage_deletes"
+PRIVATE_FILE_API_PATH = "/api/files/private/"
 
 
 class File(BaseEntity):
@@ -23,7 +24,7 @@ class File(BaseEntity):
     __tablename__ = "files"
 
     original_filename = db.Column(db.String(120), nullable=False)
-    filename = db.Column(db.String(120), nullable=False)
+    filename = db.Column(db.String(120), nullable=False, index=True)
     width = db.Column(db.Integer, nullable=True)
     height = db.Column(db.Integer, nullable=True)
     thumbnail_xs = db.Column(db.Boolean, nullable=True)
@@ -35,9 +36,15 @@ class File(BaseEntity):
     file_size = db.Column(db.BigInteger, nullable=False, default=0, server_default="0")
     exif_lat = db.Column(db.Float, nullable=True)
     exif_lng = db.Column(db.Float, nullable=True)
+    # True while the objects of this file are under the private key prefix, where only the
+    # API can read them. Set by util/file_privacy.py for files of secret spots.
+    private = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
 
     @hybrid_property
     def filename_with_host(self):
+        if self.private:
+            # A path on the API. The client puts its API host in front of it.
+            return PRIVATE_FILE_API_PATH + self.filename
         base_url = storage_base_url()
         if base_url is None:
             return self.filename

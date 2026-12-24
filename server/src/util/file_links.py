@@ -81,7 +81,7 @@ def original_filenames_in_html(html: str | None) -> set[str]:
                 continue
             key = token.split("?")[0].split("#")[0].rstrip("/").rsplit("/", 1)[-1]
             if key:
-                found.add(_normalize_storage_filename(key))
+                found.add(normalize_storage_filename(key))
     return found
 
 
@@ -205,7 +205,8 @@ def unreferenced_files_where_sql() -> str:
     return " AND ".join(clauses)
 
 
-def _normalize_storage_filename(key: str) -> str:
+def normalize_storage_filename(key: str) -> str:
+    """The `File.filename` a storage key belongs to: a thumbnail key maps to its original."""
     stem, dot, extension = key.rpartition(".")
     if not dot:
         return key
