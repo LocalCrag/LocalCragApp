@@ -915,6 +915,27 @@ def test_update_user_invalid_email(client, member_token):
     assert res["message"] == ResponseMessage.EMAIL_INVALID.value
 
 
+def test_promote_answer_holds_no_private_account_data(client, moderator_token):
+    user = User.find_by_slug("user-user")
+
+    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": "USER"})
+
+    assert rv.status_code == 200
+    assert rv.json["id"] == str(user.id)
+    assert rv.json["member"] is False
+    for private_field in (
+        "email",
+        "activated",
+        "lastLoginAt",
+        "lastSeenAt",
+        "passwordChangedAt",
+        "hasPassword",
+        "totpEnabled",
+        "emailTwoFactorEnabled",
+    ):
+        assert private_field not in rv.json
+
+
 def test_promote_user_to_member(client, moderator_token, admin_token):
     user = User.find_by_slug("user-user")
 
