@@ -1,3 +1,4 @@
+import { takeOneTimeToken } from '../../../utility/one-time-token-url';
 import {
   Component,
   HostBinding,
@@ -100,12 +101,14 @@ export class ResetPasswordComponent implements OnInit {
   /**
    * Reads the reset id from the fragment or a legacy path, then drops it from the address bar.
    * The fragment is never sent to the server. Replacing the history entry keeps it out of the back stack.
+   * On a page load, main.ts has already taken the id out of the address, so it comes from there.
    */
   private captureResetHash() {
+    const captured = takeOneTimeToken('reset-password');
     const pathHash = this.route.snapshot.paramMap.get('hash');
     const fragment = this.route.snapshot.fragment;
-    if (pathHash || fragment) {
-      pendingResetPasswordHash = pathHash || fragment || '';
+    if (captured || pathHash || fragment) {
+      pendingResetPasswordHash = captured || pathHash || fragment || '';
     }
     this.resetPasswordHash = pendingResetPasswordHash;
     if (pathHash || fragment) {
