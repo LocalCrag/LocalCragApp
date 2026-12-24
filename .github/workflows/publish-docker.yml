@@ -1,12 +1,13 @@
 name: Publish Docker Images
 run-name: Publish Docker Images 🚢
 
+# Two separate paths:
+# - A push to next publishes the tag "next" and nothing else.
+# - A run started on main (by the Release workflow after semantic-release, or by hand)
+#   publishes the release version and "latest", built from the release's git tag. A
+#   version tag that is already in the registry is never pushed again.
 on:
-  workflow_run:
-    workflows:
-      - Release
-    types:
-      - completed
+  workflow_dispatch:
   push:
     branches:
       - next
@@ -16,8 +17,25 @@ permissions:
 
 jobs:
 
-  build-and-publish:
+  # Release images pass through this environment first. Limit its deployment branches
+  # to main (and add required reviewers if wanted) in the repository settings.
+  release-gate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: release-images
+    permissions: {}
+    steps:
+      - name: Confirm release publish
+        run: echo "Publishing release images from ${GITHUB_REF_NAME}"
+
+  build-and-publish:
+    needs: release-gate
+    runs-on: ubuntu-latest
+    # One release publish at a time, so two runs can't both find a version tag missing
+    # and push it one after the other. Builds from next are not queued.
+    concurrency:
+      group: publish-docker-${{ github.event_name == 'push' && github.run_id || 'release' }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -27,9 +45,14 @@ jobs:
       attestations: write
       artifact-metadata: write
 
+    # The gate is skipped for pushes to next, so the status check must not be the
+    # default success(). A manual run from any branch other than main publishes nothing.
     if: >
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'push')
+      !cancelled() && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/next') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+         needs.release-gate.result == 'success')
+      )
 
     steps:
       - name: Checkout code
@@ -41,11 +64,22 @@ jobs:
 
       # Releases push the version and latest, builds from next push next. The client from
       # next also gets a build id (commit and time) for its footer.
+      # A release is built from the git tag of the version in package.json on main, not
+      # from whatever main points at, so the images match the tagged source.
       - name: Compute image tags
         id: meta
+        env:
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          if [ "${{ github.event_name }}" == "workflow_run" ]; then
+          if [ "$RELEASE" == "true" ]; then
             VERSION=$(node -p "require('./package.json').version")
+            git fetch --depth 1 origin "+refs/tags/v${VERSION}:refs/tags/v${VERSION}"
+            git checkout --detach "v${VERSION}"
+            TAGGED_VERSION=$(node -p "require('./package.json').version")
+            if [ "$TAGGED_VERSION" != "$VERSION" ]; then
+              echo "::error::Tag v${VERSION} contains version ${TAGGED_VERSION}"
+              exit 1
+            fi
             echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
             echo "app_version=" >> "$GITHUB_OUTPUT"
           else
@@ -54,6 +88,52 @@ jobs:
             echo "version=next" >> "$GITHUB_OUTPUT"
             echo "app_version=next@${SHORT_SHA} · ${COMMIT_TIME} UTC" >> "$GITHUB_OUTPUT"
           fi
+          echo "release=${RELEASE}" >> "$GITHUB_OUTPUT"
+
+      # Release version tags are immutable: an image whose version tag is already in the
+      # registry is skipped (together with its "latest" tag). Only a clear "not found"
+      # counts as missing; any other answer fails the run instead of risking an overwrite.
+      # The tag "next" is meant to move and is always pushed.
+      - name: Select images to publish
+        id: select
+        env:
+          RELEASE: ${{ steps.meta.outputs.release }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ACCEPT="application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
+          ACCEPT="${ACCEPT}, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+          for IMAGE in client server backup postgres-upgrade; do
+            KEY="${IMAGE//-/_}"
+            if [ "$RELEASE" != "true" ]; then
+              echo "${KEY}=true" >> "$GITHUB_OUTPUT"
+              continue
+            fi
+            REPOSITORY="localcrag/localcrag-${IMAGE}"
+            TOKEN=$(curl -fsS --retry 3 -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
+              "https://ghcr.io/token?service=ghcr.io&scope=repository:${REPOSITORY}:pull" | jq -r '.token // empty')
+            if [ -z "$TOKEN" ]; then
+              echo "::error::Could not get a registry token for ${REPOSITORY}"
+              exit 1
+            fi
+            STATUS=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' -I \
+              -H "Authorization: Bearer ${TOKEN}" -H "Accept: ${ACCEPT}" \
+              "https://ghcr.io/v2/${REPOSITORY}/manifests/${VERSION}")
+            case "$STATUS" in
+              200)
+                echo "::notice::ghcr.io/${REPOSITORY}:${VERSION} already exists, not publishing it again"
+                echo "${KEY}=false" >> "$GITHUB_OUTPUT"
+                ;;
+              404)
+                echo "ghcr.io/${REPOSITORY}:${VERSION} does not exist yet, publishing it"
+                echo "${KEY}=true" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "::error::Unexpected status ${STATUS} when checking ghcr.io/${REPOSITORY}:${VERSION}"
+                exit 1
+                ;;
+            esac
+          done
 
       - name: Read Postgres base image for the backup image
         id: postgres
@@ -90,6 +170,7 @@ jobs:
 
       - name: Build and push client Docker image
         id: client
+        if: steps.select.outputs.client == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: client
@@ -101,8 +182,9 @@ jobs:
             APP_VERSION=${{ steps.meta.outputs.app_version }}
           tags: |
             ${{ format('ghcr.io/localcrag/localcrag-client:{0}', steps.meta.outputs.version) }}
-            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-client:latest' || '' }}
+            ${{ steps.meta.outputs.release == 'true' && 'ghcr.io/localcrag/localcrag-client:latest' || '' }}
       - name: Attest client Docker image
+        if: steps.select.outputs.client == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/localcrag/localcrag-client
@@ -111,6 +193,7 @@ jobs:
 
       - name: Build and push server Docker image
         id: server
+        if: steps.select.outputs.server == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: server
@@ -120,8 +203,9 @@ jobs:
           sbom: true
           tags: |
             ${{ format('ghcr.io/localcrag/localcrag-server:{0}', steps.meta.outputs.version) }}
-            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-server:latest' || '' }}
+            ${{ steps.meta.outputs.release == 'true' && 'ghcr.io/localcrag/localcrag-server:latest' || '' }}
       - name: Attest server Docker image
+        if: steps.select.outputs.server == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/localcrag/localcrag-server
@@ -130,6 +214,7 @@ jobs:
 
       - name: Build and push backup Docker image
         id: backup
+        if: steps.select.outputs.backup == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: backup
@@ -141,8 +226,9 @@ jobs:
             POSTGRES_TAG=${{ steps.postgres.outputs.tag }}
           tags: |
             ${{ format('ghcr.io/localcrag/localcrag-backup:{0}', steps.meta.outputs.version) }}
-            ${{ github.event_name == 'workflow_run' && 'ghcr.io/localcrag/localcrag-backup:latest' || '' }}
+            ${{ steps.meta.outputs.release == 'true' && 'ghcr.io/localcrag/localcrag-backup:latest' || '' }}
       - name: Attest backup Docker image
+        if: steps.select.outputs.backup == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/localcrag/localcrag-backup
@@ -156,6 +242,7 @@ jobs:
       # "next", which no default configuration references. It gets no latest tag.
       - name: Build and push Postgres upgrade Docker image
         id: postgres_upgrade
+        if: steps.select.outputs.postgres_upgrade == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: postgres-upgrade
@@ -165,6 +252,7 @@ jobs:
           sbom: true
           tags: ${{ format('ghcr.io/localcrag/localcrag-postgres-upgrade:{0}', steps.meta.outputs.version) }}
       - name: Attest Postgres upgrade Docker image
+        if: steps.select.outputs.postgres_upgrade == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/localcrag/localcrag-postgres-upgrade
