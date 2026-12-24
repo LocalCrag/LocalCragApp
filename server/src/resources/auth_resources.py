@@ -268,6 +268,8 @@ def apply_password_reset(user: User, password_hash: str) -> None:
 
 
 class ResetPassword(MethodView):
+    # Each accepted request hashes the new password, and with email codes on the link stays usable.
+    @limit_by_ip("reset-password", 10, 15 * 60)
     def post(self):
         """
         Resets a user's password.
@@ -323,6 +325,8 @@ class ActivationDetails(MethodView):
 
 
 class ActivateAccount(MethodView):
+    # A wrong password costs a hash and leaves the link usable.
+    @limit_by_ip("activate-account", 10, 15 * 60)
     def post(self):
         """
         Activates the account and signs in when the password matches.

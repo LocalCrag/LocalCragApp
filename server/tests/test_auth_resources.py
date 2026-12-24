@@ -457,6 +457,52 @@ def test_reset_password_hash_not_found(client):
     assert res["message"] == ResponseMessage.RESET_PASSWORD_HASH_INVALID.value
 
 
+def test_reset_password_is_rate_limited(client):
+    from util.rate_limit import reset_mail_rate_limits
+
+    data = {"resetPasswordHash": "abcdefg", "newPassword": "wgowieuhgfwoeughweoguhwegiwhe"}
+    current_app.config["RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(10):
+            assert client.post("/api/reset-password", json=data).status_code == 401
+        limited = client.post("/api/reset-password", json=data)
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+    finally:
+        current_app.config["RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def test_activate_account_is_rate_limited(client, mocker):
+    from util.rate_limit import reset_mail_rate_limits
+
+    user = User.find_by_email("member@localcrag.invalid.org")
+    token = str(uuid4())
+    user.activated = False
+    user.activation_hash = hash_token(token)
+    user.activation_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+    verify = mocker.spy(User, "verify_hash")
+    data = {"activationHash": token, "email": user.email, "password": "wrong"}
+
+    current_app.config["RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        for _ in range(10):
+            assert client.post("/api/activate-account", json=data).status_code == 401
+        assert verify.call_count == 10
+        # The right password is refused too once the limit is used up, and no hash runs.
+        limited = client.post("/api/activate-account", json={**data, "password": "member"})
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        assert verify.call_count == 10
+    finally:
+        current_app.config["RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
 def test_reset_password_hash_expired(client):
     # Manually add a hash with expired date to the user
     user = User.find_by_email("admin@localcrag.invalid.org")
