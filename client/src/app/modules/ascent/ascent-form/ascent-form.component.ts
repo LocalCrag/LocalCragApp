@@ -313,13 +313,17 @@ export class AscentFormComponent implements OnInit {
         });
       } else {
         ascent.id = this.ascent.id;
-        this.ascentsService.updateAscent(ascent).subscribe(() => {
-          this.store.dispatch(toastNotification('ASCENT_UPDATED'));
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(
-            reloadAfterAscent({ ascendedLineId: this.line.id }),
-          );
-          this.ref.close();
+        this.ascentsService.updateAscent(ascent).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('ASCENT_UPDATED'));
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(
+              reloadAfterAscent({ ascendedLineId: this.line.id }),
+            );
+            this.ref.close();
+          },
+          // The error interceptor shows the message; the form stays open for another try.
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {

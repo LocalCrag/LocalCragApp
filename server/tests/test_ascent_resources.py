@@ -1,4 +1,5 @@
 from extensions import db
+from messages.messages import ResponseMessage
 from models.ascent import Ascent
 from models.crag import Crag
 from models.enums.notification_type_enum import NotificationTypeEnum
@@ -735,3 +736,55 @@ def test_ascent_rating_must_be_one_to_five(client, user_token):
     edited = client.put(f"/api/ascents/{created.json['id']}", token=user_token, json={**ascent_data, "rating": 99})
     assert edited.status_code == 400
     assert Ascent.find_by_id(created.json["id"]).rating == 5
+
+
+def test_owner_cannot_set_fa_again_after_moderator_cleared_it(client, moderator_token, member_token):
+    payload = _fa_ascent_payload()
+    rv = client.post("/api/ascents", token=member_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    ascent_id = rv.json["id"]
+
+    rv = client.post(f"/api/ascents/{ascent_id}/clear-fa", token=moderator_token, json={})
+    assert rv.status_code == 200, rv.text
+    assert Ascent.find_by_id(ascent_id).fa_removed_by_moderator is True
+
+    rv = client.put(f"/api/ascents/{ascent_id}", token=member_token, json=payload)
+    assert rv.status_code == 400
+    assert rv.json["message"] == ResponseMessage.ASCENT_FA_REMOVED_BY_MODERATOR.value
+    ascent = Ascent.find_by_id(ascent_id)
+    assert ascent.fa is False
+    assert ascent.comment == "FA ascent"
+
+    # Everything else can still be edited.
+    rv = client.put(f"/api/ascents/{ascent_id}", token=member_token, json={**payload, "fa": False, "comment": "ok"})
+    assert rv.status_code == 201, rv.text
+    assert rv.json["fa"] is False
+    assert rv.json["comment"] == "ok"
+
+
+def test_owner_can_change_own_fa_flag_without_moderation(client, member_token):
+    payload = _fa_ascent_payload()
+    rv = client.post("/api/ascents", token=member_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    ascent_id = rv.json["id"]
+
+    rv = client.put(f"/api/ascents/{ascent_id}", token=member_token, json={**payload, "fa": False})
+    assert rv.status_code == 201, rv.text
+    rv = client.put(f"/api/ascents/{ascent_id}", token=member_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    assert rv.json["fa"] is True
+
+
+def test_moderator_clearing_own_fa_sets_no_marker(client, moderator_token):
+    payload = _fa_ascent_payload()
+    rv = client.post("/api/ascents", token=moderator_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    ascent_id = rv.json["id"]
+
+    rv = client.post(f"/api/ascents/{ascent_id}/clear-fa", token=moderator_token, json={})
+    assert rv.status_code == 200, rv.text
+    assert Ascent.find_by_id(ascent_id).fa_removed_by_moderator is False
+
+    rv = client.put(f"/api/ascents/{ascent_id}", token=moderator_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    assert rv.json["fa"] is True

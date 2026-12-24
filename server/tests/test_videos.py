@@ -1,4 +1,6 @@
 from extensions import db
+from messages.messages import ResponseMessage
+from models.ascent import Ascent
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.file import File
@@ -561,3 +563,21 @@ def test_ascent_video_links_and_moderation(client, member_token, user_token, mod
 
     detail = client.get("/api/lines/the-vessel")
     assert detail.json["ascentVideos"] == []
+
+    # The owner cannot put a video back after a moderator removed it.
+    assert Ascent.find_by_id(ascent_id).video_removed_by_moderator is True
+    readded = client.put(
+        f"/api/ascents/{ascent_id}",
+        token=member_token,
+        json=_ascent_payload(str(line.id), {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Send"}),
+    )
+    assert readded.status_code == 400
+    assert readded.json["message"] == ResponseMessage.ASCENT_VIDEO_REMOVED_BY_MODERATOR.value
+    assert Ascent.find_by_id(ascent_id).video is None
+
+    edited = client.put(f"/api/ascents/{ascent_id}", token=member_token, json=_ascent_payload(str(line.id)))
+    assert edited.status_code == 201
+    edited = client.put(
+        f"/api/ascents/{ascent_id}", token=member_token, json={**_ascent_payload(str(line.id)), "video": None}
+    )
+    assert edited.status_code == 201

@@ -14,6 +14,7 @@ from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.ascent_schema import ascent_schema, paginated_ascents_schema
 from marshmallow_schemas.video_schema import video_schema
+from messages.messages import ResponseMessage
 from models.area import Area
 from models.ascent import Ascent
 from models.comment import Comment
@@ -320,12 +321,17 @@ class UpdateAscent(MethodView):
             raise BadRequest("Cannot propose project status.")
         if not cross_validate_grade(ascent_data["gradeValue"], line.grade_scale, line.type):
             raise BadRequest("Grade scale, name and line type do not match.")
-        ascent.flash = ascent_data["flash"]
         # First ascents don't apply to gym mode, so force the FA flag false
-        if InstanceSettings.return_it().gym_mode:
-            ascent.fa = False
-        else:
-            ascent.fa = ascent_data["fa"]
+        fa = False if InstanceSettings.return_it().gym_mode else ascent_data["fa"]
+        video_in_payload = "video" in ascent_data
+        video = _ascent_video_from_payload(ascent_data) if video_in_payload else None
+        # What a moderator removed stays removed: the owner cannot put it back.
+        if fa and not ascent.fa and ascent.fa_removed_by_moderator:
+            raise BadRequest(ResponseMessage.ASCENT_FA_REMOVED_BY_MODERATOR.value)
+        if video is not None and ascent.video is None and ascent.video_removed_by_moderator:
+            raise BadRequest(ResponseMessage.ASCENT_VIDEO_REMOVED_BY_MODERATOR.value)
+        ascent.flash = ascent_data["flash"]
+        ascent.fa = fa
         ascent.soft = ascent_data["soft"]
         ascent.hard = ascent_data["hard"]
         ascent.with_kneepad = ascent_data["withKneepad"]
@@ -334,8 +340,8 @@ class UpdateAscent(MethodView):
         ascent.comment = ascent_data["comment"]
         ascent.year = ascent_data["year"]
         ascent.date = ascent_data["date"]
-        if "video" in ascent_data:
-            _apply_ascent_video(ascent, _ascent_video_from_payload(ascent_data))
+        if video_in_payload:
+            _apply_ascent_video(ascent, video)
 
         # Set ascent date for ordering
         if ascent.date:
@@ -372,6 +378,7 @@ class UpdateAscentVideos(MethodView):
             message = (payload.get("message") or "").strip() or None
             owner = User.find_by_id(ascent.created_by_id) if ascent.created_by_id else None
             if owner and owner.id != moderator.id:
+                ascent.video_removed_by_moderator = True
                 db.session.add(
                     create_notification_for_user(
                         owner.id,
@@ -399,6 +406,7 @@ class ClearAscentFa(MethodView):
 
             owner = User.find_by_id(ascent.created_by_id) if ascent.created_by_id else None
             if owner and owner.id != moderator.id:
+                ascent.fa_removed_by_moderator = True
                 db.session.add(
                     create_notification_for_user(
                         owner.id,
