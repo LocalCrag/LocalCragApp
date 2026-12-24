@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import re
@@ -841,24 +842,31 @@ def assert_api_key_can_read_quota(api_key: str) -> None:
 
 
 def _request(path: str, api_key: str | None = None) -> dict:
-    key = _api_key() if api_key is None else api_key
-    request = urllib.request.Request(
-        f"{API_ROOT}{path}",
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Accept": "application/json",
-            "User-Agent": "localcrag",
-        },
-    )
+    # The key stays in a local named `api_key`, which Sentry's scrubber redacts by name.
+    # Errors are raised `from None` so no urllib or http.client frame, whose locals and
+    # messages can hold the Authorization header, is attached to the reported exception.
+    if api_key is None:
+        api_key = _api_key()
     try:
+        request = urllib.request.Request(
+            f"{API_ROOT}{path}",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Accept": "application/json",
+                "User-Agent": "localcrag",
+            },
+        )
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
             raise _rate_limited(exc) from None
         raise CondicasterError(exc.code) from None
-    except urllib.error.URLError as exc:
-        raise CondicasterError(0) from exc
+    except (ValueError, OSError, http.client.HTTPException) as exc:
+        # Timeouts, dropped connections, a body that is not JSON, or a key that is not a valid header value.
+        # Only the error type is logged: the message can quote the Authorization header.
+        logger.warning("CondiCaster request failed: %s", type(exc).__name__)
+        raise CondicasterError(0) from None
 
 
 def _job_request(path: str) -> dict:
