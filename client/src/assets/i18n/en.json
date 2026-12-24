@@ -959,6 +959,8 @@
   "ascentForm.withKneepad": "With Kneepad",
   "ascentForm.fa": "First ascent",
   "ascentForm.firstAscentExplanation": "First ascent: This is only to be ticked if you are the first person to climb this line. It's not your personal first ascent!",
+  "ascentForm.faRemovedByModerator": "A moderator removed the first ascent (FA) flag from this ascent. You cannot set it again.",
+  "ascentForm.videoRemovedByModerator": "A moderator removed the video from this ascent. You cannot add one again.",
   "ascentForm.addAscentButtonLabel": "Add ascent",
   "ascentForm.editAscentButtonLabel": "Save Changes",
   "ascentCount.ascent": "Ascent",

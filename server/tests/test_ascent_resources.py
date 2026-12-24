@@ -760,6 +760,13 @@ def test_owner_cannot_set_fa_again_after_moderator_cleared_it(client, moderator_
     assert rv.status_code == 201, rv.text
     assert rv.json["fa"] is False
     assert rv.json["comment"] == "ok"
+    # The owner is told about the marker, so the form can lock the flag. Nobody else is.
+    assert rv.json["faRemovedByModerator"] is True
+    assert rv.json["videoRemovedByModerator"] is False
+    rv = client.get(f"/api/ascents?line_id={payload['line']}", token=moderator_token)
+    assert rv.status_code == 200, rv.text
+    listed = [item for item in rv.json["items"] if item["id"] == ascent_id]
+    assert listed and listed[0]["faRemovedByModerator"] is False
 
 
 def test_owner_can_change_own_fa_flag_without_moderation(client, member_token):

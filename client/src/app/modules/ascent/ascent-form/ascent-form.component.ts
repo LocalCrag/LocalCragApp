@@ -119,6 +119,9 @@ export class AscentFormComponent implements OnInit {
   public readonly gradeDifferenceWarning = signal(false);
   public editMode = false;
   public videoFormOpen = false;
+  // A moderator removed the FA flag or the video: the owner cannot set it again.
+  public faLocked = false;
+  public videoLocked = false;
   public formatDay = (date: Date) =>
     `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
   public formatYear = (date: Date) => String(date.getFullYear());
@@ -165,6 +168,9 @@ export class AscentFormComponent implements OnInit {
     if (this.ascent) {
       this.editMode = true;
       this.videoFormOpen = !!this.ascent.video?.url;
+      this.faLocked = this.ascent.faRemovedByModerator && !this.ascent.fa;
+      this.videoLocked =
+        this.ascent.videoRemovedByModerator && !this.ascent.video?.url;
       this.setFormValue();
     } else {
       this.store

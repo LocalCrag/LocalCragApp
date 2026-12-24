@@ -21,6 +21,8 @@ export class Ascent extends AbstractModel {
   rating: number;
   comment: string;
   video: Video | null;
+  faRemovedByModerator = false;
+  videoRemovedByModerator = false;
   year: number;
   date: Date;
   line: Line;
@@ -50,6 +52,8 @@ export class Ascent extends AbstractModel {
     ascent.rating = payload.rating;
     ascent.comment = payload.comment;
     ascent.video = payload.video ? Video.deserialize(payload.video) : null;
+    ascent.faRemovedByModerator = !!payload.faRemovedByModerator;
+    ascent.videoRemovedByModerator = !!payload.videoRemovedByModerator;
     ascent.year = payload.year;
     ascent.date = payload.date ? parseLocalCalendarDate(payload.date) : null;
     ascent.line = payload.line ? Line.deserialize(payload.line) : null;

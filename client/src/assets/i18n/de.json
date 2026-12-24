@@ -959,6 +959,8 @@
   "ascentForm.withKneepad": "Mit Kneepad",
   "ascentForm.fa": "Erstbegehung",
   "ascentForm.firstAscentExplanation": "Erstbegegung: Das Feld ist nur anzukreuzen, wenn du die Person bist, die diese Linie zum allerersten Mal überhaupt geklettert hat. Es geht nicht um deine persönliche erste Begehung!",
+  "ascentForm.faRemovedByModerator": "Ein Moderator hat die Erstbegehung (FA) von dieser Begehung entfernt. Du kannst sie nicht erneut setzen.",
+  "ascentForm.videoRemovedByModerator": "Ein Moderator hat das Video von dieser Begehung entfernt. Du kannst kein neues hinzufügen.",
   "ascentForm.addAscentButtonLabel": "Begehung loggen",
   "ascentForm.editAscentButtonLabel": "Änderungen speichern",
   "ascentCount.ascent": "Begehung",

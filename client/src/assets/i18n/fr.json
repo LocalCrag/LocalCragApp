@@ -959,6 +959,8 @@
   "ascentForm.withKneepad": "Avec genouillère",
   "ascentForm.fa": "Première ascension",
   "ascentForm.firstAscentExplanation": "Première ascension : Cette case n'est à cocher que si vous êtes la première personne à gravir cette ligne. Ce n'est pas votre première ascension personnelle !",
+  "ascentForm.faRemovedByModerator": "Un modérateur a retiré le drapeau de la première ascension (FA) de cette ascension. Vous ne pouvez pas le définir à nouveau.",
+  "ascentForm.videoRemovedByModerator": "Un modérateur a retiré la vidéo de cette ascension. Vous ne pouvez pas en ajouter une nouvelle.",
   "ascentForm.addAscentButtonLabel": "Ajouter une ascension",
   "ascentForm.editAscentButtonLabel": "Enregistrer les modifications",
   "ascentCount.ascent": "Ascension",

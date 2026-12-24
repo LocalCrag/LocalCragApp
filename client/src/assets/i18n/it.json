@@ -959,6 +959,8 @@
   "ascentForm.withKneepad": "Con ginocchiera",
   "ascentForm.fa": "Apertura",
   "ascentForm.firstAscentExplanation": "Apertura: da selezionare solo se sei la persona che ha scalato questa linea per la prima volta in assoluto. Non si tratta della tua prima ripetizione!",
+  "ascentForm.faRemovedByModerator": "Un moderatore ha rimosso il flag di prima salita (FA) da questa ripetizione. Non puoi impostarlo di nuovo.",
+  "ascentForm.videoRemovedByModerator": "Un moderatore ha rimosso il video da questa ripetizione. Non puoi aggiungerne un altro.",
   "ascentForm.addAscentButtonLabel": "Registra ripetizione",
   "ascentForm.editAscentButtonLabel": "Salva modifiche",
   "ascentCount.ascent": "Ripetizione",
