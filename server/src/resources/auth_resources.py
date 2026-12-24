@@ -37,7 +37,7 @@ from util.rate_limit import (
     record_failure,
     remember_known_address,
 )
-from util.token_hash import hash_token, new_link_token
+from util.token_hash import hash_token, issue_link_token, reissued_link_token
 from util.two_factor import (
     begin_password_two_factor,
     begin_reset_two_factor,
@@ -196,10 +196,17 @@ class ForgotPassword(MethodView):
         limit_reset_mail_recipient("forgot-password-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and user.activated:
-            token, user.reset_password_hash = new_link_token()
-            user.reset_password_hash_created = datetime.now(pytz.utc)
-            db.session.add(user)
-            db.session.commit()
+            # A link that is still valid is mailed again unchanged. Replacing it on every request
+            # would let anyone invalidate the link the account owner just received.
+            token = reissued_link_token(
+                "reset-password", user.email, user.reset_password_hash, user.reset_password_hash_created
+            )
+            if token is None:
+                token, user.reset_password_hash, user.reset_password_hash_created = issue_link_token(
+                    "reset-password", user.email
+                )
+                db.session.add(user)
+                db.session.commit()
             send_forgot_password_email(user, token)
 
         simple_message = SimpleMessage(ResponseMessage.RESET_PASSWORD_MAIL_SENT.value)
@@ -210,7 +217,7 @@ class ResendActivation(MethodView):
     @limit_by_ip("resend-activation", 5, 60 * 60)
     def post(self):
         """
-        Sends a new activation mail when the address belongs to an account that is not active yet.
+        Sends the activation mail again when the address belongs to an account that is not active yet.
 
         Unknown addresses and accounts that are already active get the same response and no mail.
         The password stays as it is. A passkey account gets the passkey copy of the mail.
@@ -220,10 +227,12 @@ class ResendActivation(MethodView):
         limit_mail_recipient("resend-activation-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and not user.activated:
-            token, user.activation_hash = new_link_token()
-            user.activation_hash_created = datetime.now(pytz.utc)
-            db.session.add(user)
-            db.session.commit()
+            # As for reset links: a link that is still valid is mailed again unchanged.
+            token = reissued_link_token("activation", user.email, user.activation_hash, user.activation_hash_created)
+            if token is None:
+                token, user.activation_hash, user.activation_hash_created = issue_link_token("activation", user.email)
+                db.session.add(user)
+                db.session.commit()
             send_create_user_email(None, user, token, passkey=user.password is None)
 
         simple_message = SimpleMessage(ResponseMessage.ACTIVATION_MAIL_SENT.value)

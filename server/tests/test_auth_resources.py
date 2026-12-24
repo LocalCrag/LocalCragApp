@@ -1,6 +1,6 @@
 import time
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytz
 from flask import current_app
@@ -12,7 +12,7 @@ from models.session import Session
 from models.user import User
 from tests.link_tokens import mailed_token
 from util.instance_timezone import instance_local_date
-from util.token_hash import hash_token
+from util.token_hash import _derived_link_token, hash_token
 
 
 def test_login_is_rate_limited(client):
@@ -329,6 +329,87 @@ def test_forgot_password_stores_the_link_time_in_utc(client, smtp_mock, monkeypa
     assert abs(datetime.now(pytz.utc) - created) < timedelta(minutes=1)
 
 
+def _mail_count(smtp_mock):
+    return smtp_mock.return_value.__enter__.return_value.sendmail.call_count
+
+
+def test_forgot_password_again_mails_the_same_link(client, smtp_mock):
+    email = "admin@localcrag.invalid.org"
+    assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    first = mailed_token(smtp_mock, email, "reset-password#")
+    stored = User.find_by_email(email)
+    first_hash, first_created = stored.reset_password_hash, stored.reset_password_hash_created
+
+    assert client.post("/api/forgot-password", json={"email": email.upper()}).status_code == 200
+    assert _mail_count(smtp_mock) == 2
+    assert mailed_token(smtp_mock, email, "reset-password#") == first
+    db.session.expire_all()
+    stored = User.find_by_email(email)
+    assert stored.reset_password_hash == first_hash == hash_token(first)
+    assert stored.reset_password_hash_created == first_created
+
+    reset = client.post("/api/reset-password", json={"resetPasswordHash": first, "newPassword": "Harbor-Lantern-47"})
+    assert reset.status_code == 202
+
+    # A used link is gone, so the next request gets a new one.
+    assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    assert mailed_token(smtp_mock, email, "reset-password#") != first
+
+
+def test_forgot_password_replaces_a_link_close_to_expiry(client, smtp_mock, monkeypatch):
+    email = "admin@localcrag.invalid.org"
+    assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    first = mailed_token(smtp_mock, email, "reset-password#")
+
+    monkeypatch.setattr("util.token_hash.REISSUED_LINK_MAX_AGE", timedelta(0))
+    assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    second = mailed_token(smtp_mock, email, "reset-password#")
+    assert second != first
+    db.session.expire_all()
+    assert User.find_by_email(email).reset_password_hash == hash_token(second)
+
+
+def test_forgot_password_replaces_a_link_it_cannot_work_out_again(client, smtp_mock):
+    # Links from before this scheme, and links issued under another SECRET_KEY.
+    email = "admin@localcrag.invalid.org"
+    user = User.find_by_email(email)
+    user.reset_password_hash = hash_token(uuid4())
+    user.reset_password_hash_created = datetime.now(pytz.utc)
+    db.session.add(user)
+    db.session.commit()
+
+    assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    second = mailed_token(smtp_mock, email, "reset-password#")
+    db.session.expire_all()
+    assert User.find_by_email(email).reset_password_hash == hash_token(second)
+
+    old_key = current_app.config["SECRET_KEY"]
+    current_app.config["SECRET_KEY"] = "another-key"
+    try:
+        assert client.post("/api/forgot-password", json={"email": email}).status_code == 200
+    finally:
+        current_app.config["SECRET_KEY"] = old_key
+    third = mailed_token(smtp_mock, email, "reset-password#")
+    assert third != second
+    db.session.expire_all()
+    assert User.find_by_email(email).reset_password_hash == hash_token(third)
+
+
+def test_link_tokens_differ_by_purpose_account_and_time(client):
+    issued = datetime.now(pytz.utc)
+    tokens = {
+        _derived_link_token("reset-password", "a@example.com", issued),
+        _derived_link_token("activation", "a@example.com", issued),
+        _derived_link_token("reset-password", "b@example.com", issued),
+        _derived_link_token("reset-password", "a@example.com", issued + timedelta(microseconds=1)),
+    }
+    assert len(tokens) == 4
+    assert all(UUID(token).version == 4 for token in tokens)
+    # The database may hand the time back in another zone. The token must not depend on that.
+    elsewhere = issued.astimezone(pytz.timezone("Asia/Kolkata"))
+    assert _derived_link_token("reset-password", "a@example.com", elsewhere) in tokens
+
+
 def test_resend_activation_unknown_email_matches_success(client, smtp_mock):
     rv = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
     assert rv.status_code == 200
@@ -344,7 +425,7 @@ def test_resend_activation_ignores_an_active_account(client, smtp_mock):
     assert User.find_by_email("admin@localcrag.invalid.org").activation_hash is None
 
 
-def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_mock):
+def test_resend_activation_keeps_the_link_and_the_password(client, smtp_mock):
     from email import message_from_string
 
     email = "resend-me@example.com"
@@ -372,13 +453,12 @@ def test_resend_activation_rotates_the_link_and_keeps_the_password(client, smtp_
     assert stored.password == password_hash
     assert User.verify_hash(password, stored.password)
     assert stored.activated is False
-    assert str(stored.activation_hash) != old_hash
+    # Anyone may ask for this mail, so the link from the registration mail has to keep working.
+    assert str(stored.activation_hash) == old_hash
 
     token = mailed_token(smtp_mock, email, "activate-account#")
-    assert token != old_token
+    assert token == old_token
     assert stored.activation_hash == hash_token(token)
-    old = client.post("/api/activate-account/details", json={"activationHash": old_token})
-    assert old.status_code == 401
     details = client.post("/api/activate-account/details", json={"activationHash": token})
     assert details.status_code == 200
     assert details.json == {"hasPassword": True}

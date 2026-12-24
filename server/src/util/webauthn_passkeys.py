@@ -51,7 +51,7 @@ from models.webauthn_challenge import (
 )
 from util.email import send_registration_attempt_email
 from util.regexes import is_valid_email
-from util.token_hash import new_link_token
+from util.token_hash import issue_link_token
 
 CHALLENGE_TTL = timedelta(minutes=5)
 # Conditional UI keeps an authentication ceremony open while the login form is visible.
@@ -375,8 +375,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> tuple[User, str]:
     new_user.email = consumed.signup_email
     new_user.password = None
     new_user.activated = False
-    token, new_user.activation_hash = new_link_token()
-    new_user.activation_hash_created = datetime.now(pytz.utc)
+    token, new_user.activation_hash, new_user.activation_hash_created = issue_link_token("activation", new_user.email)
     db.session.add(new_user)
     db.session.flush()
 
