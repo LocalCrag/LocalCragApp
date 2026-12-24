@@ -125,9 +125,11 @@ export class TrackingConsentService {
         }
         return event;
       },
-      tracesSampleRate: 1.0,
+      tracesSampleRate: 0.1,
       tracePropagationTargets: ['localhost', '127.0.0.1'],
-      replaysSessionSampleRate: 1.0,
+      // No continuous session recording. A replay is only sent when an error
+      // happens, and then covers the buffered minute before it.
+      replaysSessionSampleRate: 0,
       replaysOnErrorSampleRate: 1.0,
     });
   }

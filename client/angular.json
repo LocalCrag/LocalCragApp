@@ -89,6 +89,11 @@
                 },
                 "fonts": true
               },
+              "sourceMap": {
+                "scripts": true,
+                "styles": true,
+                "hidden": true
+              },
               "outputHashing": "all"
             },
             "development": {

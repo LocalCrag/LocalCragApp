@@ -10,6 +10,9 @@ COPY . .
 ARG APP_VERSION=
 RUN node -e 'const fs=require("fs"); const v=process.env.APP_VERSION; if (v) fs.writeFileSync("src/environments/build-info.ts", "export const buildVersion: string | null = " + JSON.stringify(v) + ";\n");'
 RUN npm run build
+# Source maps are for the Sentry upload (sentry-release.yml builds its own copy).
+# The image must not serve them to browsers.
+RUN find dist/client/browser -name '*.map' -delete
 
 FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY --from=builder /app/dist/client/browser /usr/share/nginx/html

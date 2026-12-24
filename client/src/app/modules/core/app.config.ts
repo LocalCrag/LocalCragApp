@@ -26,7 +26,10 @@ import { ErrorHandlerService } from '../../services/core/error-handler.service';
 import { CredentialsInterceptor } from '../../utility/http-interceptors/credentials.interceptor';
 import { ContentTypeInterceptor } from '../../utility/http-interceptors/content-type.interceptor';
 import { TopoPointsInterceptor } from '../../utility/http-interceptors/topo-points.interceptor';
-import { environment } from '../../../environments/environment';
+import {
+  environment,
+  storeDevtoolsProviders,
+} from '../../../environments/environment';
 import * as Sentry from '@sentry/angular';
 import { ThemeService } from '../../services/core/theme.service';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -44,7 +47,6 @@ import { map } from 'rxjs/operators';
 import { updateInstanceSettings } from '../../ngrx/actions/instance-settings.actions';
 import { setRootInjector } from './root-injector';
 import { metaReducers, reducers } from '../../ngrx/reducers';
-import { provideStoreDevtools } from '@ngrx/store-devtools';
 import { provideEffects } from '@ngrx/effects';
 import { AuthEffects } from 'src/app/ngrx/effects/auth.effects';
 import { DeviceEffects } from 'src/app/ngrx/effects/device.effects';
@@ -208,11 +210,7 @@ export const appConfig: ApplicationConfig = {
       return Promise.resolve();
     }),
     provideStore(reducers, { metaReducers }),
-    provideStoreDevtools({
-      maxAge: 25,
-      logOnly: environment.production,
-      connectInZone: false,
-    }),
+    ...storeDevtoolsProviders,
     provideEffects([
       AuthEffects,
       DeviceEffects,
