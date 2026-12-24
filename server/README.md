@@ -65,3 +65,5 @@ pipenv requirements --dev --hash | pipenv run pip-audit -r /dev/stdin --require-
 ```
 
 The command exits with a non-zero status when it finds an advisory. Add `--desc on` to print what each advisory is about. Leave out `--dev` to check only what runs in production.
+
+The `Dependency audit` workflow (`.github/workflows/dependency-audit.yml`) runs this command and `npm audit` every Monday and opens an issue when it finds an advisory. Advisories that are accepted for now are listed in that workflow as `--ignore-vuln` entries, each with its reason.
