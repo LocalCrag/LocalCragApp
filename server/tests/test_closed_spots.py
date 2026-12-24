@@ -1,6 +1,8 @@
 from extensions import db
 from models.area import Area
+from models.closure_schedule import ClosureSchedule
 from models.crag import Crag
+from models.enums.closure_schedule_type_enum import ClosureScheduleTypeEnum
 from models.enums.map_marker_type_enum import MapMarkerType
 from models.line import Line
 from models.line_path import LinePath
@@ -165,6 +167,58 @@ def test_remove_closure_schedule_from_crag(client, moderator_token, any_file):
     assert rv.status_code == 200
     assert rv.json["closureSchedules"] == []
     assert rv.json["closed"] is False
+
+
+def test_closure_schedule_of_other_entity_cannot_be_rewritten(client, moderator_token, any_file):
+    def crag_data(name, closure_schedules):
+        return {
+            "name": name,
+            "description": None,
+            "shortDescription": None,
+            "rules": None,
+            "rulesTitle": None,
+            "portraitImage": str(any_file.id),
+            "mapMarkers": [],
+            "secret": False,
+            "closureSchedules": closure_schedules,
+            "condicasterCragId": None,
+        }
+
+    rv = client.put(
+        "/api/crags/brione",
+        token=moderator_token,
+        json=crag_data(
+            "brione", [{"scheduleType": "FIXED", "reason": "Works", "startDate": "2020-01-01", "endDate": "2020-01-31"}]
+        ),
+    )
+    assert rv.status_code == 200
+    brione_schedule = rv.json["closureSchedules"][0]
+
+    # Saving another crag with the id of brione's schedule must not touch that schedule
+    foreign_payload = [{"id": brione_schedule["id"], "scheduleType": "PERMANENT", "reason": "Hijacked"}]
+    rv = client.put("/api/crags/chironico", token=moderator_token, json=crag_data("chironico", foreign_payload))
+    assert rv.status_code == 400
+
+    rv = client.get("/api/crags/chironico", token=moderator_token)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is False
+
+    rv = client.get("/api/crags/brione", token=moderator_token)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is False
+
+    # The schedule is still editable through its owner and was not changed by the rejected request
+    owner_payload = [dict(brione_schedule, reason="Works extended", endDate="2020-02-29")]
+    schedule = ClosureSchedule.find_by_id(brione_schedule["id"])
+    assert schedule.schedule_type == ClosureScheduleTypeEnum.FIXED
+    assert schedule.reason == "Works"
+    assert str(schedule.crag_id) == str(Crag.find_by_slug("brione").id)
+
+    rv = client.put("/api/crags/brione", token=moderator_token, json=crag_data("brione", owner_payload))
+    assert rv.status_code == 200
+    assert len(rv.json["closureSchedules"]) == 1
+    assert rv.json["closureSchedules"][0]["id"] == brione_schedule["id"]
+    assert rv.json["closureSchedules"][0]["reason"] == "Works extended"
 
 
 # Test that creating a closed line in a closed area doesn't change the closed state of it's parents
