@@ -35,5 +35,4 @@ export class InstanceSettingsAnalyticsTabComponent {
   @Input({ required: true }) save!: () => void;
   @Input() loading = false;
   @Input() showQuotaLink = false;
-  @Input() trackerUrlLocked = false;
 }

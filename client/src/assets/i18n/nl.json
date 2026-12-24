@@ -690,7 +690,6 @@
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "Site ID",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "bijv. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "De tracker-URL moet beginnen met https://.",
-  "instanceSettings.instanceSettingsForm.matomoTrackerUrlSuperadminOnly": "Alleen de superadmin kan de tracker-URL wijzigen.",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyLabel": "CondiCaster API-sleutel",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyPlaceholder": "Laat leeg om omstandigheden uit te schakelen",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyTooltip": "De server gebruikt deze sleutel om klimomstandigheden te vernieuwen en CondiCaster-rotsen te zoeken. Bezoekers krijgen de sleutel niet.",

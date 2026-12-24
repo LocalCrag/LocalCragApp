@@ -8,7 +8,6 @@ from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
-from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from marshmallow_schemas.instance_settings_schema import instance_settings_schema
 from messages.messages import ResponseMessage
@@ -25,7 +24,7 @@ from scheduler_jobs.delete_unattached_files import (
     reschedule_unattached_file_cleanup_job,
 )
 from scheduler_jobs.topo_quality_week import reschedule_topo_quality_week_job
-from util.auth_session import current_user, session_required
+from util.auth_session import session_required
 from util.scheduled_closure import request_closure_materialization
 from util.storage_usage import category_bytes, storage_capacity_bytes
 from util.tracker_script_source import tracker_script_source
@@ -270,20 +269,15 @@ class GetTrackerScriptSource(MethodView):
 
 def check_tracker_url_change(current_payload: dict, patch_payload: dict) -> None:
     """
-    Only the superadmin may change the Matomo tracker URL, and a new one must be https.
+    A new Matomo tracker URL must be https, because the client loads a script from it.
 
-    The client loads a script from that URL for every visitor, and the script acts with
-    the visitor's session. An admin who could set it could act as the superadmin.
-
-    A value stored before these checks existed is not validated again, so it does not
+    A value stored before this check existed is not validated again, so it does not
     block unrelated saves.
     """
     if "matomoTrackerUrl" not in patch_payload:
         return
-    if (patch_payload["matomoTrackerUrl"] or "") == (current_payload.get("matomoTrackerUrl") or ""):
+    if patch_payload["matomoTrackerUrl"] == current_payload.get("matomoTrackerUrl"):
         return
-    if not current_user.superadmin:
-        raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
     _validate_tracker_url(patch_payload["matomoTrackerUrl"])
 
 

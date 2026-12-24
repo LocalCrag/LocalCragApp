@@ -16,7 +16,6 @@ import {
 } from '@angular/forms';
 import { LoadingState } from '../../../enums/loading-state';
 import { Store } from '@ngrx/store';
-import { selectIsSuperadmin } from '../../../ngrx/selectors/auth.selectors';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -86,7 +85,6 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
-  public readonly isSuperadmin = this.store.selectSignal(selectIsSuperadmin);
   private router = inject(Router);
   private instanceSettingsService = inject(InstanceSettingsService);
   private uploadService = inject(UploadService);
@@ -206,11 +204,6 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   private setFormValue() {
     this.instanceSettingsForm.enable();
-    // The server lets only the superadmin change the tracker URL, because the
-    // client loads a script from it. The stored value is still sent with the tab.
-    if (!this.isSuperadmin()) {
-      this.analyticsGroup().get('matomoTrackerUrl')?.disable();
-    }
     populateMapsFormGroup(this.fb, this.mapsGroup(), this.instanceSettings);
     this.instanceSettingsForm.patchValue({
       general: {

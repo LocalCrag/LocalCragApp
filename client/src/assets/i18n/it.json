@@ -690,7 +690,6 @@
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "ID Sito",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "ad es. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "L'URL del tracker deve iniziare con https://.",
-  "instanceSettings.instanceSettingsForm.matomoTrackerUrlSuperadminOnly": "Solo il superadmin può modificare l'URL del tracker.",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyLabel": "Chiave API CondiCaster",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyPlaceholder": "Lascia vuoto per disattivare le condizioni",
   "instanceSettings.instanceSettingsForm.condicasterApiKeyTooltip": "Il server usa questa chiave per aggiornare le condizioni di arrampicata e cercare falesie CondiCaster. I visitatori non ricevono la chiave.",
