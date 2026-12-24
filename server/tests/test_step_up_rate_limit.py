@@ -3,7 +3,7 @@ from flask import current_app
 from messages.messages import ResponseMessage
 from models.user import User
 from util.rate_limit import reset_mail_rate_limits
-from util.step_up import STEP_UP_MAX_ATTEMPTS
+from util.step_up import STEP_UP_MAX_ATTEMPTS, STEP_UP_MAX_CHECKS
 
 
 def _with_rate_limits(test):
@@ -76,5 +76,23 @@ def test_successful_step_up_clears_the_count(client, member_token, mocker):
         for _ in range(STEP_UP_MAX_ATTEMPTS - 1):
             assert _change_password(client, member_token, "wrong").status_code == 401
         assert _change_password(client, member_token, "member").status_code == 201
+
+    _with_rate_limits(run)
+
+
+def test_step_up_limits_correct_passwords_per_account(client, member_token, moderator_token, mocker):
+    verify = mocker.spy(User, "verify_hash")
+
+    def run():
+        # A correct password clears the failure count, but not the count of all checks.
+        for _ in range(STEP_UP_MAX_CHECKS):
+            assert _change_email(client, member_token, "member", mocker).status_code == 200
+        hashes_before = verify.call_count
+        limited = _change_email(client, member_token, "member", mocker)
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        assert verify.call_count == hashes_before
+        # Other accounts are not affected.
+        assert _change_password(client, moderator_token, "wrong").status_code == 401
 
     _with_rate_limits(run)
