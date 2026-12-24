@@ -6,6 +6,6 @@ mark_rules_read_args = {
         required=True,
         validate=validate.OneOf(["Region", "Crag", "Sector"]),
     ),
-    "entityId": fields.Str(required=True),
+    "entityId": fields.UUID(required=True),
     "acknowledgedRulesUpdatedAt": fields.DateTime(required=True, allow_none=True),
 }

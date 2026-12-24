@@ -77,6 +77,7 @@
           hlmTextarea
           class="w-full"
           rows="3"
+          maxlength="5000"
           [(ngModel)]="recording.publishDescription"
           [disabled]="recording.publishInFlight()"
         ></textarea>

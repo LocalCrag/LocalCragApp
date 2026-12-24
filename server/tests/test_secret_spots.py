@@ -2,11 +2,11 @@ from extensions import db
 from models.area import Area
 from models.crag import Crag
 from models.enums.map_marker_type_enum import MapMarkerType
-from models.file import File
 from models.line import Line
 from models.line_path import LinePath
 from models.sector import Sector
 from models.topo_image import TopoImage
+from tests.gallery_files import MEMBER, own_file
 from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
 
@@ -410,7 +410,7 @@ def test_gallery_secret(client, moderator_token, member_token):
     line_slug = res["slug"]
 
     # Create an image for the secret line
-    image_id = File.query.filter_by(original_filename="Love it or leave it.JPG").first().id
+    image_id = own_file("Love it or leave it.JPG", MEMBER)
     post_data = {"fileId": image_id, "tags": [{"objectType": "Line", "objectId": line_id}]}
     rv = client.post("/api/gallery", token=member_token, json=post_data)
     assert rv.status_code == 201
