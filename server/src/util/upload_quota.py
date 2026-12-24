@@ -14,11 +14,15 @@ from extensions import db
 from messages.messages import ResponseMessage
 from models.user import User
 from uploader.errors import TooManyFilesInUpload, UploadQuotaExceeded
+from uploader.upload_handler_utils import get_max_image_size
 from util.file_links import unreferenced_files_where_sql
 from util.rate_limit import limit_by_account
+from util.videos import video_uploads_enabled
 
 UPLOAD_RATE_BUCKET = "file-upload"
 UPLOAD_RATE_WINDOW_SECONDS = 60 * 60
+# Room for the multipart boundaries and part headers around the files.
+MULTIPART_WRAPPER_BYTES = 1024 * 1024
 
 
 def is_exempt_from_upload_limits(user: User) -> bool:
@@ -36,6 +40,23 @@ def enforce_upload_rate_limit(user: User) -> None:
         limit_by_account(UPLOAD_RATE_BUCKET, str(user.id), max_calls, UPLOAD_RATE_WINDOW_SECONDS)
     except TooManyRequests:
         raise TooManyRequests(ResponseMessage.UPLOAD_RATE_LIMITED.value)
+
+
+def upload_request_byte_limit(user: User) -> int:
+    """
+    Largest body the upload endpoint reads for this user.
+
+    The general limit has to fit one video. While video uploads are off, a request can only
+    hold images, so it is capped at the allowed number of images of the largest size.
+    Exempt users and instances without a file count limit keep the general limit.
+    """
+    general_limit = current_app.config["MAX_UPLOAD_REQUEST_LENGTH"]
+    if is_exempt_from_upload_limits(user):
+        return general_limit
+    max_files = current_app.config.get("UPLOAD_MAX_FILES_PER_REQUEST") or 0
+    if max_files <= 0 or video_uploads_enabled():
+        return general_limit
+    return min(general_limit, max_files * get_max_image_size() + MULTIPART_WRAPPER_BYTES)
 
 
 def assert_file_count_allowed(user: User, count: int) -> None:

@@ -1,4 +1,4 @@
-from flask import current_app, request
+from flask import request
 from flask.views import MethodView
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -22,6 +22,7 @@ from util.upload_quota import (
     assert_file_count_allowed,
     enforce_upload_rate_limit,
     remaining_upload_bytes,
+    upload_request_byte_limit,
 )
 from util.videos import video_uploads_enabled
 
@@ -38,8 +39,9 @@ class UploadFile(MethodView):
         user = get_current_user()
         # Count the request before the body is read, so refused requests cost little.
         enforce_upload_rate_limit(user)
-        # Uploads are the only requests allowed past the general body limit.
-        request.max_content_length = current_app.config["MAX_UPLOAD_REQUEST_LENGTH"]
+        # Uploads are the only requests allowed past the general body limit. A declared
+        # length over the limit is refused before the body is read.
+        request.max_content_length = upload_request_byte_limit(user)
         try:
             files = []
             camera_gps = []
