@@ -22,6 +22,9 @@
   "lockFileMaintenance": {
     "enabled": true
   },
+  "pip-compile": {
+    "managerFilePatterns": ["/(^|/)pipenv-build\\.txt$/"]
+  },
   "packageRules": [
     {
       "description": "Pin third-party images by digest (tag@sha256:...) and keep the digests current. LocalCrag's own images are set to the release version by semantic-release.",
@@ -34,6 +37,13 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["python"],
       "allowedVersions": "/^3\\.15/"
+    },
+    {
+      "description": "pipenv uses calendar versions, so its first release of a year counts as a major update. Allow those, or the pin in server/pipenv-build.in would stop moving each January.",
+      "matchDatasources": ["pypi"],
+      "matchPackageNames": ["pipenv"],
+      "matchUpdateTypes": ["major"],
+      "enabled": true
     },
     {
       "labels": [
