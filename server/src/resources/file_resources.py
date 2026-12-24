@@ -11,6 +11,7 @@ from messages.messages import ResponseMessage
 from models.file import File
 from models.user import User
 from uploader.errors import InvalidImageTransform, StorageFull, UploadQuotaExceeded
+from uploader.file_storage import discard_stored_files
 from uploader.media_upload_handler import transform_stored_image
 from util.auth_session import get_current_user, session_required
 from util.upload_quota import enforce_upload_rate_limit, remaining_upload_bytes
@@ -78,6 +79,11 @@ class TransformFile(MethodView):
         if transformed is source:
             return file_schema.dump(source)
 
-        db.session.add(transformed)
-        db.session.commit()
+        try:
+            db.session.add(transformed)
+            db.session.commit()
+        except Exception:
+            # No row will point at the copy, so nothing would ever clean it up.
+            discard_stored_files([transformed])
+            raise
         return file_schema.dump(transformed), 201

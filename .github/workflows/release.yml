@@ -11,6 +11,8 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    # The bot key lives in this environment, which only main and next may use.
+    environment: release-bot
     steps:
       - name: Validate branch
         shell: bash
@@ -60,7 +62,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -76,6 +78,7 @@ jobs:
   sync-next:
     needs: release
     runs-on: ubuntu-latest
+    environment: release-bot
     steps:
       # Only the permissions needed to push to the protected next branch.
       - name: Generate token
