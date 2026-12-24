@@ -24,10 +24,11 @@ from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.email import send_two_factor_email
 from util.rate_limit import (
-    account_limit_reached,
     clear_account_limit,
+    clear_failures,
     count_account_attempt,
-    limit_by_account,
+    failures_limit_reached,
+    limit_by_account_and_address,
 )
 from util.token_hash import hash_token
 from util.totp_secret_box import (
@@ -40,9 +41,15 @@ CHALLENGE_TTL = timedelta(minutes=10)
 EMAIL_CODE_TTL = timedelta(minutes=10)
 MAX_ATTEMPTS = 5
 # A new challenge starts with a fresh MAX_ATTEMPTS, so codes are also counted per user
-# across all challenges. A correct code clears the count.
+# across all challenges. Each client address gets a few, so someone who knows the password
+# cannot use up the owner's attempts. All addresses together get more, which still bounds
+# guessing from many addresses. That ceiling does not apply to an address that completed a
+# sign-in to the account before (see util.rate_limit.remember_known_address). A correct code
+# clears the count of its own address only. The counters are keyed by the account email,
+# the same key the known addresses are stored under.
 ACCOUNT_BUCKET = "two-factor-account"
-ACCOUNT_MAX_ATTEMPTS = 10
+ADDRESS_MAX_ATTEMPTS = 10
+ACCOUNT_MAX_ATTEMPTS = 30
 ACCOUNT_WINDOW_SECONDS = 60 * 60
 
 
@@ -50,18 +57,26 @@ ACCOUNT_WINDOW_SECONDS = 60 * 60
 # Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
 SETUP_BUCKET = "two-factor-email-setup"
 
-CODE_MAIL_MAX = 5
+# Login code mails for one user. One client address may ask for a few and all addresses
+# together for more, so one client cannot use up the mails of the account owner.
+CODE_MAIL_BUCKET = "two-factor-mail"
+CODE_MAIL_ADDRESS_MAX = 5
+CODE_MAIL_ACCOUNT_MAX = 15
 CODE_MAIL_WINDOW_SECONDS = 10 * 60
 
 
 def _limit_code_mails(user: User) -> None:
-    """Login code mails per user, whether a login or a resend asks for them."""
-    limit_by_account("two-factor-mail", str(user.id), CODE_MAIL_MAX, CODE_MAIL_WINDOW_SECONDS)
+    """Login code mails per user and client address, whether a login or a resend asks for them."""
+    limit_by_account_and_address(
+        CODE_MAIL_BUCKET, user.email, CODE_MAIL_ADDRESS_MAX, CODE_MAIL_ACCOUNT_MAX, CODE_MAIL_WINDOW_SECONDS
+    )
 
 
 def _reject_if_account_locked(user: User) -> None:
-    """While the user's code attempts are used up, no new challenge or mail is started."""
-    if account_limit_reached(ACCOUNT_BUCKET, str(user.id), ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS):
+    """While the code attempts of this client or of the user are used up, no new challenge or mail is started."""
+    if failures_limit_reached(
+        ACCOUNT_BUCKET, user.email, ADDRESS_MAX_ATTEMPTS, ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS
+    ):
         raise TooManyRequests(ResponseMessage.TOO_MANY_REQUESTS.value)
 
 
@@ -418,7 +433,9 @@ def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
 
     user = challenge.user
     # Counted before the code is checked, so parallel guesses on several challenges add up.
-    limit_by_account(ACCOUNT_BUCKET, str(user.id), ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS)
+    limit_by_account_and_address(
+        ACCOUNT_BUCKET, user.email, ADDRESS_MAX_ATTEMPTS, ACCOUNT_MAX_ATTEMPTS, ACCOUNT_WINDOW_SECONDS
+    )
     pending_reset = challenge.pending_password_hash is not None
     counter = None if pending_reset else match_totp(user.totp_secret, code, user.totp_last_counter)
     email_ok = False
@@ -436,7 +453,7 @@ def verify_login_code(token: str, code: str) -> VerifiedSecondFactor:
     if counter is not None:
         user.totp_last_counter = counter
         db.session.add(user)
-    clear_account_limit(ACCOUNT_BUCKET, str(user.id))
+    clear_failures(ACCOUNT_BUCKET, user.email, this_address_only=True)
     verified = VerifiedSecondFactor(user, challenge.pending_password_hash, challenge.reset_token)
     db.session.delete(challenge)
     return verified
