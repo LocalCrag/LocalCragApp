@@ -95,7 +95,9 @@ class GetAreas(MethodView):
         """
         Returns all areas of a sector.
         """
-        sector_id = Sector.get_id_by_slug(sector_slug)
+        sector: Sector = Sector.find_by_slug(sector_slug)
+        check_secret_spot_permission(sector)
+        sector_id = sector.id
         areas: List[Area] = Area.return_all(
             filter=lambda: Area.sector_id == sector_id, order_by=lambda: Area.order_index.asc()
         )
@@ -246,7 +248,9 @@ class GetAreaGrades(MethodView):
         Returns the grades of all lines of an area.
         """
         instance_settings = InstanceSettings.return_it()
-        area_id = Area.get_id_by_slug(area_slug)
+        area: Area = Area.find_by_slug(area_slug)
+        check_secret_spot_permission(area)
+        area_id = area.id
         query = db.session.query(
             Line.type,
             Line.grade_scale,
