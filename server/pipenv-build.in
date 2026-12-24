@@ -1,0 +1,3 @@
+# Build tooling for the server image. Compiled into pipenv-build.txt, which
+# server/Dockerfile installs with --require-hashes. Renovate updates both files.
+pipenv==2026.15.0
