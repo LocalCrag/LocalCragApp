@@ -12,6 +12,10 @@
 -- handed over again.
 
 \set ON_ERROR_STOP on
+-- Look names up in the system catalog only. The database owner may set the
+-- database's search_path and create objects in public, so without this line a
+-- view named pg_roles or a function named format could run here as the superuser.
+SET search_path = pg_catalog, pg_temp;
 \getenv app_user APP_DB_USER
 \getenv app_password APP_DB_PASSWORD
 \if :{?app_user}

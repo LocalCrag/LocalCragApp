@@ -47,6 +47,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: db-app-role
+              mountPath: /sql
+              readOnly: true
           env:
             - name: HOME
               value: /tmp
@@ -103,6 +106,14 @@ spec:
                 secretKeyRef:
                   name: {{ include "localcrag.secrets.name" . | quote }}
                   key: {{ default "POSTGRES_PASSWORD" .Values.existingSecret.keys.postgresPassword | quote }}
+            # The server's role. The dump is loaded with it, not with the superuser.
+            - name: APP_DB_USER
+              value: {{ .Values.server.database.user | quote }}
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "localcrag.secrets.name" . | quote }}
+                  key: {{ include "localcrag.postgres.appPasswordKey" . | quote }}
 
             - name: SRC_ENDPOINT
               value: {{ printf "http://%s:%s" (include "localcrag.s3.fullname" .) (include "localcrag.s3.port" .) | quote }}
@@ -138,6 +149,8 @@ spec:
               : "${PGPORT:?PGPORT is required}"
               : "${PGUSER:?PGUSER is required}"
               : "${PGDATABASE:?PGDATABASE is required}"
+              : "${APP_DB_USER:?APP_DB_USER is required}"
+              : "${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}"
               : "${PGPASSWORD:?PGPASSWORD is required}"
               : "${SRC_ENDPOINT:?SRC_ENDPOINT is required}"
               : "${SRC_ACCESS_KEY:?SRC_ACCESS_KEY is required}"
@@ -212,7 +225,7 @@ spec:
               elif printf '%s\n' "${pg_listing}" | grep -Fxq "${PGDATABASE}.sql.gz"; then
                 if [ "${RESTORE_ALLOW_UNENCRYPTED}" != "true" ]; then
                   echo "Snapshot ${RESTORE_SNAPSHOT} is not encrypted, so nothing proves it was written by this installation." >&2
-                  echo "Anyone with write access to the backup bucket could have changed it, and the dump runs as the Postgres superuser." >&2
+                  echo "Anyone with write access to the backup bucket could have changed it, and the dump replaces the whole database." >&2
                   echo "Set backups.restore.allowUnencrypted=true only if you trust the bucket's contents." >&2
                   exit 1
                 fi
@@ -267,6 +280,7 @@ spec:
                   if psql --dbname=postgres --set=ON_ERROR_STOP=1 \
                     --set=targetdb="${PGDATABASE}" \
                     --set=owner="${PGUSER}" <<'SQL'
+              SET search_path = pg_catalog, pg_temp;
               SELECT pg_terminate_backend(pid)
               FROM pg_stat_activity
               WHERE datname = :'targetdb'
@@ -286,8 +300,16 @@ spec:
                   exit 1
                 fi
 
-                echo "Loading dump into ${PGDATABASE}"
-                gunzip -c /tmp/restore.sql.gz | psql --dbname="${PGDATABASE}" --set=ON_ERROR_STOP=1
+                # Create the server's role if this cluster does not have it yet, and
+                # hand it the empty database.
+                psql --no-psqlrc -q --dbname="${PGDATABASE}" -f /sql/db-app-role.sql
+
+                # Load the dump as the server's role. A dump can hold functions that run
+                # while it loads (check constraints, index expressions, defaults), and
+                # as the superuser they could take over the Postgres cluster.
+                echo "Loading dump into ${PGDATABASE} as ${APP_DB_USER}"
+                gunzip -c /tmp/restore.sql.gz | PGUSER="${APP_DB_USER}" PGPASSWORD="${APP_DB_PASSWORD}" \
+                  psql --no-psqlrc --dbname="${PGDATABASE}" --set=ON_ERROR_STOP=1
                 rm -f /tmp/restore.sql.gz
               fi
 
@@ -303,4 +325,8 @@ spec:
         # Holds the downloaded database dump until it is loaded.
         - name: tmp
           emptyDir: {}
+        # db-app-role.sql, from the ConfigMap in server.yaml.
+        - name: db-app-role
+          configMap:
+            name: {{ include "localcrag.fullname" . }}-db-app-role
 {{- end }}

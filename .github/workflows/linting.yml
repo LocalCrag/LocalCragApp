@@ -139,8 +139,14 @@ jobs:
           echo "$rendered" | grep -q 'RCLONE_CONFIG_ENC_TYPE=crypt'
           echo "$rendered" | grep -q 'RESTORE_ALLOW_UNENCRYPTED'
           echo "$rendered" | grep -q 'gzip -t /tmp/restore.sql.gz'
+          # The dump is loaded with the server's role, and superuser SQL pins search_path.
+          echo "$rendered" | grep -qF 'PGUSER="${APP_DB_USER}" PGPASSWORD="${APP_DB_PASSWORD}"'
+          echo "$rendered" | grep -q 'psql --no-psqlrc -q --dbname="${PGDATABASE}" -f /sql/db-app-role.sql'
+          test "$(echo "$rendered" | grep -c 'SET search_path = pg_catalog, pg_temp;')" -eq 1
           server=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/restore-values.yaml -s templates/server.yaml)
           echo "$server" | grep -q 'replicas: 0'
+          # Once in db-app-role.sql and once in db-backup-role.sql.
+          test "$(echo "$server" | grep -c 'SET search_path = pg_catalog, pg_temp;')" -eq 2
           running=$(helm template localcrag helm/localcrag -f helm/localcrag/ci/seaweedfs-values.yaml -s templates/server.yaml)
           echo "$running" | grep -q 'replicas: 1'
           if echo "$rendered" | grep -q 'apt-get'; then
