@@ -13,7 +13,7 @@ For the full local toolchain (Docker vs native, Husky, object storage), see [doc
     - `SECRET_KEY` Key used for signing session cookies, value irrelevant for local dev
     - `SESSION_COOKIE_SECURE` Defaults to `True` (prod-ready). Set `False` in `dev.cfg` for local HTTP.
     - `SESSION_COOKIE_SAMESITE` Cookie SameSite (`Lax` for same-origin; `None` only with Secure for cross-origin)
-    - `PRINT_MAILS_TO_CONSOLE` If set to True, all mails will be printed to the console instead of sending them. Recommended for local dev.
+    - `PRINT_MAILS_TO_CONSOLE` If set to True, all mails will be printed to the console instead of sending them. Recommended for local dev. The server refuses it unless `FRONTEND_HOST` is a local `http://` address (localhost, a private IP address, a name without a dot), because reset links and login codes end up in the log.
     - `SYSTEM_EMAIL` E-Mail address the system uses to send mails from
     - `SMTP_HOST` SMTP host address
     - `SMTP_USER` SMTP user
