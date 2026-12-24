@@ -86,6 +86,8 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
+  // Only the superadmin may change the tracker URL, so other admins do not see
+  // the field. Its stored value is still sent back unchanged with the tab.
   public readonly isSuperadmin = this.store.selectSignal(selectIsSuperadmin);
   private router = inject(Router);
   private instanceSettingsService = inject(InstanceSettingsService);
@@ -206,8 +208,8 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   private setFormValue() {
     this.instanceSettingsForm.enable();
-    // The server lets only the superadmin change the tracker URL, because the
-    // client loads a script from it. The stored value is still sent with the tab.
+    // Hidden for other admins. Disabled as well, so a stored value that would not
+    // pass validation today cannot block saving the tab without showing an error.
     if (!this.isSuperadmin()) {
       this.analyticsGroup().get('matomoTrackerUrl')?.disable();
     }
