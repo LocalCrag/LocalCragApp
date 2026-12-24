@@ -513,6 +513,8 @@ class UpdateLine(MethodView):
         check_secret_spot_permission(line)
         if not can_edit_publication(actor, line):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        # A barred account keeps its drafts but can no longer change them. Moderators are never barred.
+        require_not_suggestion_banned(actor)
 
         if not cross_validate_grade(line_data["authorGradeValue"], line_data["gradeScale"], line_data["type"]):
             raise BadRequest("Grade scale, value and line type do not match.")
@@ -627,8 +629,11 @@ class UpdateLine(MethodView):
 def _editable_line(line_slug) -> Line:
     line: Line = Line.find_by_slug(line_slug)
     check_secret_spot_permission(line)
-    if not can_edit_publication(get_current_user(), line):
+    actor = get_current_user()
+    if not can_edit_publication(actor, line):
         raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+    # A barred account keeps its drafts but can no longer change them. Moderators are never barred.
+    require_not_suggestion_banned(actor)
     return line
 
 
