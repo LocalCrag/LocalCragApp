@@ -1,8 +1,11 @@
 name: Auto-approve PR
 run-name: Auto-approve PR by dorthrithil 🤖
 
+# pull_request_target runs this file as it is on the base branch, so a pull request
+# cannot change the conditions below or what the bot token is used for. The job never
+# checks out or runs code from the pull request.
 on:
-  pull_request:
+  pull_request_target:
     types: [ opened, synchronize ]
 
 permissions: {}
@@ -17,6 +20,9 @@ jobs:
       github.event.pull_request.user.login == 'dorthrithil' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # The bot key lives in this environment, which only main and next may use.
+    # A workflow on any other branch cannot read it.
+    environment: release-bot
     permissions:
       pull-requests: write
     steps:
@@ -31,7 +37,8 @@ jobs:
       - name: Auto-approve
         env:
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-        run: gh pr review "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --approve
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --approve
 
   skip:
     # Ensure contributor / fork PRs get a green check instead of an empty failed run
