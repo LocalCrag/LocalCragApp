@@ -3,7 +3,8 @@
 Rich-text editors store an image URL, not a foreign key. After the owning row
 is persisted, links are written for the storage filenames found in that HTML.
 Which models participate is read from mapped Text columns and from foreign keys
-to files.id, so a new model is included without registering it here.
+to files.id, so a new rich-text model is included without registering it here.
+Plain-text columns are listed in PLAIN_TEXT_COLUMNS and never create a link.
 A one-time migration backfill uses the same parser. Cleanup then deletes file
 rows that no foreign key and no link point at.
 """
@@ -35,8 +36,24 @@ _listeners_registered = False
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 _ATTR_URLS = re.compile(r"""(?:src|srcset)\s*=\s*["']([^"']+)["']""", re.I)
-# Text columns that are plain values, not HTML that can embed a file.
-_PLAIN_TEXT_COLUMNS = {("videos", "url")}
+# Text columns that are plain values, not HTML that can embed a file. Their content
+# is stored as typed, so `src="<filename>"` in one of them must not attach that file:
+# an attached file leaves the uploader's quota and is never cleaned up.
+# Every new Text column has to be listed here unless it holds sanitized rich text that
+# may embed an image. The discovery test in tests/test_file_links.py fails until it is
+# decided.
+PLAIN_TEXT_COLUMNS = frozenset(
+    {
+        ("videos", "url"),
+        ("ascents", "comment"),
+        ("gallery_images", "description"),
+        ("rock_explorer_features", "description"),
+        ("admin_messages", "text"),
+        ("closure_schedules", "reason"),
+        # Comments are reduced to paragraphs, line breaks and mentions.
+        ("comments", "message"),
+    }
+)
 _UUID_STEM = re.compile(
     r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
 )
@@ -82,7 +99,7 @@ def embedded_file_fields() -> dict[type, tuple[str, ...]]:
             and attr.columns[0].table is table
             and isinstance(attr.columns[0].type, Text)
             and _IDENTIFIER.match(attr.key)
-            and (table.name, attr.key) not in _PLAIN_TEXT_COLUMNS
+            and (table.name, attr.key) not in PLAIN_TEXT_COLUMNS
         )
         if not fields:
             continue

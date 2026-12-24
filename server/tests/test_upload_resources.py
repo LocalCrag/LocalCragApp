@@ -597,3 +597,61 @@ def test_upload_rejects_an_image_pillow_cannot_open(client, clean_test_uploads, 
     )
     assert rv.status_code == 400
     assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"
+
+
+def _stored_keys(s3_client):
+    listing = s3_client.list_objects_v2(Bucket=current_app.config["S3_BUCKET"])
+    return [obj["Key"] for obj in listing.get("Contents") or []]
+
+
+def test_refused_file_removes_the_files_stored_before_it(client, clean_test_uploads, s3_mock, moderator_token):
+    from models.file import File
+
+    rows_before = File.query.count()
+    uploads = [
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_image_512_512.jpg"), "rb"),
+            filename="test_image_512_512.jpg",
+            content_type="image/jpg",
+        ),
+        FileStorage(
+            stream=open(os.path.join("../tests/assets/test_pdf.pdf"), "rb"),
+            filename="test_pdf.pdf",
+            content_type="application/pdf",
+        ),
+    ]
+
+    rv = client.post("/api/upload", token=moderator_token, data={"upload": uploads}, content_type="multipart/form-data")
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "INVALID_FILETYPE_UPLOADED"
+    assert File.query.count() == rows_before
+    assert _stored_keys(s3_mock) == []
+
+
+def test_failed_thumbnail_removes_the_original(client, clean_test_uploads, s3_mock, moderator_token, monkeypatch):
+    from uploader import media_upload_handler
+
+    real_upload = media_upload_handler.upload_file
+    calls = []
+
+    def fail_on_second_object(s3_client, payload, name, content_type=None):
+        calls.append(name)
+        if len(calls) == 2:
+            raise RuntimeError("storage went away")
+        real_upload(s3_client, payload, name, content_type=content_type)
+
+    monkeypatch.setattr(media_upload_handler, "upload_file", fail_on_second_object)
+    upload_image = FileStorage(
+        stream=open(os.path.join("../tests/assets/test_image_512_512.jpg"), "rb"),
+        filename="test_image_512_512.jpg",
+        content_type="image/jpg",
+    )
+
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_image}, content_type="multipart/form-data"
+    )
+
+    assert rv.status_code == 500
+    assert len(calls) == 2
+    assert _stored_keys(s3_mock) == []

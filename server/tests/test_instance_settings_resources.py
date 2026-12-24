@@ -28,7 +28,8 @@ def _base_post_data(instance_settings=None, **overrides):
         "barChartAccentColor": "rgb(250, 204, 21)",
         "darkBarChartColor": "rgb(248, 113, 113)",
         "darkBarChartAccentColor": "rgb(253, 224, 71)",
-        "matomoTrackerUrl": "https://matomo-example-2.localcrag.cloud",
+        # Only the superadmin may change the tracker URL, so the default leaves it as stored.
+        "matomoTrackerUrl": instance_settings.matomo_tracker_url,
         "matomoSiteId": "2",
         "mapBaseLayers": [],
         "mapOverlays": [],
@@ -163,13 +164,13 @@ def test_condicaster_api_key_is_rejected_when_the_quota_cannot_be_read(client, a
     assert InstanceSettings.return_it().condicaster_api_key is None
 
 
-def test_successful_patch_instance_settings(client, admin_token, any_file):
+def test_successful_patch_instance_settings(client, admin_token, superadmin_token, any_file):
     instance_settings = InstanceSettings.return_it()
     any_file_id = str(any_file.id)
     rv = client.patch(
         "/api/instance-settings",
-        token=admin_token,
-        json=_base_post_data(),
+        token=superadmin_token,
+        json=_base_post_data(matomoTrackerUrl="https://matomo-example-2.localcrag.cloud"),
     )
     assert rv.status_code == 200, rv.json
 
@@ -230,7 +231,7 @@ def test_soft_gating_can_be_enabled(client, admin_token):
     assert rv.json["softGating"] is True
 
 
-def test_successful_patch_nullable_instance_settings_fields(client, admin_token, any_file):
+def test_successful_patch_nullable_instance_settings_fields(client, superadmin_token, any_file):
     post_data = _base_post_data(
         logoImage=str(any_file.id),
         darkLogoImage=str(any_file.id),
@@ -240,12 +241,12 @@ def test_successful_patch_nullable_instance_settings_fields(client, admin_token,
         matomoSiteId="42",
         rankingPastWeeks=8,
     )
-    rv = client.patch("/api/instance-settings", token=admin_token, json=post_data)
+    rv = client.patch("/api/instance-settings", token=superadmin_token, json=post_data)
     assert rv.status_code == 200, rv.json
 
     rv = client.patch(
         "/api/instance-settings",
-        token=admin_token,
+        token=superadmin_token,
         json={
             "darkLogoImage": None,
             "bgImage": None,
@@ -767,13 +768,13 @@ def test_instance_settings_are_admin_only(client, moderator_token):
     assert InstanceSettings.return_it().mail_greeting != "Cheers"
 
 
-def test_matomo_tracker_url_must_be_https(client, admin_token):
+def test_matomo_tracker_url_must_be_https(client, superadmin_token):
     for url in ("http://matomo.localcrag.example", "javascript:alert(1)", "//attacker.example", "matomo"):
-        rv = client.patch("/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": url})
+        rv = client.patch("/api/instance-settings", token=superadmin_token, json={"matomoTrackerUrl": url})
         assert rv.status_code == 400, url
 
     rv = client.patch(
-        "/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": "https://stats.localcrag.example"}
+        "/api/instance-settings", token=superadmin_token, json={"matomoTrackerUrl": "https://stats.localcrag.example"}
     )
     assert rv.status_code == 200, rv.json
     assert rv.json["matomoTrackerUrl"] == "https://stats.localcrag.example"
@@ -783,8 +784,27 @@ def test_matomo_tracker_url_must_be_https(client, admin_token):
     instance_settings.matomo_tracker_url = "http://legacy.localcrag.example"
     db.session.add(instance_settings)
     db.session.commit()
-    rv = client.patch("/api/instance-settings", token=admin_token, json={"mailGreeting": "Cheers"})
+    rv = client.patch("/api/instance-settings", token=superadmin_token, json={"mailGreeting": "Cheers"})
     assert rv.status_code == 200, rv.json
+
+
+def test_only_the_superadmin_changes_the_matomo_tracker_url(client, admin_token, superadmin_token):
+    stored = "https://stats.localcrag.example"
+    rv = client.patch("/api/instance-settings", token=superadmin_token, json={"matomoTrackerUrl": stored})
+    assert rv.status_code == 200, rv.json
+
+    for url in ("https://attacker.example", None, ""):
+        rv = client.patch("/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": url})
+        assert rv.status_code == 401, url
+        assert InstanceSettings.return_it().matomo_tracker_url == stored
+
+    # The settings form sends the stored value back with the other fields of its tab.
+    rv = client.patch(
+        "/api/instance-settings", token=admin_token, json={"matomoTrackerUrl": stored, "matomoSiteId": "7"}
+    )
+    assert rv.status_code == 200, rv.json
+    assert rv.json["matomoSiteId"] == "7"
+    assert rv.json["matomoTrackerUrl"] == stored
 
 
 @pytest.mark.parametrize("field", ["instanceName", "copyrightOwner", "mailGreeting"])
