@@ -10,6 +10,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { cleanupCredentials } from '../../../ngrx/actions/auth.actions';
+import { takeOneTimeToken } from '../../../utility/one-time-token-url';
 
 @Component({
   selector: 'lc-change-email',
@@ -36,9 +37,17 @@ export class ChangeEmailComponent implements OnInit {
         `${this.translocoService.translate(marker('changeEmailTabTitle'))} - ${instanceName}`,
       );
     });
-    const newEmailHash = this.route.snapshot.params['hash'];
     const cancel = this.route.snapshot.data['cancelEmailChange'] === true;
     this.cancelMode.set(cancel);
+    // main.ts takes the id out of the mail link before the app starts, so it is not in the route.
+    const newEmailHash = takeOneTimeToken(
+      cancel ? 'change-email/cancel' : 'change-email',
+    );
+    if (!newEmailHash) {
+      this.loading.set(false);
+      this.error.set(true);
+      return;
+    }
     const request = cancel
       ? this.usersService.cancelEmailChange(newEmailHash)
       : this.usersService.changeEmail(newEmailHash);

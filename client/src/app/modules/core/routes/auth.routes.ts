@@ -100,7 +100,7 @@ export const authRoutes: Routes = [
     data: hidePageTitle,
   },
   {
-    path: 'change-email/cancel/:hash',
+    path: 'change-email/cancel',
     loadComponent: () =>
       import('../change-email/change-email.component').then(
         (m) => m.ChangeEmailComponent,
@@ -108,7 +108,7 @@ export const authRoutes: Routes = [
     data: { ...hidePageTitle, cancelEmailChange: true },
   },
   {
-    path: 'change-email/:hash',
+    path: 'change-email',
     loadComponent: () =>
       import('../change-email/change-email.component').then(
         (m) => m.ChangeEmailComponent,
