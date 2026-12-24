@@ -1188,6 +1188,8 @@
   "notifications.TABU_HOLD_SELF_INTERSECTING_MESSAGE": "Verschiebe die Eckpunkte, bis sich keine Kanten mehr kreuzen, und schließe dann den Bereich.",
   "notifications.TOO_MANY_TABU_AREAS_TITLE": "Zu viele Tabu-Bereiche",
   "notifications.TOO_MANY_TABU_AREAS_MESSAGE": "Ein Topo-Bild kann höchstens 50 Tabu-Bereiche haben. Entferne einen, bevor du einen neuen zeichnest.",
+  "notifications.TOO_MANY_MENTIONS_TITLE": "Zu viele Erwähnungen",
+  "notifications.TOO_MANY_MENTIONS_MESSAGE": "Ein Kommentar kann höchstens 10 Personen erwähnen. Entferne einige Erwähnungen und versuche es erneut.",
   "notifications.TABU_AREA_TOO_LARGE_TITLE": "Tabu-Bereich zu groß",
   "notifications.TABU_AREA_TOO_LARGE_MESSAGE": "Ein Tabu-Bereich kann höchstens 100 Punkte haben. Schließe die Fläche oder entferne Punkte.",
   "notifications.MENU_PAGE_DELETED_TITLE": "Menü Seite gelöscht",
