@@ -17,6 +17,7 @@ from resources.auth_resources import (
 from util.auth_session import (
     create_session_for_user,
     current_user,
+    end_other_sessions,
     session_required,
     set_session_cookies,
 )
@@ -126,6 +127,7 @@ class TotpConfirm(MethodView):
         user = current_user
         require_step_up(user, data.get("password"), data.get("stepUpCredential"))
         confirm_totp_setup(user, data["code"], data.get("currentCode"))
+        end_other_sessions(user)
         return user_schema.dump(user), 200
 
 
@@ -161,4 +163,5 @@ class EmailTwoFactorConfirm(MethodView):
         """
         data = parser.parse(two_factor_code_args, request)
         confirm_email_setup(current_user, data["code"])
+        end_other_sessions(current_user)
         return user_schema.dump(current_user), 200
