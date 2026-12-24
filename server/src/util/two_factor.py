@@ -45,6 +45,13 @@ ACCOUNT_BUCKET = "two-factor-account"
 ACCOUNT_MAX_ATTEMPTS = 10
 ACCOUNT_WINDOW_SECONDS = 60 * 60
 
+# Codes from the current authenticator that a signed-in user sends to replace it or turn it
+# off (see require_current_totp). Counted per user, apart from the login codes, so nothing
+# but a correct current code clears the count.
+CURRENT_CODE_BUCKET = "two-factor-current-code"
+CURRENT_CODE_MAX_ATTEMPTS = 10
+CURRENT_CODE_WINDOW_SECONDS = 60 * 60
+
 
 # Wrong codes for one email setup code. The code is discarded when they are used up.
 # Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
@@ -200,10 +207,18 @@ def require_current_totp(user: User, code: str | None) -> None:
     is rejected afterwards, here and at login. The update only applies while the stored
     counter is still lower, so two parallel requests cannot both use one code. The
     caller commits.
+
+    Each code sent counts toward CURRENT_CODE_MAX_ATTEMPTS for the user, and only a correct
+    code clears the count. The password check before this call does not, so someone who holds
+    a session and the password still cannot guess codes without limit. A request without a
+    code is refused without counting.
     """
     if not user.totp_secret:
         return
-    counter = match_totp(user.totp_secret, code or "", user.totp_last_counter)
+    if not code:
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    limit_by_account(CURRENT_CODE_BUCKET, str(user.id), CURRENT_CODE_MAX_ATTEMPTS, CURRENT_CODE_WINDOW_SECONDS)
+    counter = match_totp(user.totp_secret, code, user.totp_last_counter)
     if counter is None:
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
     updated = User.query.filter(
@@ -212,6 +227,7 @@ def require_current_totp(user: User, code: str | None) -> None:
     ).update({User.totp_last_counter: counter}, synchronize_session="fetch")
     if not updated:
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+    clear_account_limit(CURRENT_CODE_BUCKET, str(user.id))
 
 
 def disable_totp(user: User) -> None:

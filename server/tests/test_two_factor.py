@@ -10,7 +10,7 @@ from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from util.token_hash import hash_token
 from util.totp_secret_box import open_totp_secret
-from util.two_factor import _decode_secret, _hotp
+from util.two_factor import CURRENT_CODE_MAX_ATTEMPTS, _decode_secret, _hotp
 
 ORIGIN = "http://localhost:4200"
 
@@ -712,3 +712,73 @@ def test_turning_email_two_factor_on_ends_other_sessions(client, admin_token, mo
     assert confirmed.status_code == 200
     assert Session.query.filter_by(id=other_id).first() is None
     assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
+
+
+def _turn_totp_off(client, token, code):
+    return client.delete(
+        "/api/account/two-factor/totp",
+        json={"password": "admin", "currentCode": code},
+        token=token,
+    )
+
+
+def test_wrong_current_codes_are_limited_per_user(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+
+    def run():
+        # Every request carries the right password. That must not reset the count of wrong codes.
+        for _ in range(CURRENT_CODE_MAX_ATTEMPTS - 2):
+            assert _turn_totp_off(client, admin_token, "000000").status_code == 401
+        # Replacing the authenticator shares the count, at setup and at confirmation.
+        setup = client.post(
+            "/api/account/two-factor/totp",
+            json={"password": "admin", "currentCode": "000000"},
+            token=admin_token,
+        )
+        assert setup.status_code == 401
+        user = User.find_by_email("admin@localcrag.invalid.org")
+        user.totp_pending_secret = user.totp_secret
+        db.session.add(user)
+        db.session.commit()
+        confirm = client.post(
+            "/api/account/two-factor/totp/confirm",
+            json={"code": _totp(secret), "password": "admin", "currentCode": "000000"},
+            token=admin_token,
+        )
+        assert confirm.status_code == 401
+        # Another action that only needs the password succeeds and does not reset the count either.
+        assert (
+            client.delete("/api/account/two-factor/email", json={"password": "admin"}, token=admin_token).status_code
+            == 200
+        )
+        # The limit is used up: even the right code is refused.
+        refused = _turn_totp_off(client, admin_token, _totp(secret, step=1))
+        assert refused.status_code == 429
+        assert refused.json["message"] == "TOO_MANY_REQUESTS"
+        assert User.find_by_email("admin@localcrag.invalid.org").totp_secret is not None
+
+    _with_rate_limits(run)
+
+
+def test_correct_current_code_clears_the_count_and_a_missing_code_is_not_counted(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+
+    def run():
+        for _ in range(CURRENT_CODE_MAX_ATTEMPTS - 1):
+            assert _turn_totp_off(client, admin_token, "000000").status_code == 401
+        for _ in range(3):
+            missing = client.delete("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
+            assert missing.status_code == 401
+            assert missing.json["message"] == "TWO_FACTOR_CODE_INVALID"
+        started = client.post(
+            "/api/account/two-factor/totp",
+            json={"password": "admin", "currentCode": _totp(secret, step=1)},
+            token=admin_token,
+        )
+        assert started.status_code == 200
+        for _ in range(CURRENT_CODE_MAX_ATTEMPTS - 1):
+            assert _turn_totp_off(client, admin_token, "000000").status_code == 401
+        _forget_used_totp_codes()
+        assert _turn_totp_off(client, admin_token, _totp(secret, step=1)).status_code == 200
+
+    _with_rate_limits(run)
