@@ -387,7 +387,7 @@ stringData:
 
 ### Read-only accounts
 
-The backup CronJob reads the database and the uploads with accounts that cannot change anything. The restore Job keeps the Postgres superuser and `rootUser`, because it replaces the database and the bucket.
+The backup CronJob reads the database and the uploads with accounts that cannot change anything. The restore Job keeps the Postgres superuser and `rootUser`, because it replaces the database and the bucket. It uses the superuser only to drop and create the database and to set up the server's role; the dump is loaded with the server's role.
 
 | Account | Secret keys | What it may do |
 | --- | --- | --- |
@@ -442,7 +442,7 @@ Snapshots written before LocalCrag 2.0 are not encrypted (`postgres/<database>.s
 
 Restore is a one-shot **Job**, rendered only when `backups.restore.enabled` is `true`. It does not run on a schedule. Kubernetes starts it when the Job object is created and does not start it again on a later upgrade unless `backups.restore.snapshot` changes.
 
-The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz.bin`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to do that (the user created with the cluster can). With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
+The Job replaces the live database from `<snapshot>/postgres/<database>.sql.gz.bin`: it terminates other connections, drops the database, creates it again, and loads the dump. The Postgres user from this chart must be allowed to drop and create the database (the user created with the cluster can). The dump itself is loaded with the server's role (`server.database.user`), so nothing in a dump runs as the superuser. With `backups.restore.files` left at `true`, the Job also makes the app bucket match the snapshot and **deletes objects that are not in the snapshot**. Current snapshots are read from `files/<bucket>/`. Snapshots from earlier chart versions are read from `minio/<bucket>/`.
 
 While restore is enabled, the backup CronJob is suspended and the server deployment is scaled to 0. Suspending backups keeps a scheduled run from writing a half-restored snapshot or from pruning the snapshot you are restoring. Scaling the server down keeps the API from connecting while the database is replaced. The upgrade that sets `backups.restore.enabled` back to `false` scales the server to 1 again and resumes the CronJob.
 
@@ -473,7 +473,7 @@ helm upgrade localcrag ./helm/localcrag -f my-values.yaml -n <namespace>
 
 The Job decrypts the snapshot with `BACKUP_ENCRYPTION_PASSWORD`. A file that fails authentication stops the Job: a damaged or foreign database dump before the database is dropped, an object file during the sync, in which case no objects are deleted from the live bucket.
 
-**Unencrypted snapshots from before LocalCrag 2.0** are refused by default. Nothing proves they were written by your installation, and the restore loads the dump as the Postgres superuser, so anyone who could write to the backup bucket could run code in the database. To restore one anyway, set `backups.restore.allowUnencrypted: true` for that restore, only if you trust everyone who could write to the bucket, and set it back to `false` afterwards. Encrypted snapshots are always authenticated, whatever this value is.
+**Unencrypted snapshots from before LocalCrag 2.0** are refused by default. Nothing proves they were written by your installation, and the restore replaces the whole database with the dump, so anyone who could write to the backup bucket could change any data, including accounts. To restore one anyway, set `backups.restore.allowUnencrypted: true` for that restore, only if you trust everyone who could write to the bucket, and set it back to `false` afterwards. Encrypted snapshots are always authenticated, whatever this value is.
 
 `backups.restore.enabled=true` without a snapshot name of the form `20261125T020000Z` fails chart rendering. Set `files: false` only when the snapshot has a database dump and no object files. Setting both `database` and `files` to `false` also fails rendering.
 

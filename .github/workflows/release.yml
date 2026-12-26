@@ -75,6 +75,21 @@ jobs:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: npx semantic-release
 
+  # The images are published by a run of the Publish Docker Images workflow on main,
+  # started here once semantic-release is done. That run builds from the release tag and
+  # skips every version tag that is already in the registry, so a release run without a
+  # new version publishes nothing.
+  publish-images:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start Publish Docker Images on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-docker.yml --repo "${GITHUB_REPOSITORY}" --ref main
+
   sync-next:
     needs: release
     runs-on: ubuntu-latest

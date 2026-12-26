@@ -38,6 +38,7 @@ from util.suggestions import (
     optional_request_user,
     publication_visibility_clause,
     replace_open_fa_suggestion_lines,
+    require_not_suggestion_banned,
     require_suggest_or_moderator,
 )
 from util.validators import validate_order_payload
@@ -120,6 +121,8 @@ class UpdateTopoImage(MethodView):
         check_secret_spot_permission(topo_image.area)
         if not can_edit_publication(actor, topo_image):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        # A barred account keeps its drafts but can no longer change them. Moderators are never barred.
+        require_not_suggestion_banned(actor)
 
         topo_image.title = topo_image_data["title"]
         topo_image.description = sanitize_wysiwyg_html(topo_image_data["description"])

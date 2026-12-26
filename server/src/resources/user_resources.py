@@ -64,7 +64,7 @@ from util.rate_limit import limit_by_ip, limit_mail_recipient
 from util.regexes import is_valid_email
 from util.secret_service import SecretService
 from util.step_up import clear_step_up_attempts, count_step_up_attempt, require_step_up
-from util.token_hash import new_link_token
+from util.token_hash import issue_link_token, new_link_token
 from util.two_factor import clear_authenticator, discard_password_reset_challenges
 from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.change_password_args import change_password_args
@@ -310,8 +310,7 @@ class ResendUserCreateMail(MethodView):
         user.password = User.generate_hash(password)
         # Whoever signed up with this address may not own it. The mailed password becomes the only way in.
         drop_pre_activation_sign_ins(user)
-        token, user.activation_hash = new_link_token()
-        user.activation_hash_created = datetime.now(pytz.utc)
+        token, user.activation_hash, user.activation_hash_created = issue_link_token("activation", user.email)
         db.session.add(user)
         db.session.commit()
         send_create_user_email(password, user, token)

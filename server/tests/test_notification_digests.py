@@ -58,3 +58,187 @@ def test_digest_job_sends_when_advisory_lock_acquired(client):
                 notification_digests._run_with_lock(flask_app)
 
     mock_send.assert_called_once_with(flask_app)
+
+
+def _pending_notification(user, notification_type, *, actor_id=None, entity_type=None, entity_id=None):
+    from extensions import db
+    from util.notifications import create_notification_for_user
+
+    notification = create_notification_for_user(
+        user.id, notification_type, actor_id=actor_id, entity_type=entity_type, entity_id=entity_id
+    )
+    db.session.add(notification)
+    db.session.commit()
+    return notification
+
+
+def test_deleting_the_actor_keeps_the_notification_without_actor(client):
+    """The foreign key is ON DELETE SET NULL, so a pending notification can lose its actor."""
+    from sqlalchemy import text
+
+    from extensions import db
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+    from models.user import User
+
+    member = User.find_by_email("member@localcrag.invalid.org")
+    actor = User()
+    actor.email = "leaving-moderator@localcrag.invalid.org"
+    actor.firstname = "Leaving"
+    actor.lastname = "Moderator"
+    actor.slug = "leaving-moderator"
+    actor.password = "unused"
+    db.session.add(actor)
+    db.session.commit()
+    note_id = _pending_notification(member, NotificationTypeEnum.SUGGESTION_PUBLISHED, actor_id=actor.id).id
+
+    db.session.execute(text("DELETE FROM users WHERE id = :id"), {"id": actor.id})
+    db.session.commit()
+    db.session.expire_all()
+
+    note = db.session.get(Notification, note_id)
+    assert note is not None
+    assert note.actor_id is None
+    assert note.actor is None
+
+
+def test_digest_items_render_without_actor(client, admin_token):
+    """Every digest text that names the actor has a variant for a deleted actor account."""
+    from models.ascent import Ascent
+    from models.comment import Comment
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.line import Line
+    from models.user import User
+    from util.notification_digest_builder import build_digest_items
+
+    member = User.find_by_email("member@localcrag.invalid.org")
+    ascent = Ascent.query.first()
+    created = client.post(
+        "/api/comments",
+        token=admin_token,
+        json={
+            "message": "<p>Nice line</p>",
+            "objectType": "Line",
+            "objectId": str(Line.get_id_by_slug("the-vessel")),
+            "parentId": None,
+        },
+    )
+    assert created.status_code == 201, created.text
+    comment = Comment.find_by_id(created.json["id"])
+    notes = [
+        _pending_notification(
+            member, NotificationTypeEnum.FA_MODERATION_REMOVED, entity_type="ascent", entity_id=ascent.id
+        ),
+        _pending_notification(
+            member, NotificationTypeEnum.ASCENT_VIDEO_REMOVED, entity_type="ascent", entity_id=ascent.id
+        ),
+        _pending_notification(member, NotificationTypeEnum.SUGGESTION_PUBLISHED),
+        _pending_notification(member, NotificationTypeEnum.SUGGESTION_REJECTED),
+        _pending_notification(
+            member, NotificationTypeEnum.COMMENT_CREATED, entity_type="comment", entity_id=comment.id
+        ),
+    ]
+    assert all(note.actor is None for note in notes)
+
+    html_items = [item["html"] for item in build_digest_items(notes, None)]
+
+    assert len(html_items) == 5
+    assert html_items[0].startswith("The FA label was removed from your ascent of <a ")
+    assert html_items[1].startswith("The video was removed from your ascent of <a ")
+    assert html_items[2].startswith("Your suggestion was published. <a ")
+    assert html_items[3].startswith("Your suggestion was declined. <a ")
+    assert html_items[4].startswith("New comment on <a ")
+    for html_item in html_items:
+        assert "contact us via email" not in html_item
+
+
+def test_digest_items_still_name_an_existing_actor(client):
+    from models.ascent import Ascent
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.user import User
+    from util.notification_digest_builder import build_digest_items
+
+    member = User.find_by_email("member@localcrag.invalid.org")
+    moderator = User.find_by_email("moderator@localcrag.invalid.org")
+    note = _pending_notification(
+        member,
+        NotificationTypeEnum.FA_MODERATION_REMOVED,
+        actor_id=moderator.id,
+        entity_type="ascent",
+        entity_id=Ascent.query.first().id,
+    )
+
+    [item] = build_digest_items([note], None)
+
+    assert item["html"].startswith(f"{moderator.firstname} {moderator.lastname} removed the FA label")
+    assert "contact us via email moderator@localcrag.invalid.org." in item["html"]
+
+
+def test_digest_job_mails_a_notification_without_actor(client):
+    """A deleted actor account must not make the digest job fail."""
+    from app import app as flask_app
+    from extensions import db
+    from models.ascent import Ascent
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+    from models.user import User
+    from scheduler_jobs.notification_digests import send_notification_digests
+
+    member = User.find_by_email("member@localcrag.invalid.org")
+    note_id = _pending_notification(
+        member, NotificationTypeEnum.FA_MODERATION_REMOVED, entity_type="ascent", entity_id=Ascent.query.first().id
+    ).id
+
+    with patch("util.email.send_generic_mail") as mock_send:
+        counts = send_notification_digests(flask_app, respect_digest_schedule=False)
+
+    assert counts == {"usersMailed": 1, "notificationsMailed": 1}
+    mock_send.assert_called_once()
+    assert db.session.get(Notification, note_id).delivered_at is not None
+
+
+def test_digest_job_isolates_a_failing_user(client):
+    """One user's failure neither stops the other users nor leaves mailed users undelivered."""
+    from app import app as flask_app
+    from extensions import db
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+    from models.user import User
+    from scheduler_jobs.notification_digests import send_notification_digests
+
+    recipients = [
+        User.find_by_email(email)
+        for email in ("member@localcrag.invalid.org", "user@localcrag.invalid.org", "moderator@localcrag.invalid.org")
+    ]
+    recipient_ids = [recipient.id for recipient in recipients]
+    note_ids = [
+        _pending_notification(recipient, NotificationTypeEnum.SUGGESTION_PUBLISHED).id for recipient in recipients
+    ]
+    failing_ids = {recipient_ids[1]}
+    mailed_user_ids = []
+
+    def send(recipient, notifications):
+        if recipient.id in failing_ids:
+            raise RuntimeError("mail for this user cannot be built")
+        mailed_user_ids.append(recipient.id)
+
+    with patch("scheduler_jobs.notification_digests.send_notification_digest_email", side_effect=send):
+        counts = send_notification_digests(flask_app, respect_digest_schedule=False)
+
+    assert counts == {"usersMailed": 2, "notificationsMailed": 2}
+    assert mailed_user_ids == [recipient_ids[0], recipient_ids[2]]
+    db.session.expire_all()
+    assert db.session.get(Notification, note_ids[0]).delivered_at is not None
+    assert db.session.get(Notification, note_ids[1]).delivered_at is None
+    assert db.session.get(Notification, note_ids[2]).delivered_at is not None
+
+    # The next run mails only the user who failed before: nobody is mailed twice.
+    mailed_user_ids.clear()
+    failing_ids.clear()
+    with patch("scheduler_jobs.notification_digests.send_notification_digest_email", side_effect=send):
+        counts = send_notification_digests(flask_app, respect_digest_schedule=False)
+
+    assert counts == {"usersMailed": 1, "notificationsMailed": 1}
+    assert mailed_user_ids == [recipient_ids[1]]
+    db.session.expire_all()
+    assert db.session.get(Notification, note_ids[1]).delivered_at is not None

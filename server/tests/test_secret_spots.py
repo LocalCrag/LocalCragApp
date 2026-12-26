@@ -7,6 +7,7 @@ from models.line import Line
 from models.line_path import LinePath
 from models.sector import Sector
 from models.topo_image import TopoImage
+from tests.test_line_resources import _boulder_line_payload
 from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
 
@@ -421,11 +422,9 @@ def test_gallery_secret(client, moderator_token, member_token):
     res = rv.json
     assert len(res["items"]) == 1
 
-    # But not for anonymous users
+    # But not for anonymous users, who get the answer of a line that does not exist
     rv = client.get(f"/api/gallery?page=1&tag-object-type=Line&tag-object-slug={line_slug}")
-    assert rv.status_code == 200
-    res = rv.json
-    assert len(res["items"]) == 0
+    assert rv.status_code == 404
 
     # Set the line public
     line_data["secret"] = False
@@ -587,3 +586,64 @@ def test_secret_slugs_answer_like_missing_ones(client, user_token, member_token)
             assert secret.json == missing.json
 
         assert client.get(f"/api/{resource}/{slug}", token=member_token).status_code == 200
+
+
+def test_secret_parent_slugs_answer_like_missing_ones(client, user_token, member_token):
+    line = Line.find_by_slug("the-vessel")
+    area = line.area
+    sector = area.sector
+    crag = sector.crag
+    update_crag_propagating_boolean_attr(crag, True, "secret")
+    db.session.commit()
+
+    # Listings, grades and gallery filters below a slug. "{}" is the place of the slug.
+    read_urls = {
+        "/api/crags/{}/sectors": crag.slug,
+        "/api/crags/{}/grades": crag.slug,
+        "/api/sectors/{}/areas": sector.slug,
+        "/api/sectors/{}/grades": sector.slug,
+        "/api/areas/{}/grades": area.slug,
+        "/api/areas/{}/topo-images": area.slug,
+        "/api/gallery?tag-object-type=Crag&tag-object-slug={}": crag.slug,
+        "/api/gallery?tag-object-type=Sector&tag-object-slug={}": sector.slug,
+        "/api/gallery?tag-object-type=Area&tag-object-slug={}": area.slug,
+        "/api/gallery?tag-object-type=Line&tag-object-slug={}": line.slug,
+    }
+    for url, slug in read_urls.items():
+        missing = client.get(url.format("does-not-exist"))
+        assert missing.status_code == 404, url
+        for token in (None, user_token):
+            secret = client.get(url.format(slug), token=token)
+            assert secret.status_code == missing.status_code, url
+            assert secret.json == missing.json, url
+
+        assert client.get(url.format(slug), token=member_token).status_code == 200, url
+
+
+def test_line_writes_answer_for_secret_slugs_like_for_missing_ones(client, user_token):
+    line = Line.find_by_slug("the-vessel")
+    area = line.area
+    update_crag_propagating_boolean_attr(area.sector.crag, True, "secret")
+    db.session.commit()
+    line_id = line.id
+
+    line_payload = _boulder_line_payload("Oracle", 10)
+    requests = [
+        ("delete", "/api/lines/{}", line.slug, None),
+        ("put", "/api/lines/{}", line.slug, line_payload),
+        ("put", "/api/lines/{}", line.slug, {}),
+        ("post", "/api/lines/{}/videos", line.slug, {}),
+        ("post", "/api/areas/{}/lines", area.slug, line_payload),
+        ("post", "/api/areas/{}/lines", area.slug, {}),
+        ("post", "/api/areas/{}/topo-images", area.slug, {}),
+    ]
+    for method, url, slug, payload in requests:
+        for token in (None, user_token):
+            missing = getattr(client, method)(url.format("does-not-exist"), token=token, json=payload)
+            secret = getattr(client, method)(url.format(slug), token=token, json=payload)
+            assert secret.status_code == missing.status_code, (method, url, payload)
+            assert secret.json == missing.json, (method, url, payload)
+
+    assert client.delete("/api/lines/does-not-exist", token=user_token).status_code == 404
+    assert client.post("/api/areas/does-not-exist/lines", token=user_token, json=line_payload).status_code == 404
+    assert db.session.get(Line, line_id) is not None
