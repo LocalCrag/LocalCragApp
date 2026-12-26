@@ -151,8 +151,9 @@ def _build_digest_item(
         target_link = _target_anchor(
             build_comment_action_link(comment), target_label or digest_i18n["view_comment_label"], quote=True
         )
-        author = notification.actor if notification is not None else None
-        author_name = f"{author.firstname} {author.lastname}".strip() if author else ""
+        author_name = _actor_name(notification)
+        if not author_name:
+            return {"html": digest_i18n["comment_created_text_no_actor"].format(target_link=target_link)}
         return {
             "html": digest_i18n["comment_created_text"].format(
                 author_name=html.escape(author_name), target_link=target_link
@@ -215,14 +216,8 @@ def _build_digest_item(
                 line_link = frontend_url(
                     f"topo/{line.area.sector.crag.slug}/{line.area.sector.slug}/{line.area.slug}/{line.slug}"
                 )
-                moderator_name = f"{notification.actor.firstname} {notification.actor.lastname}".strip()
-                moderator_email = notification.actor.email
                 target_link = _target_anchor(line_link, line.name, quote=True)
-                body = digest_i18n["fa_removed_text"].format(
-                    moderator_name=html.escape(moderator_name),
-                    moderator_email=html.escape(moderator_email),
-                    target_link=target_link,
-                )
+                body = _moderator_action_text(digest_i18n, "fa_removed_text", notification, target_link)
                 if notification is not None and notification.message:
                     message_href = frontend_url(f"notifications?faRemoval={notification.id}")
                     message_link = _target_anchor(message_href, digest_i18n["fa_removed_message_link"])
@@ -237,14 +232,8 @@ def _build_digest_item(
                 line_link = frontend_url(
                     f"topo/{line.area.sector.crag.slug}/{line.area.sector.slug}/{line.area.slug}/{line.slug}"
                 )
-                moderator_name = f"{notification.actor.firstname} {notification.actor.lastname}".strip()
-                moderator_email = notification.actor.email
                 target_link = _target_anchor(line_link, line.name, quote=True)
-                body = digest_i18n["ascent_video_removed_text"].format(
-                    moderator_name=html.escape(moderator_name),
-                    moderator_email=html.escape(moderator_email),
-                    target_link=target_link,
-                )
+                body = _moderator_action_text(digest_i18n, "ascent_video_removed_text", notification, target_link)
                 if notification is not None and notification.message:
                     message_href = frontend_url(f"notifications?ascentVideoRemoval={notification.id}")
                     message_link = _target_anchor(message_href, digest_i18n["ascent_video_removed_message_link"])
@@ -259,9 +248,7 @@ def _build_digest_item(
         NotificationTypeEnum.SUGGESTION_PUBLISHED,
         NotificationTypeEnum.SUGGESTION_REJECTED,
     ):
-        moderator_name = ""
-        if notification is not None and notification.actor:
-            moderator_name = f"{notification.actor.firstname} {notification.actor.lastname}".strip()
+        moderator_name = _actor_name(notification)
         href = (
             frontend_url(f"notifications?suggestionReview={notification.id}")
             if notification is not None
@@ -273,6 +260,8 @@ def _build_digest_item(
             if notification_type == NotificationTypeEnum.SUGGESTION_PUBLISHED
             else "suggestion_rejected_text"
         )
+        if not moderator_name:
+            return {"html": digest_i18n[f"{text_key}_no_actor"].format(target_link=target_link)}
         body = digest_i18n[text_key].format(
             moderator_name=html.escape(moderator_name),
             target_link=target_link,
@@ -295,6 +284,28 @@ def _build_digest_item(
             )
         return {"html": body}
     return None
+
+
+def _actor_name(notification: Notification | None) -> str:
+    """Full name of the notification's actor, or "" when the actor account was deleted."""
+    actor = notification.actor if notification is not None else None
+    if actor is None:
+        return ""
+    return f"{actor.firstname} {actor.lastname}".strip()
+
+
+def _moderator_action_text(
+    digest_i18n: dict[str, str], text_key: str, notification: Notification | None, target_link: str
+) -> str:
+    """Text naming the moderator and their contact address, or a neutral text when the actor was deleted."""
+    actor = notification.actor if notification is not None else None
+    if actor is None:
+        return digest_i18n[f"{text_key}_no_actor"].format(target_link=target_link)
+    return digest_i18n[text_key].format(
+        moderator_name=html.escape(_actor_name(notification)),
+        moderator_email=html.escape(actor.email),
+        target_link=target_link,
+    )
 
 
 def _weekly_points_text(notification: Notification | None, language: str | None) -> tuple[str, str]:
