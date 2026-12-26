@@ -139,23 +139,23 @@ def apply_instance_settings_data(instance_settings: InstanceSettings, instance_s
     instance_settings.timezone = instance_settings_data["timezone"]
 
 
-def _apply_condicaster_api_key(instance_settings: InstanceSettings, raw: str | None) -> None:
+def _apply_condicaster_api_key(instance_settings: InstanceSettings, api_key: str | None) -> None:
+    # The key is only ever held in a local named `api_key`, which Sentry's scrubber redacts by name.
     from util.condicaster import (
         CondicasterApiKeyInvalid,
         CondicasterQuotaUnknown,
         assert_api_key_can_read_quota,
     )
 
-    new_key = (raw or "").strip() or None
-    current = (instance_settings.condicaster_api_key or "").strip() or None
-    if new_key and new_key != current:
+    api_key = (api_key or "").strip() or None
+    if api_key and api_key != (instance_settings.condicaster_api_key or "").strip():
         try:
-            assert_api_key_can_read_quota(new_key)
+            assert_api_key_can_read_quota(api_key)
         except CondicasterApiKeyInvalid:
             raise BadRequest("CONDICASTER_API_KEY_INVALID") from None
         except CondicasterQuotaUnknown:
             raise BadRequest("CONDICASTER_API_KEY_UNAVAILABLE") from None
-    instance_settings.condicaster_api_key = new_key
+    instance_settings.condicaster_api_key = api_key
 
 
 def apply_landing_page(instance_settings: InstanceSettings, instance_settings_data: dict) -> None:
