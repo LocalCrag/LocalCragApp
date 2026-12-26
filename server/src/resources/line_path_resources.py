@@ -27,6 +27,7 @@ from util.suggestions import (
     assert_owns_draft_topo_image,
     can_suggest,
     line_path_listed,
+    require_not_suggestion_banned,
 )
 from util.validators import validate_order_payload
 from webargs_schemas.line_path_args import (
@@ -215,6 +216,8 @@ def _sync_owned_draft_paths(topo_image: TopoImage, actor, sync_data, image_id):
     drafts, so applying that replace would delete the published paths. This updates and deletes only the caller's
     draft paths, appends new ones after the existing order, and merges tabu areas instead of replacing them.
     """
+    # A barred account can no longer draw, redraw, or remove paths, on its own draft image or a published one.
+    require_not_suggestion_banned(actor)
     # Only drafts this user created in this area may be drawn or deleted.
     owned_draft_ids = {
         str(line.id)
@@ -423,6 +426,8 @@ class UpdateLinePathOrder(MethodView):
         assert_owns_draft_topo_image(actor, topo_image)
         if topo_image.publication_status != PublicationStatusEnum.DRAFT and not actor.moderator:
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        # A barred account can no longer reorder the paths on its own draft image.
+        require_not_suggestion_banned(actor)
 
         new_order = request.json
         line_paths: List[LinePath] = LinePath.return_all(
