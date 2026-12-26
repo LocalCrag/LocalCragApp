@@ -4,6 +4,7 @@ from marshmallow import ValidationError, validate
 from webargs import fields
 
 from models.instance_settings import InstanceSettings
+from webargs_schemas.uuid_string import UUIDString
 
 
 def validate_path(path: List[float]) -> bool:
@@ -61,8 +62,8 @@ tabu_area_item_args = {
 }
 
 line_path_sync_item_args = {
-    "id": fields.String(required=False),
-    "line": fields.String(required=True, allow_none=False),
+    "id": UUIDString(required=False),
+    "line": UUIDString(required=True, allow_none=False),
     "path": fields.List(fields.Float, required=True, allow_none=False, validate=validate_path),
     "tabuAreaIds": fields.List(fields.String, required=False, load_default=list),
 }
