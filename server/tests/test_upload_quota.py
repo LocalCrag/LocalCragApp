@@ -183,3 +183,98 @@ def test_upload_limit_defaults():
     assert config["UPLOAD_PENDING_BYTES_LIMIT"] == 4 * 1024**3
     assert config["UPLOAD_RATE_LIMIT_PER_HOUR"] == 60
     assert config["UPLOAD_MAX_FILES_PER_REQUEST"] == 20
+
+
+class _WatchedBody:
+    """Empty request body that records whether the server read from it."""
+
+    was_read = False
+
+    def read(self, *_args):
+        self.was_read = True
+        return b""
+
+    readline = read
+
+
+def _enable_video_uploads():
+    from models.instance_settings import InstanceSettings
+
+    InstanceSettings.return_it().video_uploads_enabled = True
+    db.session.commit()
+
+
+def _upload_declaring(client, token, content_length):
+    """Posts an upload that declares `content_length`. Returns the response and the watched body."""
+    body = _WatchedBody()
+    rv = client.post(
+        "/api/upload",
+        token=token,
+        content_type="multipart/form-data; boundary=x",
+        environ_overrides={"CONTENT_LENGTH": str(content_length), "wsgi.input": body},
+    )
+    return rv, body
+
+
+def test_upload_request_limit_fits_only_images_while_videos_are_off(client, member_token, upload_limits):
+    from util.upload_quota import MULTIPART_WRAPPER_BYTES, upload_request_byte_limit
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=3, MAX_IMAGE_SIZE=2, MAX_FILE_SIZE=100)
+    upload_limits(MAX_UPLOAD_REQUEST_LENGTH=101 * 1024 * 1024)
+    member = User.find_by_email(MEMBER_EMAIL)
+    image_limit = 3 * 2 * 1024 * 1024 + MULTIPART_WRAPPER_BYTES
+
+    assert upload_request_byte_limit(member) == image_limit
+    # The general limit still applies when it is the smaller one.
+    upload_limits(MAX_UPLOAD_REQUEST_LENGTH=1024)
+    assert upload_request_byte_limit(member) == 1024
+
+
+def test_upload_request_limit_fits_a_video_while_videos_are_on(client, member_token, upload_limits):
+    from util.upload_quota import upload_request_byte_limit
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=3, MAX_IMAGE_SIZE=2, MAX_UPLOAD_REQUEST_LENGTH=101 * 1024 * 1024)
+    _enable_video_uploads()
+    assert upload_request_byte_limit(User.find_by_email(MEMBER_EMAIL)) == 101 * 1024 * 1024
+
+
+def test_upload_request_limit_is_general_for_staff_and_without_file_limit(client, moderator_token, upload_limits):
+    from util.upload_quota import upload_request_byte_limit
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=3, MAX_IMAGE_SIZE=2, MAX_UPLOAD_REQUEST_LENGTH=101 * 1024 * 1024)
+    moderator = User.query.filter_by(moderator=True).first()
+    assert upload_request_byte_limit(moderator) == 101 * 1024 * 1024
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=0)
+    assert upload_request_byte_limit(User.find_by_email(MEMBER_EMAIL)) == 101 * 1024 * 1024
+
+
+def test_oversized_upload_is_refused_unread_while_videos_are_off(client, member_token, upload_limits):
+    from util.upload_quota import MULTIPART_WRAPPER_BYTES
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=1, MAX_IMAGE_SIZE=1, MAX_UPLOAD_REQUEST_LENGTH=101 * 1024 * 1024)
+    image_limit = 1024 * 1024 + MULTIPART_WRAPPER_BYTES
+
+    rv, body = _upload_declaring(client, member_token, image_limit + 1)
+    assert rv.status_code == 400
+    assert rv.json["message"] == "FILESIZE_LIMIT_EXCEEDED"
+    assert rv.json["extras"] == 1024 * 1024
+    assert not body.was_read
+
+    _, body = _upload_declaring(client, member_token, image_limit)
+    assert body.was_read
+
+
+def test_upload_of_video_size_is_read_while_videos_are_on(client, member_token, upload_limits):
+    from util.upload_quota import MULTIPART_WRAPPER_BYTES
+
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=1, MAX_IMAGE_SIZE=1, MAX_UPLOAD_REQUEST_LENGTH=101 * 1024 * 1024)
+    _enable_video_uploads()
+
+    _, body = _upload_declaring(client, member_token, 1024 * 1024 + MULTIPART_WRAPPER_BYTES + 1)
+    assert body.was_read
+
+
+def test_image_upload_still_works_under_the_image_request_limit(client, member_token, s3_mock, upload_limits):
+    upload_limits(UPLOAD_MAX_FILES_PER_REQUEST=2, MAX_IMAGE_SIZE=1)
+    assert _upload(client, member_token, count=2).status_code == 201

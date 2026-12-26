@@ -13,7 +13,7 @@ from models.user import User
 from models.webauthn_challenge import WebAuthnChallenge
 from util.email import send_create_user_email
 from util.password_util import generate_password
-from util.token_hash import new_link_token
+from util.token_hash import issue_link_token
 
 
 def _signup_can_replace(user: User) -> bool:
@@ -107,8 +107,7 @@ def create_user(user_data, created_by=None) -> User:
     new_user.lastname = user_data["lastname"]
     new_user.email = user_data["email"].lower()
     new_user.password = User.generate_hash(password)
-    token, new_user.activation_hash = new_link_token()
-    new_user.activation_hash_created = datetime.now(pytz.utc)
+    token, new_user.activation_hash, new_user.activation_hash_created = issue_link_token("activation", new_user.email)
     if created_by:
         new_user.created_by_id = created_by.id
 

@@ -13,13 +13,17 @@ Run from server/src:
 
     PYTHONPATH=. LOCALCRAG_CONFIG=config/test-ci.cfg pipenv run python ../scripts/create_migration_dummy_data.py
 
-Deployed instances use ``seed_demo_instance.py`` instead. That script wipes
+Test instances use ``seed_demo_instance.py`` instead. That script wipes
 existing data and calls ``create_migration_dummy_data(demo=True)``.
+
+Seeded users share one password that is generated for each run. Nothing here
+logs it: the migration check never signs in, and the demo script logs it once.
 """
 
 import contextvars
 import datetime
 import logging
+import secrets
 import time
 
 from sqlalchemy import func
@@ -100,11 +104,10 @@ from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
 from models.video import Video
 from models.webauthn_challenge import WebAuthnChallenge
+from util.token_hash import new_link_token
 
 logger = logging.getLogger(__name__)
 
-# Shared password for every seeded user. Printed by the demo wipe script; never mailed.
-MIGRATION_USER_PASSWORD = "migration-dummy"
 _demo_mode: contextvars.ContextVar[bool] = contextvars.ContextVar("localcrag_demo_seed", default=False)
 
 USER_COUNT = 200
@@ -147,23 +150,26 @@ ROCK_TYPES = tuple(RockExplorerRockTypeEnum)
 TODO_PRIORITIES = tuple(TodoPriorityEnum)
 
 
-def create_migration_dummy_data(*, demo: bool = False):
+def create_migration_dummy_data(*, demo: bool = False) -> str:
     """Insert a production-sized graph. Refuses to run when that graph is already present.
 
+    Returns the password shared by the seeded users. It is random for each run and
+    is stored only as a hash, so the caller decides whether to show it.
+
     The migration check calls this with the defaults. ``demo=True`` is only for a
-    deployed instance: seeded users are not superadmins, their mail preferences are
+    test instance: seeded users are not superadmins, their mail preferences are
     off, notifications are already delivered, and image rows are real uploads.
     """
     ensure_secret_listeners_registered()
     add_scales()
     token = _demo_mode.set(demo)
     try:
-        _insert_migration_dummy_data(demo)
+        return _insert_migration_dummy_data(demo)
     finally:
         _demo_mode.reset(token)
 
 
-def _insert_migration_dummy_data(demo: bool):
+def _insert_migration_dummy_data(demo: bool) -> str:
     with app.app_context():
         if User.find_by_email("migration-user-000@localcrag.invalid"):
             raise SystemExit("Migration dummy data is already loaded.")
@@ -171,8 +177,8 @@ def _insert_migration_dummy_data(demo: bool):
         if demo:
             _upload_demo_image.count = 0
         timer = _Timer()
-        password_hash = User.generate_hash(MIGRATION_USER_PASSWORD)
-        users, admin = _create_users(password_hash)
+        password = secrets.token_urlsafe(18)
+        users, admin = _create_users(User.generate_hash(password))
         timer.mark(f"users ({len(users)})")
         _enrich_instance_settings()
         region = _enrich_region(admin)
@@ -221,11 +227,7 @@ def _insert_migration_dummy_data(demo: bool):
         db.session.commit()
         timer.mark("commit")
         logger.info("Dummy data ready in %.1fs", timer.total)
-        if demo:
-            logger.info(
-                "Demo users sign in as migration-user-NNN@localcrag.invalid with password %s.",
-                MIGRATION_USER_PASSWORD,
-            )
+        return password
 
 
 def _crag_plans():
@@ -271,10 +273,12 @@ def _create_users(password_hash: str):
         user.member = index % 4 != 3
         if index % 25 == 0 and index:
             user.new_email = f"migration-user-{index:03d}-new@localcrag.invalid"
-            user.new_email_hash = f"new-email-{index}"
+            # Stored hashes of random tokens that are thrown away, as the app stores them.
+            # Nobody can redeem these links.
+            user.new_email_hash = new_link_token()[1]
             user.new_email_hash_created = _aware_utc()
         if index % 30 == 0 and index:
-            user.reset_password_hash = f"reset-{index}"
+            user.reset_password_hash = new_link_token()[1]
             user.reset_password_hash_created = _aware_utc()
         db.session.add(user)
         users.append(user)
