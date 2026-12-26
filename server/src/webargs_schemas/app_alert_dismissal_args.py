@@ -1,5 +1,5 @@
-from webargs import fields
+from webargs_schemas.uuid_string import UUIDString
 
 mark_app_alert_dismissed_args = {
-    "alertId": fields.Str(required=True),
+    "alertId": UUIDString(required=True),
 }
