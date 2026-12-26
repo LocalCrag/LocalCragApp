@@ -372,7 +372,7 @@ def configure_api(app):
         view_func=ResetRatingControversyDismissals.as_view("reset_rating_controversies"),
     )
     rating_controversies_bp.add_url_rule(
-        "<string:line_id>",
+        "<uuid:line_id>",
         view_func=DismissRatingControversy.as_view("dismiss_rating_controversy"),
     )
     app.register_blueprint(rating_controversies_bp, url_prefix="/api/rating-controversies")
@@ -384,7 +384,7 @@ def configure_api(app):
 
     mentions_bp = Blueprint("mentions", __name__)
     mentions_bp.add_url_rule(
-        "/<string:mention_type>/<string:mention_id>",
+        "/<string:mention_type>/<uuid:mention_id>",
         view_func=GetMention.as_view("get_mention"),
     )
     app.register_blueprint(mentions_bp, url_prefix="/api/mentions")
@@ -398,9 +398,9 @@ def configure_api(app):
     todo_bp = Blueprint("todos", __name__)
     todo_bp.add_url_rule("", view_func=GetTodos.as_view("get_todos"))
     todo_bp.add_url_rule("", view_func=CreateTodo.as_view("create_todo"))
-    todo_bp.add_url_rule("/<string:todo_id>", view_func=DeleteTodo.as_view("delete_todo"))
+    todo_bp.add_url_rule("/<uuid:todo_id>", view_func=DeleteTodo.as_view("delete_todo"))
     todo_bp.add_url_rule(
-        "/<string:todo_id>/update-priority", view_func=UpdateTodoPriority.as_view("update_todo_priority")
+        "/<uuid:todo_id>/update-priority", view_func=UpdateTodoPriority.as_view("update_todo_priority")
     )
     app.register_blueprint(todo_bp, url_prefix="/api/todos")
 
@@ -408,11 +408,11 @@ def configure_api(app):
     moderator_tasks_bp = Blueprint("moderator-tasks", __name__)
     moderator_tasks_bp.add_url_rule("", view_func=GetModeratorTasks.as_view("get_moderator_tasks"))
     moderator_tasks_bp.add_url_rule("", view_func=CreateModeratorTask.as_view("create_moderator_task"))
-    moderator_tasks_bp.add_url_rule("/<string:task_id>", view_func=GetModeratorTask.as_view("get_moderator_task"))
-    moderator_tasks_bp.add_url_rule("/<string:task_id>", view_func=UpdateModeratorTask.as_view("update_moderator_task"))
-    moderator_tasks_bp.add_url_rule("/<string:task_id>", view_func=DeleteModeratorTask.as_view("delete_moderator_task"))
+    moderator_tasks_bp.add_url_rule("/<uuid:task_id>", view_func=GetModeratorTask.as_view("get_moderator_task"))
+    moderator_tasks_bp.add_url_rule("/<uuid:task_id>", view_func=UpdateModeratorTask.as_view("update_moderator_task"))
+    moderator_tasks_bp.add_url_rule("/<uuid:task_id>", view_func=DeleteModeratorTask.as_view("delete_moderator_task"))
     moderator_tasks_bp.add_url_rule(
-        "/<string:task_id>/toggle-complete",
+        "/<uuid:task_id>/toggle-complete",
         view_func=ToggleModeratorTaskComplete.as_view("toggle_moderator_task_complete"),
     )
     app.register_blueprint(moderator_tasks_bp, url_prefix="/api/moderator-tasks")
@@ -465,19 +465,19 @@ def configure_api(app):
     user_bp.add_url_rule("", view_func=GetUsers.as_view("get_user_list"))
     user_bp.add_url_rule("/moderators", view_func=GetModerators.as_view("get_moderators"))
     user_bp.add_url_rule("", view_func=RegisterUser.as_view("register_user"))
-    user_bp.add_url_rule("/<string:user_id>", view_func=DeleteUser.as_view("delete_user"))
+    user_bp.add_url_rule("/<uuid:user_id>", view_func=DeleteUser.as_view("delete_user"))
     user_bp.add_url_rule("/<string:user_slug>", view_func=GetUser.as_view("get_user"))
-    user_bp.add_url_rule("/<string:user_id>/promote", view_func=PromoteUser.as_view("promote_user"))
+    user_bp.add_url_rule("/<uuid:user_id>/promote", view_func=PromoteUser.as_view("promote_user"))
     user_bp.add_url_rule(
-        "/<string:user_id>/authenticator",
+        "/<uuid:user_id>/authenticator",
         view_func=ClearUserAuthenticator.as_view("clear_user_authenticator"),
     )
     user_bp.add_url_rule(
-        "/<string:user_id>/suggestion-permission",
+        "/<uuid:user_id>/suggestion-permission",
         view_func=UpdateSuggestionPermission.as_view("update_suggestion_permission"),
     )
     user_bp.add_url_rule(
-        "/<string:user_id>/resend-user-create-mail", view_func=ResendUserCreateMail.as_view("resend_user_create_mail")
+        "/<uuid:user_id>/resend-user-create-mail", view_func=ResendUserCreateMail.as_view("resend_user_create_mail")
     )
     user_bp.add_url_rule("/<string:user_slug>/grades", view_func=GetUserGrades.as_view("get_user_grades"))
     user_bp.add_url_rule("/<string:user_slug>/statistics", view_func=GetUserStatistics.as_view("get_user_statistics"))
@@ -508,17 +508,17 @@ def configure_api(app):
         view_func=MarkAppAlertDismissed.as_view("mark_app_alert_dismissed"),
     )
     account_bp.add_url_rule(
-        "/release-notes/<string:bundle_id>",
+        "/release-notes/<uuid:bundle_id>",
         view_func=GetReleaseNoteBundle.as_view("get_release_note_bundle"),
     )
     account_bp.add_url_rule("/notifications", view_func=GetNotifications.as_view("get_notifications"))
     account_bp.add_url_rule("/notifications/count", view_func=GetNotificationsCount.as_view("get_notifications_count"))
     account_bp.add_url_rule(
-        "/notifications/<string:notification_id>",
+        "/notifications/<uuid:notification_id>",
         view_func=GetNotification.as_view("get_notification"),
     )
     account_bp.add_url_rule(
-        "/notifications/<string:notification_id>/dismiss",
+        "/notifications/<uuid:notification_id>/dismiss",
         view_func=DismissNotification.as_view("dismiss_notification"),
     )
     account_bp.add_url_rule(
@@ -531,8 +531,8 @@ def configure_api(app):
     gallery_bp = Blueprint("gallery", __name__)
     gallery_bp.add_url_rule("", view_func=GetGalleryImages.as_view("get_gallery_images"))
     gallery_bp.add_url_rule("", view_func=CreateGalleryImage.as_view("create_gallery_image"))
-    gallery_bp.add_url_rule("/<string:image_id>", view_func=DeleteGalleryImage.as_view("delete_gallery_image"))
-    gallery_bp.add_url_rule("/<string:image_id>", view_func=UpdateGalleryImage.as_view("update_gallery_image"))
+    gallery_bp.add_url_rule("/<uuid:image_id>", view_func=DeleteGalleryImage.as_view("delete_gallery_image"))
+    gallery_bp.add_url_rule("/<uuid:image_id>", view_func=UpdateGalleryImage.as_view("update_gallery_image"))
     app.register_blueprint(gallery_bp, url_prefix="/api/gallery")
 
     # Line API
@@ -567,13 +567,13 @@ def configure_api(app):
     ascent_bp.add_url_rule("", view_func=CreateAscent.as_view("create_ascent"))
     ascent_bp.add_url_rule("", view_func=GetAscents.as_view("get_ascents"))
     ascent_bp.add_url_rule(
-        "/<string:ascent_id>/clear-fa",
+        "/<uuid:ascent_id>/clear-fa",
         view_func=ClearAscentFa.as_view("clear_ascent_fa"),
         methods=["POST"],
     )
-    ascent_bp.add_url_rule("/<string:ascent_id>", view_func=DeleteAscent.as_view("delete_ascent"))
-    ascent_bp.add_url_rule("/<string:ascent_id>", view_func=UpdateAscent.as_view("update_ascent"))
-    ascent_bp.add_url_rule("/<string:ascent_id>/videos", view_func=UpdateAscentVideos.as_view("update_ascent_videos"))
+    ascent_bp.add_url_rule("/<uuid:ascent_id>", view_func=DeleteAscent.as_view("delete_ascent"))
+    ascent_bp.add_url_rule("/<uuid:ascent_id>", view_func=UpdateAscent.as_view("update_ascent"))
+    ascent_bp.add_url_rule("/<uuid:ascent_id>/videos", view_func=UpdateAscentVideos.as_view("update_ascent_videos"))
     app.register_blueprint(ascent_bp, url_prefix="/api/ascents")
 
     # Ranking API
@@ -629,21 +629,21 @@ def configure_api(app):
 
     # Topo image API
     topo_image_bp = Blueprint("topo-images", __name__)
-    topo_image_bp.add_url_rule("/<string:image_id>", view_func=DeleteTopoImage.as_view("delete_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>", view_func=GetTopoImage.as_view("get_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>", view_func=UpdateTopoImage.as_view("update_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>/move", view_func=MoveTopoImage.as_view("move_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>/publish", view_func=PublishTopoImage.as_view("publish_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>/reject", view_func=RejectTopoImage.as_view("reject_topo_image"))
-    topo_image_bp.add_url_rule("/<string:image_id>/line-paths", view_func=SyncLinePaths.as_view("sync_line_paths"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>", view_func=DeleteTopoImage.as_view("delete_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>", view_func=GetTopoImage.as_view("get_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>", view_func=UpdateTopoImage.as_view("update_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>/move", view_func=MoveTopoImage.as_view("move_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>/publish", view_func=PublishTopoImage.as_view("publish_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>/reject", view_func=RejectTopoImage.as_view("reject_topo_image"))
+    topo_image_bp.add_url_rule("/<uuid:image_id>/line-paths", view_func=SyncLinePaths.as_view("sync_line_paths"))
     topo_image_bp.add_url_rule(
-        "/<string:image_id>/line-paths/update-order", view_func=UpdateLinePathOrder.as_view("update_line_path_order")
+        "/<uuid:image_id>/line-paths/update-order", view_func=UpdateLinePathOrder.as_view("update_line_path_order")
     )
     app.register_blueprint(topo_image_bp, url_prefix="/api/topo-images")
 
     # Line path API
     line_path_bp = Blueprint("line-paths", __name__)
-    line_path_bp.add_url_rule("/<string:line_path_id>", view_func=DeleteLinePath.as_view("delete_line_path"))
+    line_path_bp.add_url_rule("/<uuid:line_path_id>", view_func=DeleteLinePath.as_view("delete_line_path"))
     app.register_blueprint(line_path_bp, url_prefix="/api/line-paths")
 
     suggestion_bp = Blueprint("suggestions", __name__)
@@ -720,27 +720,27 @@ def configure_api(app):
     app_alert_bp.add_url_rule("", view_func=GetAppAlerts.as_view("get_app_alerts"))
     app_alert_bp.add_url_rule("/manage", view_func=GetAllAppAlerts.as_view("get_all_app_alerts"))
     app_alert_bp.add_url_rule("", view_func=CreateAppAlert.as_view("create_app_alert"))
-    app_alert_bp.add_url_rule("/<string:alert_id>", view_func=GetAppAlert.as_view("get_app_alert"))
-    app_alert_bp.add_url_rule("/<string:alert_id>", view_func=UpdateAppAlert.as_view("update_app_alert"))
-    app_alert_bp.add_url_rule("/<string:alert_id>", view_func=DeleteAppAlert.as_view("delete_app_alert"))
+    app_alert_bp.add_url_rule("/<uuid:alert_id>", view_func=GetAppAlert.as_view("get_app_alert"))
+    app_alert_bp.add_url_rule("/<uuid:alert_id>", view_func=UpdateAppAlert.as_view("update_app_alert"))
+    app_alert_bp.add_url_rule("/<uuid:alert_id>", view_func=DeleteAppAlert.as_view("delete_app_alert"))
     app.register_blueprint(app_alert_bp, url_prefix="/api/app-alerts")
 
     # Admin messages API (broadcast inbox notifications)
     admin_message_bp = Blueprint("admin-messages", __name__)
     admin_message_bp.add_url_rule("", view_func=GetAdminMessages.as_view("get_admin_messages"))
     admin_message_bp.add_url_rule("", view_func=CreateAdminMessage.as_view("create_admin_message"))
-    admin_message_bp.add_url_rule("/<string:message_id>", view_func=GetAdminMessage.as_view("get_admin_message"))
-    admin_message_bp.add_url_rule("/<string:message_id>", view_func=UpdateAdminMessage.as_view("update_admin_message"))
-    admin_message_bp.add_url_rule("/<string:message_id>", view_func=DeleteAdminMessage.as_view("delete_admin_message"))
+    admin_message_bp.add_url_rule("/<uuid:message_id>", view_func=GetAdminMessage.as_view("get_admin_message"))
+    admin_message_bp.add_url_rule("/<uuid:message_id>", view_func=UpdateAdminMessage.as_view("update_admin_message"))
+    admin_message_bp.add_url_rule("/<uuid:message_id>", view_func=DeleteAdminMessage.as_view("delete_admin_message"))
     app.register_blueprint(admin_message_bp, url_prefix="/api/admin-messages")
 
     # Menu items API
     menu_item_bp = Blueprint("menu-items", __name__)
     menu_item_bp.add_url_rule("", view_func=GetMenuItems.as_view("get_manu_items"))
     menu_item_bp.add_url_rule("", view_func=CreateMenuItem.as_view("create_menu_item"))
-    menu_item_bp.add_url_rule("/<string:menu_item_id>", view_func=GetMenuItem.as_view("get_menu_item"))
-    menu_item_bp.add_url_rule("/<string:menu_item_id>", view_func=DeleteMenuItem.as_view("delete_menu_item"))
-    menu_item_bp.add_url_rule("/<string:menu_item_id>", view_func=UpdateMenuItem.as_view("update_menu_item"))
+    menu_item_bp.add_url_rule("/<uuid:menu_item_id>", view_func=GetMenuItem.as_view("get_menu_item"))
+    menu_item_bp.add_url_rule("/<uuid:menu_item_id>", view_func=DeleteMenuItem.as_view("delete_menu_item"))
+    menu_item_bp.add_url_rule("/<uuid:menu_item_id>", view_func=UpdateMenuItem.as_view("update_menu_item"))
     menu_item_bp.add_url_rule(
         "/update-order-top", view_func=UpdateMenuItemTopOrder.as_view("update_menu_item_top_order")
     )
@@ -771,20 +771,20 @@ def configure_api(app):
     comments_bp = Blueprint("comments", __name__)
     comments_bp.add_url_rule("", view_func=GetComments.as_view("get_comments"))
     comments_bp.add_url_rule("", view_func=CreateComment.as_view("create_comment"))
-    comments_bp.add_url_rule("/<string:comment_id>", view_func=UpdateComment.as_view("update_comment"))
-    comments_bp.add_url_rule("/<string:comment_id>", view_func=DeleteComment.as_view("delete_comment"))
+    comments_bp.add_url_rule("/<uuid:comment_id>", view_func=UpdateComment.as_view("update_comment"))
+    comments_bp.add_url_rule("/<uuid:comment_id>", view_func=DeleteComment.as_view("delete_comment"))
     app.register_blueprint(comments_bp, url_prefix="/api/comments")
 
     # Reactions API (generic)
     reactions_bp = Blueprint("reactions", __name__)
     reactions_bp.add_url_rule(
-        "/<string:target_type>/<string:target_id>", view_func=CreateReaction.as_view("create_reaction")
+        "/<string:target_type>/<uuid:target_id>", view_func=CreateReaction.as_view("create_reaction")
     )
     reactions_bp.add_url_rule(
-        "/<string:target_type>/<string:target_id>", view_func=UpdateReaction.as_view("update_reaction")
+        "/<string:target_type>/<uuid:target_id>", view_func=UpdateReaction.as_view("update_reaction")
     )
     reactions_bp.add_url_rule(
-        "/<string:target_type>/<string:target_id>", view_func=DeleteReaction.as_view("delete_reaction")
+        "/<string:target_type>/<uuid:target_id>", view_func=DeleteReaction.as_view("delete_reaction")
     )
     app.register_blueprint(reactions_bp, url_prefix="/api/reactions")
 

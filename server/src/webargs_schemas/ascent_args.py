@@ -6,6 +6,7 @@ from webargs_schemas.line_args import (
     validate_fa_year,
     validate_rating,
 )
+from webargs_schemas.uuid_string import UUIDString
 from webargs_schemas.video_args import AscentVideoArgsSchema
 
 FA_REMOVAL_MESSAGE_MAX_LENGTH = 2000
@@ -18,7 +19,7 @@ ticks_args = {
 }
 
 ascent_args = {
-    "line": fields.String(required=True, allow_none=False),
+    "line": UUIDString(required=True, allow_none=False),
     "flash": fields.Boolean(required=True),
     "fa": fields.Boolean(required=True),
     "withKneepad": fields.Boolean(required=True),

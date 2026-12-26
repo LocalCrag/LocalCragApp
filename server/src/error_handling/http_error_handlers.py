@@ -1,4 +1,6 @@
 from flask import current_app, jsonify, request
+from psycopg.errors import InvalidTextRepresentation
+from sqlalchemy.exc import DataError
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -57,6 +59,18 @@ def setup_http_error_handlers(app):
     def handle_too_many_requests(error):
         response = jsonify(error.to_dict())
         response.status_code = error.status_code
+        return response
+
+    @app.errorhandler(DataError)
+    def handle_data_error(error):
+        """
+        A value from the request that the database cannot read as the column's type, for example an id that is
+        no UUID, is the caller's mistake and not a server error. Other data errors stay server errors.
+        """
+        if not isinstance(error.orig, InvalidTextRepresentation):
+            raise error
+        response = jsonify(BadRequest("Invalid id or value").to_dict())
+        response.status_code = BadRequest.status_code
         return response
 
     @app.errorhandler(RequestEntityTooLarge)
