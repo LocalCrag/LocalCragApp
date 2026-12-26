@@ -28,6 +28,7 @@ from util.rate_limit import (
     clear_failures,
     count_account_attempt,
     failures_limit_reached,
+    limit_by_account,
     limit_by_account_and_address,
 )
 from util.token_hash import hash_token
