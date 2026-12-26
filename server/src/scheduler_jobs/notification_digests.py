@@ -6,7 +6,7 @@ import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from sqlalchemy import text
+from sqlalchemy import func, text
 
 from extensions import db
 from models.enums.notification_digest_frequency_enum import (
@@ -44,62 +44,83 @@ def send_notification_digests(app, *, respect_digest_schedule: bool = True) -> d
     Returns counts of users and notifications included in digest mails.
     """
     with app.app_context():
-        notifications = (
-            Notification.query.filter(Notification.delivered_at.is_(None), Notification.dismissed_at.is_(None))
-            .order_by(Notification.time_created.asc())
+        user_ids = [
+            row[0]
+            for row in db.session.query(Notification.user_id)
+            .filter(Notification.delivered_at.is_(None), Notification.dismissed_at.is_(None))
+            .group_by(Notification.user_id)
+            .order_by(func.min(Notification.time_created).asc())
             .all()
-        )
-        if not notifications:
-            return {"usersMailed": 0, "notificationsMailed": 0}
-
-        notifications_by_user: dict[str, list[Notification]] = {}
-        for notification in notifications:
-            notifications_by_user.setdefault(str(notification.user_id), []).append(notification)
+        ]
 
         users_mailed = 0
         notifications_mailed = 0
-        for user_id, user_notifications in notifications_by_user.items():
-            user = User.find_by_id(user_id)
-            settings = user.account_settings
-            if (
-                respect_digest_schedule
-                and settings.notification_digest_frequency == NotificationDigestFrequencyEnum.WEEKLY
-                and not _is_monday_utc()
-            ):
+        users_failed = 0
+        for user_id in user_ids:
+            # One savepoint and one commit per user: a failure for one user must not stop the others,
+            # and a user who was mailed must be marked as delivered even if a later user fails.
+            try:
+                with db.session.begin_nested():
+                    mailed = _send_digest_for_user(user_id, respect_digest_schedule=respect_digest_schedule)
+                db.session.commit()
+            except Exception:
+                users_failed += 1
+                app.logger.exception("send_notification_digests failed for user %s", user_id)
                 continue
-
-            mail_notifications = [
-                notification
-                for notification in user_notifications
-                if should_show_notification_to_user(user, notification.type)
-                and should_send_notification_mail(settings, notification.type)
-            ]
-            # Never mail names or links of entities the recipient may not see (any more).
-            hidden_notifications = [
-                notification
-                for notification in mail_notifications
-                if not user_can_see_entity_ref(user, notification.entity_type, notification.entity_id)
-            ]
-            mail_notifications = [
-                notification for notification in mail_notifications if notification not in hidden_notifications
-            ]
-            now_ts = text("CURRENT_TIMESTAMP")
-            for notification in hidden_notifications:
-                db.session.query(Notification).filter(Notification.id == notification.id).update(
-                    {"delivered_at": now_ts}, synchronize_session=False
-                )
-            if not mail_notifications:
-                continue
-
-            send_notification_digest_email(user, mail_notifications)
-            for notification in mail_notifications:
-                db.session.query(Notification).filter(Notification.id == notification.id).update(
-                    {"delivered_at": now_ts}, synchronize_session=False
-                )
-            users_mailed += 1
-            notifications_mailed += len(mail_notifications)
-        db.session.commit()
+            if mailed:
+                users_mailed += 1
+                notifications_mailed += mailed
+        if users_failed:
+            app.logger.error("send_notification_digests failed for %s of %s users", users_failed, len(user_ids))
         return {"usersMailed": users_mailed, "notificationsMailed": notifications_mailed}
+
+
+def _send_digest_for_user(user_id, *, respect_digest_schedule: bool) -> int:
+    """Mail one user's pending notifications and mark them as delivered. Does not commit.
+
+    Returns the number of notifications in the mail (0 when no mail was sent).
+    """
+    user = User.find_by_id(user_id)
+    settings = user.account_settings
+    if (
+        respect_digest_schedule
+        and settings.notification_digest_frequency == NotificationDigestFrequencyEnum.WEEKLY
+        and not _is_monday_utc()
+    ):
+        return 0
+
+    user_notifications = (
+        Notification.query.filter(
+            Notification.user_id == user_id,
+            Notification.delivered_at.is_(None),
+            Notification.dismissed_at.is_(None),
+        )
+        .order_by(Notification.time_created.asc())
+        .all()
+    )
+    mail_notifications = [
+        notification
+        for notification in user_notifications
+        if should_show_notification_to_user(user, notification.type)
+        and should_send_notification_mail(settings, notification.type)
+    ]
+    # Never mail names or links of entities the recipient may not see (any more).
+    hidden_notifications = [
+        notification
+        for notification in mail_notifications
+        if not user_can_see_entity_ref(user, notification.entity_type, notification.entity_id)
+    ]
+    mail_notifications = [
+        notification for notification in mail_notifications if notification not in hidden_notifications
+    ]
+    if mail_notifications:
+        send_notification_digest_email(user, mail_notifications)
+    now_ts = text("CURRENT_TIMESTAMP")
+    for notification in hidden_notifications + mail_notifications:
+        db.session.query(Notification).filter(Notification.id == notification.id).update(
+            {"delivered_at": now_ts}, synchronize_session=False
+        )
+    return len(mail_notifications)
 
 
 def _run_with_lock(app) -> None:

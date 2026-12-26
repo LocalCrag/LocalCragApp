@@ -34,7 +34,7 @@ from util.rock_explorer import (
     rock_explorer_gallery_image_ids_subquery,
 )
 from util.secret_service import SecretService
-from util.security_util import current_user_is_member
+from util.security_util import check_secret_spot_permission, current_user_is_member
 from util.suggestions import optional_request_user
 from util.tag_object_prefetch import prefetch_tag_objects
 from util.tags import hidden_tag_ids_subquery, set_tags, tag_target_visible
@@ -103,7 +103,11 @@ class GetGalleryImages(MethodView):
                 tag_object_model = Sector
             if tag_object_type == "Crag":
                 tag_object_model = Crag
-            tag_object_id = tag_object_model.get_id_by_slug(tag_object_slug)
+            tag_object = tag_object_model.find_by_slug(tag_object_slug)
+            if tag_object_type != "User":
+                # A secret spot answers like a slug that does not exist.
+                check_secret_spot_permission(tag_object)
+            tag_object_id = tag_object.id
 
         if tag_object_id is not None:
             # Get the tag and all child tags (even if the parent tag does not actually exist yet)

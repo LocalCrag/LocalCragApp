@@ -495,7 +495,7 @@ def test_admin_cannot_clear_own_authenticator_without_step_up(client, admin_toke
 
 
 class _Addresses:
-    """Hands out a new client address per request, so only the per-user limit applies."""
+    """Hands out a new client address per request, so only the per-user ceiling applies."""
 
     def __init__(self):
         self.index = 0
@@ -503,6 +503,16 @@ class _Addresses:
     def next(self):
         self.index += 1
         return {"X-Forwarded-For": f"203.0.113.{self.index}"}
+
+
+class _OneAddress:
+    """Sends every request from the same client address."""
+
+    def __init__(self, address="198.51.100.7"):
+        self.address = address
+
+    def next(self):
+        return {"X-Forwarded-For": self.address}
 
 
 def _with_rate_limits(test):
@@ -538,9 +548,9 @@ def _code(client, addresses, challenge, code="000000"):
     )
 
 
-def test_wrong_codes_count_per_user_across_challenges(client, admin_token):
+def test_wrong_codes_count_per_client_across_challenges(client, admin_token):
     secret = _enable_totp(client, admin_token)
-    addresses = _Addresses()
+    addresses = _OneAddress()
 
     def run():
         for _ in range(2):
@@ -551,7 +561,7 @@ def test_wrong_codes_count_per_user_across_challenges(client, admin_token):
         challenge = _password_login(client, addresses).json["challengeToken"]
         for _attempt in range(2):
             assert _code(client, addresses, challenge).status_code == 401
-        # Ten for the user: even the right code on the open challenge is refused.
+        # Ten from this client: even the right code on the open challenge is refused.
         refused = _code(client, addresses, challenge, _totp(secret, step=1))
         assert refused.status_code == 429
         assert refused.json["message"] == "TOO_MANY_REQUESTS"
@@ -565,21 +575,72 @@ def test_wrong_codes_count_per_user_across_challenges(client, admin_token):
     _with_rate_limits(run)
 
 
-def test_correct_code_clears_the_user_count(client, admin_token):
+def test_wrong_codes_from_one_client_do_not_lock_out_another(client, admin_token):
     secret = _enable_totp(client, admin_token)
-    addresses = _Addresses()
+    attacker = _OneAddress("198.51.100.7")
+    owner = _OneAddress("192.0.2.44")
 
     def run():
+        for _ in range(2):
+            challenge = _password_login(client, attacker).json["challengeToken"]
+            for _attempt in range(5):
+                assert _code(client, attacker, challenge).status_code == 401
+        assert _password_login(client, attacker).status_code == 429
+        # The owner signs in from another address with the password and a correct code.
+        challenge = _password_login(client, owner)
+        assert challenge.status_code == 202
+        assert _code(client, owner, challenge.json["challengeToken"], _totp(secret, step=1)).status_code == 202
+        # The first client stays locked.
+        assert _password_login(client, attacker).status_code == 429
+
+    _with_rate_limits(run)
+
+
+def test_wrong_codes_from_many_clients_reach_the_user_ceiling(client, admin_token, mocker):
+    secret = _enable_totp(client, admin_token)
+    mocker.patch("util.two_factor.ACCOUNT_MAX_ATTEMPTS", 7)
+    addresses = _Addresses()
+    known = _OneAddress("192.0.2.44")
+
+    def run():
+        # A completed sign-in makes this address a known one for the account. Its code was
+        # counted for the user before the address was known.
+        challenge = _password_login(client, known).json["challengeToken"]
+        assert _code(client, known, challenge, _totp(secret, step=1)).status_code == 202
+
+        for _ in range(2):
+            challenge = _password_login(client, addresses).json["challengeToken"]
+            for _attempt in range(3):
+                assert _code(client, addresses, challenge).status_code == 401
+        # Seven for the user: one more address is refused, even with the right code.
+        refused = _code(client, addresses, challenge, _totp(secret, step=1))
+        assert refused.status_code == 429
+        assert _password_login(client, addresses).status_code == 429
+        # The ceiling does not apply to the known address.
+        challenge = _password_login(client, known)
+        assert challenge.status_code == 202
+        _forget_used_totp_codes()
+        assert _code(client, known, challenge.json["challengeToken"], _totp(secret, step=1)).status_code == 202
+
+    _with_rate_limits(run)
+
+
+def test_correct_code_clears_the_count_of_its_client(client, admin_token):
+    secret = _enable_totp(client, admin_token)
+    addresses = _OneAddress()
+
+    def run():
+        # Three wrong codes per challenge keep the test under the ten calls per address of the endpoint.
         challenge = _password_login(client, addresses).json["challengeToken"]
-        for _attempt in range(4):
+        for _attempt in range(3):
             assert _code(client, addresses, challenge).status_code == 401
         second = _password_login(client, addresses).json["challengeToken"]
-        for _attempt in range(4):
+        for _attempt in range(3):
             assert _code(client, addresses, second).status_code == 401
         assert _code(client, addresses, second, _totp(secret, step=1)).status_code == 202
 
         third = _password_login(client, addresses).json["challengeToken"]
-        for _attempt in range(4):
+        for _attempt in range(3):
             assert _code(client, addresses, third).status_code == 401
         assert _password_login(client, addresses).status_code == 202
 
@@ -608,7 +669,7 @@ def test_locked_user_gets_no_more_code_mails(client, admin_token, mocker):
     confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
     assert confirmed.status_code == 200
     mails = mocker.patch("util.two_factor.send_two_factor_email")
-    addresses = _Addresses()
+    addresses = _OneAddress()
 
     def run():
         for _ in range(2):
@@ -623,13 +684,13 @@ def test_locked_user_gets_no_more_code_mails(client, admin_token, mocker):
     _with_rate_limits(run)
 
 
-def test_login_code_mails_are_limited_per_user(client, admin_token, mocker):
+def test_login_code_mails_are_limited_per_client(client, admin_token, mocker):
     mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
     assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
     confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
     assert confirmed.status_code == 200
     mails = mocker.patch("util.two_factor.send_two_factor_email")
-    addresses = _Addresses()
+    addresses = _OneAddress()
 
     def run():
         challenge = _password_login(client, addresses).json["challengeToken"]
@@ -646,6 +707,36 @@ def test_login_code_mails_are_limited_per_user(client, admin_token, mocker):
         # A new login would mail again, so it is refused as well.
         assert _password_login(client, addresses).status_code == 429
         assert mails.call_count == 5
+        # Another client still gets its code mail.
+        assert _password_login(client, _OneAddress("192.0.2.44")).status_code == 202
+        assert mails.call_count == 6
+
+    _with_rate_limits(run)
+
+
+def test_login_code_mails_from_many_clients_reach_the_user_ceiling(client, admin_token, mocker):
+    mocker.patch("util.two_factor.generate_numeric_code", return_value="654321")
+    assert client.post("/api/account/two-factor/email", token=admin_token).status_code == 200
+    confirmed = client.post("/api/account/two-factor/email/confirm", json={"code": "654321"}, token=admin_token)
+    assert confirmed.status_code == 200
+    mails = mocker.patch("util.two_factor.send_two_factor_email")
+    mocker.patch("util.two_factor.CODE_MAIL_ACCOUNT_MAX", 4)
+    addresses = _Addresses()
+
+    def run():
+        challenge = _password_login(client, addresses).json["challengeToken"]
+        for _ in range(3):
+            resent = client.post(
+                "/api/login/two-factor/email", json={"challengeToken": challenge}, headers=addresses.next()
+            )
+            assert resent.status_code == 200
+        assert mails.call_count == 4
+        limited = client.post(
+            "/api/login/two-factor/email", json={"challengeToken": challenge}, headers=addresses.next()
+        )
+        assert limited.status_code == 429
+        assert _password_login(client, addresses).status_code == 429
+        assert mails.call_count == 4
 
     _with_rate_limits(run)
 

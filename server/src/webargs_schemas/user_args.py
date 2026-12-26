@@ -3,12 +3,13 @@ from webargs import fields
 
 from models.enums.user_promotion_enum import UserPromotionEnum
 from util.person_names import validate_person_name
+from webargs_schemas.uuid_string import UUIDString
 
 user_args = {
     "firstname": fields.String(required=True, validate=[validate.Length(max=120), validate_person_name]),
     "lastname": fields.String(required=True, validate=[validate.Length(max=120), validate_person_name]),
     "email": fields.String(required=True, validate=validate.Length(max=120)),
-    "avatar": fields.String(required=True, allow_none=True),
+    "avatar": UUIDString(required=True, allow_none=True),
     # Present only when the email address is changing.
     "currentPassword": fields.String(required=False, load_default=None, allow_none=True),
     "passkey": fields.Dict(required=False, load_default=None, allow_none=True),
