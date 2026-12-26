@@ -13,6 +13,7 @@ import {
   readLocalStorageItem,
   writeLocalStorageItem,
 } from '../../utility/local-storage';
+import { scrubOneTimeTokensDeep } from '../../utility/one-time-token-url';
 import {
   applyMatomoTrackerSettings,
   MatomoTrackerInitState,
@@ -109,7 +110,9 @@ export class TrackingConsentService {
       dsn: settings.sentryDsn,
       integrations: [
         Sentry.browserTracingIntegration(),
-        Sentry.replayIntegration(),
+        Sentry.replayIntegration({
+          beforeAddRecordingEvent: scrubOneTimeTokensDeep,
+        }),
       ],
       ignoreErrors: [
         ...SENTRY_IGNORED_NETWORK_ERROR_PATTERNS,
@@ -123,8 +126,9 @@ export class TrackingConsentService {
         ) {
           return null;
         }
-        return event;
+        return scrubOneTimeTokensDeep(event);
       },
+      beforeSendTransaction: scrubOneTimeTokensDeep,
       tracesSampleRate: 1.0,
       tracePropagationTargets: ['localhost', '127.0.0.1'],
       replaysSessionSampleRate: 1.0,

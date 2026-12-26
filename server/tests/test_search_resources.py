@@ -345,3 +345,103 @@ def test_search_is_rate_limited_per_client_address(client):
     finally:
         current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
+
+
+def _make_draft_line(owner_email, slug="the-vessel"):
+    from models.enums.publication_status_enum import PublicationStatusEnum
+
+    line = Line.find_by_slug(slug)
+    line.publication_status = PublicationStatusEnum.DRAFT
+    line.created_by_id = User.find_by_email(owner_email).id
+    db.session.commit()
+    return line
+
+
+def _store_recent_search(user_email, object_type, object_id):
+    recent_search = RecentSearch()
+    recent_search.user_id = User.find_by_email(user_email).id
+    recent_search.object_type = object_type
+    recent_search.object_id = object_id
+    db.session.add(recent_search)
+    db.session.commit()
+
+
+def test_create_recent_search_rejects_another_users_draft(client, member_token):
+    line = _make_draft_line("user@localcrag.invalid.org", slug="super-spreader")
+
+    rv = client.post(
+        "/api/account/recent-searches",
+        token=member_token,
+        json={"objectType": "Line", "objectId": str(line.id)},
+    )
+    assert rv.status_code == 400, rv.text
+    member = User.find_by_email("member@localcrag.invalid.org")
+    assert RecentSearch.query.filter_by(user_id=member.id, object_id=line.id).count() == 0
+
+
+def test_get_recent_searches_hides_another_users_draft(client, member_token):
+    # The member's fixture entry for this line was stored while the line was still visible to them.
+    line = _make_draft_line("user@localcrag.invalid.org")
+    member = User.find_by_email("member@localcrag.invalid.org")
+    assert RecentSearch.query.filter_by(user_id=member.id, object_id=line.id).count() == 1
+
+    rv = client.get("/api/account/recent-searches", token=member_token)
+    assert rv.status_code == 200, rv.text
+    assert str(line.id) not in [item["item"]["id"] for item in rv.json]
+
+
+def test_recent_searches_hide_rejected_line(client, moderator_token):
+    from models.enums.publication_status_enum import PublicationStatusEnum
+
+    line = Line.find_by_slug("the-vessel")
+    line.publication_status = PublicationStatusEnum.REJECTED
+    db.session.commit()
+
+    rv = client.post(
+        "/api/account/recent-searches",
+        token=moderator_token,
+        json={"objectType": "Line", "objectId": str(line.id)},
+    )
+    assert rv.status_code == 400, rv.text
+
+
+def test_recent_searches_show_draft_to_creator_and_moderator(client, user_token, moderator_token):
+    line = _make_draft_line("user@localcrag.invalid.org")
+
+    for token in (user_token, moderator_token):
+        rv = client.post(
+            "/api/account/recent-searches",
+            token=token,
+            json={"objectType": "Line", "objectId": str(line.id)},
+        )
+        assert rv.status_code == 204, rv.text
+        rv = client.get("/api/account/recent-searches", token=token)
+        assert rv.status_code == 200, rv.text
+        assert rv.json[0]["item"]["id"] == str(line.id)
+
+
+def test_recent_searches_hide_another_members_draft_feature(client, member_token):
+    from models.enums.rock_explorer_feature_status_enum import (
+        RockExplorerFeatureStatusEnum,
+    )
+    from models.rock_explorer_feature import RockExplorerFeature
+
+    feature = RockExplorerFeature()
+    feature.title = "Someone else's draft feature"
+    feature.geometry = {"type": "Point", "coordinates": [8.1, 50.2]}
+    feature.status = RockExplorerFeatureStatusEnum.DRAFT
+    feature.created_by_id = User.find_by_email("moderator@localcrag.invalid.org").id
+    db.session.add(feature)
+    db.session.commit()
+
+    rv = client.post(
+        "/api/account/recent-searches",
+        token=member_token,
+        json={"objectType": "RockExplorerFeature", "objectId": str(feature.id)},
+    )
+    assert rv.status_code == 400, rv.text
+
+    _store_recent_search("member@localcrag.invalid.org", "RockExplorerFeature", feature.id)
+    rv = client.get("/api/account/recent-searches", token=member_token)
+    assert rv.status_code == 200, rv.text
+    assert str(feature.id) not in [item["item"]["id"] for item in rv.json]
