@@ -2,10 +2,12 @@
 
 This document provides an overview of the environment variables used in the server application. Each variable is described with its type, possible values, and purpose.
 
+Boolean variables accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off` in any case. The server refuses to start on any other value, so a typo cannot switch a setting off. An empty variable keeps the default.
+
 | **Variable**              | **Type (Possible Values)**                                | **Description**                                                                        |
 |---------------------------|-----------------------------------------------------------|----------------------------------------------------------------------------------------|
 | `SQLALCHEMY_DATABASE_URI` | `string` (e.g., `postgresql://user:password@host/dbname`) | Database connection string for SQLAlchemy.                                             |
-| `SECRET_KEY`              | `string` (at least 32 characters when `FRONTEND_HOST` uses `https://`, e.g. `openssl rand -hex 32`) | Secret key used for application security. Signs the session cookies.                    |
+| `SECRET_KEY`              | `string` (at least 32 characters unless `FRONTEND_HOST` is a local `http://` address such as `http://localhost:4200`, e.g. `openssl rand -hex 32`) | Secret key used for application security. Signs the session cookies.                    |
 | `TOTP_ENCRYPTION_KEY`     | `string` (at least 32 characters, e.g. `openssl rand -hex 32`) | Encrypts authenticator (TOTP) secrets in the database. Required once anyone uses an authenticator app: without it, setting one up is refused, and the upgrade stops if users already have one. Keep it safe and do not change it, or every authenticator has to be set up again. |
 | `SESSION_COOKIE_SECURE`   | `boolean` (default `true`)                                | Secure flag on session cookies. Keep `true` for HTTPS production. **Must be `false` for local HTTP** (e.g. `dev.cfg` / docker-compose.dev), or the browser will not store session cookies and login will not persist. The server refuses `false` when `FRONTEND_HOST` starts with `https://`. |
 | `SESSION_COOKIE_SAMESITE` | `Lax` / `Strict` / `None` (default `Lax`)                 | Use `Lax` for same-origin prod. Cross-origin SPA needs `None` and Secure=true.          |
@@ -15,7 +17,7 @@ This document provides an overview of the environment variables used in the serv
 | `SMTP_PASSWORD`           | `string`                                                  | Password for the SMTP server.                                                          |
 | `SMTP_PORT`               | `integer` (e.g., `465`, `587`)                            | Port number for the SMTP server.                                                       |
 | `SMTP_TYPE`               | `string` (`smtps`, `starttls`, `plain`, `disabled`)       | Type of SMTP connection. If set to disabled, no emails are sent.                       |
-| `S3_PASSWORD`             | `string` (at least 16 characters when `FRONTEND_HOST` uses `https://`) | Password / secret key for accessing object storage (e.g., SeaweedFS or S3).            |
+| `S3_PASSWORD`             | `string` (at least 16 characters unless `FRONTEND_HOST` is a local `http://` address such as `http://localhost:4200`) | Password / secret key for accessing object storage (e.g., SeaweedFS or S3).            |
 | `S3_USER`                 | `string`                                                  | User / access key for object storage.                                                  |
 | `S3_ENDPOINT`             | `string` (e.g., `https://s3.example.com`)                 | Endpoint URL for object storage.                                                       |
 | `S3_REGION`               | `string` (e.g., `us-east-1`)                              | Region for object storage.                                                             |
