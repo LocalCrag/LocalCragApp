@@ -110,6 +110,16 @@ export const NOTIFICATIONS = {
     title: marker('notifications.ASCENT_UPDATED_TITLE'),
     message: marker('notifications.ASCENT_UPDATED_MESSAGE'),
   },
+  ASCENT_FA_REMOVED_BY_MODERATOR: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.ASCENT_FA_REMOVED_BY_MODERATOR_TITLE'),
+    message: marker('notifications.ASCENT_FA_REMOVED_BY_MODERATOR_MESSAGE'),
+  },
+  ASCENT_VIDEO_REMOVED_BY_MODERATOR: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.ASCENT_VIDEO_REMOVED_BY_MODERATOR_TITLE'),
+    message: marker('notifications.ASCENT_VIDEO_REMOVED_BY_MODERATOR_MESSAGE'),
+  },
   ASCENT_DELETED: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.ASCENT_DELETED_TITLE'),

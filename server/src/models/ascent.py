@@ -31,6 +31,11 @@ class Ascent(BaseEntity):
 
     ascent_date = db.Column(db.Date(), nullable=False)
 
+    # Set when a moderator clears the FA flag or removes the video of someone else's ascent.
+    # The owner cannot set the flag or a video again while the marker is set.
+    fa_removed_by_moderator = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    video_removed_by_moderator = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+
     __table_args__ = (UniqueConstraint("created_by_id", "line_id", name="_user_line_uc"),)
 
     @property

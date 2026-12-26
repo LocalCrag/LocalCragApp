@@ -8,6 +8,7 @@ from marshmallow_schemas.line_schema import AscentAndTodoLineSchema
 from marshmallow_schemas.reactions_schema import ReactionUserListSchema
 from marshmallow_schemas.sector_schema import AscentAndTodoSectorSchema
 from marshmallow_schemas.video_schema import VideoSchema
+from util.auth_session import get_current_user
 
 
 class AscentSchema(BaseEntitySchema):
@@ -28,6 +29,9 @@ class AscentSchema(BaseEntitySchema):
     area = fields.Nested(AscentAndTodoAreaSchema())
     reactions = fields.Method(serialize="get_reactions")
     commentCount = fields.Method(serialize="get_comment_count")
+    # Set for the ascent's owner only, so the edit form can lock what a moderator removed.
+    faRemovedByModerator = fields.Method(serialize="get_fa_removed_by_moderator")
+    videoRemovedByModerator = fields.Method(serialize="get_video_removed_by_moderator")
 
     def get_reactions(self, obj):
         # Set by GetAscents resource (fallback to empty list)
@@ -35,6 +39,17 @@ class AscentSchema(BaseEntitySchema):
 
     def get_comment_count(self, obj):
         return int(getattr(obj, "_comment_count", 0))
+
+    @staticmethod
+    def _viewer_is_owner(obj):
+        user = get_current_user()
+        return user is not None and getattr(obj, "created_by_id", None) == user.id
+
+    def get_fa_removed_by_moderator(self, obj):
+        return bool(getattr(obj, "fa_removed_by_moderator", False)) and self._viewer_is_owner(obj)
+
+    def get_video_removed_by_moderator(self, obj):
+        return bool(getattr(obj, "video_removed_by_moderator", False)) and self._viewer_is_owner(obj)
 
 
 class PaginatedAscentsSchema(ma.SQLAlchemySchema):

@@ -217,6 +217,13 @@
           {{ t("removeVideo") }}
         </button>
       </div>
+    } @else if (videoLocked) {
+      <p
+        class="mt-4 text-center text-sm text-muted-foreground"
+        data-cy="ascent-video-locked"
+      >
+        {{ t("videoRemovedByModerator") }}
+      </p>
     } @else {
       <div class="mt-4 flex justify-center">
         <button
@@ -265,6 +272,8 @@
           hlmToggle
           type="button"
           class="ascent-flag"
+          data-cy="ascent-fa"
+          [disabled]="faLocked"
           [state]="ascentForm.get('fa')?.value ? 'on' : 'off'"
           (stateChange)="ascentForm.get('fa')?.setValue($event === 'on')"
         >
@@ -283,6 +292,14 @@
         </button>
       }
     </div>
+    @if (faLocked && (gymMode$ | async) === false) {
+      <p
+        class="mt-2 text-center text-sm text-muted-foreground"
+        data-cy="ascent-fa-locked"
+      >
+        {{ t("faRemovedByModerator") }}
+      </p>
+    }
   </form>
 
   <div class="form-actions">
