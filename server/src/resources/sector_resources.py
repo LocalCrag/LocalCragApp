@@ -100,7 +100,9 @@ class GetSectors(MethodView):
         """
         Returns all sectors of a crag.
         """
-        crag_id = Crag.get_id_by_slug(crag_slug)
+        crag: Crag = Crag.find_by_slug(crag_slug)
+        check_secret_spot_permission(crag)
+        crag_id = crag.id
         sectors: Sector = Sector.return_all(
             filter=lambda: Sector.crag_id == crag_id, order_by=lambda: Sector.order_index.asc()
         )
@@ -254,7 +256,9 @@ class GetSectorGrades(MethodView):
         Returns the grades of all lines of a sector.
         """
         instance_settings = InstanceSettings.return_it()
-        sector_id = Sector.get_id_by_slug(sector_slug)
+        sector: Sector = Sector.find_by_slug(sector_slug)
+        check_secret_spot_permission(sector)
+        sector_id = sector.id
         query = (
             db.session.query(
                 Line.type,

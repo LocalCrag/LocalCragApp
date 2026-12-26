@@ -553,6 +553,9 @@ def _sync_closure_schedules(entity, schedules_data: list[dict[str, Any]], fk_fie
     """Create, update, or delete owned schedules so they match ``schedules_data``."""
     validate_closure_schedules_payload(schedules_data)
     incoming_ids = {str(item["id"]) for item in schedules_data if item.get("id")}
+    # Ids are resolved only against the entity's own schedules, never globally, so a payload for one entity cannot
+    # rewrite a schedule that belongs to another one.
+    own_schedules = {str(schedule.id): schedule for schedule in entity.closure_schedules}
 
     for schedule in list(entity.closure_schedules):
         if str(schedule.id) not in incoming_ids:
@@ -561,7 +564,7 @@ def _sync_closure_schedules(entity, schedules_data: list[dict[str, Any]], fk_fie
     for item in schedules_data:
         schedule_id = item.get("id")
         if schedule_id:
-            schedule = ClosureSchedule.find_by_id(schedule_id)
+            schedule = own_schedules.get(str(schedule_id))
             if schedule is None:
                 raise BadRequest(f"Unknown closure schedule id {schedule_id}")
             _schedule_from_payload(item, schedule)

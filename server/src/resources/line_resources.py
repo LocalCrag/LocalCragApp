@@ -370,6 +370,8 @@ class CreateLine(MethodView):
         Creates a line. Moderators publish immediately. Other accounts create a draft when suggestions are enabled.
         """
         area = Area.find_by_slug(area_slug)
+        # Before anything else, so a secret area answers like a slug that does not exist.
+        check_secret_spot_permission(area)
         line_data = parser.parse(line_args, request, validate=cross_validate_line_args)
         created_by = get_current_user()
         # A climbed project can be suggested even when other suggestions are turned off.
@@ -380,7 +382,6 @@ class CreateLine(MethodView):
         else:
             # The instance setting does not apply here, but a per-account ban still does.
             require_not_suggestion_banned(created_by)
-        check_secret_spot_permission(area)
         assert_ancestors_not_archived(area)
 
         if not cross_validate_grade(line_data["authorGradeValue"], line_data["gradeScale"], line_data["type"]):
@@ -700,6 +701,7 @@ class DeleteLine(MethodView):
         @param line_slug: Slug of the line to delete.
         """
         line: Line = Line.find_by_slug(line_slug)
+        check_secret_spot_permission(line)
         assert_can_delete_publication(get_current_user(), line)
 
         db.session.delete(line)

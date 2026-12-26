@@ -192,7 +192,9 @@ class GetCragGrades(MethodView):
         Returns the grades of all lines of a crag.
         """
         instance_settings = InstanceSettings.return_it()
-        crag_id = Crag.get_id_by_slug(crag_slug)
+        crag: Crag = Crag.find_by_slug(crag_slug)
+        check_secret_spot_permission(crag)
+        crag_id = crag.id
         query = (
             db.session.query(
                 Line.type,

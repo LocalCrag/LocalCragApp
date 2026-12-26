@@ -10,6 +10,7 @@ from util.validators import (
     validate_language,
     validate_single_line_text,
 )
+from webargs_schemas.uuid_string import UUIDString
 
 
 def _validate_map_layer_url(url: str) -> None:
@@ -138,10 +139,10 @@ instance_settings_args = {
         allow_none=True,
         validate=validate.Regexp(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
     ),
-    "logoImage": fields.String(required=True, allow_none=True),
-    "darkLogoImage": fields.String(required=True, allow_none=True),
-    "faviconImage": fields.String(required=True, allow_none=True),
-    "bgImage": fields.String(required=True, allow_none=True),
+    "logoImage": UUIDString(required=True, allow_none=True),
+    "darkLogoImage": UUIDString(required=True, allow_none=True),
+    "faviconImage": UUIDString(required=True, allow_none=True),
+    "bgImage": UUIDString(required=True, allow_none=True),
     "arrowColor": fields.Str(required=True, validate=color_validator),
     "arrowTextColor": fields.Str(required=True, validate=color_validator),
     "arrowHighlightColor": fields.Str(required=True, validate=color_validator),
