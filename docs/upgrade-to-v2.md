@@ -9,7 +9,8 @@ What changes for operators:
 - **The server uses its own database role** instead of the Postgres superuser, and needs its own password.
 - **Authenticator secrets are encrypted** with a new key, `TOTP_ENCRYPTION_KEY`.
 - **Session cookies:** the server refuses to start with `SESSION_COOKIE_SECURE=false` while `FRONTEND_HOST` starts with `https://`, and it needs `FRONTEND_HOST` to be set.
-- **Storage:** the public S3 host passes only downloads (`GET`, `HEAD`) to SeaweedFS, and the storage secret keys need at least 16 characters (`SECRET_KEY` at least 32 behind `https://`).
+- **Boolean settings:** `SESSION_COOKIE_SECURE`, `RATE_LIMIT_ENABLED` and `SENTRY_ENABLED` accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off`. The server refuses to start on any other value instead of reading it as `false`.
+- **Storage:** the public S3 host passes only downloads (`GET`, `HEAD`) to SeaweedFS, and the storage secret keys need at least 16 characters (`SECRET_KEY` at least 32; only a local `http://` `FRONTEND_HOST` such as `http://localhost:4200` accepts shorter ones).
 - **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default. Backups are encrypted, need a passphrase, and read with their own read-only accounts.
 - **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only. The server's SeaweedFS account is limited to the app bucket, and every container runs without Linux capabilities on a read-only filesystem.
 
@@ -104,7 +105,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 | `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
 | `FRONTEND_HOST` | Yes | The public URL of the site. The server now refuses to start without it. |
 | `S3_PASSWORD` | Yes | Now at least 16 characters; the `seaweedfs_config` service refuses a shorter one. To change it, set the new value and run `docker compose up -d`, which updates SeaweedFS and the server together. |
-| `SECRET_KEY` | Yes | Now at least 32 characters when `FRONTEND_HOST` starts with `https://`, e.g. `openssl rand -hex 32`. A new key signs everyone out. |
+| `SECRET_KEY` | Yes | Now at least 32 characters, e.g. `openssl rand -hex 32`, unless `FRONTEND_HOST` is a local `http://` address (localhost, a private IP address, a name without a dot). A new key signs everyone out. |
 | `RATE_LIMIT_ENABLED` | No | Replaces `MAIL_RATE_LIMIT_ENABLED`, which is removed. `false` turns off every rate limit; only for test installs. Default `true`. |
 
 **Storage accounts:** the `S3_USER` account may now only read, write and list objects in `S3_BUCKET`, as the server needs; it is no longer a SeaweedFS admin. Anonymous visitors can download objects of `S3_BUCKET` only. If you put other buckets on the bundled SeaweedFS, they are no longer publicly readable, and `S3_USER` cannot reach them.

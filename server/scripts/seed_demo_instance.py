@@ -1,4 +1,4 @@
-"""Wipe a deployed instance down to the superadmin and load demo data.
+"""Wipe a test instance down to the superadmin and load demo data.
 
 Run from the server source directory (``/app/src`` in the server image):
 
@@ -8,6 +8,9 @@ The script refuses to run unless ``LOCALCRAG_DEMO_SEED`` is ``destroy`` and the
 database has exactly one superadmin. It logs that user's email and the
 database host before deleting. SMTP settings stay as deployed. Seeded users use
 ``.invalid`` addresses, which ``send_generic_mail`` does not hand to SMTP.
+
+Seeded users, three admins among them, share one password. It is random for each
+run and logged once at the end. Do not run this on an instance with real data.
 """
 
 import logging
@@ -35,10 +38,7 @@ def main():
 
 
 def _run():
-    from create_migration_dummy_data import (
-        MIGRATION_USER_PASSWORD,
-        create_migration_dummy_data,
-    )
+    from create_migration_dummy_data import create_migration_dummy_data
 
     from app import app
     from extensions import db
@@ -55,10 +55,11 @@ def _run():
         logger.info("Database wiped. Loading demo data.")
 
     add_initial_data()
-    create_migration_dummy_data(demo=True)
+    password = create_migration_dummy_data(demo=True)
     logger.info(
-        "Demo data ready. Test users sign in as migration-user-NNN@localcrag.invalid with password %s.",
-        MIGRATION_USER_PASSWORD,
+        "Demo data ready. Test users sign in as migration-user-NNN@localcrag.invalid with password %s. "
+        "The password is new for each run and only its hash is stored.",
+        password,
     )
 
 

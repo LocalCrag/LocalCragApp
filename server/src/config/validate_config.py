@@ -1,3 +1,6 @@
+import ipaddress
+from urllib.parse import urlparse
+
 # Body limit for every request except uploads. JSON payloads, including long descriptions
 # and recorded GPS paths, stay far below this.
 MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
@@ -6,11 +9,15 @@ MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
 SECRET_SETTINGS = ("SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PASSWORD")
 PLACEHOLDER_SECRET_PREFIX = "changeme"
 
-# Minimum lengths of secrets on a public instance (FRONTEND_HOST with https://). SECRET_KEY
-# signs the session cookies. S3_PASSWORD is the storage account's secret key; hosted S3
-# providers issue keys of 30 characters and more. The documented `openssl rand -hex 32`
-# gives 64 characters.
+# Minimum lengths of secrets on every instance that is not local development (see
+# is_local_development). SECRET_KEY signs the session cookies. S3_PASSWORD is the storage
+# account's secret key; hosted S3 providers issue keys of 30 characters and more. The
+# documented `openssl rand -hex 32` gives 64 characters.
 MIN_SECRET_LENGTHS = {"SECRET_KEY": 32, "S3_PASSWORD": 16}
+
+# Host names that never resolve on the public internet: reserved by RFC 6761 and RFC 6762,
+# and ".internal", which ICANN reserved for private use.
+LOCAL_HOST_SUFFIXES = (".localhost", ".local", ".test", ".internal")
 
 
 def normalize_config_urls(config):
@@ -22,6 +29,27 @@ def normalize_config_urls(config):
         url = config.get(key)
         if url:
             config[key] = url.rstrip("/")
+
+
+def is_local_development(config):
+    """Whether FRONTEND_HOST is a plain http:// address that only a local network can reach.
+
+    That is http:// with localhost, a host name without a dot, a name under a reserved local
+    suffix, or a loopback, private or link-local IP address. Everything else counts as a real
+    instance: every https:// address, and http:// with a public name or address.
+    """
+    try:
+        parsed = urlparse((config.get("FRONTEND_HOST") or "").strip())
+        hostname = (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return False
+    if parsed.scheme.lower() != "http" or not hostname:
+        return False
+    try:
+        address = ipaddress.ip_address(hostname)
+    except ValueError:
+        return "." not in hostname or hostname.endswith(LOCAL_HOST_SUFFIXES)
+    return address.is_loopback or address.is_private or address.is_link_local
 
 
 def validate_config(config):
@@ -68,6 +96,14 @@ def validate_config(config):
     # Make sure we have a database connection string
     if not config["SQLALCHEMY_DATABASE_URI"]:
         raise Exception("Invalid config: SQLALCHEMY_DATABASE_URI needs to be set.")
+
+    # Console mail writes password reset links, two-factor codes and the first superadmin
+    # password to the server log.
+    if config["PRINT_MAILS_TO_CONSOLE"] and not is_local_development(config):
+        raise Exception(
+            "Invalid config: PRINT_MAILS_TO_CONSOLE must be False unless FRONTEND_HOST is a local http:// address."
+            " It writes reset links, login codes and passwords to the server log. Configure SMTP instead."
+        )
 
     # Validate SMTP configuration if not printing mails to console
     if not config["PRINT_MAILS_TO_CONSOLE"]:
@@ -127,17 +163,18 @@ def reject_placeholder_secrets(config):
 
 
 def reject_short_secrets(config):
-    """Refuse short secrets on a public instance, i.e. when FRONTEND_HOST uses https://.
+    """Refuse short secrets on every instance that is not local development.
 
-    Local development and the tests run on http:// with short throwaway keys.
+    Local development and the tests run on http://localhost with short throwaway keys.
     """
-    if not (config.get("FRONTEND_HOST") or "").lower().startswith("https://"):
+    if is_local_development(config):
         return
     for key, min_length in MIN_SECRET_LENGTHS.items():
         value = config.get(key)
         if isinstance(value, str) and value and len(value) < min_length:
             raise Exception(
-                f"Invalid config: {key} must be at least {min_length} characters when FRONTEND_HOST uses https://."
+                f"Invalid config: {key} must be at least {min_length} characters unless FRONTEND_HOST is a local"
+                " http:// address."
                 " Set a random secret, e.g. the output of `openssl rand -hex 32`."
             )
 

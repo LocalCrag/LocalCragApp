@@ -1,17 +1,17 @@
-from webargs import fields
+from webargs_schemas.uuid_string import UUIDString
 
 move_line_args = {
-    "areaId": fields.Str(required=True),
+    "areaId": UUIDString(required=True),
 }
 
 move_area_args = {
-    "sectorId": fields.Str(required=True),
+    "sectorId": UUIDString(required=True),
 }
 
 move_sector_args = {
-    "cragId": fields.Str(required=True),
+    "cragId": UUIDString(required=True),
 }
 
 move_topo_image_args = {
-    "areaId": fields.Str(required=True),
+    "areaId": UUIDString(required=True),
 }
