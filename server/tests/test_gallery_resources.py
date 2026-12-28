@@ -607,3 +607,113 @@ def test_gallery_keeps_published_line_tags(client, member_token, moderator_token
     assert slug in _tag_slugs(item)
     rv = client.get(f"/api/gallery?tag-object-type=Line&tag-object-slug={slug}")
     assert image_id in {item["id"] for item in rv.json["items"]}
+
+
+def _create_draft_rock_explorer_feature(owner_email, title="Secret draft boulder"):
+    from models.enums.rock_explorer_feature_status_enum import (
+        RockExplorerFeatureStatusEnum,
+    )
+    from models.rock_explorer_feature import RockExplorerFeature
+
+    feature = RockExplorerFeature()
+    feature.title = title
+    feature.geometry = {"type": "Point", "coordinates": [8.1, 50.2]}
+    feature.status = RockExplorerFeatureStatusEnum.DRAFT
+    feature.created_by_id = User.find_by_email(owner_email).id
+    db.session.add(feature)
+    db.session.commit()
+    return feature
+
+
+def _feature_tag_ids(item):
+    return {tag["object"]["id"] for tag in item["tags"] if tag["objectType"] == "RockExplorerFeature"}
+
+
+def test_gallery_hides_draft_rock_explorer_tags_from_other_users(client, member_token, user_token, moderator_token):
+    draft = _create_draft_rock_explorer_feature(MEMBER)
+    area = Area.find_by_slug("shark-attack")
+    image_id = _post_gallery_image(
+        client,
+        member_token,
+        [
+            {"objectType": "RockExplorerFeature", "objectId": str(draft.id)},
+            {"objectType": "Area", "objectId": str(area.id)},
+        ],
+    )
+    area_query = "&tag-object-type=Area&tag-object-slug=shark-attack"
+
+    # The moderator is a member too, but a draft belongs to its creator alone.
+    item = _listed_image(client, image_id, moderator_token, area_query)
+    assert item is not None
+    assert "shark-attack" in _tag_slugs(item)
+    assert _feature_tag_ids(item) == set()
+
+    for token in (None, user_token, moderator_token):
+        for query in ("", area_query):
+            rv = client.get(f"/api/gallery?per_page=100{query}", token=token)
+            assert rv.status_code == 200
+            assert str(draft.id) not in rv.text
+            assert draft.title not in rv.text
+
+    item = _listed_image(client, image_id, member_token, area_query)
+    assert _feature_tag_ids(item) == {str(draft.id)}
+
+
+def test_gallery_hides_draft_rock_explorer_tags_in_published_feature_listing(client, member_token, moderator_token):
+    draft = _create_draft_rock_explorer_feature(MEMBER)
+    published = _create_rock_explorer_feature()
+    rv = client.post(
+        "/api/gallery",
+        token=moderator_token,
+        json={"fileId": _file_id(), "tags": [{"objectType": "RockExplorerFeature", "objectId": str(published.id)}]},
+    )
+    assert rv.status_code == 201, rv.text
+    image_id = rv.json["id"]
+    image = GalleryImage.find_by_id(image_id)
+    image.created_by_id = User.find_by_email(MEMBER).id
+    db.session.commit()
+    both_tags = [
+        {"objectType": "RockExplorerFeature", "objectId": str(published.id)},
+        {"objectType": "RockExplorerFeature", "objectId": str(draft.id)},
+    ]
+    rv = client.put(f"/api/gallery/{image_id}", token=member_token, json=_gallery_put_payload(both_tags))
+    assert rv.status_code == 200, rv.text
+    assert _feature_tag_ids(rv.json) == {str(published.id), str(draft.id)}
+
+    feature_query = f"&tag-object-type=RockExplorerFeature&tag-object-id={published.id}"
+    item = _listed_image(client, image_id, moderator_token, feature_query)
+    assert _feature_tag_ids(item) == {str(published.id)}
+    item = _listed_image(client, image_id, member_token, feature_query)
+    assert _feature_tag_ids(item) == {str(published.id), str(draft.id)}
+
+
+def test_gallery_update_by_moderator_hides_and_keeps_draft_rock_explorer_tag(client, member_token, moderator_token):
+    draft = _create_draft_rock_explorer_feature(MEMBER)
+    area = Area.find_by_slug("shark-attack")
+    area_tag = {"objectType": "Area", "objectId": str(area.id)}
+    image_id = _post_gallery_image(
+        client, member_token, [{"objectType": "RockExplorerFeature", "objectId": str(draft.id)}, area_tag]
+    )
+
+    # The moderator edits the image with the tags they were shown. The hidden draft tag must survive.
+    rv = client.put(
+        f"/api/gallery/{image_id}",
+        token=moderator_token,
+        json=_gallery_put_payload([area_tag], description="Edited"),
+    )
+    assert rv.status_code == 200, rv.text
+    assert str(draft.id) not in rv.text
+    assert draft.title not in rv.text
+    assert "shark-attack" in _tag_slugs(rv.json)
+
+    rv = client.get(
+        f"/api/gallery?per_page=100&tag-object-type=RockExplorerFeature&tag-object-id={draft.id}", token=member_token
+    )
+    assert rv.status_code == 200
+    assert [item["id"] for item in rv.json["items"]] == [image_id]
+    assert rv.json["items"][0]["description"] == "Edited"
+
+    # The owner can still remove the tag.
+    rv = client.put(f"/api/gallery/{image_id}", token=member_token, json=_gallery_put_payload([area_tag]))
+    assert rv.status_code == 200, rv.text
+    assert _feature_tag_ids(rv.json) == set()

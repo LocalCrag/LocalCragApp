@@ -58,11 +58,29 @@ def set_image_tags(image, tag_data):
 
 
 def _dump_gallery_image(image, user, payload=None):
-    """Dump a gallery image without tags of drafts or rejected content the user may not see."""
+    """Dump a gallery image without tags of drafts or rejected content the user may not see.
+
+    This covers topo drafts and rock explorer drafts, see :func:`util.tags.tag_target_visible`.
+    """
     if payload is None:
         payload = gallery_image_schema.dump(image)
     payload["tags"] = tag_schema.dump([tag for tag in image.tags if tag_target_visible(tag, user)])
     return payload
+
+
+def _with_hidden_rock_explorer_tags(tag_data, image, user):
+    """
+    Add the image's rock explorer tags the user may not see to the submitted tags.
+
+    The editor was never shown these tags, so their client cannot send them back. Without this, a
+    moderator editing an image would silently unlink it from another member's draft.
+    """
+    hidden = [
+        {"objectType": tag.object_type, "objectId": tag.object_id}
+        for tag in image.tags
+        if tag.object_type == "RockExplorerFeature" and not tag_target_visible(tag, user)
+    ]
+    return list(tag_data or []) + hidden
 
 
 def _assert_can_view_rock_explorer_tag_targets(tag_data, user, current_tags=()) -> None:
@@ -225,7 +243,7 @@ class UpdateGalleryImage(MethodView):
             raise Unauthorized("You are not allowed to update this image.")
 
         _assert_can_view_rock_explorer_tag_targets(image_data["tags"], user, image.tags)
-        set_image_tags(image, image_data["tags"])
+        set_image_tags(image, _with_hidden_rock_explorer_tags(image_data["tags"], image, user))
 
         image.description = image_data["description"] or None
 
