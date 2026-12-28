@@ -194,6 +194,14 @@ client:
     # Example: "letsencrypt-prod" or "letsencrypt-staging"
     clusterIssuer: ""
 
+    # IngressClass of the chart's Ingresses (spec.ingressClassName). The chart needs Traefik
+    # (middlewares, IngressRoutes), so this names the Traefik class; another controller would
+    # serve the Ingresses without HTTPS redirect, security headers or upload checks.
+    # "traefik" is the class of Traefik on k3s and of the Traefik Helm chart installed as
+    # release "traefik". Check yours with kubectl get ingressclass. "" leaves the field out,
+    # so the cluster's default class applies.
+    className: traefik
+
     # Strict-Transport-Security on every HTTPS response of the client, API and S3 hosts.
     # Browsers then refuse plain HTTP for the host until maxAge (seconds) has passed.
     # includeSubDomains extends that to every subdomain of the host. preload is only
