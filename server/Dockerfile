@@ -10,9 +10,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install pipenv
-COPY Pipfile Pipfile.lock /build/
 WORKDIR /build
+# pipenv and its dependencies are pinned by version and hash in pipenv-build.txt, which is
+# compiled from pipenv-build.in (the command is in the file header).
+COPY pipenv-build.txt /build/
+RUN pip install --require-hashes -r pipenv-build.txt
+COPY Pipfile Pipfile.lock /build/
 # Production packages only, installed from the lock file with its hashes into a
 # virtualenv that the runtime stage copies.
 RUN pipenv verify \

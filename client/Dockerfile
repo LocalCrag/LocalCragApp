@@ -1,7 +1,10 @@
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# No lifecycle scripts: the build needs none of them. The package's own postinstall would
+# download a Playwright browser, and esbuild, lmdb, @parcel/watcher and msgpackr-extract
+# get their binaries from prebuilt optional packages instead of an install script.
+RUN npm ci --ignore-scripts
 COPY . .
 # Next images pass a build id (commit hash and time). Release builds omit it.
 # Read the ARG by its environment name. A `$` in that name is expanded by the
