@@ -915,10 +915,10 @@ def test_update_user_invalid_email(client, member_token):
     assert res["message"] == ResponseMessage.EMAIL_INVALID.value
 
 
-def test_promote_answer_holds_no_private_account_data(client, moderator_token):
+def test_promote_answer_holds_no_private_account_data(client, admin_token):
     user = User.find_by_slug("user-user")
 
-    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": "USER"})
+    rv = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "USER"})
 
     assert rv.status_code == 200
     assert rv.json["id"] == str(user.id)
@@ -936,13 +936,13 @@ def test_promote_answer_holds_no_private_account_data(client, moderator_token):
         assert private_field not in rv.json
 
 
-def test_promote_user_to_member(client, moderator_token, admin_token):
+def test_promote_user_to_member(client, admin_token):
     user = User.find_by_slug("user-user")
 
     data = {
         "promotionTarget": "USER",
     }
-    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json=data)
+    rv = client.put(f"/api/users/{user.id}/promote", token=admin_token, json=data)
     assert rv.status_code == 200
     res = rv.json
     assert res["superadmin"] is False
@@ -953,7 +953,7 @@ def test_promote_user_to_member(client, moderator_token, admin_token):
     data = {
         "promotionTarget": "MEMBER",
     }
-    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json=data)
+    rv = client.put(f"/api/users/{user.id}/promote", token=admin_token, json=data)
     assert rv.status_code == 200
     res = rv.json
     assert res["superadmin"] is False
@@ -982,6 +982,43 @@ def test_promote_user_to_member(client, moderator_token, admin_token):
     assert res["admin"] is True
     assert res["moderator"] is True
     assert res["member"] is True
+
+
+def test_moderator_cannot_grant_member_status(client, moderator_token):
+    user = User.find_by_slug("user-user")
+    assert user.member is False
+
+    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": "MEMBER"})
+
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+    assert User.find_by_slug("user-user").member is False
+
+
+def test_moderator_cannot_revoke_member_status(client, moderator_token, admin_token):
+    user = User.find_by_slug("user-user")
+    granted = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "MEMBER"})
+    assert granted.status_code == 200
+
+    rv = client.put(f"/api/users/{user.id}/promote", token=moderator_token, json={"promotionTarget": "USER"})
+
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+    assert User.find_by_slug("user-user").member is True
+
+
+def test_admin_can_grant_and_revoke_member_status(client, admin_token):
+    user = User.find_by_slug("user-user")
+
+    granted = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "MEMBER"})
+    assert granted.status_code == 200
+    assert granted.json["member"] is True
+    assert User.find_by_slug("user-user").member is True
+
+    revoked = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "USER"})
+    assert revoked.status_code == 200
+    assert revoked.json["member"] is False
+    assert User.find_by_slug("user-user").member is False
 
 
 def test_moderator_cannot_grant_staff_roles(client, moderator_token):

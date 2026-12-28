@@ -528,6 +528,7 @@ export class UserListComponent implements OnInit {
           userId: user.id,
           role: userPromotionTarget(user),
           suggestionsEnabled: user.suggestionsEnabled,
+          canChangeRole: this.isAdmin,
         },
       },
     );

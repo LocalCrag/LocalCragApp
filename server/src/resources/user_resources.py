@@ -581,7 +581,8 @@ class RegisterUser(MethodView):
 
 class PromoteUser(MethodView):
 
-    @session_required(moderator=True)
+    # Only admins change roles. The member role unlocks secret spots, so moderators may not grant or revoke it.
+    @session_required(admin=True)
     def put(self, user_id):
         promotion_data = parser.parse(user_promotion_args, request)
         own_user = User.find_by_email(get_session_identity())
@@ -599,13 +600,6 @@ class PromoteUser(MethodView):
 
         # The user list only lets a superadmin change an admin. A regular admin cannot.
         if user.admin and not own_user.superadmin:
-            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
-
-        target = promotion_data["promotionTarget"]
-        # Moderators may set USER or MEMBER, and only on accounts below moderator.
-        # Granting moderator or admin, or changing an existing moderator, requires an admin.
-        staff_target = target in (UserPromotionEnum.MODERATOR, UserPromotionEnum.ADMIN)
-        if not own_user.admin and (user.moderator or staff_target):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
 
         # We always set multiple properties, so we can later easily check permissions by a single bool value
@@ -628,8 +622,7 @@ class PromoteUser(MethodView):
 
         db.session.add(user)
         db.session.commit()
-        # Moderators may change roles but not read account data such as the email
-        # address or the two-factor state, so the answer carries the roles only.
+        # The answer carries the roles only, without account data such as the email address or the two-factor state.
         return user_role_schema.dump(user), 200
 
 

@@ -19,6 +19,8 @@ export interface UserRightsDialogData {
   userId: string;
   role: UserPromotionTargets;
   suggestionsEnabled: boolean;
+  // Only admins change roles. Moderators may still change the suggestion right.
+  canChangeRole: boolean;
 }
 
 export function userPromotionTarget(user: User): UserPromotionTargets {
@@ -58,6 +60,7 @@ export class UserRightsDialogComponent {
   private readonly data = this.context as UserRightsDialogData;
   selectedRole = this.data.role;
   suggestionsEnabled = this.data.suggestionsEnabled;
+  readonly canChangeRole = this.data.canChangeRole;
   readonly saving = signal(false);
   roleOptions = [
     UserPromotionTargets.USER,
@@ -98,7 +101,8 @@ export class UserRightsDialogComponent {
     if (this.saving()) {
       return;
     }
-    const roleChanged = this.selectedRole !== this.data.role;
+    const roleChanged =
+      this.canChangeRole && this.selectedRole !== this.data.role;
     const persistSuggestions =
       this.showSuggestionRight &&
       (roleChanged || this.suggestionsEnabled !== this.data.suggestionsEnabled);
