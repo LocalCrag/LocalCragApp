@@ -41,8 +41,8 @@ postgres:
 # REQUIRED: SMTP configuration for sending emails
 smtp:
   host: "smtp.gmail.com"       # Your SMTP server hostname
-  port: "587"                  # SMTP port (587 for STARTTLS, 465 for SSL)
-  type: "starttls"             # Connection type: "starttls", "ssl", or "plain"
+  port: "587"                  # SMTP port (587 for STARTTLS, 465 for SMTPS)
+  type: "starttls"             # Connection type: "smtps", "starttls", "plain", or "disabled" (sends no emails)
 
 # REQUIRED: Email address used as sender for system emails
 systemEmail: "noreply@example.com"
