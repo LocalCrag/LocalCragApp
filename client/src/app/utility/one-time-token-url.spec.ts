@@ -20,6 +20,11 @@ describe('parseOneTimeTokenUrl', () => {
       token: TOKEN,
       cleanPath: '/activate-account',
     });
+    expect(parseOneTimeTokenUrl('/change-email', `#${TOKEN}`)).toEqual({
+      route: 'change-email',
+      token: TOKEN,
+      cleanPath: '/change-email',
+    });
   });
 
   it('reads the token from a path segment', () => {
@@ -94,6 +99,28 @@ describe('captureOneTimeTokenFromLocation', () => {
     expect(takeOneTimeToken('activate-account')).toBe(TOKEN);
   });
 
+  it('removes the fragment token of both email-change links', () => {
+    const confirm = fakeHistory();
+    captureOneTimeTokenFromLocation(
+      { pathname: '/change-email', hash: `#${TOKEN}`, search: '' },
+      confirm,
+    );
+    expect(confirm.calls).toEqual([[{ navigationId: 1 }, '', '/change-email']]);
+    expect(takeOneTimeToken('change-email/cancel')).toBe('');
+    expect(takeOneTimeToken('change-email')).toBe(TOKEN);
+
+    const cancel = fakeHistory();
+    captureOneTimeTokenFromLocation(
+      { pathname: '/change-email/cancel', hash: `#${TOKEN}`, search: '' },
+      cancel,
+    );
+    expect(cancel.calls).toEqual([
+      [{ navigationId: 1 }, '', '/change-email/cancel'],
+    ]);
+    expect(takeOneTimeToken('change-email')).toBe('');
+    expect(takeOneTimeToken('change-email/cancel')).toBe(TOKEN);
+  });
+
   it('hands a token out once and only for its own route', () => {
     captureOneTimeTokenFromLocation(
       { pathname: `/change-email/cancel/${TOKEN}`, hash: '', search: '' },
@@ -136,6 +163,12 @@ describe('scrubOneTimeTokens', () => {
     );
     expect(scrubOneTimeTokens(`/change-email/cancel/${TOKEN}`)).toBe(
       '/change-email/cancel/[Filtered]',
+    );
+    expect(scrubOneTimeTokens(`/change-email#${TOKEN}`)).toBe(
+      '/change-email#[Filtered]',
+    );
+    expect(scrubOneTimeTokens(`/change-email/cancel#${TOKEN}`)).toBe(
+      '/change-email/cancel#[Filtered]',
     );
     expect(scrubOneTimeTokens(`/activate-account%23${TOKEN}`)).toBe(
       '/activate-account%23[Filtered]',

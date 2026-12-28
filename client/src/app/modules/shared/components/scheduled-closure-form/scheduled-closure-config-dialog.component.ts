@@ -74,7 +74,8 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
 
   scheduleForm: FormGroup;
   readonly isOpen = signal(false);
-  schedule: ClosureSchedule;
+  // A signal, so that open(), called by the parent, re-renders this OnPush component.
+  readonly schedule = signal<ClosureSchedule | null>(null);
   startDate: Date | null = null;
   endDate: Date | null = null;
   readonly scheduleTypes = CLOSURE_SCHEDULE_TYPES;
@@ -169,7 +170,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
       0,
       1,
     );
-    this.schedule = schedule;
+    this.schedule.set(schedule);
     patchClosureScheduleDialogForm(this.scheduleForm, schedule);
     this.syncDatesFromForm();
     this.isOpen.set(true);
@@ -248,9 +249,10 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
       this.scheduleForm.get('endDate')?.updateValueAndValidity();
     }
     if (this.scheduleForm.valid) {
-      readClosureScheduleFromDialogForm(this.scheduleForm, this.schedule);
-      if (!this.schedule.id) {
-        this.newSchedule.emit(this.schedule);
+      const schedule = this.schedule();
+      readClosureScheduleFromDialogForm(this.scheduleForm, schedule);
+      if (!schedule.id) {
+        this.newSchedule.emit(schedule);
       }
       this.isOpen.set(false);
     } else {

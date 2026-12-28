@@ -765,8 +765,8 @@ def test_email_change_mails_carry_different_tokens(client, member_token, smtp_mo
         "currentPassword": "member",
     }
     assert client.put("/api/account", token=member_token, json=data).status_code == 200
-    confirm_token = mailed_token(smtp_mock, "moved-tokens@example.com", "change-email/")
-    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel/")
+    confirm_token = mailed_token(smtp_mock, "moved-tokens@example.com", "change-email#")
+    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel#")
     assert confirm_token != cancel_token
 
     # Each inbox gets only its own token.
@@ -856,7 +856,7 @@ def test_update_user_email_held_by_an_expired_pending_change(client, member_toke
     stored = User.find_by_email("member@localcrag.invalid.org")
     assert stored.new_email == "wanted@example.com"
     assert stored.new_email_hash is not None
-    assert mailed_token(smtp_mock, "wanted@example.com", "change-email/")
+    assert mailed_token(smtp_mock, "wanted@example.com", "change-email#")
 
     other = User.find_by_email("admin@localcrag.invalid.org")
     assert other.new_email is None

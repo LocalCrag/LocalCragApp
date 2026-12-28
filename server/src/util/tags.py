@@ -5,6 +5,7 @@ from extensions import db
 from models.area import Area
 from models.crag import Crag
 from models.enums.publication_status_enum import PublicationStatusEnum
+from models.enums.rock_explorer_feature_status_enum import RockExplorerFeatureStatusEnum
 from models.line import Line
 from models.sector import Sector
 from models.tag import Tag
@@ -12,6 +13,7 @@ from util.generic_relationships import check_object_exists
 from util.secret_service import SecretService
 
 TOPO_TAG_MODELS = {"Line": Line, "Area": Area, "Sector": Sector, "Crag": Crag}
+ROCK_EXPLORER_TAG_TYPE = "RockExplorerFeature"
 
 
 def can_tag_object(object_type, object_id) -> bool:
@@ -36,11 +38,18 @@ def can_tag_object(object_type, object_id) -> bool:
 
 def tag_target_visible(tag, user) -> bool:
     """
-    Whether a tag's topo target may be shown to the user.
+    Whether a tag's target may be shown to the user.
 
-    Drafts are shown to their creator and to moderators. Rejected targets are hidden from everyone.
+    Topo drafts are shown to their creator and to moderators. Rejected targets are hidden from everyone.
+    Rock explorer features are shown to members, and a rock explorer draft to its creator only.
     Tags of other types, and tags whose target is gone, are not filtered here.
     """
+    if tag.object_type == ROCK_EXPLORER_TAG_TYPE:
+        if tag.object is None:
+            return True
+        from util.rock_explorer import can_view_feature
+
+        return can_view_feature(tag.object, user)
     if tag.object_type not in TOPO_TAG_MODELS or tag.object is None:
         return True
     from util.suggestions import can_view_publication
@@ -49,10 +58,15 @@ def tag_target_visible(tag, user) -> bool:
 
 
 def hidden_tag_ids_subquery(user):
-    """Select the ids of tags whose topo target fails :func:`tag_target_visible` for the user."""
+    """Select the ids of tags whose target fails :func:`tag_target_visible` for the user."""
+    from models.rock_explorer_feature import RockExplorerFeature
     from util.suggestions import publication_visibility_clause
 
-    selects = []
+    feature_hidden = [Tag.object_type == ROCK_EXPLORER_TAG_TYPE]
+    if user is not None and user.member:
+        feature_hidden.append(RockExplorerFeature.status == RockExplorerFeatureStatusEnum.DRAFT)
+        feature_hidden.append(RockExplorerFeature.created_by_id != user.id)
+    selects = [select(Tag.id).join(RockExplorerFeature, Tag.object_id == RockExplorerFeature.id).where(*feature_hidden)]
     for object_type, model in TOPO_TAG_MODELS.items():
         visible = or_(
             publication_visibility_clause(model, user, include_covered_projects=True),

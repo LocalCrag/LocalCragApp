@@ -256,7 +256,7 @@ def send_change_email_address_email(user: User, token: str):
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, change_email_address_mail)
     msg["To"] = user.new_email
-    action_link = _frontend_url(f"change-email/{token}")
+    action_link = _frontend_url(f"change-email#{token}")
     template = render_template(
         "change-email-address-mail.html",
         name="{} {}".format(user.firstname, user.lastname),
@@ -276,7 +276,7 @@ def send_email_change_notice(user: User, token: str):
     """
     msg, i18n_keyword_arg_dict = prepare_message(user, email_change_notice_mail)
     msg["To"] = user.email
-    action_link = _frontend_url(f"change-email/cancel/{token}")
+    action_link = _frontend_url(f"change-email/cancel#{token}")
     template = render_template(
         "email-change-notice-mail.html",
         name="{} {}".format(user.firstname, user.lastname),

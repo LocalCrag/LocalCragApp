@@ -14,6 +14,14 @@ from models.enums.notification_type_enum import NotificationTypeEnum
 from models.notification import Notification
 from models.user import User
 from util.notifications import create_notification_for_user
+from util.rate_limit import take_from_account_budget
+
+# Users one author may newly notify by mentions per hour, over all texts they save.
+# Without it an account could reach many users by posting and editing comments, each
+# with new mentions. Moderators, admins and the superadmin are exempt.
+MENTION_NOTIFICATION_BUCKET = "mention-notify"
+MENTION_NOTIFICATION_MAX = 30
+MENTION_NOTIFICATION_WINDOW = 60 * 60
 
 _BUTTON_TAG = re.compile(r"<button\b[^>]*>", re.IGNORECASE)
 _ATTR = re.compile(r"""data-mention-(type|id)=["']([^"']+)["']""", re.IGNORECASE)
@@ -61,6 +69,11 @@ def notify_user_mentions_before_flush(session: Session, _flush_context, _instanc
     object is not notified again when another of its texts mentions them too.
     A user is notified at most once per object: removing a mention and adding
     it back in a later save does not notify them again.
+
+    An author who used up the hourly budget (MENTION_NOTIFICATION_MAX) still saves
+    the text, and the mentions past the budget create no notification. The save is
+    not rejected, because this runs inside the flush of every save that holds rich
+    text, where a failure would discard what the author wrote.
     """
     if session.info.get("notifying_user_mentions"):
         return
@@ -74,12 +87,13 @@ def notify_user_mentions_before_flush(session: Session, _flush_context, _instanc
 
     session.info["notifying_user_mentions"] = True
     try:
-        _create_mention_notifications(session, actor.id)
+        _create_mention_notifications(session, actor)
     finally:
         session.info.pop("notifying_user_mentions", None)
 
 
-def _create_mention_notifications(session: Session, actor_id) -> None:
+def _create_mention_notifications(session: Session, actor) -> None:
+    actor_id = actor.id
     pending: list[tuple[object, str, set[uuid.UUID]]] = []
     for obj in list(session.new) + list(session.dirty):
         entity_type, fields = _mention_columns(obj)
@@ -112,7 +126,7 @@ def _create_mention_notifications(session: Session, actor_id) -> None:
         ]
     for obj, entity_type, ids in visible:
         ids = ids - _already_notified(session, entity_type, obj.id, ids)
-        for user_id in ids:
+        for user_id in _within_mention_budget(actor, ids):
             session.add(
                 create_notification_for_user(
                     user_id,
@@ -122,6 +136,21 @@ def _create_mention_notifications(session: Session, actor_id) -> None:
                     entity_id=obj.id,
                 )
             )
+
+
+def _within_mention_budget(actor, user_ids: set[uuid.UUID]) -> list[uuid.UUID]:
+    """The users the author may still notify this hour. Counts them against the author's budget."""
+    ordered = sorted(user_ids, key=str)
+    if actor.moderator or actor.admin or actor.superadmin:
+        return ordered
+    granted = take_from_account_budget(
+        MENTION_NOTIFICATION_BUCKET,
+        str(actor.id),
+        len(ordered),
+        MENTION_NOTIFICATION_MAX,
+        MENTION_NOTIFICATION_WINDOW,
+    )
+    return ordered[:granted]
 
 
 def _already_notified(session: Session, entity_type: str, entity_id, user_ids: set[uuid.UUID]) -> set[uuid.UUID]:

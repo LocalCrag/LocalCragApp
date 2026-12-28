@@ -768,6 +768,8 @@
   "accountSettingsForm.notificationsLabel": "E-Mail-Benachrichtigungen",
   "accountSettingsForm.commentReplyMailsEnabled": "Kommentare",
   "accountSettingsForm.commentReplyMailsEnabledDescription": "Benachrichtigung bei Antworten auf deine Kommentare.",
+  "accountSettingsForm.mentionMailsEnabled": "Erwähnungen",
+  "accountSettingsForm.mentionMailsEnabledDescription": "Benachrichtigung, wenn dich jemand erwähnt.",
   "accountSettingsForm.reactionNotificationsEnabled": "Reaktionen",
   "accountSettingsForm.reactionNotificationsEnabledDescription": "Benachrichtigung bei Reaktionen auf deine Inhalte.",
   "accountSettingsForm.systemNotificationsEnabled": "Systembenachrichtigungen",

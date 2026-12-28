@@ -71,6 +71,7 @@ class UpdateAccountSettings(MethodView):
         settings = user.account_settings
         was_excluded_from_rankings = settings.exclude_from_rankings
         settings.comment_reply_mails_enabled = data["commentReplyMailsEnabled"]
+        settings.mention_mails_enabled = data["mentionMailsEnabled"]
         settings.reaction_notifications_enabled = data["reactionNotificationsEnabled"]
         settings.system_notifications_enabled = data["systemNotificationsEnabled"]
         settings.moderator_task_notifications_enabled = data["moderatorTaskNotificationsEnabled"]
