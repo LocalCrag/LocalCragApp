@@ -1,8 +1,19 @@
 import os
 
+TRUE_VALUES = ("1", "true", "yes", "on")
+FALSE_VALUES = ("0", "false", "no", "off")
 
-def _parse_bool(value: str) -> bool:
-    return value.strip().lower() in ("1", "true", "yes", "on")
+
+def _parse_bool(var_name: str, value: str) -> bool:
+    """Read a boolean environment variable. A typo must not silently turn a setting off."""
+    normalized = value.strip().lower()
+    if normalized in TRUE_VALUES:
+        return True
+    if normalized in FALSE_VALUES:
+        return False
+    raise Exception(
+        f"Invalid config: {var_name} must be one of true, false, 1, 0, yes, no, on or off, but is {value!r}."
+    )
 
 
 def overwrite_config_by_env_vars(app):
@@ -66,6 +77,6 @@ def overwrite_config_by_env_vars(app):
         if raw is None:
             continue
         if var_name in bool_vars:
-            app.config[var_name] = _parse_bool(raw)
+            app.config[var_name] = _parse_bool(var_name, raw)
         else:
             app.config[var_name] = raw

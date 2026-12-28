@@ -24,6 +24,7 @@ from resources.user_resources import (
 from util.auth_session import (
     create_session_for_user,
     current_user,
+    end_other_sessions,
     load_request_session,
     session_required,
     set_session_cookies,
@@ -77,6 +78,7 @@ class PasskeyRegisterVerify(MethodView):
         user = current_user
         require_step_up(user, data.get("password"), data.get("stepUpCredential"))
         credential = register_passkey(user, data["credential"], data.get("name"))
+        end_other_sessions(user)
         return passkey_schema.dump(credential), 201
 
 

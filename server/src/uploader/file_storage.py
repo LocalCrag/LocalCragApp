@@ -77,6 +77,27 @@ def delete_storage_keys(keys: Iterable[str]) -> int:
     return len(unique_keys)
 
 
+def discard_storage_keys(keys: Iterable[str]) -> None:
+    """Remove objects written by a request that then failed.
+
+    No files row will point at them, so the quota, the capacity check and the cleanup
+    job would never see them. A failed delete is logged and does not replace the
+    error the request is already answering with.
+    """
+    try:
+        delete_storage_keys(keys)
+    except Exception:
+        logger.exception("Could not remove the objects of a failed upload.")
+
+
+def discard_stored_files(files: Iterable[object]) -> None:
+    """Remove the stored objects of File objects that will not be saved."""
+    keys: set[str] = set()
+    for file in files:
+        keys.update(storage_keys_for_deleted_file(getattr(file, "filename", None)))
+    discard_storage_keys(keys)
+
+
 def object_storage_configured() -> bool:
     """True when this process can reach a bucket.
 

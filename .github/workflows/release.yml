@@ -11,6 +11,8 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    # The bot key lives in this environment, which only main and next may use.
+    environment: release-bot
     steps:
       - name: Validate branch
         shell: bash
@@ -60,7 +62,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -73,9 +75,25 @@ jobs:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: npx semantic-release
 
+  # The images are published by a run of the Publish Docker Images workflow on main,
+  # started here once semantic-release is done. That run builds from the release tag and
+  # skips every version tag that is already in the registry, so a release run without a
+  # new version publishes nothing.
+  publish-images:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start Publish Docker Images on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-docker.yml --repo "${GITHUB_REPOSITORY}" --ref main
+
   sync-next:
     needs: release
     runs-on: ubuntu-latest
+    environment: release-bot
     steps:
       # Only the permissions needed to push to the protected next branch.
       - name: Generate token

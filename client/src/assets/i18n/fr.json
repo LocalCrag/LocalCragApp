@@ -1188,6 +1188,8 @@
   "notifications.TABU_HOLD_SELF_INTERSECTING_MESSAGE": "Déplacez les sommets pour éviter les intersections, puis fermez la zone.",
   "notifications.TOO_MANY_TABU_AREAS_TITLE": "Trop de zones tabou",
   "notifications.TOO_MANY_TABU_AREAS_MESSAGE": "Une image topo peut contenir au maximum 50 zones tabou. Supprimez-en une avant d'en dessiner une autre.",
+  "notifications.TOO_MANY_MENTIONS_TITLE": "Trop de mentions",
+  "notifications.TOO_MANY_MENTIONS_MESSAGE": "Un commentaire peut mentionner au maximum 10 personnes. Supprimez quelques mentions et réessayez.",
   "notifications.TABU_AREA_TOO_LARGE_TITLE": "Zone tabou trop grande",
   "notifications.TABU_AREA_TOO_LARGE_MESSAGE": "Une zone tabou peut avoir au maximum 100 points. Terminez la zone ou supprimez des points.",
   "notifications.MENU_PAGE_DELETED_TITLE": "Page de menu supprimée",

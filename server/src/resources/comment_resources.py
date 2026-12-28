@@ -39,13 +39,20 @@ from util.rock_explorer import assert_can_view_feature
 from util.secret_service import SecretService
 from util.security_util import current_user_is_member
 from util.suggestions import assert_can_view_publication
+from util.user_mentions import user_mention_ids
 from webargs_schemas.comment_args import comment_args, comment_update_args
+
+# Users one comment may mention. Each mention sends a notification and a mail the
+# recipient cannot turn off, so without a cap one comment could reach about 100 users.
+COMMENT_MAX_USER_MENTIONS = 10
 
 
 def _comment_message(raw: str) -> str:
     message = sanitize_comment_message(raw)
     if not message:
         raise BadRequest("Message is required.")
+    if len(user_mention_ids(message)) > COMMENT_MAX_USER_MENTIONS:
+        raise BadRequest(ResponseMessage.TOO_MANY_MENTIONS.value, extras=COMMENT_MAX_USER_MENTIONS)
     return message
 
 

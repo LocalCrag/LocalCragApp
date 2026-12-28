@@ -96,7 +96,6 @@
     "@ngrx/store-devtools": "^22.0.1",
     "@playwright/test": "^1.62.1",
     "@sentry/cli": "^2.42.2",
-    "@spartan-ng/cli": "^1.9.0",
     "@tailwindcss/cli": "^4.3.2",
     "@types/geojson": "^7946.0.16",
     "@types/mapbox-gl": "^3.1.0",

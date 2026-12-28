@@ -78,6 +78,19 @@ def create_session_for_user(user: User) -> Session:
     return Session.create_for_user(user, current_app.config["SESSION_LIFETIME"])
 
 
+def end_other_sessions(user: User) -> None:
+    """
+    Signs the account out everywhere except this browser, and commits.
+
+    Called when a login factor is added. A session opened earlier, for example with a
+    stolen password before the owner turned two-factor authentication on, must not
+    outlive that change.
+    """
+    current = load_request_session()
+    Session.revoke_others_for_user(user.id, current.id if current is not None else None)
+    db.session.commit()
+
+
 _REQUEST_SESSION_KEY = "lc.auth_session"
 _REQUEST_USER_KEY = "lc.current_user"
 _REQUEST_IS_MODERATOR_KEY = "lc.current_user_is_moderator"

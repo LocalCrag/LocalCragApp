@@ -1,7 +1,10 @@
 import pytest
+from flask import Config, Flask
 
 from app import app
+from config.env_var_config import _parse_bool, overwrite_config_by_env_vars
 from config.validate_config import (
+    is_local_development,
     normalize_config_urls,
     reject_placeholder_secrets,
     reject_short_secrets,
@@ -56,7 +59,8 @@ def _valid_config(**overrides):
         "SUPERADMIN_FIRSTNAME": "Admin",
         "SUPERADMIN_LASTNAME": "User",
         "SQLALCHEMY_DATABASE_URI": "postgresql://localhost/localcrag",
-        "PRINT_MAILS_TO_CONSOLE": True,
+        "PRINT_MAILS_TO_CONSOLE": False,
+        "SMTP_TYPE": "disabled",
         "S3_ENDPOINT": None,
         "MAX_FILE_SIZE": 100,
         "MAX_IMAGE_SIZE": 100,
@@ -111,10 +115,11 @@ def test_validate_config_rejects_placeholder_secret_key():
 
 
 @pytest.mark.parametrize(("key", "min_length"), [("SECRET_KEY", 32), ("S3_PASSWORD", 16)])
-def test_short_secrets_are_refused_behind_https(key, min_length):
+@pytest.mark.parametrize("frontend_host", ["https://localcrag.example.com", "http://localcrag.example.com"])
+def test_short_secrets_are_refused_on_public_hosts(key, min_length, frontend_host):
     with pytest.raises(Exception, match=f"{key} must be at least {min_length} characters"):
-        reject_short_secrets({"FRONTEND_HOST": "https://localcrag.example.com", key: "x" * (min_length - 1)})
-    reject_short_secrets({"FRONTEND_HOST": "https://localcrag.example.com", key: "x" * min_length})
+        reject_short_secrets({"FRONTEND_HOST": frontend_host, key: "x" * (min_length - 1)})
+    reject_short_secrets({"FRONTEND_HOST": frontend_host, key: "x" * min_length})
 
 
 def test_short_secrets_are_allowed_for_local_http():
@@ -142,3 +147,96 @@ def test_validate_config_rejects_short_s3_password_behind_https():
     )
     with pytest.raises(Exception, match="S3_PASSWORD must be at least 16 characters"):
         validate_config(config)
+
+
+@pytest.mark.parametrize(
+    "frontend_host",
+    [
+        "http://localhost:4200",
+        "http://LOCALHOST:4200/",
+        "http://app.localhost",
+        "http://127.0.0.1:4200",
+        "http://[::1]:4200",
+        "http://192.168.1.20:4200",
+        "http://10.0.2.2:4200",
+        "http://client:4200",
+        "http://laptop.local:4200",
+        "http://localcrag.test",
+    ],
+)
+def test_local_http_hosts_count_as_development(frontend_host):
+    assert is_local_development({"FRONTEND_HOST": frontend_host})
+
+
+@pytest.mark.parametrize(
+    "frontend_host",
+    [
+        None,
+        "",
+        "localhost:4200",
+        "https://localhost:4200",
+        "https://localcrag.example.com",
+        "http://localcrag.example.com",
+        "http://localhost.example.com",
+        "http://8.8.8.8:4200",
+        "http://[2001:4860:4860::8888]",
+        "http://[not-an-address",
+    ],
+)
+def test_other_hosts_do_not_count_as_development(frontend_host):
+    assert not is_local_development({"FRONTEND_HOST": frontend_host})
+
+
+@pytest.mark.parametrize("frontend_host", ["https://localcrag.example.com", "http://localcrag.example.com"])
+def test_console_mail_is_refused_on_public_hosts(frontend_host):
+    with pytest.raises(Exception, match="PRINT_MAILS_TO_CONSOLE must be False"):
+        validate_config(_valid_config(FRONTEND_HOST=frontend_host, PRINT_MAILS_TO_CONSOLE=True))
+
+
+def test_console_mail_is_allowed_for_local_http():
+    config = _valid_config(
+        FRONTEND_HOST="http://localhost:4200", SESSION_COOKIE_SECURE=False, PRINT_MAILS_TO_CONSOLE=True
+    )
+    validate_config(config)
+
+
+@pytest.mark.parametrize("config_file", ["template.cfg", "test-ci.cfg", "test-ci-unittests.cfg", "test-ci-e2e.cfg"])
+def test_shipped_config_files_count_as_development(config_file):
+    """The dev template and the CI configs use console mail and short throwaway keys."""
+    config = Config(app.root_path)
+    config.from_pyfile(f"config/{config_file}")
+    assert is_local_development(config)
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("true", True), (" On ", True), ("1", True), ("YES", True)])
+def test_parse_bool_reads_true_values(raw, expected):
+    assert _parse_bool("RATE_LIMIT_ENABLED", raw) is expected
+
+
+@pytest.mark.parametrize("raw", ["false", " Off ", "0", "NO"])
+def test_parse_bool_reads_false_values(raw):
+    assert _parse_bool("RATE_LIMIT_ENABLED", raw) is False
+
+
+@pytest.mark.parametrize("raw", ["ture", "flase", "enabled", "2", " "])
+def test_parse_bool_refuses_unknown_values(raw):
+    with pytest.raises(Exception, match="RATE_LIMIT_ENABLED must be one of true, false"):
+        _parse_bool("RATE_LIMIT_ENABLED", raw)
+
+
+@pytest.mark.parametrize("var_name", ["RATE_LIMIT_ENABLED", "SESSION_COOKIE_SECURE", "SENTRY_ENABLED"])
+def test_env_var_typo_in_boolean_stops_startup(monkeypatch, var_name):
+    monkeypatch.setenv(var_name, "ture")
+    with pytest.raises(Exception, match=f"{var_name} must be one of true, false"):
+        overwrite_config_by_env_vars(Flask("config-test"))
+
+
+def test_env_var_boolean_overrides_and_empty_keeps_default(monkeypatch):
+    target = Flask("config-test")
+    target.config["RATE_LIMIT_ENABLED"] = True
+    target.config["SESSION_COOKIE_SECURE"] = True
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    overwrite_config_by_env_vars(target)
+    assert target.config["RATE_LIMIT_ENABLED"] is True
+    assert target.config["SESSION_COOKIE_SECURE"] is False

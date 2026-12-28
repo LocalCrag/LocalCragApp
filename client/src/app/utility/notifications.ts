@@ -494,6 +494,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.TOO_MANY_TABU_AREAS_TITLE'),
     message: marker('notifications.TOO_MANY_TABU_AREAS_MESSAGE'),
   },
+  TOO_MANY_MENTIONS: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TOO_MANY_MENTIONS_TITLE'),
+    message: marker('notifications.TOO_MANY_MENTIONS_MESSAGE'),
+  },
   TABU_AREA_TOO_LARGE: {
     type: NotificationType.ERROR,
     title: marker('notifications.TABU_AREA_TOO_LARGE_TITLE'),

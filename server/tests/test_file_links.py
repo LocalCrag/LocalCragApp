@@ -7,27 +7,23 @@ from flask import current_app
 from sqlalchemy import text
 
 from extensions import db
-from models.admin_message import AdminMessage
 from models.area import Area
 from models.ascent import Ascent
-from models.closure_schedule import ClosureSchedule
-from models.comment import Comment
 from models.crag import Crag
 from models.file import File
 from models.file_link import FileLink
-from models.gallery_image import GalleryImage
 from models.line import Line
 from models.map_marker import MapMarker
 from models.menu_page import MenuPage
 from models.moderator_task import ModeratorTask
 from models.post import Post
 from models.region import Region
-from models.rock_explorer_feature import RockExplorerFeature
 from models.sector import Sector
 from models.topo_image import TopoImage
 from models.user import User
 from uploader.file_storage import storage_keys_for_deleted_file
 from util.file_links import (
+    PLAIN_TEXT_COLUMNS,
     backfill_file_links,
     delete_unattached_file_rows,
     delete_unattached_files,
@@ -52,12 +48,17 @@ def test_file_owners_are_discovered_from_mapped_models(client):
         ModeratorTask: {"description"},
         TopoImage: {"description"},
         MapMarker: {"description"},
-        GalleryImage: {"description"},
-        AdminMessage: {"text"},
-        RockExplorerFeature: {"description"},
-        Comment: {"message"},
-        Ascent: {"comment"},
-        ClosureSchedule: {"reason"},
+    }
+    # A new Text column shows up above unless it is listed as plain text. Add it to
+    # PLAIN_TEXT_COLUMNS unless it stores sanitized rich text that may embed an image.
+    assert PLAIN_TEXT_COLUMNS == {
+        ("videos", "url"),
+        ("ascents", "comment"),
+        ("gallery_images", "description"),
+        ("rock_explorer_features", "description"),
+        ("admin_messages", "text"),
+        ("closure_schedules", "reason"),
+        ("comments", "message"),
     }
     references = set(file_reference_tables())
     assert references == {
@@ -123,6 +124,15 @@ def test_saving_rich_text_writes_and_replaces_file_links():
     region.description = "<p>No image.</p>"
     db.session.commit()
     assert FileLink.query.filter_by(object_id=region.id, field_name="description").count() == 0
+
+
+def test_plain_text_naming_a_file_does_not_attach_it():
+    row = _file("fedcbafedcbafedcbafedcbafedcbafe.jpeg", days_old=0)
+    ascent = Ascent.query.first()
+    ascent.comment = f'src="{row.filename}"'
+    db.session.commit()
+
+    assert FileLink.query.filter_by(file_id=row.id).count() == 0
 
 
 def test_deleting_the_owner_removes_its_file_links():

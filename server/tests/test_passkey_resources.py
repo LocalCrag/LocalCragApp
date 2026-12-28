@@ -657,3 +657,22 @@ def test_passkey_activation_keeps_the_passkey(client):
     user = _activate_passkey(client, email, authenticator, activation_hash)
     assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 1
     assert _passkey_login(client, authenticator).status_code == 202
+
+
+def test_adding_a_passkey_ends_other_sessions(client, admin_token):
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    other = Session.create_for_user(user, timedelta(days=1))
+    db.session.commit()
+    other_id = other.id
+
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    credential = _passkey_for(user).registration_credential(options.json, ORIGIN)
+    registered = client.post(
+        "/api/passkeys/register/verify",
+        json={"credential": credential, "name": "Laptop", "password": "admin"},
+        token=admin_token,
+    )
+
+    assert registered.status_code == 201
+    assert Session.query.filter_by(id=other_id).first() is None
+    assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None

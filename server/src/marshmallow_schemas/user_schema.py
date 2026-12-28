@@ -28,6 +28,15 @@ class UserPublicSchema(ma.SQLAlchemySchema):
     todoListPrivate = fields.Boolean(attribute="account_settings.todo_list_private")
 
 
+class UserRoleSchema(UserPublicSchema):
+    """Public profile fields plus the role flags. The answer to a role change."""
+
+    superadmin = fields.Boolean()
+    admin = fields.Boolean()
+    moderator = fields.Boolean()
+    member = fields.Boolean()
+
+
 class UserSchema(BaseEntitySchema):
     email = fields.String()
     firstname = fields.String()
@@ -81,4 +90,5 @@ user_min_schema = UserMinSchema(many=True)
 paginated_users_schema = PaginatedUsersSchema()
 user_schema = UserSchema()
 user_public_schema = UserPublicSchema()
+user_role_schema = UserRoleSchema()
 user_min_with_avatar_schema = UserMinWithAvatarSchema()
