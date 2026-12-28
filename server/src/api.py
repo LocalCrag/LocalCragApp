@@ -2,6 +2,7 @@ from flask import Blueprint
 
 from resources.account_resources import (
     DeleteOwnUser,
+    EndOtherSessions,
     GetAccountSettings,
     GetRulesReadStatus,
     MarkAppAlertDismissed,
@@ -499,6 +500,7 @@ def configure_api(app):
         view_func=EmailTwoFactorConfirm.as_view("email_two_factor_confirm"),
     )
     account_bp.add_url_rule("/delete-own-user", view_func=DeleteOwnUser.as_view("delete_own_user"))
+    account_bp.add_url_rule("/sessions/end-others", view_func=EndOtherSessions.as_view("end_other_sessions"))
     account_bp.add_url_rule("/settings", view_func=GetAccountSettings.as_view("get_account_settings"))
     account_bp.add_url_rule("/settings", view_func=UpdateAccountSettings.as_view("update_account_settings"))
     account_bp.add_url_rule("/recent-searches", view_func=GetRecentSearches.as_view("get_recent_searches"))

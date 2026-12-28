@@ -54,6 +54,8 @@ export class ApiService {
     stepUpEmailCode: (): string =>
       `${this.apiHost}account/two-factor/step-up/email`,
     deleteOwnUser: (): string => `${this.apiHost}account/delete-own-user`,
+    endOtherSessions: (): string =>
+      `${this.apiHost}account/sessions/end-others`,
     getSettings: (): string => `${this.apiHost}account/settings`,
     updateSettings: (): string => `${this.apiHost}account/settings`,
     getRecentSearches: (): string => `${this.apiHost}account/recent-searches`,

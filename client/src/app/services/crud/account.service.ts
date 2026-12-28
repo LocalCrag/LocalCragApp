@@ -41,4 +41,9 @@ export class AccountService {
         }),
       );
   }
+
+  /** Logs the account out on every other browser and device. This one stays logged in. */
+  public endOtherSessions(): Observable<null> {
+    return this.http.post<null>(this.api.account.endOtherSessions(), null);
+  }
 }

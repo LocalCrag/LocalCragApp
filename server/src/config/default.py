@@ -8,7 +8,9 @@ class DefaultConfig(object):
     SECRET_KEY = ""
     # Encrypts authenticator (TOTP) secrets. Required once anyone uses an authenticator.
     TOTP_ENCRYPTION_KEY = ""
+    # Absolute lifetime of a login. A session also ends after SESSION_IDLE_TIMEOUT_DAYS without a request.
     SESSION_LIFETIME = timedelta(days=30)
+    SESSION_IDLE_TIMEOUT_DAYS = 14
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "Lax"
     ERROR_404_HELP = False

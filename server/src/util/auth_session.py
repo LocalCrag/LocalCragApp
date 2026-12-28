@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from typing import TYPE_CHECKING, Optional
 
@@ -91,11 +91,39 @@ def end_other_sessions(user: User) -> None:
     db.session.commit()
 
 
+# How stale Session.last_used_at may get before a request writes it again. Keeps the idle
+# timeout to a few minutes' precision without a write on every request.
+SESSION_LAST_USED_INTERVAL = timedelta(minutes=5)
+
 _REQUEST_SESSION_KEY = "lc.auth_session"
 _REQUEST_USER_KEY = "lc.current_user"
 _REQUEST_IS_MODERATOR_KEY = "lc.current_user_is_moderator"
 _REQUEST_IS_ADMIN_KEY = "lc.current_user_is_admin"
 _REQUEST_LOADED_KEY = "lc.auth_loaded"
+
+
+def _can_commit_presence_stamp() -> bool:
+    # scoped_session does not proxy private attributes such as _flushing.
+    session = db.session()
+    return not (session._flushing or session.new or session.dirty or session.deleted)
+
+
+def touch_session_last_used(auth_session: Session) -> None:
+    """Remember that this session was used, so the idle timeout starts again.
+
+    Writes at most once per SESSION_LAST_USED_INTERVAL, with a bulk update and a commit,
+    under the same conditions as touch_last_seen.
+    """
+    if not _can_commit_presence_stamp():
+        return
+    now = datetime.now(pytz.utc)
+    if auth_session.last_used_at is not None and now - auth_session.last_used_at < SESSION_LAST_USED_INTERVAL:
+        return
+    db.session.execute(
+        update(Session).where(Session.id == auth_session.id).values(last_used_at=now),
+        execution_options={"synchronize_session": False},
+    )
+    db.session.commit()
 
 
 def touch_last_seen(user: User) -> None:
@@ -110,9 +138,7 @@ def touch_last_seen(user: User) -> None:
     """
     from models.user import User
 
-    # scoped_session does not proxy private attributes such as _flushing.
-    session = db.session()
-    if session._flushing or session.new or session.dirty or session.deleted:
+    if not _can_commit_presence_stamp():
         return
     now = datetime.now(pytz.utc)
     if user.last_seen_at is not None and instance_local_date(user.last_seen_at) == instance_local_date(now):
@@ -133,12 +159,16 @@ def load_request_session() -> Optional[Session]:
     if environ.get(_REQUEST_LOADED_KEY):
         return environ.get(_REQUEST_SESSION_KEY)
     raw_id = request.cookies.get(SESSION_COOKIE_NAME)
-    session = Session.find_valid(raw_id)
+    session = Session.find_valid(raw_id, timedelta(days=current_app.config["SESSION_IDLE_TIMEOUT_DAYS"]))
+    if raw_id and session is None and _can_commit_presence_stamp():
+        # Keeps the delete of an ended session. Nothing else is pending (checked above).
+        db.session.commit()
     user = session.user if session is not None else None
     # Read the role while the user is still attached. A later commit can expire it.
     is_moderator = bool(user.moderator) if user is not None else False
     is_admin = bool(user.admin) if user is not None else False
     if user is not None:
+        touch_session_last_used(session)
         touch_last_seen(user)
     environ[_REQUEST_SESSION_KEY] = session
     environ[_REQUEST_USER_KEY] = user

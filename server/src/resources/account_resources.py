@@ -22,6 +22,7 @@ from models.rules_read_status import RulesReadStatus
 from models.sector import Sector
 from models.user import User
 from util.auth_session import (
+    end_other_sessions,
     get_session_identity,
     session_required,
 )
@@ -51,6 +52,21 @@ class DeleteOwnUser(MethodView):
 
         db.session.delete(user)
         db.session.commit()
+        return jsonify(None), 204
+
+
+class EndOtherSessions(MethodView):
+
+    @session_required()
+    def post(self):
+        """
+        Logs the requesting user out on every other browser and device. This session stays.
+
+        Needs no password or second factor: it only takes access away, so a stolen session
+        gains nothing from it, and the owner can use it without a login factor at hand.
+        """
+        user = User.find_by_email(get_session_identity())
+        end_other_sessions(user)
         return jsonify(None), 204
 
 

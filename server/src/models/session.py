@@ -25,6 +25,9 @@ class Session(db.Model):
     csrf_token = db.Column(db.String(64), nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(pytz.utc))
+    # Last request made with this session, kept to a few minutes' precision. A session that
+    # stays unused for the idle timeout ends, even before expires_at.
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(pytz.utc))
 
     user = db.relationship("User", foreign_keys=[user_id])
 
@@ -39,11 +42,14 @@ class Session(db.Model):
     @classmethod
     def create_for_user(cls, user, lifetime: timedelta) -> "Session":
         token = cls.generate_id()
+        now = datetime.now(pytz.utc)
         session = cls(
             id=hash_token(token),
             user_id=user.id,
             csrf_token=cls.generate_csrf_token(),
-            expires_at=datetime.now(pytz.utc) + lifetime,
+            expires_at=now + lifetime,
+            created_at=now,
+            last_used_at=now,
         )
         session.cookie_value = token
         db.session.add(session)
@@ -51,15 +57,23 @@ class Session(db.Model):
         return session
 
     @classmethod
-    def find_valid(cls, session_id: str | None) -> "Session | None":
+    def find_valid(cls, session_id: str | None, idle_timeout: timedelta | None = None) -> "Session | None":
+        """
+        The session for this cookie value, or None. A session past its absolute lifetime, or
+        unused for longer than idle_timeout, is deleted, without committing.
+
+        The delete is a bulk statement rather than a flush: this runs when the request first
+        asks for its user, which can happen inside a before_flush listener.
+        """
         if not session_id:
             return None
         session = cls.query.options(joinedload(cls.user)).filter_by(id=hash_token(session_id)).first()
         if not session:
             return None
-        if session.expires_at < datetime.now(pytz.utc):
-            db.session.delete(session)
-            db.session.flush()
+        now = datetime.now(pytz.utc)
+        if session.expires_at < now or (idle_timeout is not None and session.last_used_at + idle_timeout < now):
+            cls.query.filter_by(id=session.id).delete(synchronize_session=False)
+            db.session.expunge(session)
             return None
         return session
 
