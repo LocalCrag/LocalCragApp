@@ -18,6 +18,8 @@ class AccountSettings(db.Model):
     )
     # Whether the user wants to receive emails when someone replies to their comment
     comment_reply_mails_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
+    # Whether the user wants to receive emails when someone mentions them. The in-app notification is always created.
+    mention_mails_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     # Whether reactions on own content should create notifications
     reaction_notifications_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     # Whether system notifications should create notifications (e.g. moderator FA removals)

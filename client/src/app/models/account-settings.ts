@@ -3,6 +3,7 @@ import { ColorScheme } from '../services/core/theme.service';
 
 export class AccountSettings {
   commentReplyMailsEnabled: boolean;
+  mentionMailsEnabled: boolean;
   reactionNotificationsEnabled: boolean;
   systemNotificationsEnabled: boolean;
   moderatorTaskNotificationsEnabled: boolean;
@@ -16,6 +17,7 @@ export class AccountSettings {
   public static deserialize(payload: any): AccountSettings {
     const accountSettings = new AccountSettings();
     accountSettings.commentReplyMailsEnabled = payload.commentReplyMailsEnabled;
+    accountSettings.mentionMailsEnabled = payload.mentionMailsEnabled ?? true;
     accountSettings.reactionNotificationsEnabled =
       payload.reactionNotificationsEnabled;
     accountSettings.systemNotificationsEnabled =
@@ -36,6 +38,7 @@ export class AccountSettings {
   public static serialize(accountSettings: AccountSettings): any {
     return {
       commentReplyMailsEnabled: accountSettings.commentReplyMailsEnabled,
+      mentionMailsEnabled: accountSettings.mentionMailsEnabled,
       reactionNotificationsEnabled:
         accountSettings.reactionNotificationsEnabled,
       systemNotificationsEnabled: accountSettings.systemNotificationsEnabled,

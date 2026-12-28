@@ -87,6 +87,22 @@
         <div class="flex items-center justify-center sm:justify-start">
           <div>
             <hlm-switch
+              inputId="mention-mails-enabled"
+              class="mx-2 blue-green-switch"
+              formControlName="mentionMailsEnabled"
+              lcFormControl
+            />
+          </div>
+          <div class="flex flex-col">
+            <span>{{ t("mentionMailsEnabled") }}</span>
+            <small class="text-muted-color">{{
+              t("mentionMailsEnabledDescription")
+            }}</small>
+          </div>
+        </div>
+        <div class="flex items-center justify-center sm:justify-start">
+          <div>
+            <hlm-switch
               inputId="reaction-notifications-enabled"
               class="mx-2 blue-green-switch"
               formControlName="reactionNotificationsEnabled"

@@ -768,6 +768,8 @@
   "accountSettingsForm.notificationsLabel": "E-mailmeldingen",
   "accountSettingsForm.commentReplyMailsEnabled": "Opmerkingen",
   "accountSettingsForm.commentReplyMailsEnabledDescription": "Ontvang meldingen wanneer iemand op je opmerkingen reageert.",
+  "accountSettingsForm.mentionMailsEnabled": "Vermeldingen",
+  "accountSettingsForm.mentionMailsEnabledDescription": "Ontvang meldingen wanneer iemand je vermeldt.",
   "accountSettingsForm.reactionNotificationsEnabled": "Reacties",
   "accountSettingsForm.reactionNotificationsEnabledDescription": "Ontvang meldingen wanneer iemand reageert op je inhoud.",
   "accountSettingsForm.systemNotificationsEnabled": "Systeemmeldingen",
