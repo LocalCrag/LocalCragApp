@@ -92,6 +92,10 @@ docker compose up -d seaweedfs                                                  
 
 Each of the two `up` commands restarts SeaweedFS, so files do not load for a few seconds. While the port is open, every process on the server can reach the filer.
 
+### Secret spots and uploads
+
+Uploads (images, videos and other files) are stored as public objects under random, unguessable names, and anyone with an object's URL can download it without signing in. Secret spots, including the links to their uploads, are hidden from users without member status, but the files themselves are not checked. Anyone who once saw a file's URL can keep opening it, even after the spot is made secret or they lose member status, until the file is deleted. Don't upload truly sensitive images.
+
 > **Upgrading from MinIO:** LocalCrag 2.0 no longer ships MinIO or the tools to copy its files. If your `.env` does not set `S3_ENDPOINT=http://seaweedfs:8333`, your uploads are probably still in MinIO. Migrate on LocalCrag 1.80.0 first, following [its migration steps](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs), then upgrade. The MinIO volume (`<project>_storage`) is no longer part of `docker-compose.yml`, so Compose leaves it alone. Delete it with `docker volume rm` once you no longer need it.
 
 ## Post-Installation Steps

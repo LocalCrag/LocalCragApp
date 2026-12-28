@@ -124,6 +124,7 @@
   "advancedColorPicker.accept": "Conferma",
   "advancedColorPicker.cancel": "Annulla",
   "secretSpotTag.secret": "Segreto",
+  "secretSpotMediaHint": "Immagini, video e file restano raggiungibili tramite il loro link: chi ha avuto un link può ancora aprire il file, anche se il luogo diventa segreto o se perde lo stato di membro. Non caricare immagini davvero sensibili.",
   "draftTag.label": "Suggerimento",
   "noDataAvailable": "Dati non disponibili.",
   "seasonChart.needsData": "Servono prima più dati sulle ripetizioni. Il grafico della stagione viene mostrato dopo più di 100 ripetizioni.",

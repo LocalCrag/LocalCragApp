@@ -124,6 +124,7 @@
   "advancedColorPicker.accept": "Appliquer les modifications",
   "advancedColorPicker.cancel": "Annuler",
   "secretSpotTag.secret": "Secrète",
+  "secretSpotMediaHint": "Les images, vidéos et fichiers restent accessibles par leur lien : toute personne qui a eu un lien peut toujours ouvrir le fichier, même si le lieu devient secret ou si elle perd son statut de membre. N'importez pas d'images vraiment sensibles.",
   "draftTag.label": "Suggestion",
   "noDataAvailable": "Aucune donnée disponible.",
   "seasonChart.needsData": "Il faut d'abord plus de données d'ascension. Le graphique de saison s'affiche à partir de plus de 100 ascensions.",

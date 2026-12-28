@@ -229,6 +229,8 @@ helm install localcrag ./helm/localcrag \
 
 Browsers load uploaded files from `s3.ingress.s3Host` (`appS3.accessEndpoint`) with anonymous `GET` and `HEAD` requests. The server, the backup CronJob and the restore Job talk to SeaweedFS through its in-cluster Service. So the public host passes only `GET` and `HEAD` on: a plain Ingress cannot match HTTP methods, so the chart routes the host with two Traefik `IngressRoute`s, `<release>-s3` (HTTP, redirected to HTTPS) and `<release>-s3-tls` (HTTPS, with the certificate of the main ingress, which still lists the host for cert-manager). Uploads, deletes, listings and admin calls from the internet get Traefik's `404`, even with valid storage credentials.
 
+Every uploaded file (image, video or other file) is a public object under a random, unguessable name, so this host serves it to anyone who has its URL. Secret spots, including the links to their uploads, are hidden from users without member status, but the files are not: anyone who once saw a file's URL can keep opening it, even after the spot is made secret or they lose member status, until the file is deleted. Don't upload truly sensitive images.
+
 ## Security headers
 
 All ingresses of the chart (client, `www.` redirect, API and S3 host) use a Traefik `headers` middleware, `<release>-security-headers`. It sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. API calls go from Traefik straight to the server, so this middleware is what gives them these headers. The client's nginx sets the same headers and the Content-Security-Policy for the app itself.

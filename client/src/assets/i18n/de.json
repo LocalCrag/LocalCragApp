@@ -124,6 +124,7 @@
   "advancedColorPicker.accept": "Übernehmen",
   "advancedColorPicker.cancel": "Abbrechen",
   "secretSpotTag.secret": "Geheim",
+  "secretSpotMediaHint": "Bilder, Videos und Dateien bleiben über ihren Link erreichbar: Wer einen Link einmal hatte, kann die Datei weiter öffnen, auch nachdem der Spot geheim wurde oder die Person ihren Mitgliedsstatus verloren hat. Lade keine wirklich sensiblen Bilder hoch.",
   "draftTag.label": "Vorschlag",
   "noDataAvailable": "Keine Daten verfügbar.",
   "seasonChart.needsData": "Zuerst werden mehr Begehungsdaten benötigt. Das Saisondiagramm erscheint, sobald es mehr als 100 Begehungen gibt.",

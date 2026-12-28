@@ -124,6 +124,7 @@
   "advancedColorPicker.accept": "Apply Changes",
   "advancedColorPicker.cancel": "Cancel",
   "secretSpotTag.secret": "Secret",
+  "secretSpotMediaHint": "Images, videos and files stay reachable by their link: anyone who once had a link can still open the file, even after the spot becomes secret or they lose member status. Don't upload truly sensitive images.",
   "draftTag.label": "Suggestion",
   "noDataAvailable": "No data available.",
   "seasonChart.needsData": "More ascent data is needed first. The season chart is shown after more than 100 ascents.",

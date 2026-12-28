@@ -124,6 +124,7 @@
   "advancedColorPicker.accept": "Overnemen",
   "advancedColorPicker.cancel": "Annuleren",
   "secretSpotTag.secret": "Verborgen",
+  "secretSpotMediaHint": "Afbeeldingen, video's en bestanden blijven via hun link bereikbaar: wie ooit een link had, kan het bestand nog steeds openen, ook nadat de spot verborgen is gemaakt of die persoon de ledenstatus is kwijtgeraakt. Upload geen echt gevoelige afbeeldingen.",
   "draftTag.label": "Suggestie",
   "noDataAvailable": "Geen gegevens beschikbaar.",
   "seasonChart.needsData": "Eerst zijn meer beklimmingsgegevens nodig. De seizoensgrafiek verschijnt bij meer dan 100 beklimmingen.",
