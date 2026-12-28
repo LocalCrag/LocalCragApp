@@ -1,7 +1,7 @@
 """step-up second factor
 
 Revision ID: c4e8a1f6d3b7
-Revises: a7c3e9d1b2f4
+Revises: b8d4f0a2c3e5
 Create Date: 2026-12-28 12:00:00.000000
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "c4e8a1f6d3b7"
-down_revision = "a7c3e9d1b2f4"
+down_revision = "b8d4f0a2c3e5"
 branch_labels = None
 depends_on = None
 
