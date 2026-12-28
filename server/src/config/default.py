@@ -57,6 +57,16 @@ class DefaultConfig(object):
     UPLOAD_RATE_LIMIT_PER_HOUR = 60
     # Files in one upload request. 0 turns the limit off.
     UPLOAD_MAX_FILES_PER_REQUEST = 20
+    # A daily job deletes objects in S3_BUCKET that no files row references, such as the
+    # leftovers of an upload request that was killed. The bucket must hold nothing but
+    # this instance's uploads while the job is on.
+    ORPHAN_SWEEP_ENABLED = True
+    # Objects younger than this many days are never deleted.
+    ORPHAN_SWEEP_MIN_AGE_DAYS = 7
+    # The job deletes nothing, and logs an error, when more than this percentage of the
+    # bucket's objects is unreferenced. That is what a wrong bucket or a database restored
+    # to an older state looks like.
+    ORPHAN_SWEEP_MAX_PERCENT = 20
     # Hand mails to the SMTP server on a background thread instead of inside the request.
     MAIL_SEND_IN_BACKGROUND = True
     # Recompute a line's community grade and rating on a background thread after an ascent changes.

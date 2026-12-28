@@ -143,6 +143,12 @@ def validate_config(config):
     for key in ("UPLOAD_RATE_LIMIT_PER_HOUR", "UPLOAD_MAX_FILES_PER_REQUEST"):
         config[key] = _non_negative_int(config, key)
 
+    if not isinstance(config.get("ORPHAN_SWEEP_ENABLED", True), bool):
+        raise Exception("Invalid config: ORPHAN_SWEEP_ENABLED must be True or False.")
+    # At least a day, so an upload that is still running can never be swept.
+    config["ORPHAN_SWEEP_MIN_AGE_DAYS"] = _int_in_range(config, "ORPHAN_SWEEP_MIN_AGE_DAYS", 7, 1, None)
+    config["ORPHAN_SWEEP_MAX_PERCENT"] = _int_in_range(config, "ORPHAN_SWEEP_MAX_PERCENT", 20, 0, 100)
+
     # Only the upload endpoint takes large bodies: the largest allowed upload, plus one megabyte
     # for the multipart wrapper. Every other request is capped at MAX_REQUEST_BODY_BYTES.
     # Werkzeug refuses a larger Content-Length before the body is read.
@@ -199,6 +205,18 @@ def _non_negative_int(config, key):
         raise Exception(f"Invalid config: {key} must be a whole number.")
     if value < 0:
         raise Exception(f"Invalid config: {key} must be 0 or greater.")
+    return value
+
+
+def _int_in_range(config, key, default, minimum, maximum):
+    raw = config.get(key, default)
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise Exception(f"Invalid config: {key} must be a whole number.")
+    if value < minimum or (maximum is not None and value > maximum):
+        bounds = f"at least {minimum}" if maximum is None else f"between {minimum} and {maximum}"
+        raise Exception(f"Invalid config: {key} must be {bounds}.")
     return value
 
 
