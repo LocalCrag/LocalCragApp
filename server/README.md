@@ -10,7 +10,7 @@ For the full local toolchain (Docker vs native, Husky, object storage), see [doc
 - Install the server dependencies, including the test tools, with `pipenv install --dev`
 - Create a local config file `src/config/dev.cfg` by copying the config template `src/config/template.cfg` and fill out the appropriate values
     - `SQLALCHEMY_DATABASE_URI` Connection string to your database
-    - `SECRET_KEY` Key used for signing session cookies, value irrelevant for local dev
+    - `SECRET_KEY` HMAC key for the rate-limit entries (client networks and account names) and the tokens in mailed activation and password reset links. It does not sign sessions. Any value works for local dev
     - `SESSION_COOKIE_SECURE` Defaults to `True` (prod-ready). Set `False` in `dev.cfg` for local HTTP.
     - `SESSION_COOKIE_SAMESITE` Cookie SameSite (`Lax` for same-origin; `None` only with Secure for cross-origin)
     - `PRINT_MAILS_TO_CONSOLE` If set to True, all mails will be printed to the console instead of sending them. Recommended for local dev. The server refuses it unless `FRONTEND_HOST` is a local `http://` address (localhost, a private IP address, a name without a dot), because reset links and login codes end up in the log.
