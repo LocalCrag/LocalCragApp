@@ -26,6 +26,11 @@
           data-cy="delete-account-password"
         />
       </div>
+      <lc-second-factor-code
+        class="mt-4"
+        [(code)]="secondFactorCode"
+        cy="delete-account-code"
+      />
     } @else {
       <p class="mt-4">{{ t("deleteAccountPasskeyHint") }}</p>
     }

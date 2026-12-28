@@ -225,6 +225,11 @@ export const NOTIFICATIONS = {
     title: marker('notifications.TWO_FACTOR_CODE_INVALID_TITLE'),
     message: marker('notifications.TWO_FACTOR_CODE_INVALID_MESSAGE'),
   },
+  TWO_FACTOR_CODE_REQUIRED: {
+    type: NotificationType.ERROR,
+    title: marker('notifications.TWO_FACTOR_CODE_REQUIRED_TITLE'),
+    message: marker('notifications.TWO_FACTOR_CODE_REQUIRED_MESSAGE'),
+  },
   TWO_FACTOR_CHALLENGE_INVALID: {
     type: NotificationType.ERROR,
     title: marker('notifications.TWO_FACTOR_CHALLENGE_INVALID_TITLE'),

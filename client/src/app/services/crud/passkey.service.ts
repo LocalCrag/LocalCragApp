@@ -34,12 +34,20 @@ export class PasskeyService {
       .pipe(map((res) => LoginResponse.deserialize(res)));
   }
 
+  /**
+   * The second-factor code is checked here, before the browser asks for the
+   * passkey. registerVerify needs the password only.
+   */
   public registerOptions(
     password?: string | null,
+    secondFactorCode?: string | null,
   ): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(
       this.api.auth.passkeyRegisterOptions(),
-      { password: password ?? null },
+      {
+        password: password ?? null,
+        secondFactorCode: secondFactorCode?.trim() || null,
+      },
     );
   }
 
@@ -107,11 +115,14 @@ export class PasskeyService {
     );
   }
 
-  /** Needs the current password. */
-  public removePassword(password: string): Observable<User> {
+  /** Needs the current password, and a code when the account has a second factor. */
+  public removePassword(
+    password: string,
+    secondFactorCode?: string | null,
+  ): Observable<User> {
     return this.http
       .delete(this.api.account.removePassword(), {
-        body: stepUpBody({ password }),
+        body: stepUpBody({ password, secondFactorCode }),
       })
       .pipe(map((res) => User.deserialize(res)));
   }

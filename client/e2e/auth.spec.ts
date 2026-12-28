@@ -340,7 +340,18 @@ test.describe('Auth', () => {
     await test.step('email code login', () =>
       signInWithEmailedCode(page, email, password));
     const secret = await test.step('enable authenticator', () =>
-      enableAuthenticator(page, password));
+      enableAuthenticator(page, password, true));
+    await test.step('password change asks for a code', async () => {
+      await page.locator('[data-cy="account-change-password"]').click();
+      await expect(
+        page.locator('[data-cy="change-password-code"]'),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-cy="change-password-code-send"]'),
+      ).toBeVisible();
+      // Reloading closes the dialog without changing the password.
+      await page.goto('/account');
+    });
     await test.step('logout after authenticator', () => logout(page));
 
     await test.step('authenticator login', () =>
@@ -588,20 +599,42 @@ async function enableEmailTwoFactor(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Has a code for a sensitive account change mailed and types it into the
+ * code field with this data-cy name.
+ */
+async function fillEmailedStepUpCode(page: Page, cy: string): Promise<void> {
+  const offset = mailLogOffset();
+  await page.locator(`[data-cy="${cy}-send"]`).click();
+  const code = mailCode(await waitForMailContaining(offset, 'member member'));
+  await page.locator(`[data-cy="${cy}"]`).fill(code);
+}
+
+/**
+ * With email codes already on, starting and confirming the setup each need
+ * an emailed code next to the password.
+ */
 async function enableAuthenticator(
   page: Page,
   password: string,
+  emailCodesOn = false,
 ): Promise<string> {
   await page.goto('/account');
   await page.locator('[data-cy="account-totp-toggle"]').click();
   await page
     .locator('[data-cy="account-totp-enable-password"] input')
     .fill(password);
+  if (emailCodesOn) {
+    await fillEmailedStepUpCode(page, 'account-totp-enable-code');
+  }
   await page.locator('[data-cy="account-totp-enable"]').click();
   const secret = (
     await page.locator('[data-cy="account-totp-secret"]').innerText()
   ).trim();
   await page.locator('[data-cy="account-totp-code"]').fill(totp(secret));
+  if (emailCodesOn) {
+    await fillEmailedStepUpCode(page, 'account-totp-confirm-code');
+  }
   await page.locator('[data-cy="account-totp-confirm"]').click();
   await expect(page.locator('[data-cy="account-totp-toggle"]')).toHaveText(
     'Turn off',
@@ -627,6 +660,9 @@ async function disableTwoFactor(
     await page
       .locator('[data-cy="account-totp-disable-code"]')
       .fill(await nextTotp(secret));
+  } else {
+    // Email codes are the only second factor left, so the password needs an emailed code.
+    await fillEmailedStepUpCode(page, `account-${method}-disable-code`);
   }
   await page
     .locator(`[data-cy="account-${method}-disable"]`)

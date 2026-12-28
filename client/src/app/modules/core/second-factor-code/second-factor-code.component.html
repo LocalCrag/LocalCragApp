@@ -1,0 +1,43 @@
+<ng-container *transloco="let t; read: 'secondFactorCode'">
+  @if (required()) {
+    <div class="second-factor-code-row">
+      <input
+        hlmInput
+        class="second-factor-code-input"
+        [value]="code()"
+        (input)="code.set($any($event.target).value)"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        [attr.aria-label]="t('placeholder')"
+        [placeholder]="t('placeholder')"
+        [attr.data-cy]="cy()"
+      />
+      @if (emailEnabled()) {
+        <button
+          hlmBtn
+          type="button"
+          variant="secondary"
+          (click)="sendCode()"
+          [disabled]="sending()"
+          [attr.data-cy]="cy() + '-send'"
+        >
+          {{ t("sendCode") }}
+        </button>
+      }
+    </div>
+    <p class="second-factor-code-hint">
+      @switch (hint()) {
+        @case ("both") {
+          {{ t("hintBoth") }}
+        }
+        @case ("totp") {
+          {{ t("hintTotp") }}
+        }
+        @default {
+          {{ t("hintEmail") }}
+        }
+      }
+    </p>
+  }
+</ng-container>

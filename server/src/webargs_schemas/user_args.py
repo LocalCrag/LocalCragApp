@@ -13,6 +13,9 @@ user_args = {
     # Present only when the email address is changing.
     "currentPassword": fields.String(required=False, load_default=None, allow_none=True),
     "passkey": fields.Dict(required=False, load_default=None, allow_none=True),
+    "secondFactorCode": fields.String(
+        required=False, load_default=None, allow_none=True, validate=validate.Length(max=12)
+    ),
 }
 
 user_registration_args = {

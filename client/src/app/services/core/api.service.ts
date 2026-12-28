@@ -51,6 +51,8 @@ export class ApiService {
     emailTwoFactor: (): string => `${this.apiHost}account/two-factor/email`,
     emailTwoFactorConfirm: (): string =>
       `${this.apiHost}account/two-factor/email/confirm`,
+    stepUpEmailCode: (): string =>
+      `${this.apiHost}account/two-factor/step-up/email`,
     deleteOwnUser: (): string => `${this.apiHost}account/delete-own-user`,
     getSettings: (): string => `${this.apiHost}account/settings`,
     updateSettings: (): string => `${this.apiHost}account/settings`,

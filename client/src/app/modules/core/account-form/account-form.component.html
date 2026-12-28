@@ -115,6 +115,10 @@
             <small class="lc-error">{{ t("currentPasswordIncorrect") }}</small>
           }
         </div>
+        <lc-second-factor-code
+          [(code)]="secondFactorCode"
+          cy="account-email-code-proof"
+        />
       }
       @if (emailIsChanging() && !currentUser()?.hasPassword) {
         <p class="text-sm text-muted-foreground">

@@ -56,6 +56,10 @@
               [placeholder]="t('codePlaceholder')"
               data-cy="account-totp-code"
             />
+            <lc-second-factor-code
+              [(code)]="secondFactorCode"
+              cy="account-totp-confirm-code"
+            />
             <button
               hlmBtn
               type="button"
@@ -81,6 +85,10 @@
               [placeholder]="t('passwordPlaceholder')"
               autocomplete="current-password"
               data-cy="account-totp-enable-password"
+            />
+            <lc-second-factor-code
+              [(code)]="secondFactorCode"
+              cy="account-totp-enable-code"
             />
             <button
               hlmBtn
@@ -215,6 +223,10 @@
               [(ngModel)]="disablePassword"
               [placeholder]="t('passwordPlaceholder')"
               data-cy="account-email-password"
+            />
+            <lc-second-factor-code
+              [(code)]="secondFactorCode"
+              cy="account-email-disable-code"
             />
             <button
               hlmBtn

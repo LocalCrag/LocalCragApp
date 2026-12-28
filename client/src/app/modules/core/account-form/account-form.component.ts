@@ -63,6 +63,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { PasskeyService } from '../../../services/crud/passkey.service';
+import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
 import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 
 import { personNameValidator } from '../../../utility/validators/person-name.validator';
@@ -89,6 +90,7 @@ import { personNameValidator } from '../../../utility/validators/person-name.val
     AccountTwoFactorComponent,
     UserRoleTagComponent,
     PasswordInputComponent,
+    SecondFactorCodeComponent,
   ],
   templateUrl: './account-form.component.html',
   styleUrl: './account-form.component.scss',
@@ -103,6 +105,8 @@ export class AccountFormComponent implements OnInit {
   public emailChangedPreSave = false;
   public emailChangedPostSave = signal(false);
   public passwordRejected = signal(false);
+  /** Sent with the current password when the account has a second factor. */
+  public secondFactorCode = signal('');
   public savePressed = false;
   public currentUser = signal<User | undefined>(undefined);
   public deleteLoadingState: LoadingState = LoadingState.DEFAULT;
@@ -151,9 +155,11 @@ export class AccountFormComponent implements OnInit {
     const proof: {
       currentPassword?: string;
       passkey?: Record<string, unknown>;
+      secondFactorCode?: string;
     } = {};
     if (emailChanged && this.currentUser()?.hasPassword) {
       proof.currentPassword = this.accountForm.get('currentPassword').value;
+      proof.secondFactorCode = this.secondFactorCode().trim();
     }
     if (emailChanged && !this.currentUser()?.hasPassword) {
       try {
@@ -174,13 +180,21 @@ export class AccountFormComponent implements OnInit {
         this.loadingState.set(LoadingState.DEFAULT);
         this.emailChangedPostSave.set(emailChanged);
         this.accountForm.get('currentPassword').setValue('');
+        this.secondFactorCode.set('');
         if (emailChanged) {
           this.restoreCurrentEmailFields();
         }
       },
       error: (error: HttpErrorResponse) => {
         this.loadingState.set(LoadingState.DEFAULT);
-        if (error.status === 401 && this.currentUser()?.hasPassword) {
+        // A missing or wrong second-factor code gets its own notification.
+        if (
+          error.status === 401 &&
+          this.currentUser()?.hasPassword &&
+          !['TWO_FACTOR_CODE_REQUIRED', 'TWO_FACTOR_CODE_INVALID'].includes(
+            error.error?.message,
+          )
+        ) {
           this.passwordRejected.set(true);
         }
       },
@@ -295,13 +309,16 @@ export class AccountFormComponent implements OnInit {
       .pipe(take(1))
       .subscribe((result: DeleteOwnUserDialogResult) => {
         if (result) {
-          void this.deleteOwnUser(result.password);
+          void this.deleteOwnUser(result.password, result.secondFactorCode);
         }
       });
   }
 
   /** The password, or a passkey assertion when the account has no password. */
-  private async deleteOwnUser(password: string | null): Promise<void> {
+  private async deleteOwnUser(
+    password: string | null,
+    secondFactorCode: string | null,
+  ): Promise<void> {
     let stepUpCredential: Record<string, unknown> | null = null;
     if (password === null) {
       try {
@@ -315,7 +332,8 @@ export class AccountFormComponent implements OnInit {
       }
     }
     this.deleteLoadingState = LoadingState.LOADING;
-    this.usersService.deleteOwnUser({ password, stepUpCredential }).subscribe({
+    const proof = { password, stepUpCredential, secondFactorCode };
+    this.usersService.deleteOwnUser(proof).subscribe({
       next: () => {
         this.deleteLoadingState = LoadingState.DEFAULT;
         // Auto logout after successful deletion

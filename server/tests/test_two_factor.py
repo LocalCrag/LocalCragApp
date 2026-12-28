@@ -8,6 +8,7 @@ from app import db
 from models.session import Session
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
+from util.step_up import clear_step_up_attempts
 from util.token_hash import hash_token
 from util.totp_secret_box import open_totp_secret
 from util.two_factor import CURRENT_CODE_MAX_ATTEMPTS, _decode_secret, _hotp
@@ -86,7 +87,12 @@ def test_totp_is_required_for_password_login_and_skipped_for_passkeys(client, ad
     user = User.find_by_email("admin@localcrag.invalid.org")
     from tests.test_passkey_resources import _passkey_for
 
-    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    _forget_used_totp_codes()
+    options = client.post(
+        "/api/passkeys/register/options",
+        json={"password": "admin", "secondFactorCode": _totp(secret)},
+        token=admin_token,
+    )
     authenticator = _passkey_for(user)
     registered = client.post(
         "/api/passkeys/register/verify",
@@ -125,7 +131,15 @@ def test_email_code_and_disabling_two_factor(client, admin_token, mocker):
 
     missing_password = client.delete("/api/account/two-factor/email", json={}, token=admin_token)
     assert missing_password.status_code == 401
-    disabled = client.delete("/api/account/two-factor/email", json={"password": "admin"}, token=admin_token)
+    missing_code = client.delete("/api/account/two-factor/email", json={"password": "admin"}, token=admin_token)
+    assert missing_code.status_code == 401
+    assert missing_code.json["message"] == "TWO_FACTOR_CODE_REQUIRED"
+    assert User.find_by_email("admin@localcrag.invalid.org").email_two_factor_enabled is True
+    codes.return_value = "222222"
+    assert client.post("/api/account/two-factor/step-up/email", token=admin_token).status_code == 200
+    disabled = client.delete(
+        "/api/account/two-factor/email", json={"password": "admin", "secondFactorCode": "222222"}, token=admin_token
+    )
     assert disabled.status_code == 200
     assert disabled.json["emailTwoFactorEnabled"] is False
     plain = client.post("/api/login", json={"email": "admin@localcrag.invalid.org", "password": "admin"})
@@ -277,7 +291,7 @@ def test_password_reset_with_only_an_authenticator_does_not_ask_for_it(client, a
 
 
 def test_changing_the_password_cancels_an_unfinished_reset(client, admin_token, mocker):
-    _enable_totp(client, admin_token)
+    secret = _enable_totp(client, admin_token)
     mocker.patch("util.two_factor.generate_numeric_code", return_value="555555")
     emailed = client.post("/api/account/two-factor/email", token=admin_token)
     assert emailed.status_code == 200
@@ -298,7 +312,7 @@ def test_changing_the_password_cancels_an_unfinished_reset(client, admin_token, 
     changed = client.put(
         "/api/change-password",
         token=admin_token,
-        json={"oldPassword": "admin", "newPassword": "River-Candle-88"},
+        json={"oldPassword": "admin", "newPassword": "River-Candle-88", "secondFactorCode": _totp(secret, step=1)},
     )
     assert changed.status_code == 201
     finished = client.post(
@@ -320,7 +334,7 @@ def test_replacing_the_authenticator_requires_the_current_code(client, admin_tok
     secret = _enable_totp(client, admin_token)
     blocked = client.post("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
     assert blocked.status_code == 401
-    assert blocked.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    assert blocked.json["message"] == "TWO_FACTOR_CODE_REQUIRED"
     assert open_totp_secret(User.find_by_email("admin@localcrag.invalid.org").totp_secret) == secret
 
     # Setup and confirmation each use up a code, so allow the step before the current one.
@@ -370,7 +384,7 @@ def test_turning_the_authenticator_off_requires_the_current_code(client, admin_t
     secret = _enable_totp(client, admin_token)
     missing = client.delete("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
     assert missing.status_code == 401
-    assert missing.json["message"] == "TWO_FACTOR_CODE_INVALID"
+    assert missing.json["message"] == "TWO_FACTOR_CODE_REQUIRED"
     wrong = client.delete(
         "/api/account/two-factor/totp",
         json={"password": "admin", "currentCode": "000000"},
@@ -837,11 +851,8 @@ def test_wrong_current_codes_are_limited_per_user(client, admin_token):
             token=admin_token,
         )
         assert confirm.status_code == 401
-        # Another action that only needs the password succeeds and does not reset the count either.
-        assert (
-            client.delete("/api/account/two-factor/email", json={"password": "admin"}, token=admin_token).status_code
-            == 200
-        )
+        # The step-up count is not what refuses the next request.
+        clear_step_up_attempts(User.find_by_email("admin@localcrag.invalid.org"))
         # The limit is used up: even the right code is refused.
         refused = _turn_totp_off(client, admin_token, _totp(secret, step=1))
         assert refused.status_code == 429
@@ -857,10 +868,12 @@ def test_correct_current_code_clears_the_count_and_a_missing_code_is_not_counted
     def run():
         for _ in range(CURRENT_CODE_MAX_ATTEMPTS - 1):
             assert _turn_totp_off(client, admin_token, "000000").status_code == 401
+        # The step-up count rises with every request that does not pass all proofs. Set it aside here.
+        clear_step_up_attempts(User.find_by_email("admin@localcrag.invalid.org"))
         for _ in range(3):
             missing = client.delete("/api/account/two-factor/totp", json={"password": "admin"}, token=admin_token)
             assert missing.status_code == 401
-            assert missing.json["message"] == "TWO_FACTOR_CODE_INVALID"
+            assert missing.json["message"] == "TWO_FACTOR_CODE_REQUIRED"
         started = client.post(
             "/api/account/two-factor/totp",
             json={"password": "admin", "currentCode": _totp(secret, step=1)},

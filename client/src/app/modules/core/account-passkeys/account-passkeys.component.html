@@ -130,6 +130,7 @@
           autocomplete="current-password"
           data-cy="account-passkey-password"
         />
+        <lc-second-factor-code [(code)]="proofCode" cy="account-passkey-code" />
         <button
           hlmBtn
           type="button"

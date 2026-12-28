@@ -11,10 +11,17 @@ describe('AccountTwoFactorComponent', () => {
   let twoFactor: {
     confirmEmail: ReturnType<typeof vi.fn>;
     disableTotp: ReturnType<typeof vi.fn>;
+    disableEmail: ReturnType<typeof vi.fn>;
+    startTotp: ReturnType<typeof vi.fn>;
   };
 
   function create(): AccountTwoFactorComponent {
-    twoFactor = { confirmEmail: vi.fn(), disableTotp: vi.fn() };
+    twoFactor = {
+      confirmEmail: vi.fn(),
+      disableTotp: vi.fn(),
+      disableEmail: vi.fn(),
+      startTotp: vi.fn(),
+    };
     TestBed.configureTestingModule({
       providers: [
         { provide: TwoFactorService, useValue: twoFactor },
@@ -102,5 +109,44 @@ describe('AccountTwoFactorComponent', () => {
     });
     expect(component.disabling()).toBeNull();
     expect(component.disableCode()).toBe('');
+  });
+
+  it('sends the second-factor code to turn email codes off', async () => {
+    const component = create();
+    component.emailEnabled.set(true);
+    component.disablePassword = 'secret';
+    component.secondFactorCode.set('123456');
+    twoFactor.disableEmail.mockReturnValue(
+      of({ emailTwoFactorEnabled: false }),
+    );
+
+    await component.disable('email');
+
+    expect(twoFactor.disableEmail).toHaveBeenCalledWith({
+      password: 'secret',
+      secondFactorCode: '123456',
+    });
+    expect(component.secondFactorCode()).toBe('');
+  });
+
+  it('sends the second-factor code to start authenticator setup and asks for a new one', async () => {
+    const component = create();
+    component.emailEnabled.set(true);
+    component.setupPassword = 'secret';
+    component.secondFactorCode.set('123456');
+    twoFactor.startTotp.mockReturnValue(
+      of({ secret: 'ABC', otpauthUri: '', qrCode: 'data:image/png;base64,' }),
+    );
+
+    await component.startTotp();
+
+    expect(twoFactor.startTotp).toHaveBeenCalledWith({
+      password: 'secret',
+      stepUpCredential: null,
+      secondFactorCode: '123456',
+    });
+    expect(component.totpSecret()).toBe('ABC');
+    // The code is used up. Confirming the new authenticator needs another one.
+    expect(component.secondFactorCode()).toBe('');
   });
 });

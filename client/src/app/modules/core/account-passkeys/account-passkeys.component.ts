@@ -30,6 +30,7 @@ import { HlmTooltip } from '@spartan-ng/helm/tooltip';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { openChangePasswordDialog } from '../change-password/change-password.component';
+import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
 import {
   lucideCheck,
   lucideCloud,
@@ -63,6 +64,7 @@ type PasswordProof =
     TranslocoDirective,
     DatePipe,
     PasswordInputComponent,
+    SecondFactorCodeComponent,
   ],
   providers: [
     provideIcons({
@@ -86,6 +88,8 @@ export class AccountPasskeysComponent implements OnInit {
   public proving = signal<PasswordProof | null>(null);
   /** Banana-box target for the password that confirms the action in proving(). */
   public proofPassword = '';
+  /** Sent with the password when the account has a second factor. */
+  public proofCode = signal('');
   public deleting = signal(false);
   public removingPassword = signal(false);
   public hasPassword = signal(true);
@@ -151,6 +155,7 @@ export class AccountPasskeysComponent implements OnInit {
   public cancelProof(): void {
     this.proving.set(null);
     this.proofPassword = '';
+    this.proofCode.set('');
   }
 
   /** Runs the action the password field confirms. */
@@ -188,7 +193,10 @@ export class AccountPasskeysComponent implements OnInit {
         stepUpCredential = await getPasskey(loginOptions);
       }
       const options = await firstValueFrom(
-        this.passkeyService.registerOptions(password),
+        this.passkeyService.registerOptions(
+          password,
+          this.hasPassword() ? this.proofCode() : null,
+        ),
       );
       const credential = await createPasskey(options);
       const name = this.transloco.translate(
@@ -204,12 +212,7 @@ export class AccountPasskeysComponent implements OnInit {
       this.store.dispatch(toastNotification('PASSKEY_ADDED'));
       this.load();
     } catch (error) {
-      const message =
-        error instanceof HttpErrorResponse ? error.error?.message : null;
-      if (
-        !isPasskeyCancellation(error) &&
-        message !== 'OLD_PASSWORD_INCORRECT'
-      ) {
+      if (!isPasskeyCancellation(error) && !this.alreadyNotified(error)) {
         this.store.dispatch(toastNotification('PASSKEY_ERROR'));
       }
     } finally {
@@ -235,6 +238,7 @@ export class AccountPasskeysComponent implements OnInit {
 
   private askForPassword(proof: PasswordProof): void {
     this.proofPassword = '';
+    this.proofCode.set('');
     this.proving.set(proof);
   }
 
@@ -287,7 +291,7 @@ export class AccountPasskeysComponent implements OnInit {
     this.deleting.set(true);
     try {
       const proof = this.hasPassword()
-        ? { password: this.proofPassword }
+        ? { password: this.proofPassword, secondFactorCode: this.proofCode() }
         : { stepUpCredential: await this.existingPasskey() };
       await firstValueFrom(this.passkeyService.delete(passkey.id, proof));
       this.cancelProof();
@@ -306,7 +310,11 @@ export class AccountPasskeysComponent implements OnInit {
 
   private removePassword(): void {
     this.removingPassword.set(true);
-    this.passkeyService.removePassword(this.proofPassword).subscribe({
+    const removal = this.passkeyService.removePassword(
+      this.proofPassword,
+      this.proofCode(),
+    );
+    removal.subscribe({
       next: (user) => {
         this.removingPassword.set(false);
         this.cancelProof();
@@ -335,6 +343,8 @@ export class AccountPasskeysComponent implements OnInit {
       'CANNOT_REMOVE_LAST_PASSKEY',
       'CANNOT_REMOVE_PASSWORD',
       'OLD_PASSWORD_INCORRECT',
+      'TWO_FACTOR_CODE_REQUIRED',
+      'TWO_FACTOR_CODE_INVALID',
     ].includes(message);
   }
 }

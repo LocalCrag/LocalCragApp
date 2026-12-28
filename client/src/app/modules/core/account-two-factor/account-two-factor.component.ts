@@ -25,9 +25,13 @@ import { AppState } from '../../../ngrx/reducers';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { User } from '../../../models/user';
 import { PasskeyService } from '../../../services/crud/passkey.service';
-import { TwoFactorService } from '../../../services/crud/two-factor.service';
+import {
+  StepUpProof,
+  TwoFactorService,
+} from '../../../services/crud/two-factor.service';
 import { getPasskey, isPasskeyCancellation } from '../../../utility/webauthn';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
+import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
 
 type Method = 'totp' | 'email';
 
@@ -45,6 +49,7 @@ type Method = 'totp' | 'email';
     HlmInput,
     HlmSeparator,
     PasswordInputComponent,
+    SecondFactorCodeComponent,
   ],
 })
 export class AccountTwoFactorComponent implements OnInit {
@@ -64,6 +69,12 @@ export class AccountTwoFactorComponent implements OnInit {
   public disableCode = signal('');
   /** Banana-box target for the enable-password field. Kept until the new secret is confirmed. */
   public setupPassword = '';
+  /**
+   * Code that goes with the password when the account already has a second factor:
+   * to start and to confirm authenticator setup, and to turn email codes off.
+   * Each request uses up a code, so the field is emptied after every accepted one.
+   */
+  public secondFactorCode = signal('');
   public busy = signal(false);
 
   private twoFactor = inject(TwoFactorService);
@@ -97,8 +108,10 @@ export class AccountTwoFactorComponent implements OnInit {
           stepUpCredential: this.hasPassword()
             ? null
             : await this.existingPasskey(),
+          secondFactorCode: this.hasPassword() ? this.secondFactorCode() : null,
         }),
       );
+      this.secondFactorCode.set('');
       this.totpSecret.set(setup.secret);
       this.totpQr.set(this.sanitizer.bypassSecurityTrustUrl(setup.qrCode));
       this.totpCode.set('');
@@ -124,9 +137,11 @@ export class AccountTwoFactorComponent implements OnInit {
           stepUpCredential: this.hasPassword()
             ? null
             : await this.existingPasskey(),
+          secondFactorCode: this.hasPassword() ? this.secondFactorCode() : null,
         }),
       );
       this.setupPassword = '';
+      this.secondFactorCode.set('');
       this.finish(user, 'TWO_FACTOR_ENABLED');
       this.totpSecret.set(null);
       this.totpQr.set(null);
@@ -183,9 +198,12 @@ export class AccountTwoFactorComponent implements OnInit {
     }
     this.busy.set(true);
     try {
-      const proof = this.hasPassword()
+      const proof: StepUpProof = this.hasPassword()
         ? { password: this.disablePassword }
         : { stepUpCredential: await this.existingPasskey() };
+      if (method === 'email' && this.hasPassword()) {
+        proof.secondFactorCode = this.secondFactorCode();
+      }
       const user = await firstValueFrom(
         method === 'totp'
           ? this.twoFactor.disableTotp({
@@ -198,6 +216,7 @@ export class AccountTwoFactorComponent implements OnInit {
       this.disabling.set(null);
       this.disablePassword = '';
       this.disableCode.set('');
+      this.secondFactorCode.set('');
       this.cdr.markForCheck();
     } catch {
       this.busy.set(false);
@@ -215,6 +234,7 @@ export class AccountTwoFactorComponent implements OnInit {
     this.disablePassword = '';
     this.disableCode.set('');
     this.setupPassword = '';
+    this.secondFactorCode.set('');
     this.cdr.markForCheck();
   }
 

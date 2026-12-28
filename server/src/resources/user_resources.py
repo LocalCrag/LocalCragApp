@@ -65,7 +65,11 @@ from util.regexes import is_valid_email
 from util.secret_service import SecretService
 from util.step_up import clear_step_up_attempts, count_step_up_attempt, require_step_up
 from util.token_hash import issue_link_token, new_link_token
-from util.two_factor import clear_authenticator, discard_password_reset_challenges
+from util.two_factor import (
+    clear_authenticator,
+    discard_password_reset_challenges,
+    require_second_factor,
+)
 from util.webauthn_passkeys import authenticate_passkey
 from webargs_schemas.change_password_args import change_password_args
 from webargs_schemas.get_users_args import get_users_args
@@ -117,8 +121,9 @@ class ChangePassword(MethodView):
         """
         Changes the requesting user's password.
 
-        An account with a password must send it. An account with no password must
-        send an assertion from one of its passkeys before a password is set.
+        An account with a password must send it, and a current code when it has a
+        second factor. An account with no password must send an assertion from one
+        of its passkeys before a password is set.
         """
         data = parser.parse(change_password_args, request)
         user = User.find_by_email(get_session_identity())
@@ -127,7 +132,7 @@ class ChangePassword(MethodView):
         old_password = data.get("oldPassword") or ""
         if user.password is None and old_password:
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
-        require_step_up(user, old_password, data.get("stepUpCredential"))
+        require_step_up(user, old_password, data.get("stepUpCredential"), data.get("secondFactorCode"))
         validate_new_password(data["newPassword"])
         user.password = User.generate_hash(data["newPassword"])
         user.mark_password_changed()
@@ -478,12 +483,16 @@ def _drop_reset_link(user: User):
 
 
 def _require_email_change_proof(user: User, user_data: dict):
-    """Password, or a passkey when the account has no password. Shares the step-up limit."""
+    """
+    Password, or a passkey when the account has no password. Shares the step-up limit.
+    With the password an account that has a second factor also sends a current code.
+    """
     count_step_up_attempt(user)
     if user.password is not None:
         password = user_data.get("currentPassword") or ""
         if not password or not User.verify_hash(password, user.password):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
+        require_second_factor(user, user_data.get("secondFactorCode"))
         clear_step_up_attempts(user)
         return
     credential = user_data.get("passkey")

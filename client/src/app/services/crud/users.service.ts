@@ -43,7 +43,11 @@ export class UsersService {
 
   public updateAccount(
     user: User,
-    proof?: { currentPassword?: string; passkey?: Record<string, unknown> },
+    proof?: {
+      currentPassword?: string;
+      passkey?: Record<string, unknown>;
+      secondFactorCode?: string;
+    },
   ): Observable<User> {
     return this.http
       .put(this.api.account.update(), {
@@ -52,6 +56,9 @@ export class UsersService {
           ? { currentPassword: proof.currentPassword }
           : {}),
         ...(proof?.passkey ? { passkey: proof.passkey } : {}),
+        ...(proof?.secondFactorCode
+          ? { secondFactorCode: proof.secondFactorCode }
+          : {}),
       })
       .pipe(map(User.deserialize));
   }

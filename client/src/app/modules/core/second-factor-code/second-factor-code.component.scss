@@ -1,0 +1,29 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  // Takes a row of its own in the wrapping button rows it is used in.
+  flex-basis: 100%;
+}
+
+:host(.second-factor-code-hidden) {
+  display: none;
+}
+
+.second-factor-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.second-factor-code-input {
+  width: 9rem;
+}
+
+.second-factor-code-hint {
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
