@@ -687,6 +687,7 @@
   "instanceSettings.instanceSettingsForm.darkBarChartAccentColorLabel": "Colore accento grafico a barre (modalità scura)",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlLabel": "URL Tracker",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlPlaceholder": "ad es. https://matomo.yourdomain.com",
+  "instanceSettings.instanceSettingsForm.matomoTrackerUrlTooltip": "Lo script Matomo viene caricato da questo URL per ogni visitatore che dà il consenso e viene eseguito con pieno accesso alla pagina. Inserisci solo un tracker di cui ti fidi.",
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "ID Sito",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "ad es. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "L'URL del tracker deve iniziare con https://.",
