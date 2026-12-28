@@ -93,6 +93,16 @@ server:
     ratePerHour: 60
     # Files in one upload request. 0 turns the limit off.
     maxFilesPerRequest: 20
+  # A daily job deletes objects in the app bucket that no file in the database references,
+  # such as the leftovers of an interrupted upload. Deleting is permanent.
+  orphanSweep:
+    # Set false when the app bucket also holds data that LocalCrag did not upload.
+    enabled: true
+    # Objects younger than this many days are never deleted.
+    minAgeDays: 7
+    # The job deletes nothing and logs an error when more than this percentage of the
+    # bucket's objects is unreferenced (wrong bucket, or a database restored to an older state).
+    maxPercent: 20
   # Rate limits on login, two-factor and mail endpoints. false turns off every limit;
   # keep it true on any instance reachable from the internet.
   rateLimitEnabled: true

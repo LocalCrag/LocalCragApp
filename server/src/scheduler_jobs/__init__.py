@@ -10,6 +10,7 @@ def register_jobs(app, scheduler: BackgroundScheduler) -> list[str]:
         build_rankings,
         closure_materialization,
         condicaster,
+        delete_orphan_storage_objects,
         delete_unattached_files,
         notification_digests,
         purge_unactivated_accounts,
@@ -24,4 +25,5 @@ def register_jobs(app, scheduler: BackgroundScheduler) -> list[str]:
         delete_unattached_files.register(app, scheduler),
         topo_quality_week.register(app, scheduler),
         purge_unactivated_accounts.register(app, scheduler),
+        delete_orphan_storage_objects.register(app, scheduler),
     ]
