@@ -13,6 +13,7 @@ from models.line import Line
 from models.region import Region
 from models.sector import Sector
 from models.user import User
+from tests.gallery_files import MEMBER, own_file
 from util.propagating_boolean_attrs import (
     update_area_propagating_boolean_attr,
     update_crag_propagating_boolean_attr,
@@ -274,7 +275,7 @@ def test_secret_gallery_image_excluded_from_image_counts_for_anonymous(client, m
     assert rv.status_code == 201
     line_id = rv.json["id"]
 
-    file_id = File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
+    file_id = own_file("Hate it or love it.JPG", MEMBER)
     rv = client.post(
         "/api/gallery",
         token=member_token,

@@ -69,6 +69,9 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
 export class GalleryFormComponent implements OnInit, AfterViewInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
+  /** Same limit as the server (GALLERY_DESCRIPTION_MAX_LENGTH). */
+  public readonly descriptionMaxLength = 2000;
+
   public galleryImageForm: FormGroup;
   public editMode = false;
   public galleryImage: GalleryImage;
@@ -126,7 +129,7 @@ export class GalleryFormComponent implements OnInit, AfterViewInit {
   private buildForm() {
     this.galleryImageForm = this.fb.group({
       image: [null, [Validators.required]],
-      description: [''],
+      description: ['', [Validators.maxLength(this.descriptionMaxLength)]],
       searchables: [[], [Validators.required]],
       publishGps: [false],
       coordinates: [null as Coordinates | null],

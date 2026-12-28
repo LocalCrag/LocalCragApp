@@ -47,6 +47,9 @@
             [placeholder]="t('descriptionPlaceholder')"
             data-cy="gallery-image-description"
           ></textarea>
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: descriptionMaxLength }
+          }}</small>
         </div>
 
         <div class="flex flex-col gap-1" lcControlGroup>

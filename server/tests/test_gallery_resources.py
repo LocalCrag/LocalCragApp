@@ -5,6 +5,7 @@ from models.file import File
 from models.gallery_image import GalleryImage
 from models.secret_topo_entity import SecretTopoEntity
 from models.user import User
+from tests.gallery_files import MEMBER, USER, own_file
 from tests.test_suggestions import _create_draft_line
 from util.propagating_boolean_attrs import update_crag_propagating_boolean_attr
 
@@ -76,7 +77,7 @@ def test_secret_gallery_images_excluded_from_global_listing(client, moderator_to
     line_id = rv.json["id"]
     assert db.session.get(SecretTopoEntity, line_id) is not None
 
-    file_id = File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
+    file_id = own_file("Hate it or love it.JPG", MEMBER)
     rv = client.post(
         "/api/gallery",
         token=member_token,
@@ -107,7 +108,7 @@ def test_secret_gallery_images_tagged_to_secret_area_are_hidden(client, moderato
     assert rv.status_code == 200
     public_count = len(rv.json["items"])
 
-    file_id = File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
+    file_id = own_file("Hate it or love it.JPG", MEMBER)
     rv = client.post(
         "/api/gallery",
         token=member_token,
@@ -127,7 +128,7 @@ def test_secret_gallery_images_tagged_to_secret_area_are_hidden(client, moderato
 
 
 def test_successful_create_gallery_image(client, user_token):
-    image_id = File.query.filter_by(original_filename="Love it or leave it.JPG").first().id
+    image_id = own_file("Love it or leave it.JPG", USER)
     user = User.query.filter_by(email="user@localcrag.invalid.org").first()
     post_data = {"fileId": image_id, "tags": [{"objectType": "User", "objectId": user.id}]}
 
@@ -174,7 +175,7 @@ def test_try_creating_gallery_image_with_invalid_object_type(client, user_token)
 
 
 def test_try_creating_gallery_image_with_invalid_object_id(client, user_token):
-    image_id = File.query.filter_by(original_filename="Love it or leave it.JPG").first().id
+    image_id = own_file("Love it or leave it.JPG", USER)
     post_data = {
         "fileId": image_id,
         "tags": [{"objectType": "User", "objectId": image_id}],  # Valid UUID, but not belonging to a user
@@ -286,7 +287,9 @@ def _create_rock_explorer_feature():
     return feature
 
 
-def _file_id():
+def _file_id(owner=None):
+    if owner:
+        return own_file("Hate it or love it.JPG", owner)
     return File.query.filter_by(original_filename="Hate it or love it.JPG").first().id
 
 
@@ -308,10 +311,10 @@ def test_rock_explorer_published_feature_images_need_a_moderator(client, member_
     feature = _create_rock_explorer_feature()
     feature_tag = {"objectType": "RockExplorerFeature", "objectId": str(feature.id)}
 
-    rv = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(), "tags": [feature_tag]})
+    rv = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(MEMBER), "tags": [feature_tag]})
     assert rv.status_code == 401
 
-    created = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(), "tags": []})
+    created = client.post("/api/gallery", token=member_token, json={"fileId": _file_id(MEMBER), "tags": []})
     assert created.status_code == 201
     rv = client.put(f"/api/gallery/{created.json['id']}", token=member_token, json=_gallery_put_payload([feature_tag]))
     assert rv.status_code == 401
@@ -329,7 +332,7 @@ def test_rock_explorer_gating_does_not_block_regular_uploads(client, user_token)
     rv = client.post(
         "/api/gallery",
         token=user_token,
-        json={"fileId": _file_id(), "tags": [{"objectType": "User", "objectId": str(user.id)}]},
+        json={"fileId": _file_id(USER), "tags": [{"objectType": "User", "objectId": str(user.id)}]},
     )
     assert rv.status_code == 201
 
@@ -464,7 +467,9 @@ def test_update_gallery_image_gps_coordinates(client, member_token, moderator_to
     assert rv.status_code == 400
 
 
-def _gallery_file_id():
+def _gallery_file_id(owner=None):
+    if owner:
+        return str(own_file("Love it or leave it.JPG", owner))
     return str(File.query.filter_by(original_filename="Love it or leave it.JPG").first().id)
 
 
@@ -472,12 +477,13 @@ def test_gallery_tags_need_secret_access(client, user_token, member_token):
     crag = Crag.find_by_slug("brione")
     update_crag_propagating_boolean_attr(crag, True, "secret")
     db.session.commit()
-    post_data = {"fileId": _gallery_file_id(), "tags": [{"objectType": "Crag", "objectId": str(crag.id)}]}
+    post_data = {"fileId": _gallery_file_id(USER), "tags": [{"objectType": "Crag", "objectId": str(crag.id)}]}
 
     rv = client.post("/api/gallery", token=user_token, json=post_data)
     assert rv.status_code == 404
     assert "brione" not in rv.text.lower()
 
+    _gallery_file_id(MEMBER)
     rv = client.post("/api/gallery", token=member_token, json=post_data)
     assert rv.status_code == 201
 
@@ -485,12 +491,13 @@ def test_gallery_tags_need_secret_access(client, user_token, member_token):
 def test_gallery_tags_hide_other_users_draft_lines(client, user_token, member_token):
     created = _create_draft_line(client, member_token)
     assert created.status_code == 201, created.text
-    post_data = {"fileId": _gallery_file_id(), "tags": [{"objectType": "Line", "objectId": created.json["id"]}]}
+    post_data = {"fileId": _gallery_file_id(USER), "tags": [{"objectType": "Line", "objectId": created.json["id"]}]}
 
     rv = client.post("/api/gallery", token=user_token, json=post_data)
     assert rv.status_code == 404
     assert created.json["slug"] not in rv.text
 
+    _gallery_file_id(MEMBER)
     rv = client.post("/api/gallery", token=member_token, json=post_data)
     assert rv.status_code == 201
 
@@ -498,7 +505,7 @@ def test_gallery_tags_hide_other_users_draft_lines(client, user_token, member_to
 def test_gallery_image_keeps_existing_tags_when_target_turns_secret(client, user_token):
     crag = Crag.find_by_slug("brione")
     tags = [{"objectType": "Crag", "objectId": str(crag.id)}]
-    created = client.post("/api/gallery", token=user_token, json={"fileId": _gallery_file_id(), "tags": tags})
+    created = client.post("/api/gallery", token=user_token, json={"fileId": _gallery_file_id(USER), "tags": tags})
     assert created.status_code == 201
 
     update_crag_propagating_boolean_attr(crag, True, "secret")
@@ -509,7 +516,7 @@ def test_gallery_image_keeps_existing_tags_when_target_turns_secret(client, user
 
 
 def _post_gallery_image(client, token, tags):
-    rv = client.post("/api/gallery", token=token, json={"fileId": _gallery_file_id(), "tags": tags})
+    rv = client.post("/api/gallery", token=token, json={"fileId": _gallery_file_id(MEMBER), "tags": tags})
     assert rv.status_code == 201, rv.text
     return rv.json["id"]
 

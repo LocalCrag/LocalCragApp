@@ -31,6 +31,7 @@ from util.moderator_task_links import (
 )
 from util.moderator_task_notifications import should_show_notification_to_user
 from util.notification_visibility import user_can_see_entity_ref
+from util.pagination import MAX_PER_PAGE
 from util.suggestions import published_suggestion_link, suggestion_review_subject
 from util.user_mentions import mention_target
 from webargs_schemas.notification_args import get_notifications_args
@@ -233,7 +234,7 @@ class GetNotifications(MethodView):
         user = User.find_by_email(get_session_identity())
         args = parser.parse(get_notifications_args, request, location="query")
         page = args["page"]
-        per_page = args["per_page"]
+        per_page = min(args["per_page"], MAX_PER_PAGE)
         include_dismissed = args["include_dismissed"]
         query = Notification.query.filter(Notification.user_id == user.id)
         if not include_dismissed:

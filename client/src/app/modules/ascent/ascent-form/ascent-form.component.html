@@ -183,7 +183,7 @@
       <div hlmSeparator class="flex-1"></div>
     </div>
 
-    <div class="flex flex-row gap-2" lcControlGroup>
+    <div class="flex flex-col gap-1" lcControlGroup>
       <textarea
         rows="2"
         cols="30"
@@ -193,6 +193,9 @@
         class="w-full resize-y"
         data-cy="comment"
       ></textarea>
+      <small class="lc-error" *lcIfError="'maxlength'">{{
+        "validation.maxLength" | transloco: { max: commentMaxLength }
+      }}</small>
     </div>
 
     @if (videoFormOpen) {

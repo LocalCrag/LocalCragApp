@@ -10,6 +10,7 @@ from webargs_schemas.uuid_string import UUIDString
 from webargs_schemas.video_args import AscentVideoArgsSchema
 
 FA_REMOVAL_MESSAGE_MAX_LENGTH = 2000
+ASCENT_COMMENT_MAX_LENGTH = 5000
 
 ticks_args = {
     "user": fields.String(required=False),
@@ -27,7 +28,7 @@ ascent_args = {
     "hard": fields.Boolean(required=True),
     "gradeValue": fields.Integer(required=True),
     "rating": fields.Integer(required=True, allow_none=False, validate=validate_rating),
-    "comment": fields.Str(required=True, allow_none=True),
+    "comment": fields.Str(required=True, allow_none=True, validate=validate.Length(max=ASCENT_COMMENT_MAX_LENGTH)),
     "video": fields.Nested(AscentVideoArgsSchema(), required=False, allow_none=True),
     "year": fields.Integer(required=True, allow_none=True, validate=validate_fa_year),
     "date": fields.Date(
