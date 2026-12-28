@@ -1,12 +1,19 @@
+from flask import current_app
+
+from extensions import db
 from models.enums.notification_type_enum import NotificationTypeEnum
 from models.line import Line
 from models.notification import Notification
+from models.user import User
+from scheduler_jobs.notification_digests import send_notification_digests
+from util.notifications import should_send_notification_mail
 
 
 def test_get_account_settings(client, member_token):
     rv = client.get("/api/account/settings", token=member_token)
     assert rv.status_code == 200, rv.text
     assert rv.json["commentReplyMailsEnabled"] is True
+    assert rv.json["mentionMailsEnabled"] is True
     assert rv.json["reactionNotificationsEnabled"] is False
     assert rv.json["systemNotificationsEnabled"] is True
     assert rv.json["moderatorTaskNotificationsEnabled"] is True
@@ -24,6 +31,7 @@ def test_update_account_settings(client, member_token):
         token=member_token,
         json={
             "commentReplyMailsEnabled": False,
+            "mentionMailsEnabled": True,
             "reactionNotificationsEnabled": False,
             "systemNotificationsEnabled": False,
             "moderatorTaskNotificationsEnabled": False,
@@ -54,6 +62,7 @@ def test_update_account_settings_weekly_digest(client, member_token):
         token=member_token,
         json={
             "commentReplyMailsEnabled": True,
+            "mentionMailsEnabled": True,
             "reactionNotificationsEnabled": True,
             "systemNotificationsEnabled": True,
             "moderatorTaskNotificationsEnabled": True,
@@ -112,6 +121,7 @@ def test_comment_reply_email_not_sent_when_disabled(client, admin_token, member_
         token=member_token,
         json={
             "commentReplyMailsEnabled": False,
+            "mentionMailsEnabled": True,
             "reactionNotificationsEnabled": True,
             "systemNotificationsEnabled": True,
             "moderatorTaskNotificationsEnabled": True,
@@ -156,6 +166,7 @@ def test_update_account_settings_invalid_language(client, member_token):
         token=member_token,
         json={
             "commentReplyMailsEnabled": True,
+            "mentionMailsEnabled": True,
             "reactionNotificationsEnabled": True,
             "systemNotificationsEnabled": True,
             "moderatorTaskNotificationsEnabled": True,
@@ -173,6 +184,7 @@ def test_update_account_settings_invalid_language(client, member_token):
 def _account_settings_payload(**overrides):
     payload = {
         "commentReplyMailsEnabled": True,
+        "mentionMailsEnabled": True,
         "reactionNotificationsEnabled": True,
         "systemNotificationsEnabled": True,
         "moderatorTaskNotificationsEnabled": True,
@@ -213,3 +225,47 @@ def test_exclude_from_rankings_hides_user_until_turned_off(client, admin_token):
     assert len(rv.json) == 1
     assert rv.json[0]["user"]["slug"] == "admin-admin"
     assert rv.json[0]["rankTop10"] == 1
+
+
+def test_mention_mails_can_be_turned_off(client, admin_token, member_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    assert should_send_notification_mail(member.account_settings, NotificationTypeEnum.USER_MENTION) is True
+
+    rv = client.put(
+        "/api/account/settings", token=member_token, json=_account_settings_payload(mentionMailsEnabled=False)
+    )
+    assert rv.status_code == 200, rv.text
+    assert rv.json["mentionMailsEnabled"] is False
+    assert client.get("/api/account/settings", token=member_token).json["mentionMailsEnabled"] is False
+    assert should_send_notification_mail(member.account_settings, NotificationTypeEnum.USER_MENTION) is False
+
+    created = client.post(
+        "/api/comments",
+        token=admin_token,
+        json={
+            "message": f'<p><button data-mention-type="user" data-mention-id="{member.id}">M</button></p>',
+            "objectType": "Line",
+            "objectId": str(Line.get_id_by_slug("the-vessel")),
+        },
+    )
+    assert created.status_code == 201, created.text
+    # The in-app notification is still created, only the mail is left out.
+    note_id = Notification.query.filter_by(user_id=member.id, type=NotificationTypeEnum.USER_MENTION).one().id
+
+    send_notification_digests(current_app._get_current_object(), respect_digest_schedule=False)
+    db.session.expire_all()
+    assert Notification.query.filter_by(id=note_id).one().delivered_at is None
+
+    # Turned on again, the same notification is mailed with the next digest.
+    rv = client.put("/api/account/settings", token=member_token, json=_account_settings_payload())
+    assert rv.status_code == 200, rv.text
+    send_notification_digests(current_app._get_current_object(), respect_digest_schedule=False)
+    db.session.expire_all()
+    assert Notification.query.filter_by(id=note_id).one().delivered_at is not None
+
+
+def test_account_settings_require_the_mention_mail_setting(client, member_token):
+    payload = _account_settings_payload()
+    del payload["mentionMailsEnabled"]
+    rv = client.put("/api/account/settings", token=member_token, json=payload)
+    assert rv.status_code == 400, rv.text

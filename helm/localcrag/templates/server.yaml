@@ -222,6 +222,14 @@ spec:
             - name: UPLOAD_MAX_FILES_PER_REQUEST
               value: {{ .maxFilesPerRequest | toString | quote }}
             {{- end }}
+            {{- with .Values.server.orphanSweep }}
+            - name: ORPHAN_SWEEP_ENABLED
+              value: {{ if eq (toString .enabled) "false" }}"false"{{ else }}"true"{{ end }}
+            - name: ORPHAN_SWEEP_MIN_AGE_DAYS
+              value: {{ .minAgeDays | toString | quote }}
+            - name: ORPHAN_SWEEP_MAX_PERCENT
+              value: {{ .maxPercent | toString | quote }}
+            {{- end }}
             # Traefik is the only proxy in front of this pod, so the last
             # X-Forwarded-For entry is the client address used for rate limits.
             - name: TRUSTED_PROXY_HOPS

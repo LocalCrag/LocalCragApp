@@ -63,9 +63,12 @@ def overwrite_config_by_env_vars(app):
         "UPLOAD_PENDING_BYTES_LIMIT",
         "UPLOAD_RATE_LIMIT_PER_HOUR",
         "UPLOAD_MAX_FILES_PER_REQUEST",
+        "ORPHAN_SWEEP_ENABLED",
+        "ORPHAN_SWEEP_MIN_AGE_DAYS",
+        "ORPHAN_SWEEP_MAX_PERCENT",
     ]
 
-    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "RATE_LIMIT_ENABLED"}
+    bool_vars = {"SENTRY_ENABLED", "SESSION_COOKIE_SECURE", "RATE_LIMIT_ENABLED", "ORPHAN_SWEEP_ENABLED"}
 
     for var_name in var_names:
         raw = None
