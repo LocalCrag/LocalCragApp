@@ -80,13 +80,23 @@ You will get an E-Mail with the initial password for this user.
 
 LocalCrag keeps uploaded images in the S3-compatible object store SeaweedFS (`seaweedfs` service). Its S3 port 8333 serves the files; the filer UI on 8888 browses them.
 
-Compose binds every port to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy, and only for downloads: browsers fetch files with `GET` and `HEAD`, while the server uploads over the internal Docker network (`S3_ENDPOINT`). The example below refuses every other method on the S3 host with `limit_except`, so the `S3_USER` / `S3_PASSWORD` account cannot upload, delete or list from the internet even if its key leaks. Anonymous callers can only download objects of `S3_BUCKET`. The server's account is limited to `S3_BUCKET`; it cannot create buckets or change SeaweedFS settings. Never proxy the filer UI on 8888, which has no authentication and accepts uploads and deletes. Reach it through an SSH tunnel instead (`ssh -L 8888:127.0.0.1:8888 your-server`).
+Compose publishes two ports, the client (4200) and the S3 port (8333), and binds both to `127.0.0.1`, so nothing is reachable from outside the server until a reverse proxy on the same host forwards it (see the Nginx example below). Only the S3 port belongs on that proxy, and only for downloads: browsers fetch files with `GET` and `HEAD`, while the server uploads over the internal Docker network (`S3_ENDPOINT`). The example below refuses every other method on the S3 host with `limit_except`, so the `S3_USER` / `S3_PASSWORD` account cannot upload, delete or list from the internet even if its key leaks. Anonymous callers can only download objects of `S3_BUCKET`. The server's account is limited to `S3_BUCKET`; it cannot create buckets or change SeaweedFS settings.
+
+The filer UI on 8888 has no authentication and accepts uploads and deletes, so `docker-compose.yml` does not publish it. Never forward it from a reverse proxy. To browse the stored files, publish it on the server's loopback with the override file `docker-compose.filer.yml`, reach it through an SSH tunnel, and close it again when you are done:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.filer.yml up -d seaweedfs   # on the server
+ssh -L 8888:127.0.0.1:8888 your-server                                             # on your machine, then open http://localhost:8888
+docker compose up -d seaweedfs                                                     # on the server: closes the port again
+```
+
+Each of the two `up` commands restarts SeaweedFS, so files do not load for a few seconds. While the port is open, every process on the server can reach the filer.
 
 > **Upgrading from MinIO:** LocalCrag 2.0 no longer ships MinIO or the tools to copy its files. If your `.env` does not set `S3_ENDPOINT=http://seaweedfs:8333`, your uploads are probably still in MinIO. Migrate on LocalCrag 1.80.0 first, following [its migration steps](https://github.com/LocalCrag/LocalCragApp/blob/v1.80.0/docs/docker-compose-installation.md#migrating-from-minio-to-seaweedfs), then upgrade. The MinIO volume (`<project>_storage`) is no longer part of `docker-compose.yml`, so Compose leaves it alone. Delete it with `docker volume rm` once you no longer need it.
 
 ## Post-Installation Steps
 
-> **Upgrading from a release that published ports on all interfaces:** `docker-compose.yml` now binds the client (4200) and SeaweedFS (8333) to `127.0.0.1`, like the API (5000) already was. With a reverse proxy on the same server, as below, nothing changes. If visitors or another machine reached those ports directly, put a reverse proxy with HTTPS on the server first.
+> **Upgrading from a release that published ports on all interfaces:** `docker-compose.yml` now binds the client (4200) and SeaweedFS (8333) to `127.0.0.1`, and no longer publishes the API (5000) or the SeaweedFS filer UI (8888) at all. With a reverse proxy on the same server that forwards to 4200 and 8333, as below, nothing changes. If visitors or another machine reached those ports directly, put a reverse proxy with HTTPS on the server first. If something on the server called the API on `localhost:5000`, point it at `localhost:4200`, which serves the same `/api/...` paths. The filer UI is available through `docker-compose.filer.yml`, see [Object storage](#object-storage).
 
 For production use in a server environment you should follow up with e.g. setting up nginx as a reverse proxy and securing your instance with HTTPS. You can find more information on how to do this in the [Nginx documentation](https://nginx.org/en/docs/). Below we also provide a step-by-step guide for a simple example deployment on an Ubuntu server.
 
@@ -176,7 +186,7 @@ Login, password reset, sign-up and the two-factor mails are rate-limited per cli
 
 - Your reverse proxy must send `X-Forwarded-For`. Nginx needs the `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` line shown above. Caddy and Traefik send it by default. Without it, every visitor shares one limit, and a few requests can block password reset for everyone.
 - A proxy or CDN that reaches the server from a public address is not trusted. Its visitors then also share one limit.
-- The API port 5000 is bound to `127.0.0.1`. Do not publish it, because a direct caller could send its own `X-Forwarded-For`.
+- The API port 5000 is not published on the server. Do not publish it, not even on `127.0.0.1`, because a direct caller could send its own `X-Forwarded-For`. The API is reachable through the client on port 4200 (`/api/...`).
 
 The `client` container also limits uploads per client address: 10 at a time, and 5 requests per second with bursts of 50. It buffers an upload in its `/tmp` only after the API has confirmed the session, and answers `401` to anonymous uploads before reading their body. Your reverse proxy should not buffer uploads itself; the `location /api/upload` block above turns that off.
 

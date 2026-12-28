@@ -1,0 +1,13 @@
+# Optional: publishes the SeaweedFS filer UI on the host's loopback, to browse the
+# stored files. The filer has no authentication and allows uploads and deletes, and
+# every process on the host can reach a loopback port. Use it only while you need it:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.filer.yml up -d seaweedfs
+#   ssh -L 8888:127.0.0.1:8888 your-server    # on your machine, then open http://localhost:8888
+#   docker compose up -d seaweedfs             # afterwards: closes the port again
+#
+# Never forward this port from a reverse proxy.
+services:
+  seaweedfs:
+    ports:
+      - "127.0.0.1:8888:8888"
