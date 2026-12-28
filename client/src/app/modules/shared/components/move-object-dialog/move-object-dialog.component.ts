@@ -133,7 +133,6 @@ export class MoveObjectDialogComponent {
 
   public close() {
     this.isOpen.set(false);
-    this.form = null;
   }
 
   searchableLabel = (item: Searchable | null): string => item?.name ?? '';
