@@ -1,6 +1,7 @@
 /**
  * Mail links for account activation, password reset and email change carry a one-time token
- * in the URL, as a fragment (`/reset-password#<token>`) or a path segment (`/change-email/<token>`).
+ * in the URL fragment (`/reset-password#<token>`, `/change-email/cancel#<token>`). Mails sent by
+ * older versions carry it as a path segment (`/change-email/<token>`), which is still accepted.
  * The token is taken out of the address before the app starts, so the router, Matomo and
  * Sentry only ever see the bare route.
  */
