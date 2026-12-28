@@ -687,6 +687,7 @@
   "instanceSettings.instanceSettingsForm.darkBarChartAccentColorLabel": "Balkdiagram accentkleur (donkere modus)",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlLabel": "Tracker URL",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlPlaceholder": "bijv. https://matomo.yourdomain.com ",
+  "instanceSettings.instanceSettingsForm.matomoTrackerUrlTooltip": "Het Matomo-script wordt voor elke bezoeker die toestemming geeft van deze URL geladen en draait met volledige toegang tot de pagina. Vul alleen een tracker in die je vertrouwt.",
   "instanceSettings.instanceSettingsForm.matomoSiteIdLabel": "Site ID",
   "instanceSettings.instanceSettingsForm.matomoSiteIdPlaceholder": "bijv. 1",
   "instanceSettings.instanceSettingsForm.matomoTrackerUrlInvalid": "De tracker-URL moet beginnen met https://.",
