@@ -26,7 +26,11 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
-from util.email import send_create_user_email, send_forgot_password_email
+from util.email import (
+    notify_credential_change,
+    send_create_user_email,
+    send_forgot_password_email,
+)
 from util.password_policy import validate_new_password
 from util.rate_limit import (
     clear_failures,
@@ -301,6 +305,7 @@ class ResetPassword(MethodView):
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
+        notify_credential_change(user, "password_reset")
         response = _auth_response(ResponseMessage.PASSWORD_RESET.value, user, status=202)
         set_session_cookies(response, session)
         return response
