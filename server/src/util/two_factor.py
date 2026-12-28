@@ -61,6 +61,10 @@ CURRENT_CODE_MAX_ATTEMPTS = 10
 CURRENT_CODE_WINDOW_SECONDS = 60 * 60
 
 
+# Tries for one emailed step-up code (see require_second_factor). The code stops matching
+# when they are used up. This cap does not depend on RATE_LIMIT_ENABLED either.
+STEP_UP_EMAIL_BUCKET = "two-factor-step-up-email"
+
 # Wrong codes for one email setup code. The code is discarded when they are used up.
 # Unlike the login limits above, this cap does not depend on RATE_LIMIT_ENABLED.
 SETUP_BUCKET = "two-factor-email-setup"
@@ -215,14 +219,28 @@ def clear_authenticator(user: User) -> None:
     user.totp_last_counter = None
 
 
+def _use_current_totp(user: User, code: str) -> bool:
+    """
+    Whether code is a live code of the current secret. A match is used up like a login code:
+    totp_last_counter advances, so the same code is rejected afterwards, here and at login.
+    The update only applies while the stored counter is still lower, so two parallel
+    requests cannot both use one code. The caller commits.
+    """
+    counter = match_totp(user.totp_secret, code, user.totp_last_counter)
+    if counter is None:
+        return False
+    updated = User.query.filter(
+        User.id == user.id,
+        or_(User.totp_last_counter.is_(None), User.totp_last_counter < counter),
+    ).update({User.totp_last_counter: counter}, synchronize_session="fetch")
+    return bool(updated)
+
+
 def require_current_totp(user: User, code: str | None) -> None:
     """
     Changing or removing the authenticator requires a live code from the current secret.
 
-    The code is used up like a login code: totp_last_counter advances, so the same code
-    is rejected afterwards, here and at login. The update only applies while the stored
-    counter is still lower, so two parallel requests cannot both use one code. The
-    caller commits.
+    The code is used up (see _use_current_totp). The caller commits.
 
     Each code sent counts toward CURRENT_CODE_MAX_ATTEMPTS for the user, and only a correct
     code clears the count. The password check before this call does not, so someone who holds
@@ -232,16 +250,85 @@ def require_current_totp(user: User, code: str | None) -> None:
     if not user.totp_secret:
         return
     if not code:
-        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_REQUIRED.value)
     limit_by_account(CURRENT_CODE_BUCKET, str(user.id), CURRENT_CODE_MAX_ATTEMPTS, CURRENT_CODE_WINDOW_SECONDS)
-    counter = match_totp(user.totp_secret, code, user.totp_last_counter)
-    if counter is None:
+    if not _use_current_totp(user, code):
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
-    updated = User.query.filter(
-        User.id == user.id,
-        or_(User.totp_last_counter.is_(None), User.totp_last_counter < counter),
-    ).update({User.totp_last_counter: counter}, synchronize_session="fetch")
-    if not updated:
+    clear_account_limit(CURRENT_CODE_BUCKET, str(user.id))
+
+
+def send_step_up_email_code(user: User) -> None:
+    """
+    Emails a code that confirms a sensitive account change for a user with email two-factor
+    authentication. Shares the mail limits of the login codes. A new code replaces the last one.
+    """
+    if not user.email_two_factor_enabled:
+        raise BadRequest(ResponseMessage.TWO_FACTOR_NOT_AVAILABLE.value)
+    _limit_code_mails(user)
+    code = generate_numeric_code()
+    user.step_up_email_code_hash = hash_code(code)
+    user.step_up_email_code_expires = _now() + EMAIL_CODE_TTL
+    db.session.add(user)
+    db.session.commit()
+    # A new code starts with the full number of attempts.
+    clear_account_limit(STEP_UP_EMAIL_BUCKET, str(user.id))
+    send_two_factor_email(user, code)
+
+
+def discard_step_up_email_code(user: User) -> None:
+    """Drops the emailed step-up code and its attempt count. The caller commits."""
+    user.step_up_email_code_hash = None
+    user.step_up_email_code_expires = None
+    db.session.add(user)
+    clear_account_limit(STEP_UP_EMAIL_BUCKET, str(user.id))
+
+
+def _use_step_up_email_code(user: User, code: str) -> bool:
+    """
+    Whether code is the emailed step-up code. A match is used up: the stored hash is removed
+    only while it is still the one that matched, so two parallel requests cannot both use
+    one code. The caller commits.
+
+    One mailed code allows MAX_ATTEMPTS tries. Each try is counted before the comparison, so
+    parallel guesses add up. Once they are used up the code no longer matches, and the user
+    has to request a new one.
+    """
+    stored = user.step_up_email_code_hash
+    expires = _aware(user.step_up_email_code_expires)
+    if not stored or expires is None or expires < _now():
+        return False
+    window = int(EMAIL_CODE_TTL.total_seconds())
+    if count_account_attempt(STEP_UP_EMAIL_BUCKET, str(user.id), window) > MAX_ATTEMPTS:
+        return False
+    if not code_matches(stored, code):
+        return False
+    updated = User.query.filter(User.id == user.id, User.step_up_email_code_hash == stored).update(
+        {User.step_up_email_code_hash: None, User.step_up_email_code_expires: None}, synchronize_session="fetch"
+    )
+    return bool(updated)
+
+
+def require_second_factor(user: User, code: str | None) -> None:
+    """
+    A sensitive account change on an account with a second factor requires a current code.
+
+    Accepted is what a login accepts: a live authenticator code, or the code mailed by
+    send_step_up_email_code when email two-factor authentication is on. Either is used up
+    and cannot be presented again. The caller commits.
+
+    The attempts share CURRENT_CODE_MAX_ATTEMPTS with require_current_totp, and only a correct
+    code clears the count. An emailed code also allows MAX_ATTEMPTS tries only.
+    A request without a code is refused without counting, with a message of its own.
+    """
+    if not user_has_two_factor(user):
+        return
+    if not code:
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_REQUIRED.value)
+    limit_by_account(CURRENT_CODE_BUCKET, str(user.id), CURRENT_CODE_MAX_ATTEMPTS, CURRENT_CODE_WINDOW_SECONDS)
+    accepted = bool(user.totp_secret) and _use_current_totp(user, code)
+    if not accepted and user.email_two_factor_enabled:
+        accepted = _use_step_up_email_code(user, code)
+    if not accepted:
         raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_INVALID.value)
     clear_account_limit(CURRENT_CODE_BUCKET, str(user.id))
 
@@ -300,6 +387,7 @@ def confirm_email_setup(user: User, code: str) -> None:
 def disable_email_two_factor(user: User) -> None:
     user.email_two_factor_enabled = False
     _discard_email_setup_code(user)
+    discard_step_up_email_code(user)
     db.session.commit()
 
 

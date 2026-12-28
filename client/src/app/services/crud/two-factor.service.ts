@@ -12,10 +12,14 @@ export interface TotpSetupResponse {
   qrCode: string;
 }
 
-/** The password, or a passkey assertion when the account has no password. */
+/**
+ * The password, or a passkey assertion when the account has no password.
+ * With the password an account that has a second factor also sends a current code.
+ */
 export interface StepUpProof {
   password?: string | null;
   stepUpCredential?: Record<string, unknown> | null;
+  secondFactorCode?: string | null;
 }
 
 export interface TotpStepUp extends StepUpProof {
@@ -26,6 +30,7 @@ export function stepUpBody(proof: StepUpProof): StepUpProof {
   return {
     password: proof.password ?? null,
     stepUpCredential: proof.stepUpCredential ?? null,
+    secondFactorCode: proof.secondFactorCode?.trim() || null,
   };
 }
 
@@ -41,8 +46,7 @@ export class TwoFactorService {
 
   public startTotp(proof: TotpStepUp = {}): Observable<TotpSetupResponse> {
     return this.http.post<TotpSetupResponse>(this.api.account.totp(), {
-      password: proof.password ?? null,
-      stepUpCredential: proof.stepUpCredential ?? null,
+      ...stepUpBody(proof),
       currentCode: proof.currentCode ?? null,
     });
   }
@@ -51,8 +55,7 @@ export class TwoFactorService {
     return this.http
       .post(this.api.account.totpConfirm(), {
         code,
-        password: proof.password ?? null,
-        stepUpCredential: proof.stepUpCredential ?? null,
+        ...stepUpBody(proof),
         currentCode: proof.currentCode ?? null,
       })
       .pipe(map((payload) => User.deserialize(payload)));
@@ -69,6 +72,14 @@ export class TwoFactorService {
   public startEmail(): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(
       this.api.account.emailTwoFactor(),
+      {},
+    );
+  }
+
+  /** Emails a code that confirms a sensitive change on an account with email codes. */
+  public sendStepUpCode(): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(
+      this.api.account.stepUpEmailCode(),
       {},
     );
   }

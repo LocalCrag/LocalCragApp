@@ -40,13 +40,14 @@ class DeleteOwnUser(MethodView):
         """
         Deletes the currently authenticated user. Not allowed for superadmins.
 
-        Requires the password, or an existing passkey when the account has none.
+        Requires the password, or an existing passkey when the account has none. An account
+        with a second factor also sends a current code with the password.
         """
         user = User.find_by_email(get_session_identity())
         if user.superadmin:
             raise BadRequest(ResponseMessage.SUPERADMINS_CANNOT_DELETE_OWN_USER.value)
         data = parser.parse(step_up_fields(), request)
-        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
 
         db.session.delete(user)
         db.session.commit()

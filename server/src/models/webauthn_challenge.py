@@ -26,6 +26,8 @@ class WebAuthnChallenge(db.Model):
     signup_firstname = db.Column(db.String(120), nullable=True)
     signup_lastname = db.Column(db.String(120), nullable=True)
     signup_user_id = db.Column(UUID(), nullable=True)
+    # Set on a registration challenge when the second factor was proven before the ceremony started.
+    second_factor_verified = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(pytz.utc))
 

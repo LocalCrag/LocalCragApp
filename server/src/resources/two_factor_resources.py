@@ -22,14 +22,14 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.rate_limit import limit_by_ip
-from util.step_up import require_step_up
+from util.step_up import clear_step_up_attempts, require_login_factor, require_step_up
 from util.two_factor import (
     confirm_email_setup,
     confirm_totp_setup,
     disable_email_two_factor,
     disable_totp,
-    require_current_totp,
     send_login_email_code,
+    send_step_up_email_code,
     start_email_setup,
     start_totp_setup,
     verify_login_code,
@@ -42,6 +42,11 @@ from webargs_schemas.two_factor_args import (
     two_factor_token_args,
     two_factor_totp_disable_args,
 )
+
+
+def _code(data: dict) -> str | None:
+    """The authenticator endpoints take the code as currentCode. secondFactorCode means the same."""
+    return data.get("currentCode") or data.get("secondFactorCode")
 
 
 class LoginTwoFactor(MethodView):
@@ -90,12 +95,12 @@ class TotpTwoFactor(MethodView):
 
         Requires the password, or an existing passkey when the account has none.
         Replacing an authenticator also requires a code from the current secret.
+        An account that has email codes only sends an emailed code with the password.
         The code is used up and cannot be presented again.
         """
         data = parser.parse(two_factor_setup_args, request)
         user = current_user
-        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
-        require_current_totp(user, data.get("currentCode"))
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"), _code(data), authenticator_only=True)
         return jsonify(start_totp_setup(user)), 200
 
     @session_required()
@@ -107,8 +112,9 @@ class TotpTwoFactor(MethodView):
         and a code from the current secret.
         """
         data = parser.parse(two_factor_totp_disable_args, request)
-        require_step_up(current_user, data.get("password"), data.get("stepUpCredential"))
-        require_current_totp(current_user, data.get("currentCode"))
+        require_step_up(
+            current_user, data.get("password"), data.get("stepUpCredential"), _code(data), authenticator_only=True
+        )
         disable_totp(current_user)
         return user_schema.dump(current_user), 200
 
@@ -121,12 +127,20 @@ class TotpConfirm(MethodView):
 
         Requires the same password or existing passkey as setup. Replacing the
         current secret also requires a code from that secret. That code is used up,
-        so it has to be newer than the one given when setup started.
+        so it has to be newer than the one given when setup started. An account that
+        has email codes only sends an emailed code with the password, again a new one.
         """
         data = parser.parse(two_factor_code_args, request)
         user = current_user
-        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
-        confirm_totp_setup(user, data["code"], data.get("currentCode"))
+        if user.totp_secret:
+            # The new code is checked before the current one is used up, so a mistyped
+            # new code does not cost a code of the current authenticator.
+            require_login_factor(user, data.get("password"), data.get("stepUpCredential"))
+            confirm_totp_setup(user, data["code"], _code(data))
+            clear_step_up_attempts(user)
+        else:
+            require_step_up(user, data.get("password"), data.get("stepUpCredential"), _code(data))
+            confirm_totp_setup(user, data["code"])
         end_other_sessions(user)
         return user_schema.dump(user), 200
 
@@ -147,12 +161,27 @@ class EmailTwoFactor(MethodView):
         """
         Turns email two-factor authentication off.
 
-        Requires the password, or an existing passkey when the account has none.
+        Requires the password, or an existing passkey when the account has none, and
+        with the password a current authenticator or emailed code.
         """
         data = parser.parse(two_factor_disable_args, request)
-        require_step_up(current_user, data.get("password"), data.get("stepUpCredential"))
+        require_step_up(current_user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
         disable_email_two_factor(current_user)
         return user_schema.dump(current_user), 200
+
+
+class StepUpEmailCode(MethodView):
+    @limit_by_ip("account-step-up-email", 5, 10 * 60)
+    @session_required()
+    def post(self):
+        """
+        Emails a code that confirms a sensitive account change, for accounts with email
+        two-factor authentication. Shares the per-account and per-address mail limits of
+        the login codes.
+        """
+        send_step_up_email_code(current_user)
+        message = SimpleMessage(ResponseMessage.TWO_FACTOR_EMAIL_SENT.value)
+        return jsonify(simple_message_schema.dump(message)), 200
 
 
 class EmailTwoFactorConfirm(MethodView):

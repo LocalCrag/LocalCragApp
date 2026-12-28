@@ -93,7 +93,13 @@ def _purge_expired_challenges():
     WebAuthnChallenge.query.filter(WebAuthnChallenge.expires_at < now).delete(synchronize_session=False)
 
 
-def _store_challenge(challenge: bytes, kind: str, user: User | None, signup: dict | None = None) -> None:
+def _store_challenge(
+    challenge: bytes,
+    kind: str,
+    user: User | None,
+    signup: dict | None = None,
+    second_factor_verified: bool = False,
+) -> None:
     _purge_expired_challenges()
     ttl = AUTHENTICATION_CHALLENGE_TTL if kind == CHALLENGE_KIND_AUTHENTICATION else CHALLENGE_TTL
     row = WebAuthnChallenge(
@@ -101,6 +107,7 @@ def _store_challenge(challenge: bytes, kind: str, user: User | None, signup: dic
         challenge=challenge,
         user_id=user.id if user is not None else None,
         kind=kind,
+        second_factor_verified=second_factor_verified,
         expires_at=datetime.now(pytz.utc) + ttl,
     )
     if signup is not None:
@@ -124,7 +131,8 @@ def _transports(stored: str | None) -> list[AuthenticatorTransport] | None:
     return parsed or None
 
 
-def registration_options(user: User) -> dict:
+def registration_options(user: User, second_factor_verified: bool = False) -> dict:
+    """second_factor_verified is stored on the challenge, see register_passkey."""
     _origin, rp_id, rp_name = relying_party()
     existing = PasskeyCredential.query.filter_by(user_id=user.id).all()
     exclude = []
@@ -145,7 +153,9 @@ def registration_options(user: User) -> dict:
             user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
-    _store_challenge(options.challenge, CHALLENGE_KIND_REGISTRATION, user)
+    _store_challenge(
+        options.challenge, CHALLENGE_KIND_REGISTRATION, user, second_factor_verified=second_factor_verified
+    )
     return options_to_json_dict(options)
 
 
@@ -192,6 +202,7 @@ def _consume_challenge(kind: str, challenge: bytes, user: User | None) -> Simple
         signup_firstname=row.signup_firstname,
         signup_lastname=row.signup_lastname,
         signup_user_id=row.signup_user_id,
+        second_factor_verified=bool(row.second_factor_verified),
     )
     db.session.delete(row)
     db.session.commit()
@@ -221,10 +232,18 @@ def _credential_name(name: str | None) -> str:
     return cleaned[:120]
 
 
-def register_passkey(user: User, credential: dict, name: str | None) -> PasskeyCredential:
+def register_passkey(
+    user: User, credential: dict, name: str | None, second_factor_required: bool = False
+) -> PasskeyCredential:
+    """
+    With second_factor_required the challenge must be one that was issued after a
+    second-factor code. The challenge is used up either way.
+    """
     credential = _credential_dict(credential)
     challenge = _challenge_from_credential(credential)
-    _consume_challenge(CHALLENGE_KIND_REGISTRATION, challenge, user)
+    consumed = _consume_challenge(CHALLENGE_KIND_REGISTRATION, challenge, user)
+    if second_factor_required and not consumed.second_factor_verified:
+        raise Unauthorized(ResponseMessage.TWO_FACTOR_CODE_REQUIRED.value)
     origin, rp_id, _rp_name = relying_party()
     try:
         verified = verify_registration_response(

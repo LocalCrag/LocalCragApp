@@ -33,6 +33,9 @@ class User(HasSlug, IsSearchable, BaseEntity):
     email_two_factor_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     email_two_factor_setup_hash = db.Column(db.String(120), nullable=True)
     email_two_factor_setup_expires = db.Column(db.DateTime(timezone=True), nullable=True)
+    # Emailed code that confirms a sensitive account change, see util.two_factor.require_second_factor.
+    step_up_email_code_hash = db.Column(db.String(120), nullable=True)
+    step_up_email_code_expires = db.Column(db.DateTime(timezone=True), nullable=True)
     email = db.Column(db.String(120), nullable=False, unique=True)
     new_email = db.Column(db.String(120), nullable=True, unique=True)
     # Mailed to the new address. Confirms the change.

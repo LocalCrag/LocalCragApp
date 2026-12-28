@@ -1,13 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { User } from '../../../models/user';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { PasskeyService } from '../../../services/crud/passkey.service';
+import { TwoFactorService } from '../../../services/crud/two-factor.service';
 import {
   ConfirmDialogOptions,
   ConfirmDialogService,
@@ -23,9 +25,18 @@ describe('AccountPasskeysComponent', () => {
     backedUp: false,
   };
 
-  async function render() {
+  async function render(user: Partial<User> = { hasPassword: true }) {
     const passkeyService = {
       list: vi.fn(() => of([passkey])),
+      registerOptions: vi.fn(() =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 401,
+              error: { message: 'TWO_FACTOR_CODE_INVALID' },
+            }),
+        ),
+      ),
       delete: vi.fn(() => of(undefined)),
       removePassword: vi.fn(() => of({ hasPassword: false } as User)),
     };
@@ -43,11 +54,10 @@ describe('AccountPasskeysComponent', () => {
       ],
       providers: [
         provideMockStore({
-          selectors: [
-            { selector: selectCurrentUser, value: { hasPassword: true } },
-          ],
+          selectors: [{ selector: selectCurrentUser, value: user }],
         }),
         { provide: PasskeyService, useValue: passkeyService },
+        { provide: TwoFactorService, useValue: { sendStepUpCode: vi.fn() } },
         { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: HlmDialogService, useValue: { open: vi.fn() } },
       ],
@@ -73,7 +83,50 @@ describe('AccountPasskeysComponent', () => {
 
     expect(passkeyService.delete).toHaveBeenCalledWith('passkey-1', {
       password: 'secret',
+      secondFactorCode: '',
     });
+  });
+
+  it('sends the second-factor code with the password', async () => {
+    const { component, passkeyService } = await render({
+      hasPassword: true,
+      totpEnabled: true,
+    });
+
+    component.confirmDelete(passkey);
+    component.proofPassword = 'secret';
+    component.proofCode.set('123456');
+    component.submitProof();
+    await Promise.resolve();
+
+    expect(passkeyService.delete).toHaveBeenCalledWith('passkey-1', {
+      password: 'secret',
+      secondFactorCode: '123456',
+    });
+    expect(component.proofCode()).toBe('');
+  });
+
+  it('sends the code before the browser is asked for a new passkey', async () => {
+    const { component, passkeyService } = await render({
+      hasPassword: true,
+      emailTwoFactorEnabled: true,
+    });
+    const store = TestBed.inject(MockStore);
+    const dispatch = vi.spyOn(store, 'dispatch');
+
+    await component.add();
+    expect(component.proving()).toEqual({ action: 'add' });
+    component.proofPassword = 'secret';
+    component.proofCode.set('654321');
+    await component.add();
+
+    expect(passkeyService.registerOptions).toHaveBeenCalledWith(
+      'secret',
+      '654321',
+    );
+    // The refused code has its own notification. The form stays open.
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(component.proving()).toEqual({ action: 'add' });
   });
 
   it('asks for the password before it removes the password', async () => {
@@ -87,7 +140,7 @@ describe('AccountPasskeysComponent', () => {
     component.proofPassword = 'secret';
     component.submitProof();
 
-    expect(passkeyService.removePassword).toHaveBeenCalledWith('secret');
+    expect(passkeyService.removePassword).toHaveBeenCalledWith('secret', '');
     expect(component.proving()).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ def step_up_fields():
     return {
         "password": fields.Str(required=False, allow_none=True, validate=validate.Length(max=120)),
         "stepUpCredential": fields.Dict(required=False, allow_none=True),
+        # Authenticator or emailed code. Required when the account has a second factor.
+        "secondFactorCode": fields.Str(required=False, allow_none=True, validate=validate.Length(max=12)),
     }
 
 

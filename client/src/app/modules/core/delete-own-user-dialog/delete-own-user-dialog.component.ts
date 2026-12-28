@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -13,9 +13,14 @@ import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
+import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
 
-/** What the dialog closes with: false, or the password when the account has one. */
-export type DeleteOwnUserDialogResult = false | { password: string | null };
+/**
+ * What the dialog closes with: false, or the password when the account has one,
+ * with the second-factor code when the account has a second factor.
+ */
+export type DeleteOwnUserDialogResult =
+  false | { password: string | null; secondFactorCode: string | null };
 
 @Component({
   selector: 'lc-delete-own-user-dialog',
@@ -30,12 +35,14 @@ export type DeleteOwnUserDialogResult = false | { password: string | null };
     ControlGroupDirective,
     FormControlDirective,
     PasswordInputComponent,
+    SecondFactorCodeComponent,
   ],
 })
 export class DeleteOwnUserDialogComponent implements OnInit {
   public form: FormGroup;
   public email: string;
   public hasPassword = true;
+  public secondFactorCode = signal('');
 
   private fb = inject(FormBuilder);
   private readonly dialogContext = injectBrnDialogContext<{
@@ -65,6 +72,9 @@ export class DeleteOwnUserDialogComponent implements OnInit {
     if (this.form.valid && this.emailMatches) {
       this.ref.close({
         password: this.hasPassword ? this.form.get('password').value : null,
+        secondFactorCode: this.hasPassword
+          ? this.secondFactorCode().trim() || null
+          : null,
       });
     }
   }

@@ -32,6 +32,7 @@ import { ControlGroupDirective } from '../../shared/forms/control-group.directiv
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
+import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
 
 /** Opens the password form over the account page. */
 export function openChangePasswordDialog(
@@ -64,6 +65,7 @@ export function openChangePasswordDialog(
     IfErrorDirective,
     PasswordInputComponent,
     PasswordGroupComponent,
+    SecondFactorCodeComponent,
   ],
 })
 export class ChangePasswordComponent implements OnInit {
@@ -76,6 +78,8 @@ export class ChangePasswordComponent implements OnInit {
   public changePasswordPressed = false;
   public readonly hasPassword = signal(true);
   public readonly strengthUserInputs = signal<string[]>([]);
+  /** Sent with the old password when the account has a second factor. */
+  public readonly secondFactorCode = signal('');
 
   private authCrudService = inject(AuthCrudService);
   private passkeys = inject(PasskeyService);
@@ -132,6 +136,7 @@ export class ChangePasswordComponent implements OnInit {
             : null,
           this.changePasswordForm.get('newPasswords').value.password,
           stepUpCredential,
+          this.hasPassword() ? this.secondFactorCode() : null,
         )
         .subscribe({
           next: () => {

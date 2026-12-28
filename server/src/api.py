@@ -249,6 +249,7 @@ from resources.two_factor_resources import (
     EmailTwoFactorConfirm,
     LoginTwoFactor,
     LoginTwoFactorEmail,
+    StepUpEmailCode,
     TotpConfirm,
     TotpTwoFactor,
 )
@@ -492,6 +493,7 @@ def configure_api(app):
     account_bp.add_url_rule("/two-factor/totp", view_func=TotpTwoFactor.as_view("totp_two_factor"))
     account_bp.add_url_rule("/two-factor/totp/confirm", view_func=TotpConfirm.as_view("totp_confirm"))
     account_bp.add_url_rule("/two-factor/email", view_func=EmailTwoFactor.as_view("email_two_factor"))
+    account_bp.add_url_rule("/two-factor/step-up/email", view_func=StepUpEmailCode.as_view("step_up_email_code"))
     account_bp.add_url_rule(
         "/two-factor/email/confirm",
         view_func=EmailTwoFactorConfirm.as_view("email_two_factor_confirm"),

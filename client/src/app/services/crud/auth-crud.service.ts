@@ -178,16 +178,19 @@ export class AuthCrudService {
    * @param oldPassword The old password.
    * @param newPassword The new password.
    * @param stepUpCredential A passkey assertion, required when the account has no password yet.
+   * @param secondFactorCode A current code, required with the old password when the account has a second factor.
    */
   public changePassword(
     oldPassword: string | null,
     newPassword: string,
     stepUpCredential: Record<string, unknown> | null = null,
+    secondFactorCode: string | null = null,
   ): Observable<MessageResponse> {
     return this.http.put<MessageResponse>(this.api.auth.changePassword(), {
       oldPassword,
       newPassword,
       stepUpCredential,
+      secondFactorCode: secondFactorCode?.trim() || null,
     });
   }
 }

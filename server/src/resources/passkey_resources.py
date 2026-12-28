@@ -31,7 +31,12 @@ from util.auth_session import (
 )
 from util.email import send_create_user_email
 from util.rate_limit import limit_by_ip, limit_mail_recipient
-from util.step_up import require_step_up
+from util.step_up import (
+    clear_step_up_attempts,
+    require_login_factor,
+    require_step_up,
+    step_up_needs_second_factor,
+)
 from util.webauthn_passkeys import (
     authenticate_passkey,
     authentication_options,
@@ -55,14 +60,18 @@ class PasskeyRegisterOptions(MethodView):
         """
         Starts a WebAuthn registration ceremony for the current user.
 
-        An account with a password must send that password before the ceremony starts.
+        An account with a password must send that password before the ceremony starts, and a
+        current second-factor code when it has a second factor. The code is used up here and
+        the challenge remembers it, so storing the passkey does not ask for another one.
         An account with no password proves an existing passkey when the new one is stored.
         """
         user = current_user
+        second_factor_verified = False
         if user.password is not None:
             data = parser.parse(step_up_args, request)
-            require_step_up(user, data.get("password"), None)
-        return jsonify(registration_options(user))
+            require_step_up(user, data.get("password"), None, data.get("secondFactorCode"))
+            second_factor_verified = step_up_needs_second_factor(user)
+        return jsonify(registration_options(user, second_factor_verified))
 
 
 class PasskeyRegisterVerify(MethodView):
@@ -72,12 +81,17 @@ class PasskeyRegisterVerify(MethodView):
         Verifies a new passkey and stores it for the current user.
 
         The session alone is not enough. The request must include the password, or an
-        assertion from a passkey already on the account when there is no password.
+        assertion from a passkey already on the account when there is no password. An
+        account with a password and a second factor must use a challenge that was issued
+        after a second-factor code (see PasskeyRegisterOptions).
         """
         data = parser.parse(passkey_registration_args, request)
         user = current_user
-        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
-        credential = register_passkey(user, data["credential"], data.get("name"))
+        require_login_factor(user, data.get("password"), data.get("stepUpCredential"))
+        credential = register_passkey(
+            user, data["credential"], data.get("name"), second_factor_required=step_up_needs_second_factor(user)
+        )
+        clear_step_up_attempts(user)
         end_other_sessions(user)
         return passkey_schema.dump(credential), 201
 
@@ -104,6 +118,7 @@ class DeletePasskey(MethodView):
 
         Requires the password, or an assertion from a passkey on the account when
         there is no password. The passkey being removed may provide that assertion.
+        An account with a second factor also sends a current code with the password.
         """
         data = parser.parse(step_up_args, request)
         user = current_user
@@ -115,7 +130,7 @@ class DeletePasskey(MethodView):
         ).count()
         if remaining == 0 and user.password is None:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_LAST_PASSKEY.value)
-        require_step_up(user, data.get("password"), data.get("stepUpCredential"))
+        require_step_up(user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
         db.session.delete(credential)
         db.session.commit()
         return "", 204
@@ -213,13 +228,13 @@ class RemovePassword(MethodView):
         """
         Removes password sign-in when the account still has a passkey.
 
-        Requires the current password.
+        Requires the current password, and a current code when the account has a second factor.
         """
         data = parser.parse(step_up_args, request)
         user = current_user
         if PasskeyCredential.query.filter_by(user_id=user.id).count() < 1:
             raise BadRequest(ResponseMessage.CANNOT_REMOVE_PASSWORD.value)
-        require_step_up(user, data.get("password"), None)
+        require_step_up(user, data.get("password"), None, data.get("secondFactorCode"))
         user.password = None
         current = load_request_session()
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
