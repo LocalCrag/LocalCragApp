@@ -1,6 +1,6 @@
 from flask import jsonify
 from flask.views import MethodView
-from sqlalchemy import false, select
+from sqlalchemy import exists, or_, select
 
 from extensions import db
 from marshmallow_schemas.history_schema import paginated_history_schema
@@ -23,18 +23,16 @@ class GetHistory(MethodView):
 
         query = select(HistoryItem)
 
-        # Filter secret spots
+        # Filter secret spots. An item is only shown if its object exists and is not secret. A secret parent
+        # propagates its flag to all children, so checking the object itself is enough.
         if not SecretService.can_view_secrets():
-            query = (
-                query.outerjoin(Line, (HistoryItem.object_id == Line.id) & (HistoryItem.object_type == "Line"))
-                .outerjoin(Area, (HistoryItem.object_id == Line.id) & (HistoryItem.object_type == "Area"))
-                .outerjoin(Sector, (HistoryItem.object_id == Line.id) & (HistoryItem.object_type == "Sector"))
-                .outerjoin(Crag, (HistoryItem.object_id == Line.id) & (HistoryItem.object_type == "Crag"))
-                .filter(
-                    (HistoryItem.object_type == "Line") & (Line.secret == false())
-                    | (HistoryItem.object_type == "Area") & (Area.secret == false())
-                    | (HistoryItem.object_type == "Sector") & (Sector.secret == false())
-                    | (HistoryItem.object_type == "Crag") & (Crag.secret == false())
+            query = query.filter(
+                or_(
+                    *[
+                        (HistoryItem.object_type == model.__name__)
+                        & exists().where(model.id == HistoryItem.object_id, model.secret.is_(False))
+                        for model in (Line, Area, Sector, Crag)
+                    ]
                 )
             )
 

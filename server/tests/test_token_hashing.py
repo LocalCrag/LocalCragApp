@@ -82,8 +82,8 @@ def test_email_change_links_hold_only_the_hash_of_the_token(client, member_token
         },
     )
     assert changed.status_code == 200, changed.text
-    token = mailed_token(smtp_mock, "moved-hash@example.com", "change-email/")
-    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel/")
+    token = mailed_token(smtp_mock, "moved-hash@example.com", "change-email#")
+    cancel_token = mailed_token(smtp_mock, "member@localcrag.invalid.org", "change-email/cancel#")
     user = User.find_by_email("member@localcrag.invalid.org")
     stored = user.new_email_hash
     assert stored == hash_token(token)
