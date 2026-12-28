@@ -127,9 +127,9 @@ services:
       - seaweedfs_config:/config:ro
     ports:
       - "127.0.0.1:8333:8333"  # Stored Files, served through the reverse proxy
-      # Filer UI, bound to loopback on purpose: it has no authentication and
-      # allows uploads and deletes. Reach it over an SSH tunnel, never directly.
-      - "127.0.0.1:8888:8888"
+      # The filer (8888) is not published: it has no authentication and allows uploads
+      # and deletes, so even on loopback any local process could change every file.
+      # To browse it, add docker-compose.filer.yml for that session.
     command: [ "mini", "-dir=/data", "-s3.config=/config/s3.json" ]
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8333/healthz" ]
@@ -154,10 +154,9 @@ services:
       - server_tmp:/tmp
     networks: [ backend, frontend ]
     labels: [ "com.centurylinklabs.watchtower.scope=${COMPOSE_PROJECT_NAME}" ]
-    ports:
-      # Loopback only. The client container reaches the API over the compose network,
-      # and a public port would let anyone skip nginx and send their own X-Forwarded-For.
-      - "127.0.0.1:5000:5000"
+    # No published port. The client container reaches the API over the compose network,
+    # and a caller on a published port, even a loopback one, could skip the client's
+    # nginx and send its own X-Forwarded-For.
     environment:
       # The app role from database_app_role, not the superuser POSTGRES_USER.
       SQLALCHEMY_DATABASE_URI: "postgresql://${POSTGRES_APP_USER:-localcrag_app}:${POSTGRES_APP_PASSWORD}@database/${POSTGRES_DB}"

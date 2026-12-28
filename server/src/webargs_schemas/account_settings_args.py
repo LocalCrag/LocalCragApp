@@ -9,6 +9,7 @@ from util.validators import validate_language
 
 account_settings_args = {
     "commentReplyMailsEnabled": fields.Boolean(required=True),
+    "mentionMailsEnabled": fields.Boolean(required=True),
     "reactionNotificationsEnabled": fields.Boolean(required=True),
     "systemNotificationsEnabled": fields.Boolean(required=True),
     "moderatorTaskNotificationsEnabled": fields.Boolean(required=True),
