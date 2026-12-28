@@ -109,6 +109,9 @@ import {
 export class AscentFormComponent implements OnInit {
   @ViewChild(FormDirective) formDirective: FormDirective;
 
+  /** Same limit as the server (ASCENT_COMMENT_MAX_LENGTH). */
+  public readonly commentMaxLength = 5000;
+
   public ascentForm: FormGroup;
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
@@ -208,7 +211,7 @@ export class AscentFormComponent implements OnInit {
       fa: [false],
       flash: [false],
       withKneepad: [false],
-      comment: [null],
+      comment: [null, [Validators.maxLength(this.commentMaxLength)]],
       yearOnly: [false],
       video: [null],
     });
