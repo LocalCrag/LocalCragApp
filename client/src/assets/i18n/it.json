@@ -845,6 +845,7 @@
   "accountTwoFactor.title": "Autenticazione a due fattori",
   "accountTwoFactor.description": "L'accesso con password può chiedere un codice da un'app di autenticazione o via e-mail. Le passkey restano invariate.",
   "accountTwoFactor.noPasswordHint": "Vale quando l'account ha una password.",
+  "accountTwoFactor.resetHint": "Un ripristino della password via e-mail rimuove le tue passkey e l'app di autenticazione. Chiunque possa leggere la tua e-mail può prendere il controllo di questo account, quindi proteggi bene il tuo account e-mail.",
   "accountTwoFactor.warning": "L'accesso con password è attivo senza autenticazione a due fattori. Aggiungi un'app di autenticazione o i codici via e-mail.",
   "accountTwoFactor.authenticatorTitle": "App di autenticazione",
   "accountTwoFactor.authenticatorHint": "Usa per esempio l'app già presente sul telefono.",

@@ -845,6 +845,7 @@
   "accountTwoFactor.title": "Zwei-Faktor-Authentifizierung",
   "accountTwoFactor.description": "Bei der Anmeldung mit Passwort kann ein Code aus einer Authenticator-App oder per E-Mail verlangt werden. Passkeys bleiben unverändert.",
   "accountTwoFactor.noPasswordHint": "Das gilt, sobald das Konto ein Passwort hat.",
+  "accountTwoFactor.resetHint": "Ein Zurücksetzen des Passworts per E-Mail entfernt deine Passkeys und die Authenticator-App. Wer deine E-Mails lesen kann, kann dieses Konto übernehmen. Schütze dein E-Mail-Konto daher gut.",
   "accountTwoFactor.warning": "Die Anmeldung mit Passwort ist ohne Zwei-Faktor-Authentifizierung aktiv. Füge eine Authenticator-App oder E-Mail-Codes hinzu.",
   "accountTwoFactor.authenticatorTitle": "Authenticator-App",
   "accountTwoFactor.authenticatorHint": "Nutze zum Beispiel die App, die auf deinem Telefon vorinstalliert ist.",

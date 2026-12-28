@@ -845,6 +845,7 @@
   "accountTwoFactor.title": "Two-factor authentication",
   "accountTwoFactor.description": "Password sign-in can ask for a code from an authenticator app or from email. Passkeys are unchanged.",
   "accountTwoFactor.noPasswordHint": "This applies once the account has a password.",
+  "accountTwoFactor.resetHint": "A password reset through email removes your passkeys and authenticator app. Anyone who can read your email can take over this account, so protect your email account well.",
   "accountTwoFactor.warning": "Password sign-in is active without two-factor authentication. Add an authenticator app or email codes.",
   "accountTwoFactor.authenticatorTitle": "Authenticator app",
   "accountTwoFactor.authenticatorHint": "Use an app such as the one built into your phone.",

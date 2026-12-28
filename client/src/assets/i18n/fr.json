@@ -845,6 +845,7 @@
   "accountTwoFactor.title": "Authentification à deux facteurs",
   "accountTwoFactor.description": "La connexion par mot de passe peut demander un code depuis une application d'authentification ou par e-mail. Les clés d'accès ne changent pas.",
   "accountTwoFactor.noPasswordHint": "Cela s'applique dès que le compte a un mot de passe.",
+  "accountTwoFactor.resetHint": "Une réinitialisation du mot de passe par e-mail supprime vos clés d'accès et votre application d'authentification. Toute personne qui peut lire vos e-mails peut prendre le contrôle de ce compte : protégez bien votre compte e-mail.",
   "accountTwoFactor.warning": "La connexion par mot de passe est active sans authentification à deux facteurs. Ajoutez une application d'authentification ou des codes par e-mail.",
   "accountTwoFactor.authenticatorTitle": "Application d'authentification",
   "accountTwoFactor.authenticatorHint": "Utilisez par exemple l'application déjà installée sur votre téléphone.",
