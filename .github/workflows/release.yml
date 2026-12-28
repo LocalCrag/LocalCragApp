@@ -22,9 +22,10 @@ jobs:
             exit 1
           fi
 
-      # Only the permissions the release needs. Administration lets the bot push to the
-      # protected main branch; issues and pull requests let semantic-release comment on
-      # and label what a release contains.
+      # Only the permissions the release needs. The bot may push to the protected main
+      # branch because the branch ruleset lists the app as a bypass actor, so the token
+      # needs no administration permission. Issues and pull requests let semantic-release
+      # comment on and label what a release contains.
       - name: Generate token
         id: generate_token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -32,7 +33,6 @@ jobs:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
-          permission-administration: write
           permission-issues: write
           permission-pull-requests: write
 
@@ -95,7 +95,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: release-bot
     steps:
-      # Only the permissions needed to push to the protected next branch.
+      # Only the permission needed to push to the protected next branch. The branch
+      # ruleset lists the app as a bypass actor.
       - name: Generate token
         id: generate_token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -103,7 +104,6 @@ jobs:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
-          permission-administration: write
 
       - name: Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
