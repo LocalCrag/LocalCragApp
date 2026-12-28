@@ -36,9 +36,9 @@ What changes for operators:
 | `BACKUP_DB_PASSWORD` | Yes, if `backups.enabled` (the default) | Password of the backup CronJob's read-only database role (`backups.database.user`, default `localcrag_backup`), e.g. `openssl rand -hex 32`. |
 | `backupS3User` / `backupS3Password` | Yes, if `backups.enabled` (the default) | The backup CronJob's SeaweedFS account, which may only read and list the app bucket. Must differ from the other storage accounts. |
 
-**Minimum lengths:** `SECRET_KEY` needs at least 32 characters, and `rootPassword`, `appS3Password` and `backupS3Password` at least 16 each. Replace shorter values before you upgrade, e.g. with `openssl rand -hex 32`. Changing `rootPassword`, `appS3Password` or `backupS3Password` takes effect when the SeaweedFS pod restarts; changing `SECRET_KEY` signs everyone out.
+**Minimum lengths:** `SECRET_KEY` needs at least 32 characters, and `rootPassword`, `appS3Password` and `backupS3Password` at least 16 each. Replace shorter values before you upgrade, e.g. with `openssl rand -hex 32`. Changing `rootPassword`, `appS3Password` or `backupS3Password` takes effect when the SeaweedFS pod restarts. Changing `SECRET_KEY` keeps everyone signed in and only resets the current rate-limit counts.
 
-`helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a server pod stuck in `CreateContainerConfigError`, so add the keys before you sync.
+`helm upgrade` stops with a message that names a missing key. **Argo CD does not run that check**: there a missing key shows up as a pod stuck in `CreateContainerConfigError` or `Init:CreateContainerConfigError`. That can be the server, SeaweedFS or the backup job, depending on the key. Add the keys before you sync. If an operator syncs the Secret from a password manager, such as the 1Password operator, it may pick up new keys only at its next poll; restart the operator to sync them right away. The stuck pods start on their own once the keys are there.
 
 If your Secret uses other key names, map them with `existingSecret.keys.appDbPassword`, `totpEncryptionKey`, `appS3User`, `appS3Password`, `backupDbPassword`, `backupS3User` and `backupS3Password`, and `backups.target.secretKeys.encryptionPasswordKey`.
 
@@ -106,7 +106,7 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 | `S3_ENDPOINT` | No | Now defaults to SeaweedFS. Remove the line, or keep `http://seaweedfs:8333`. |
 | `FRONTEND_HOST` | Yes | The public URL of the site. The server now refuses to start without it. |
 | `S3_PASSWORD` | Yes | Now at least 16 characters; the `seaweedfs_config` service refuses a shorter one. To change it, set the new value and run `docker compose up -d`, which updates SeaweedFS and the server together. |
-| `SECRET_KEY` | Yes | Now at least 32 characters, e.g. `openssl rand -hex 32`, unless `FRONTEND_HOST` is a local `http://` address (localhost, a private IP address, a name without a dot). A new key signs everyone out. |
+| `SECRET_KEY` | Yes | Now at least 32 characters, e.g. `openssl rand -hex 32`, unless `FRONTEND_HOST` is a local `http://` address (localhost, a private IP address, a name without a dot). A new key keeps everyone signed in and only resets the current rate-limit counts. |
 | `RATE_LIMIT_ENABLED` | No | Replaces `MAIL_RATE_LIMIT_ENABLED`, which is removed. `false` turns off every rate limit; only for test installs. Default `true`. |
 
 **Storage accounts:** the `S3_USER` account may now only read, write and list objects in `S3_BUCKET`, as the server needs; it is no longer a SeaweedFS admin. Anonymous visitors can download objects of `S3_BUCKET` only. If you put other buckets on the bundled SeaweedFS, they are no longer publicly readable, and `S3_USER` cannot reach them.
@@ -161,6 +161,8 @@ If the upgrade of the database fails, `docker compose logs database_upgrade` say
 
 - **Sessions:** everyone stays signed in.
 - **Turning off two-factor authentication and deleting the account** need the password. Accounts without a password confirm with a passkey, which they also need to set a password.
+- **Sensitive account changes need a second-factor code** on accounts with an authenticator app or email codes. Besides the password, these changes ask for a current code: adding or deleting a passkey, changing or removing the password, changing the email address, turning email codes off, and deleting the account. Replacing or turning off the authenticator app still needs a code from that app.
+- **Mentions:** a user can newly notify at most 30 people per hour through mentions. Mentions past that are still saved but send no notification. Moderators, admins and the superadmin are exempt. Everyone can turn off the mention mail in their account settings.
 - **Unactivated accounts** are deleted a week after their last activation mail. The first daily run after the upgrade, at 04:15 UTC, removes those that are older already.
 - **Moderators** can no longer change the instance settings, which are now admin-only. Rock Explorer changes and topo quality are moderator-only; members can still view the Rock Explorer.
 - **User names** may contain only letters and separators. Existing names stay until the profile is saved next.
