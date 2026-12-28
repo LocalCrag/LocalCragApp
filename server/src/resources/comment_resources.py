@@ -42,8 +42,8 @@ from util.suggestions import assert_can_view_publication
 from util.user_mentions import user_mention_ids
 from webargs_schemas.comment_args import comment_args, comment_update_args
 
-# Users one comment may mention. Each mention sends a notification and a mail the
-# recipient cannot turn off, so without a cap one comment could reach about 100 users.
+# Users one comment may mention. Each mention sends a notification and, unless the recipient
+# turned it off, a mail, so without a cap one comment could reach about 100 users.
 COMMENT_MAX_USER_MENTIONS = 10
 
 

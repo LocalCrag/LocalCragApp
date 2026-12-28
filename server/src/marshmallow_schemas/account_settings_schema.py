@@ -5,6 +5,7 @@ from extensions import ma
 
 class AccountSettingsSchema(ma.SQLAlchemySchema):
     commentReplyMailsEnabled = fields.Boolean(attribute="comment_reply_mails_enabled")
+    mentionMailsEnabled = fields.Boolean(attribute="mention_mails_enabled")
     reactionNotificationsEnabled = fields.Boolean(attribute="reaction_notifications_enabled")
     systemNotificationsEnabled = fields.Boolean(attribute="system_notifications_enabled")
     moderatorTaskNotificationsEnabled = fields.Boolean(attribute="moderator_task_notifications_enabled")

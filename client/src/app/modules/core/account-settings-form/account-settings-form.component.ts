@@ -56,6 +56,7 @@ export class AccountSettingsFormComponent implements OnInit {
   private buildForm() {
     this.accountSettingsForm = this.fb.group({
       commentReplyMailsEnabled: [null],
+      mentionMailsEnabled: [null],
       reactionNotificationsEnabled: [null],
       systemNotificationsEnabled: [null],
       moderatorTaskNotificationsEnabled: [null],
@@ -83,6 +84,7 @@ export class AccountSettingsFormComponent implements OnInit {
     this.accountSettingsForm.enable();
     this.accountSettingsForm.patchValue({
       commentReplyMailsEnabled: this.accountSettings.commentReplyMailsEnabled,
+      mentionMailsEnabled: this.accountSettings.mentionMailsEnabled,
       reactionNotificationsEnabled:
         this.accountSettings.reactionNotificationsEnabled,
       systemNotificationsEnabled:
@@ -106,6 +108,9 @@ export class AccountSettingsFormComponent implements OnInit {
       const accountSettings = new AccountSettings();
       accountSettings.commentReplyMailsEnabled = this.accountSettingsForm.get(
         'commentReplyMailsEnabled',
+      ).value;
+      accountSettings.mentionMailsEnabled = this.accountSettingsForm.get(
+        'mentionMailsEnabled',
       ).value;
       accountSettings.reactionNotificationsEnabled =
         this.accountSettingsForm.get('reactionNotificationsEnabled').value;

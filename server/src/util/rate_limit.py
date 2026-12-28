@@ -301,6 +301,52 @@ def account_limit_reached(bucket: str, account: str, max_calls: int, window_seco
     return _count(bucket, _account_key(account), window_seconds) >= max_calls
 
 
+def take_from_account_budget(bucket: str, account: str, wanted: int, max_units: int, window_seconds: int) -> int:
+    """
+    Takes up to `wanted` units from an account's budget and returns how many it got.
+
+    Unlike limit_by_account this never raises: the caller decides what to do with the part
+    that did not fit. Returns `wanted` when rate limits are off.
+    """
+    if wanted <= 0:
+        return 0
+    if not rate_limits_enabled():
+        return wanted
+    now = datetime.datetime.now(datetime.timezone.utc)
+    since = now - datetime.timedelta(seconds=window_seconds)
+    client_key = _account_key(account)
+    with db.engine.begin() as connection:
+        # Serialize this bucket and account so two workers cannot both take the last units.
+        connection.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key)::bigint)"),
+            {"lock_key": f"{bucket}:{client_key}"},
+        )
+        connection.execute(
+            text("""
+                DELETE FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at < :since
+                """),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        )
+        used = connection.execute(
+            text("""
+                SELECT count(*) FROM rate_limit_hits
+                WHERE bucket = :bucket AND client_key = :client_key AND hit_at >= :since
+                """),
+            {"bucket": bucket, "client_key": client_key, "since": since},
+        ).scalar_one()
+        granted = max(0, min(wanted, max_units - used))
+        if granted:
+            connection.execute(
+                text("""
+                    INSERT INTO rate_limit_hits (bucket, client_key, hit_at)
+                    VALUES (:bucket, :client_key, :hit_at)
+                    """),
+                [{"bucket": bucket, "client_key": client_key, "hit_at": now} for _ in range(granted)],
+            )
+    return granted
+
+
 def _count(bucket: str, client_key: str, window_seconds: int) -> int:
     since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=window_seconds)
     with db.engine.begin() as connection:
