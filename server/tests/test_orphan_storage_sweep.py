@@ -249,7 +249,13 @@ def test_sweep_defaults():
 
 
 def _valid_config(**overrides):
+    """The test app's config, with the settings other tests may clear filled in."""
     config = dict(current_app.config)
+    config.update(
+        SUPERADMIN_EMAIL="superadmin@localcrag.invalid.org",
+        SUPERADMIN_FIRSTNAME="Super",
+        SUPERADMIN_LASTNAME="Admin",
+    )
     config.update(overrides)
     return config
 
