@@ -29,6 +29,49 @@ jobs:
       - name: Extract translations
         run: npm run i18n:extract
 
+      - name: Fail if the extractor adds or removes translation keys
+        shell: bash
+        working-directory: ./client
+        run: |
+          set -euo pipefail
+
+          # The extractor reorders keys and drops the final newline, so this
+          # compares key sets only, not the file text.
+          python3 - <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          changed = subprocess.run(
+            ['git', 'diff', '--name-only', '--relative', '--', 'src/assets/i18n'],
+            check=True, capture_output=True, text=True,
+          ).stdout.split()
+
+          problems = []
+          for path in changed:
+            before = json.loads(subprocess.run(
+              ['git', 'show', f'HEAD:./{path}'], check=True, capture_output=True, text=True,
+            ).stdout)
+            with open(path, encoding='utf-8') as f:
+              after = json.load(f)
+            for key in sorted(before.keys() - after.keys()):
+              problems.append(f"- {path}: removed {key}")
+            for key in sorted(after.keys() - before.keys()):
+              problems.append(f"- {path}: added {key}")
+
+          if problems:
+            print("npm run i18n:extract changes the translation keys:")
+            print("\n".join(problems))
+            print(
+              "\nA removed key is either unused (delete it from every locale file, gym files included) "
+              "or built at runtime (list it with marker() or a /** t(scope.key) */ comment). "
+              "An added key needs a translation in every base locale file."
+            )
+            sys.exit(1)
+
+          print("The extractor keeps every translation key.")
+          PY
+
       - name: Fail if there are empty translation strings
         shell: bash
         working-directory: ./client

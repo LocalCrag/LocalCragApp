@@ -116,6 +116,13 @@ export function formatClosureScheduleRange(
   return null;
 }
 
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(closedSpotAlert.closedWithReasonAndRange)
+ * t(closedSpotAlert.closedWithReason)
+ * t(closedSpotAlert.closedWithRange)
+ * t(closedSpotAlert.closedWithoutReason)
+ */
 export function closureAlertMessage(
   alert: ClosureReasonAlert,
   translate: (key: string, params?: Record<string, unknown>) => string,

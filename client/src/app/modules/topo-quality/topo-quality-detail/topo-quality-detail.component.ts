@@ -17,6 +17,20 @@ import {
 import { TopoQualityService } from '../../../services/crud/topo-quality.service';
 import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.component';
 
+/**
+ * Check keys come from the server (util/topo_quality_score.py) and are
+ * listed here for transloco-keys-manager:
+ * t(topoQuality.ui.check.lineDrawn, topoQuality.ui.checkHint.lineDrawn)
+ * t(topoQuality.ui.check.lineStyle, topoQuality.ui.checkHint.lineStyle)
+ * t(topoQuality.ui.check.spotImage, topoQuality.ui.checkHint.spotImage)
+ * t(topoQuality.ui.check.topoGps, topoQuality.ui.checkHint.topoGps)
+ * t(topoQuality.ui.check.spotGps, topoQuality.ui.checkHint.spotGps)
+ * t(topoQuality.ui.check.spotParking, topoQuality.ui.checkHint.spotParking)
+ * t(topoQuality.ui.check.spotDescription, topoQuality.ui.checkHint.spotDescription)
+ * t(topoQuality.ui.check.lineDescriptions, topoQuality.ui.checkHint.lineDescriptions)
+ * t(topoQuality.ui.check.lineVideo, topoQuality.ui.checkHint.lineVideo)
+ * t(topoQuality.ui.check.lineFa, topoQuality.ui.checkHint.lineFa)
+ */
 @Component({
   selector: 'lc-topo-quality-detail',
   imports: [
