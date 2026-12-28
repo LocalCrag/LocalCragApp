@@ -13,9 +13,16 @@ STEP_UP_BUCKET = "step-up"
 STEP_UP_MAX_ATTEMPTS = 10
 STEP_UP_WINDOW_SECONDS = 60 * 60
 
+# A correct password clears the count above, so it alone does not bound how often a session
+# that knows the password can make the server hash. This count covers every check, right or
+# wrong, and is never cleared.
+STEP_UP_CHECKS_BUCKET = "step-up-checks"
+STEP_UP_MAX_CHECKS = 30
+
 
 def count_step_up_attempt(user: User) -> None:
-    """Counts one step-up attempt for the account. Raises TooManyRequests once the limit is used up."""
+    """Counts one step-up attempt for the account. Raises TooManyRequests once a limit is used up."""
+    limit_by_account(STEP_UP_CHECKS_BUCKET, str(user.id), STEP_UP_MAX_CHECKS, STEP_UP_WINDOW_SECONDS)
     limit_by_account(STEP_UP_BUCKET, str(user.id), STEP_UP_MAX_ATTEMPTS, STEP_UP_WINDOW_SECONDS)
 
 

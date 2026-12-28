@@ -40,6 +40,8 @@ SENSITIVE_KEYS = [
     "secret_key",
     "s3_password",
     "smtp_password",
+    "condicasterApiKey",
+    "condicaster_api_key",
 ]
 
 # Activation tokens now travel in the request body. Old cached clients may still put them in the path.

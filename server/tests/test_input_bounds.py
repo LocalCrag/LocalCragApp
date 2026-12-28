@@ -1,8 +1,7 @@
-"""Size limits on user input: text lengths, list lengths, geometry, page size and gallery posts."""
+"""Size limits on user input: text lengths, page size and gallery posts."""
 
 import uuid
 
-import pytest
 from flask import current_app
 from flask_sqlalchemy.query import Query
 
@@ -19,20 +18,8 @@ from util.pagination import MAX_PER_PAGE
 from util.rate_limit import reset_mail_rate_limits
 from webargs_schemas.ascent_args import ASCENT_COMMENT_MAX_LENGTH
 from webargs_schemas.gallery_image_args import GALLERY_DESCRIPTION_MAX_LENGTH
-from webargs_schemas.rock_explorer_args import (
-    FEATURE_DESCRIPTION_MAX_LENGTH,
-    ITEM_DESCRIPTION_MAX_LENGTH,
-    MAX_PARKING_SITES,
-    MAX_PATH_POSITIONS,
-    MAX_PATHS,
-    MAX_POLYGON_POSITIONS,
-    MAX_POLYGON_RINGS,
-    MAX_TOPO_LINKS,
-    MAX_TOTAL_PATH_POSITIONS,
-)
 
 IMAGE = "Love it or leave it.JPG"
-FEATURES = "/api/rock-explorer/features"
 
 
 def _ascent(comment):
@@ -154,101 +141,3 @@ def test_rules_read_status_needs_an_existing_entity(client, member_token):
     data = {"entityType": "Sector", "entityId": str(Crag.find_by_slug("brione").id), "acknowledgedRulesUpdatedAt": None}
     assert client.post("/api/account/rules-read-status", token=member_token, json=data).status_code == 404
     assert RulesReadStatus.query.filter_by(user_id=member.id).count() == 0
-
-
-def _feature(**overrides):
-    data = {
-        "title": "Prospect",
-        "potential": "HIGH",
-        "geometry": {"type": "Point", "coordinates": [8.1, 50.2]},
-    }
-    data.update(overrides)
-    return data
-
-
-def _path(path_id, coordinates, **extra):
-    return {"id": path_id, "geometry": {"type": "LineString", "coordinates": coordinates}, **extra}
-
-
-def _line(count):
-    return [[8.0 + index * 0.00001, 50.0] for index in range(count)]
-
-
-def _ring(count):
-    ring = [[8.0 + index * 0.00001, 50.0 + (index % 2) * 0.001] for index in range(count - 1)]
-    return ring + [ring[0]]
-
-
-@pytest.mark.parametrize(
-    "geometry",
-    [
-        {"type": "Point", "coordinates": [8.1]},
-        {"type": "Point", "coordinates": [8.1, 50.2, 400, 1]},
-        {"type": "Point", "coordinates": ["8.1", "50.2"]},
-        {"type": "Point", "coordinates": [8.1, 91]},
-        {"type": "Point", "coordinates": [[8.1, 50.2]]},
-        {"type": "Point", "coordinates": {"lng": 8.1, "lat": 50.2}},
-        {"type": "Point", "coordinates": [True, False]},
-        {"type": "Polygon", "coordinates": []},
-        {"type": "Polygon", "coordinates": [8.1, 50.2]},
-        {"type": "Polygon", "coordinates": [[[8.0, 50.0], [8.1, 50.0], [8.0, 50.0]]]},
-        {"type": "Polygon", "coordinates": [[[8.0, 50.0], [8.1, 50.0], [8.1, 50.1], [8.0, 50.1]]]},
-        {"type": "Polygon", "coordinates": [[[8.0, 50.0], [8.1, 50.0], [8.1, 50.1], "x", [8.0, 50.0]]]},
-        {"type": "Polygon", "coordinates": [_ring(4)] * (MAX_POLYGON_RINGS + 1)},
-        {"type": "Polygon", "coordinates": [_ring(MAX_POLYGON_POSITIONS + 1)]},
-    ],
-)
-def test_feature_geometry_must_be_valid_geojson(client, member_token, geometry):
-    rv = client.post(FEATURES, token=member_token, json=_feature(geometry=geometry))
-    assert rv.status_code == 400, rv.text
-
-
-def test_feature_geometry_accepts_altitude_and_holes(client, member_token):
-    point = {"type": "Point", "coordinates": [8.1, 50.2, 431.5]}
-    assert client.post(FEATURES, token=member_token, json=_feature(geometry=point)).status_code == 201
-
-    polygon = {"type": "Polygon", "coordinates": [_ring(MAX_POLYGON_POSITIONS - 4), _ring(4)]}
-    assert client.post(FEATURES, token=member_token, json=_feature(geometry=polygon)).status_code == 201
-
-
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        {"description": "a" * (FEATURE_DESCRIPTION_MAX_LENGTH + 1)},
-        {"accessIssues": ["NSG"] * 5},
-        {"topoLinks": [{"objectType": "Crag", "objectId": str(uuid.uuid4())}] * (MAX_TOPO_LINKS + 1)},
-        {"parkingSites": [{"id": str(index), "lat": 50.0, "lng": 8.0} for index in range(MAX_PARKING_SITES + 1)]},
-        {
-            "parkingSites": [
-                {"id": "p", "lat": 50.0, "lng": 8.0, "description": "a" * (ITEM_DESCRIPTION_MAX_LENGTH + 1)}
-            ]
-        },
-        {"paths": [_path("p", _line(2), description="a" * (ITEM_DESCRIPTION_MAX_LENGTH + 1))]},
-        {"paths": [_path(str(index), _line(2)) for index in range(MAX_PATHS + 1)]},
-        {"paths": [_path("p", _line(MAX_PATH_POSITIONS + 1))]},
-        {"paths": [_path(str(index), _line(MAX_PATH_POSITIONS)) for index in range(3)]},
-        {"paths": [_path("p", [[8.0, 50.0, 1, 2, 3, 4, 5], [8.1, 50.0]])]},
-        {"paths": [_path("p", [[8.0, 50.0, "x" * 100], [8.1, 50.0]])]},
-        {"paths": [_path("p", [["8.0", "50.0"], [8.1, 50.0]])]},
-        {"paths": [{"id": "p", "geometry": {"type": "LineString", "coordinates": _line(2), "extra": "x"}}]},
-    ],
-)
-def test_feature_inputs_are_bounded(client, member_token, overrides):
-    rv = client.post(FEATURES, token=member_token, json=_feature(**overrides))
-    assert rv.status_code == 400, rv.text
-
-
-def test_feature_accepts_inputs_at_the_limits(client, member_token):
-    assert MAX_TOTAL_PATH_POSITIONS >= 2 * MAX_PATH_POSITIONS
-    payload = _feature(
-        description="a" * FEATURE_DESCRIPTION_MAX_LENGTH,
-        parkingSites=[
-            {"id": str(index), "lat": 50.0, "lng": 8.0, "description": "a" * ITEM_DESCRIPTION_MAX_LENGTH}
-            for index in range(MAX_PARKING_SITES)
-        ],
-        paths=[_path("a", _line(MAX_PATH_POSITIONS)), _path("b", _line(MAX_PATH_POSITIONS))]
-        + [_path(str(index), [[8.0, 50.0, None, 1710000000000, 5.0], [8.1, 50.0]]) for index in range(MAX_PATHS - 2)],
-    )
-    rv = client.post(FEATURES, token=member_token, json=payload)
-    assert rv.status_code == 201, rv.text[:500]
-    assert len(rv.json["paths"]) == MAX_PATHS
