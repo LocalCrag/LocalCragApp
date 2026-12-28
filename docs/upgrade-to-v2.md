@@ -12,7 +12,7 @@ What changes for operators:
 - **Boolean settings:** `SESSION_COOKIE_SECURE`, `RATE_LIMIT_ENABLED` and `SENTRY_ENABLED` accept `true`, `false`, `1`, `0`, `yes`, `no`, `on` and `off`. The server refuses to start on any other value instead of reading it as `false`.
 - **Storage:** the public S3 host passes only downloads (`GET`, `HEAD`) to SeaweedFS, and the storage secret keys need at least 16 characters (`SECRET_KEY` at least 32; only a local `http://` `FRONTEND_HOST` such as `http://localhost:4200` accepts shorter ones).
 - **Helm:** the server gets its own SeaweedFS account, reads only the Secret keys it needs, every container runs without root, and NetworkPolicies are on by default. Backups are encrypted, need a passphrase, and read with their own read-only accounts.
-- **Compose:** image versions are pinned, Watchtower only runs when you enable it, and all ports listen on `127.0.0.1` only. The server's SeaweedFS account is limited to the app bucket, and every container runs without Linux capabilities on a read-only filesystem.
+- **Compose:** image versions are pinned, Watchtower only runs when you enable it, and only the client and the S3 port are published, on `127.0.0.1`. The server's SeaweedFS account is limited to the app bucket, and every container runs without Linux capabilities on a read-only filesystem.
 
 ## Before you start
 
@@ -123,7 +123,9 @@ Requests other than uploads are capped at 10 MiB. Traefik reads every API reques
 
 ### 2. Check your reverse proxy
 
-All ports are now bound to `127.0.0.1`: the client (4200), the API (5000) and SeaweedFS (8333).
+Only two ports are published now, both bound to `127.0.0.1`: the client (4200) and SeaweedFS (8333). The API (5000) and the SeaweedFS filer UI (8888) are no longer published at all.
+- **If something on the server called the API on `localhost:5000`** (a monitoring check, a script), point it at `localhost:4200`, which serves the same `/api/...` paths, for example `curl localhost:4200/api/health`.
+- **If you used the filer UI on port 8888,** start it with the override file when you need it, see [Object storage](./docker-compose-installation.md#object-storage).
 - **If visitors reached a port directly,** put a reverse proxy with HTTPS on the same server first.
 - **The S3 host should only pass downloads.** Add `limit_except GET HEAD { deny all; }` to its `location`, as in the [Nginx example](./docker-compose-installation.md#configure-nginx), and drop its `client_max_body_size`. Browsers only download from this host; the server writes to SeaweedFS over the Docker network. With another proxy, allow only `GET` and `HEAD` there too.
 - **The proxy must point at SeaweedFS (8333)** for the S3 host, and send `X-Forwarded-For`. The [installation guide](./docker-compose-installation.md#example-deployment-on-ubuntu-server) has an Nginx example. Without `X-Forwarded-For`, all visitors share one rate limit for login, password reset and sign-up.
