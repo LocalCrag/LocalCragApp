@@ -554,20 +554,12 @@ describe('LineFormComponent', () => {
       ]);
     });
 
-    // Bug: in edit mode the type valueChanges handler replaces the single
-    // line-scale option with every scale of the type, so the scale select is
-    // shown for lines without ascents. The scale handler then returns early in
-    // edit mode and never reloads the grades, so the saved grade value belongs
-    // to the old scale while gradeScale is the new one.
-    it.fails(
-      'reloads the grades when the scale of a line without ascents changes',
-      async () => {
-        await render({ lineSlug: 'the-line' });
-        expect(component.scaleOptions()!.length).toBeGreaterThan(1);
-        form().get('scale')!.setValue('Hueco');
-        expect(component.grades()!.map((g) => g.name)).toEqual(['V0', 'V5']);
-      },
-    );
+    it('reloads the grades when the scale of a line without ascents changes', async () => {
+      await render({ lineSlug: 'the-line' });
+      expect(component.scaleOptions()!.length).toBeGreaterThan(1);
+      form().get('scale')!.setValue('Hueco');
+      expect(component.grades()!.map((g) => g.name)).toEqual(['V0', 'V5']);
+    });
 
     it('switches to date format when the line has an FA date', async () => {
       await render({
