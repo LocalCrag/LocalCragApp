@@ -24,22 +24,30 @@
     },
     "smtp": {
       "type": "object",
-      "required": ["host", "port", "type"],
+      "required": ["type"],
       "properties": {
         "host": {
           "type": "string",
-          "minLength": 1,
           "description": "SMTP server hostname"
         },
         "port": {
           "type": "string",
-          "minLength": 1,
           "description": "SMTP server port"
         },
         "type": {
           "type": "string",
-          "enum": ["starttls", "ssl", "plain"],
-          "description": "SMTP connection type"
+          "enum": ["smtps", "starttls", "plain", "disabled"],
+          "description": "SMTP connection type: smtps (implicit TLS), starttls, plain, or disabled (send no emails)"
+        }
+      },
+      "if": {
+        "properties": { "type": { "const": "disabled" } }
+      },
+      "else": {
+        "required": ["host", "port"],
+        "properties": {
+          "host": { "minLength": 1 },
+          "port": { "minLength": 1 }
         }
       }
     },

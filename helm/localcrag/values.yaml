@@ -149,11 +149,12 @@ s3:
 
 # REQUIRED: SMTP configuration for sending emails
 smtp:
-  # SMTP server hostname (e.g., "smtp.gmail.com")
+  # SMTP server hostname (e.g., "smtp.gmail.com"). Not needed when type is "disabled".
   host: ""
-  # SMTP server port (e.g., "587" for STARTTLS, "465" for SSL)
+  # SMTP server port (e.g., "587" for STARTTLS, "465" for SMTPS). Not needed when type is "disabled".
   port: ""
-  # Connection type: "starttls", "ssl", or "plain"
+  # Connection type: "smtps" (implicit TLS), "starttls", "plain", or "disabled".
+  # "disabled" sends no emails at all, so password resets and email login codes do not work.
   type: ""
 
 # REQUIRED: Email address used as the sender for system emails
