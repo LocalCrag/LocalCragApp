@@ -3,7 +3,6 @@
   "line.FA": "Set",
   "line.ascentCount": "Ascents",
   "line.reorderLinePathsForLineButtonLabel": "Reorder Topo images",
-  "lineForm.closedReasonPlaceholder": "e.g. maintenance work...",
   "lineForm.lineDescriptionPlaceholder": "Describe here general aspects of the line and other things to look out for. Are wall edges not allowed? Are volumes prohibited?",
   "lineForm.lineFADateLabel": "Date of setting",
   "lineForm.lineFANameLabel": "Routesetter",

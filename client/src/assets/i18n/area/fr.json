@@ -26,6 +26,5 @@
   "areaForm.editAreaTitle": "Zone d'édition",
   "areaForm.createAreaTitle": "Créer une nouvelle zone",
   "areaForm.condicasterCragIdLabel": "Falaise CondiCaster",
-  "areaForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur.",
-  "areaForm.invalidCondicasterCragId": "Saisis un identifiant de falaise CondiCaster positif."
+  "areaForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur."
 }
