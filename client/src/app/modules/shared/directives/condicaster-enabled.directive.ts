@@ -6,7 +6,9 @@ import {
   ViewContainerRef,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
+import { combineLatest, distinctUntilChanged, map, ReplaySubject } from 'rxjs';
 import { selectCondicasterEnabled } from '../../../ngrx/selectors/instance-settings.selectors';
 
 @Directive({
@@ -20,11 +22,22 @@ export class CondicasterEnabledDirective {
   private store = inject(Store);
   private cdr = inject(ChangeDetectorRef);
 
+  private readonly expected$ = new ReplaySubject<boolean>(1);
+  private hasView = false;
+
+  constructor() {
+    combineLatest([this.expected$, this.store.select(selectCondicasterEnabled)])
+      .pipe(
+        map(([value, enabled]) => enabled === value),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((show) => this.decideView(show));
+  }
+
   @Input()
   set isCondicasterEnabled(value: boolean) {
-    this.store.select(selectCondicasterEnabled).subscribe((enabled) => {
-      this.decideView(enabled === value);
-    });
+    this.expected$.next(value);
   }
 
   decideView(show: boolean) {
@@ -38,10 +51,14 @@ export class CondicasterEnabledDirective {
 
   removeComponent(): void {
     this.viewContainerRef.clear();
+    this.hasView = false;
   }
 
   showComponent(): void {
-    this.viewContainerRef.clear();
+    if (this.hasView) {
+      return;
+    }
     this.viewContainerRef.createEmbeddedView(this.templateRef);
+    this.hasView = true;
   }
 }

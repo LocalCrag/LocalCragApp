@@ -6,7 +6,9 @@ import {
   ViewContainerRef,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
+import { combineLatest, distinctUntilChanged, map, ReplaySubject } from 'rxjs';
 import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
 
 @Directive({
@@ -20,11 +22,22 @@ export class GymModeDirective {
   private store = inject(Store);
   private cdr = inject(ChangeDetectorRef);
 
+  private readonly expected$ = new ReplaySubject<boolean>(1);
+  private hasView = false;
+
+  constructor() {
+    combineLatest([this.expected$, this.store.select(selectGymMode)])
+      .pipe(
+        map(([value, gymMode]) => gymMode === value),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((show) => this.decideView(show));
+  }
+
   @Input()
   set isGymMode(value: boolean) {
-    this.store.select(selectGymMode).subscribe((gymMode) => {
-      this.decideView(gymMode == value);
-    });
+    this.expected$.next(value);
   }
 
   decideView(show: boolean) {
@@ -38,10 +51,14 @@ export class GymModeDirective {
 
   removeComponent(): void {
     this.viewContainerRef.clear();
+    this.hasView = false;
   }
 
   showComponent(): void {
-    this.viewContainerRef.clear();
+    if (this.hasView) {
+      return;
+    }
     this.viewContainerRef.createEmbeddedView(this.templateRef);
+    this.hasView = true;
   }
 }

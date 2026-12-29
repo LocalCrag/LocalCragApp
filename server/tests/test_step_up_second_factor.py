@@ -1,13 +1,12 @@
 """Sensitive account changes on an account with a second factor need the password and a current code."""
 
-import time
-
 import pytest
 from flask import current_app
 
 from app import db
 from models.passkey_credential import PasskeyCredential
 from models.user import User
+from tests.conftest import TOTP_TEST_TIME
 from tests.test_passkey_resources import ORIGIN, _passkey_for
 from util.rate_limit import reset_mail_rate_limits
 from util.step_up import clear_step_up_attempts
@@ -21,6 +20,8 @@ from util.two_factor import (
     generate_totp_secret,
 )
 
+pytestmark = pytest.mark.usefixtures("frozen_totp_clock")
+
 EMAIL = "member@localcrag.invalid.org"
 PASSWORD = "member"
 STEP_UP_MAIL_URL = "/api/account/two-factor/step-up/email"
@@ -32,7 +33,7 @@ def _member() -> User:
 
 
 def _totp(secret: str, step: int = 0) -> str:
-    return _hotp(_decode_secret(secret), int(time.time()) // 30 + step)
+    return _hotp(_decode_secret(secret), TOTP_TEST_TIME // 30 + step)
 
 
 def _with_rate_limits(test):

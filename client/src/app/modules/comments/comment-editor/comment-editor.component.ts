@@ -110,21 +110,28 @@ export class CommentEditorComponent implements OnInit, AfterViewInit {
       comment.objectType = getObjectType(this.commentsContextService.object);
       comment.object = this.commentsContextService.object as any;
       comment.parentId = this.parentId ?? null;
-      this.commentsService.createComment(comment).subscribe((created) => {
-        this.created.emit(created);
-        this.reset();
-        this.store.dispatch(toastNotification('COMMENT_CREATED_SUCCESS'));
-        this.saving.set(false);
+      this.commentsService.createComment(comment).subscribe({
+        next: (created) => {
+          this.created.emit(created);
+          this.reset();
+          this.store.dispatch(toastNotification('COMMENT_CREATED_SUCCESS'));
+          this.saving.set(false);
+        },
+        // The error interceptor shows the error; keep the text for a retry.
+        error: () => this.saving.set(false),
       });
     } else {
       this.commentsService
         .updateComment(this.commentToEdit.id, message)
-        .subscribe((updated) => {
-          this.commentToEdit.message = updated.message;
-          this.reset();
-          this.cancelled.emit();
-          this.store.dispatch(toastNotification('COMMENT_UPDATED_SUCCESS'));
-          this.saving.set(false);
+        .subscribe({
+          next: (updated) => {
+            this.commentToEdit.message = updated.message;
+            this.reset();
+            this.cancelled.emit();
+            this.store.dispatch(toastNotification('COMMENT_UPDATED_SUCCESS'));
+            this.saving.set(false);
+          },
+          error: () => this.saving.set(false),
         });
     }
   }
