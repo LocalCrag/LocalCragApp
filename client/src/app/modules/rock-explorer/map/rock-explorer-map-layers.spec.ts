@@ -259,4 +259,27 @@ describe('RockExplorerMapLayers', () => {
     layers.setImageLocations(collection);
     expect(sourceData(S.imageLocations)).toBe(collection);
   });
+
+  it('keeps the misc overlays when the parking icon fails to load', async () => {
+    class FailingImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.stubGlobal('Image', FailingImage);
+    map.hasImage.mockReturnValue(false);
+    map.layers.delete(L.parking);
+
+    try {
+      layers.ensureMiscOverlayLayers();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(map.layers.has(L.parking)).toBe(true);
+      expect(map.addImage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
