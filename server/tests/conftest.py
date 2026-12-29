@@ -2,6 +2,7 @@ import os
 import shutil
 from collections import namedtuple
 from datetime import timedelta
+from types import SimpleNamespace
 
 import boto3
 import botocore
@@ -123,6 +124,19 @@ def db_session():
         connection.close()
         db.session.remove()
         db.session = saved_session
+
+
+# Halfway through a 30 s TOTP step. Tests that generate authenticator codes freeze the
+# server's TOTP clock here, so a step boundary can never fall between two requests.
+TOTP_TEST_TIME = 1_800_000_015
+
+
+@pytest.fixture
+def frozen_totp_clock(monkeypatch):
+    import util.two_factor
+
+    monkeypatch.setattr(util.two_factor, "time", SimpleNamespace(time=lambda: TOTP_TEST_TIME))
+    return TOTP_TEST_TIME
 
 
 @pytest.fixture
