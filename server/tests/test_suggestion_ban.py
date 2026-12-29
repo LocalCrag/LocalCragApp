@@ -12,11 +12,11 @@ MEMBER_EMAIL = "member@localcrag.invalid.org"
 VIDEO = {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "Beta"}
 
 
-def _set_suggestion_permission(client, moderator_token, enabled):
+def _set_suggestion_permission(client, admin_token, enabled):
     user = User.find_by_email(MEMBER_EMAIL)
     response = client.put(
         f"/api/users/{user.id}/suggestion-permission",
-        token=moderator_token,
+        token=admin_token,
         json={"suggestionsEnabled": enabled},
     )
     assert response.status_code == 200, response.text
@@ -40,14 +40,14 @@ def _draft_image(client, member_token, title):
     return created.json["id"]
 
 
-def test_banned_user_cannot_edit_own_draft_line_or_its_videos(client, member_token, moderator_token):
+def test_banned_user_cannot_edit_own_draft_line_or_its_videos(client, member_token, admin_token):
     line = _draft_line(client, member_token, "Draft Before Ban")
     slug = line.slug
     added = client.post(f"/api/lines/{slug}/videos", token=member_token, json=VIDEO)
     assert added.status_code == 201, added.text
     video_id = added.json["videos"][-1]["id"]
 
-    _set_suggestion_permission(client, moderator_token, False)
+    _set_suggestion_permission(client, admin_token, False)
 
     edited = client.put(f"/api/lines/{slug}", token=member_token, json=_boulder_line_payload("Renamed After Ban", 10))
     assert edited.status_code == 401, edited.text
@@ -69,12 +69,12 @@ def test_banned_user_cannot_edit_own_draft_line_or_its_videos(client, member_tok
     assert client.get(f"/api/lines/{slug}", token=member_token).status_code == 200
 
     # Lifting the ban gives the draft back.
-    _set_suggestion_permission(client, moderator_token, True)
+    _set_suggestion_permission(client, admin_token, True)
     edited = client.put(f"/api/lines/{slug}", token=member_token, json=_boulder_line_payload("Renamed After Ban", 10))
     assert edited.status_code == 200, edited.text
 
 
-def test_banned_user_cannot_draw_on_published_image(client, member_token, moderator_token):
+def test_banned_user_cannot_draw_on_published_image(client, member_token, admin_token):
     line = _draft_line(client, member_token, "Drawn Before Ban")
     line_id = line.id
     topo_image = TopoImage.query.filter_by(area_id=line.area_id).order_by(TopoImage.order_index.asc()).first()
@@ -90,7 +90,7 @@ def test_banned_user_cannot_draw_on_published_image(client, member_token, modera
     other_id = other.id
     total = LinePath.query.filter_by(topo_image_id=image_id).count()
 
-    _set_suggestion_permission(client, moderator_token, False)
+    _set_suggestion_permission(client, admin_token, False)
 
     redrawn = client.put(
         f"/api/topo-images/{image_id}/line-paths",
@@ -117,7 +117,7 @@ def test_banned_user_cannot_draw_on_published_image(client, member_token, modera
     assert LinePath.find_by_id(path_id).path == [10.0, 20.0, 30.0, 40.0]
 
 
-def test_banned_user_cannot_change_own_draft_image(client, member_token, moderator_token):
+def test_banned_user_cannot_change_own_draft_image(client, member_token, admin_token):
     image_id = _draft_image(client, member_token, "Image Before Ban")
     line = _draft_line(client, member_token, "Line On Image Before Ban")
     line_id = line.id
@@ -129,7 +129,7 @@ def test_banned_user_cannot_change_own_draft_image(client, member_token, moderat
     assert drawn.status_code == 200, drawn.text
     path_id = LinePath.query.filter_by(topo_image_id=image_id, line_id=line_id).one().id
 
-    _set_suggestion_permission(client, moderator_token, False)
+    _set_suggestion_permission(client, admin_token, False)
 
     edited = client.put(
         f"/api/topo-images/{image_id}",
@@ -158,11 +158,11 @@ def test_banned_user_cannot_change_own_draft_image(client, member_token, moderat
     assert LinePath.find_by_id(path_id).path == [10.0, 20.0, 30.0, 40.0]
 
 
-def test_banned_user_can_still_withdraw_own_drafts(client, member_token, moderator_token):
+def test_banned_user_can_still_withdraw_own_drafts(client, member_token, admin_token):
     image_id = _draft_image(client, member_token, "Withdrawn Image")
     slug = _draft_line(client, member_token, "Withdrawn Line").slug
 
-    _set_suggestion_permission(client, moderator_token, False)
+    _set_suggestion_permission(client, admin_token, False)
 
     assert client.delete(f"/api/lines/{slug}", token=member_token).status_code == 204
     assert client.delete(f"/api/topo-images/{image_id}", token=member_token).status_code == 204

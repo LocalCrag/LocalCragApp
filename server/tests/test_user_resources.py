@@ -1032,6 +1032,19 @@ def test_moderator_cannot_grant_staff_roles(client, moderator_token):
     assert stored.admin is False
 
 
+def test_moderator_cannot_change_suggestion_rights(client, moderator_token, admin_token):
+    user = User.find_by_slug("user-user")
+    url = f"/api/users/{user.id}/suggestion-permission"
+
+    rv = client.put(url, token=moderator_token, json={"suggestionsEnabled": False})
+    assert rv.status_code == 401
+    assert rv.json["message"] == ResponseMessage.UNAUTHORIZED.value
+
+    rv = client.put(url, token=admin_token, json={"suggestionsEnabled": False})
+    assert rv.status_code == 200
+    assert rv.json["suggestionsEnabled"] is False
+
+
 def test_moderator_cannot_change_an_existing_moderator(client, moderator_token, admin_token):
     user = User.find_by_slug("user-user")
     promoted = client.put(f"/api/users/{user.id}/promote", token=admin_token, json={"promotionTarget": "MODERATOR"})

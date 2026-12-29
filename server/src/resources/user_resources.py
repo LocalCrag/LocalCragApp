@@ -45,7 +45,6 @@ from models.session import Session
 from models.user import User
 from util.auth_session import (
     clear_session_cookies,
-    current_user,
     get_current_user,
     get_session_identity,
     load_request_session,
@@ -257,12 +256,10 @@ class GetModerators(MethodView):
 
 
 class GetUsers(MethodView):
-    @session_required(moderator=True)
+    @session_required(admin=True)
     def get(self):
         """Returns one page of the user directory. Admins only."""
         args = parser.parse(get_users_args, request, location="query")
-        if not current_user.admin:
-            raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
         query = _apply_user_list_filters(select(User), args)
         query = query.order_by(*_user_list_order(args))
         paginated = db.paginate(query, page=args["page"], per_page=args["perPage"], error_out=False)

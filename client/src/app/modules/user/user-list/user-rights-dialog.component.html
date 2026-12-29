@@ -2,10 +2,7 @@
   <div class="flex flex-col gap-4">
     <div class="flex flex-col gap-2">
       <label for="user-role">{{ t("role") }}</label>
-      <hlm-select
-        [(ngModel)]="selectedRole"
-        [itemToString]="roleOptionLabel"
-        [disabled]="!canChangeRole"
+      <hlm-select [(ngModel)]="selectedRole" [itemToString]="roleOptionLabel"
         ><hlm-select-trigger class="w-full" id="user-role"
           ><hlm-select-value /></hlm-select-trigger
         ><hlm-select-content *hlmSelectPortal>
@@ -20,11 +17,6 @@
         <span class="font-medium">{{ selectedRoleLabel }}:</span>
         {{ roleHint }}
       </p>
-      @if (!canChangeRole) {
-        <p class="text-sm text-surface-500 m-0">
-          {{ t("onlyAdminsChangeRoles") }}
-        </p>
-      }
     </div>
     @if (showSuggestionRight) {
       <div class="flex items-center gap-2" *isOutdoorMode="true">
