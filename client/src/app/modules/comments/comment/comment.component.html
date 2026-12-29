@@ -83,7 +83,7 @@
             ></lc-comment>
           }
           @if (
-            currentPage === 1 &&
+            currentPage > 0 &&
             hasNextPage() &&
             loadingReplies() !== loadingStates.LOADING
           ) {

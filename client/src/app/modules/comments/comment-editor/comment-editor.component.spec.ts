@@ -198,21 +198,13 @@ describe('CommentEditorComponent', () => {
     expect(component.form.get('message')!.value).toBe('');
   });
 
-  // Bug: createComment/updateComment have no error handler, so a failed
-  // request leaves `saving` true and the post button disabled for good.
-  it.fails('lets the user retry after a failed save', async () => {
+  it('lets the user retry after a failed save', async () => {
     await render();
     const failing = new Subject<Comment>();
     commentsService.createComment.mockReturnValue(failing);
     component.form.get('message')!.setValue('Hi');
     component.send();
-    vi.useFakeTimers();
-    try {
-      // rxjs reports the unhandled error on a timer; never run it.
-      failing.error(new Error('500'));
-    } finally {
-      vi.useRealTimers();
-    }
+    failing.error(new Error('500'));
     expect(component.saving()).toBe(false);
   });
 });

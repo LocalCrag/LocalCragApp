@@ -297,9 +297,7 @@ describe('CommentComponent', () => {
       expect(component.replies()).toHaveLength(20);
     });
 
-    // Bug: the template only shows "load more" while currentPage === 1, so
-    // replies after the second page can never be opened.
-    it.fails('keeps offering more replies after the second page', async () => {
+    it('keeps offering more replies after the second page', async () => {
       await render({
         comment: comment('c1', { replyCount: 25 }),
         replyPages: [page(0, true), page(10, true), page(20, false)],
