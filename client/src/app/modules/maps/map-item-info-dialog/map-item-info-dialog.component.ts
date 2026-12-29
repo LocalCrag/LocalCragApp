@@ -9,6 +9,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { Feature, Geometry } from 'geojson';
 import { Router } from '@angular/router';
 import { MapMarkerType } from '../../../enums/map-marker-type';
+import { openExternalUrl } from '../../../utility/open-external-url';
 
 @Component({
   selector: 'lc-map-item-info-dialog',
@@ -70,7 +71,7 @@ export class MapItemInfoDialogComponent {
 
   public navigateToItem() {
     const coordinates = (this.feature()?.geometry as any).coordinates;
-    window.open(
+    openExternalUrl(
       `https://maps.google.com/?q=${coordinates[1]},${coordinates[0]}`,
     );
   }
