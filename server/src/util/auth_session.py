@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from typing import TYPE_CHECKING, Optional
 
@@ -16,7 +16,7 @@ from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from messages.messages import ResponseMessage
 from models.session import Session
-from util.instance_timezone import instance_local_date
+from util.device_label import describe_device
 
 if TYPE_CHECKING:
     from models.user import User
@@ -75,7 +75,10 @@ def clear_session_cookies(response):
 
 
 def create_session_for_user(user: User) -> Session:
-    return Session.create_for_user(user, current_app.config["SESSION_LIFETIME"])
+    browser, operating_system = describe_device(request.headers.get("User-Agent"))
+    return Session.create_for_user(
+        user, current_app.config["SESSION_LIFETIME"], browser=browser, operating_system=operating_system
+    )
 
 
 def end_other_sessions(user: User) -> None:
@@ -91,6 +94,10 @@ def end_other_sessions(user: User) -> None:
     db.session.commit()
 
 
+# How stale Session.last_used_at may get before a request writes it again. Keeps the idle
+# timeout to a few minutes' precision without a write on every request.
+SESSION_LAST_USED_INTERVAL = timedelta(minutes=5)
+
 _REQUEST_SESSION_KEY = "lc.auth_session"
 _REQUEST_USER_KEY = "lc.current_user"
 _REQUEST_IS_MODERATOR_KEY = "lc.current_user_is_moderator"
@@ -98,30 +105,55 @@ _REQUEST_IS_ADMIN_KEY = "lc.current_user_is_admin"
 _REQUEST_LOADED_KEY = "lc.auth_loaded"
 
 
-def touch_last_seen(user: User) -> None:
-    """Remember that this user used the app. At most one write per local day.
+def _can_commit_presence_stamp() -> bool:
+    # scoped_session does not proxy private attributes such as _flushing.
+    session = db.session()
+    return not (session._flushing or session.new or session.dirty or session.deleted)
 
-    A bulk update keeps the user out of the dirty set, so slug and search
-    listeners do not run for a presence stamp. The commit is required because
-    most authenticated traffic is a read and would otherwise roll the change back.
-    It must not run while this session is already flushing or holding other
-    changes: get_current_user is called from before_flush, and committing
-    there would finish that flush before listeners such as topo points run.
+
+def touch_presence(auth_session: Session, user: User) -> None:
+    """Remember that this session and its user were just used.
+
+    Restarts the session's idle timeout and sets the user's last seen time, which the user
+    management shows. Each is written at most once per SESSION_LAST_USED_INTERVAL.
+
+    Bulk updates keep the user out of the dirty set, so slug and search listeners do not
+    run for a presence stamp. The commit is required because most authenticated traffic
+    is a read and would otherwise roll the change back. It must not run while this session
+    is already flushing or holding other changes: get_current_user is called from
+    before_flush, and committing there would finish that flush before listeners such as
+    topo points run.
     """
     from models.user import User
 
-    # scoped_session does not proxy private attributes such as _flushing.
-    session = db.session()
-    if session._flushing or session.new or session.dirty or session.deleted:
+    if not _can_commit_presence_stamp():
         return
     now = datetime.now(pytz.utc)
-    if user.last_seen_at is not None and instance_local_date(user.last_seen_at) == instance_local_date(now):
-        return
-    db.session.execute(
-        update(User).where(User.id == user.id).values(last_seen_at=now),
-        execution_options={"synchronize_session": False},
-    )
-    db.session.commit()
+    session_due = _stamp_due(auth_session.last_used_at, now)
+    # Checked on its own: the user may have other sessions, or a session from before
+    # last_seen_at followed every use.
+    user_due = _stamp_due(user.last_seen_at, now)
+    if session_due:
+        db.session.execute(
+            update(Session).where(Session.id == auth_session.id).values(last_used_at=now),
+            execution_options={"synchronize_session": False},
+        )
+    if user_due:
+        db.session.execute(
+            update(User).where(User.id == user.id).values(last_seen_at=now),
+            execution_options={"synchronize_session": False},
+        )
+    if session_due or user_due:
+        db.session.commit()
+
+
+def _stamp_due(stamp: Optional[datetime], now: datetime) -> bool:
+    if stamp is None:
+        return True
+    if stamp.tzinfo is None:
+        # users.last_seen_at is stored without a time zone, in UTC.
+        stamp = pytz.utc.localize(stamp)
+    return now - stamp >= SESSION_LAST_USED_INTERVAL
 
 
 def load_request_session() -> Optional[Session]:
@@ -133,13 +165,16 @@ def load_request_session() -> Optional[Session]:
     if environ.get(_REQUEST_LOADED_KEY):
         return environ.get(_REQUEST_SESSION_KEY)
     raw_id = request.cookies.get(SESSION_COOKIE_NAME)
-    session = Session.find_valid(raw_id)
+    session = Session.find_valid(raw_id, timedelta(days=current_app.config["SESSION_IDLE_TIMEOUT_DAYS"]))
+    if raw_id and session is None and _can_commit_presence_stamp():
+        # Keeps the delete of an ended session. Nothing else is pending (checked above).
+        db.session.commit()
     user = session.user if session is not None else None
     # Read the role while the user is still attached. A later commit can expire it.
     is_moderator = bool(user.moderator) if user is not None else False
     is_admin = bool(user.admin) if user is not None else False
     if user is not None:
-        touch_last_seen(user)
+        touch_presence(session, user)
     environ[_REQUEST_SESSION_KEY] = session
     environ[_REQUEST_USER_KEY] = user
     environ[_REQUEST_IS_MODERATOR_KEY] = is_moderator

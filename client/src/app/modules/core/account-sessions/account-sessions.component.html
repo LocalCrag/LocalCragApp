@@ -1,0 +1,78 @@
+<ng-container *transloco="let t; read: 'accountSessions'">
+  <div class="mt-20 mb-4 flex items-center gap-3">
+    <div hlmSeparator class="flex-1"></div>
+    <b>{{ t("title") }}</b>
+    <div hlmSeparator class="flex-1"></div>
+  </div>
+
+  <p class="sessions-description">{{ t("description") }}</p>
+
+  @if (sessions().length > 0) {
+    <div class="session-list" data-cy="account-session-list">
+      @for (session of sessions(); track session.id) {
+        <article class="session-card" data-cy="account-session">
+          <div class="session-icon" aria-hidden="true">
+            <ng-icon [name]="deviceIcon(session)" />
+          </div>
+
+          <div class="session-main">
+            <div class="session-name">
+              {{ deviceName(session) }}
+              @if (session.current) {
+                <span class="session-badge">{{ t("thisDevice") }}</span>
+              }
+            </div>
+            <div class="session-meta">
+              <span
+                >{{ t("loggedInAt") }}
+                {{ session.createdAt | date: "datetime" }}</span
+              >
+              @if (!session.current) {
+                <span>
+                  {{ t("lastActive") }}
+                  {{ session.lastUsedAt | date: "datetime" }}
+                </span>
+              }
+            </div>
+          </div>
+
+          @if (!session.current) {
+            <div class="session-actions">
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="sm"
+                (click)="confirmEndSession(session)"
+                [disabled]="ending()"
+                [attr.aria-label]="t('endOne')"
+                [hlmTooltip]="t('endOne')"
+                position="top"
+                [attr.data-cy]="'account-end-session-' + session.id"
+              >
+                <ng-icon name="lucideLogOut" />
+              </button>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+
+  @if (hasOtherSessions()) {
+    <button
+      hlmBtn
+      type="button"
+      class="mt-4"
+      (click)="confirmEndOtherSessions()"
+      [disabled]="ending()"
+      data-cy="account-end-other-sessions"
+    >
+      {{ t("endOthers") }}
+    </button>
+  } @else if (!loading()) {
+    <p class="sessions-description mt-4" data-cy="account-no-other-sessions">
+      {{ t("noOtherSessions") }}
+    </p>
+  }
+</ng-container>

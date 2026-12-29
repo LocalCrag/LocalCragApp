@@ -140,6 +140,8 @@ def validate_config(config):
         raise Exception("Invalid config: TRUSTED_PROXY_HOPS must be 0 or greater.")
     config["TRUSTED_PROXY_HOPS"] = hops
 
+    config["SESSION_IDLE_TIMEOUT_DAYS"] = _int_in_range(config, "SESSION_IDLE_TIMEOUT_DAYS", 14, 1, None)
+
     config["UPLOAD_PENDING_BYTES_LIMIT"] = _upload_bytes_limit(config.get("UPLOAD_PENDING_BYTES_LIMIT"))
     for key in ("UPLOAD_RATE_LIMIT_PER_HOUR", "UPLOAD_MAX_FILES_PER_REQUEST"):
         config[key] = _non_negative_int(config, key)

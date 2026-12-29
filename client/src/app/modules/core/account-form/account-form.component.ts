@@ -52,6 +52,7 @@ import { AccountSettingsFormComponent } from '../account-settings-form/account-s
 import { AccountPasswordComponent } from '../account-password/account-password.component';
 import { AccountPasskeysComponent } from '../account-passkeys/account-passkeys.component';
 import { AccountTwoFactorComponent } from '../account-two-factor/account-two-factor.component';
+import { AccountSessionsComponent } from '../account-sessions/account-sessions.component';
 import { UserRoleTagComponent } from '../../shared/components/user-role-tag/user-role-tag.component';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
@@ -88,6 +89,7 @@ import { personNameValidator } from '../../../utility/validators/person-name.val
     AccountPasswordComponent,
     AccountPasskeysComponent,
     AccountTwoFactorComponent,
+    AccountSessionsComponent,
     UserRoleTagComponent,
     PasswordInputComponent,
     SecondFactorCodeComponent,

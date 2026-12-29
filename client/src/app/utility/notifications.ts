@@ -180,6 +180,16 @@ export const NOTIFICATIONS = {
     title: marker('notifications.PASSKEY_RENAMED_TITLE'),
     message: marker('notifications.PASSKEY_RENAMED_MESSAGE'),
   },
+  OTHER_SESSIONS_ENDED: {
+    type: NotificationType.SUCCESS,
+    title: marker('notifications.OTHER_SESSIONS_ENDED_TITLE'),
+    message: marker('notifications.OTHER_SESSIONS_ENDED_MESSAGE'),
+  },
+  SESSION_ENDED: {
+    type: NotificationType.SUCCESS,
+    title: marker('notifications.SESSION_ENDED_TITLE'),
+    message: marker('notifications.SESSION_ENDED_MESSAGE'),
+  },
   PASSWORD_REMOVED: {
     type: NotificationType.SUCCESS,
     title: marker('notifications.PASSWORD_REMOVED_TITLE'),
