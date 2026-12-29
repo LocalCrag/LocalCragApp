@@ -158,7 +158,9 @@ export class RockExplorerMapLayers {
   }
 
   ensureMiscOverlayLayers(): void {
-    void this.ensureParkingIcon();
+    this.ensureParkingIcon().catch(() => {
+      // Like addAll: the overlays still work without the parking icon.
+    });
     ensureGeoJsonSource(this.map, S.parking);
     ensureGeoJsonSource(this.map, S.paths);
 

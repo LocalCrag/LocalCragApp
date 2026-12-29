@@ -30,7 +30,7 @@ from util.moderator_task_links import (
     moderator_task_target_label,
 )
 from util.moderator_task_notifications import should_show_notification_to_user
-from util.notification_visibility import user_can_see_entity_ref
+from util.notification_visibility import user_can_see_notification
 from util.pagination import MAX_PER_PAGE
 from util.suggestions import published_suggestion_link, suggestion_review_subject
 from util.user_mentions import mention_target
@@ -105,7 +105,7 @@ def _serialize_notification(notification: Notification, user: User) -> dict:
     actor_name = None
     if notification.actor:
         actor_name = f"{notification.actor.firstname} {notification.actor.lastname}".strip()
-    if not user_can_see_entity_ref(user, notification.entity_type, notification.entity_id):
+    if not user_can_see_notification(user, notification):
         # The recipient lost access to the entity (or never had it): keep the notification
         # itself, but leave out everything that names or links to the entity.
         return {

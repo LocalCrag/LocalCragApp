@@ -9,6 +9,8 @@ from models.user import User
 from tests.test_two_factor import _enable_totp, _totp
 from util.totp_secret_box import PREFIX, open_totp_secret
 
+pytestmark = pytest.mark.usefixtures("frozen_totp_clock")
+
 
 def test_the_database_holds_no_readable_authenticator_secret(client, admin_token):
     secret = _enable_totp(client, admin_token)
