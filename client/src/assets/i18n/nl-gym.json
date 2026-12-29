@@ -5,6 +5,5 @@
   "region.regionForm.editRegionTitle": "Organisatie bewerken",
   "region.regionForm.regionDescriptionPlaceholder": "Algemene info over de organisatie.",
   "region.regionForm.regionNamePlaceholder": "z.B. Organisatienaam",
-  "region.regionForm.regionRulesPlaceholder": "Regels",
-  "searchDialog.infoMessage": "De kwaliteit van de zoekfunctie is nog niet erg goed."
+  "region.regionForm.regionRulesPlaceholder": "Regels"
 }

@@ -26,6 +26,5 @@
   "areaForm.editAreaTitle": "klimwand bewerken",
   "areaForm.createAreaTitle": "Nieuwe klimwand aanmaken",
   "areaForm.condicasterCragIdLabel": "CondiCaster-rots",
-  "areaForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken.",
-  "areaForm.invalidCondicasterCragId": "Vul een positieve CondiCaster-rots-ID in."
+  "areaForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken."
 }

@@ -522,6 +522,12 @@ export class ScaleFormComponent implements OnInit {
   protected readonly LoadingState = LoadingState;
   protected readonly LineType = LineType;
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(scale.scaleForm.BOULDER)
+   * t(scale.scaleForm.SPORT)
+   * t(scale.scaleForm.TRAD)
+   */
   lineTypeLabel = (value: string | null): string =>
     value ? this.translocoService.translate(`scale.scaleForm.${value}`) : '';
   protected readonly stackedChartBracketColors =

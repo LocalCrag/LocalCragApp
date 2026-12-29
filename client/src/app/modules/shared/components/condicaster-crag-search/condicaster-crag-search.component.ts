@@ -41,6 +41,14 @@ import {
 import { GeocodePlace } from '../../../../utility/geo/geocode-places';
 import { parseCoordinatesInput } from '../../../../utility/geo/parse-coordinates';
 
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(condicaster.search.placeFailed)
+ * t(condicaster.search.noPlaces)
+ * t(condicaster.search.noCrags)
+ * t(condicaster.search.rateLimited)
+ * t(condicaster.search.failed)
+ */
 @Component({
   selector: 'lc-condicaster-crag-search',
   templateUrl: './condicaster-crag-search.component.html',

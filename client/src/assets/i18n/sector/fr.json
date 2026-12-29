@@ -31,6 +31,5 @@
   "sectorForm.editSectorTitle": "Modifier le secteur",
   "sectorForm.createSectorTitle": "Créer un secteur",
   "sectorForm.condicasterCragIdLabel": "Falaise CondiCaster",
-  "sectorForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur.",
-  "sectorForm.invalidCondicasterCragId": "Saisis un identifiant de falaise CondiCaster positif."
+  "sectorForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur."
 }

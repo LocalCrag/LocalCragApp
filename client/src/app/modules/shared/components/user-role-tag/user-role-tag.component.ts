@@ -3,6 +3,13 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { User } from '../../../../models/user';
 
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(users.list.superadmin)
+ * t(users.list.admin)
+ * t(users.list.moderator)
+ * t(users.list.member)
+ */
 type UserRoleTag = {
   key: 'superadmin' | 'admin' | 'moderator' | 'member';
   severity?: 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';

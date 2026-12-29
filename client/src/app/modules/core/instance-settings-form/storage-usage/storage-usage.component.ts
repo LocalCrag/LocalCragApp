@@ -7,6 +7,13 @@ import {
   StorageUsage,
 } from '../../../../services/crud/instance-settings.service';
 
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(instanceSettings.storageUsage.videos)
+ * t(instanceSettings.storageUsage.gallery)
+ * t(instanceSettings.storageUsage.topo)
+ * t(instanceSettings.storageUsage.other)
+ */
 interface StorageSegment {
   key: 'videos' | 'gallery' | 'topo' | 'other';
   bytes: number;
