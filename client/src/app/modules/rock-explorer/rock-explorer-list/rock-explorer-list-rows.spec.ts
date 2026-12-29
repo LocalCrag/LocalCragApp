@@ -1,0 +1,154 @@
+import { FeatureCollection, Geometry } from 'geojson';
+import {
+  RockExplorerListRow,
+  compareRockExplorerListRows,
+  formatRockExplorerAreaSqM,
+  rockExplorerFeaturesToListRows,
+} from './rock-explorer-list-rows';
+
+function row(overrides: Partial<RockExplorerListRow>): RockExplorerListRow {
+  return {
+    id: 'id',
+    title: null,
+    potential: null,
+    rockQuality: null,
+    rockType: null,
+    areaSqM: null,
+    ...overrides,
+  };
+}
+
+describe('rockExplorerFeaturesToListRows', () => {
+  it('maps feature properties and computes polygon area', () => {
+    const collection: FeatureCollection<Geometry> = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          id: 'f1',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [8, 50],
+                [8.001, 50],
+                [8.001, 50.001],
+                [8, 50.001],
+                [8, 50],
+              ],
+            ],
+          },
+          properties: {
+            title: 'Big rock',
+            potential: 'HIGH',
+            rockQuality: 'GOOD',
+            rockType: 'GRANITE',
+          },
+        },
+      ],
+    };
+    const [result] = rockExplorerFeaturesToListRows(collection);
+    expect(result.id).toBe('f1');
+    expect(result.title).toBe('Big rock');
+    expect(result.potential).toBe('HIGH');
+    expect(result.rockQuality).toBe('GOOD');
+    expect(result.rockType).toBe('GRANITE');
+    // ~71 m × 111 m at 50°N
+    expect(result.areaSqM).toBeGreaterThan(7000);
+    expect(result.areaSqM).toBeLessThan(9000);
+  });
+
+  it('falls back to properties.id, nulls missing props and gives points no area', () => {
+    const rows = rockExplorerFeaturesToListRows({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [8, 50] },
+          properties: { id: 'p1' },
+        },
+      ],
+    });
+    expect(rows).toEqual([row({ id: 'p1', areaSqM: null })]);
+  });
+
+  it('skips features without any id', () => {
+    const rows = rockExplorerFeaturesToListRows({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [8, 50] },
+          properties: { id: '   ' },
+        },
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [8, 50] },
+          properties: null,
+        },
+      ],
+    });
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('formatRockExplorerAreaSqM', () => {
+  it('returns null for unknown areas', () => {
+    expect(formatRockExplorerAreaSqM(null)).toBeNull();
+  });
+
+  it('rounds small areas to square metres', () => {
+    expect(formatRockExplorerAreaSqM(42.6)).toBe('43 m²');
+  });
+
+  it('switches to hectares from 10,000 m²', () => {
+    expect(formatRockExplorerAreaSqM(9_999)).toMatch(/ m²$/);
+    expect(formatRockExplorerAreaSqM(10_000)).toBe('1 ha');
+    expect(formatRockExplorerAreaSqM(25_000)).toBe(
+      `${(2.5).toLocaleString()} ha`,
+    );
+  });
+});
+
+describe('compareRockExplorerListRows', () => {
+  it('sorts strings case-insensitively in both directions', () => {
+    const a = row({ title: 'alpha' });
+    const b = row({ title: 'Beta' });
+    expect(compareRockExplorerListRows(a, b, 'title', 1)).toBe(-1);
+    expect(compareRockExplorerListRows(a, b, 'title', -1)).toBe(1);
+    expect(
+      compareRockExplorerListRows(
+        row({ title: 'Same' }),
+        row({ title: 'same' }),
+        'title',
+        1,
+      ),
+    ).toBe(0);
+  });
+
+  it('treats a missing string as empty, sorting it first ascending', () => {
+    expect(
+      compareRockExplorerListRows(
+        row({ title: null }),
+        row({ title: 'a' }),
+        'title',
+        1,
+      ),
+    ).toBe(-1);
+  });
+
+  it('sorts areas numerically with unknown areas below zero', () => {
+    const small = row({ areaSqM: 5 });
+    const large = row({ areaSqM: 100 });
+    const unknown = row({ areaSqM: null });
+    expect(
+      compareRockExplorerListRows(small, large, 'areaSqM', 1),
+    ).toBeLessThan(0);
+    expect(
+      compareRockExplorerListRows(small, large, 'areaSqM', -1),
+    ).toBeGreaterThan(0);
+    expect(
+      compareRockExplorerListRows(unknown, row({ areaSqM: 0 }), 'areaSqM', 1),
+    ).toBeLessThan(0);
+  });
+});

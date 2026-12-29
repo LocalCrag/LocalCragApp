@@ -824,8 +824,10 @@ def _public_json(path: str):
         if exc.code == 429:
             raise _rate_limited(exc) from None
         raise CondicasterError(exc.code) from None
-    except urllib.error.URLError as exc:
-        raise CondicasterError(0) from exc
+    except (ValueError, OSError, http.client.HTTPException) as exc:
+        # Timeouts, dropped connections (URLError is an OSError), or a body that is not JSON.
+        logger.warning("CondiCaster website request failed: %s", type(exc).__name__)
+        raise CondicasterError(0) from None
 
 
 def assert_api_key_can_read_quota(api_key: str) -> None:
