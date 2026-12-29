@@ -12,6 +12,7 @@ from flask import current_app, render_template
 
 from i18n.change_email_address_mail import change_email_address_mail
 from i18n.create_user_mail import create_user_mail
+from i18n.credential_change_notice_mail import credential_change_notice_mail
 from i18n.email_change_notice_mail import email_change_notice_mail
 from i18n.mail_common import merge_mail_translations
 from i18n.notification_digest_mail import notification_digest_mail
@@ -288,6 +289,56 @@ def send_email_change_notice(user: User, token: str):
     msg.attach(MIMEText(template, "html"))
 
     send_generic_mail(msg)
+
+
+# Sign-in changes that send a notice. Each has a "change_<name>" text in credential_change_notice_mail.
+CREDENTIAL_CHANGES = (
+    "password_set",
+    "password_changed",
+    "password_removed",
+    "password_reset",
+    "passkey_added",
+    "passkey_removed",
+    "authenticator_enabled",
+    "authenticator_replaced",
+    "authenticator_disabled",
+    "authenticator_cleared",
+    "email_codes_enabled",
+    "email_codes_disabled",
+)
+
+
+def send_credential_change_notice(user: User, change: str):
+    """
+    Tells the account's address that a way to sign in was added, changed or removed.
+    The link leads to the forgot-password page in case the change was not the owner's.
+    """
+    if change not in CREDENTIAL_CHANGES:
+        raise ValueError(f"Unknown credential change: {change}")
+    msg, i18n_keyword_arg_dict = prepare_message(user, credential_change_notice_mail)
+    msg["To"] = user.email
+    action_link = _frontend_url("forgot-password")
+    template = render_template(
+        "credential-change-notice-mail.html",
+        name="{} {}".format(user.firstname, user.lastname),
+        change_text=i18n_keyword_arg_dict[f"i18n_change_{change}"],
+        action_link=action_link,
+        frontend_host=current_app.config["FRONTEND_HOST"],
+        **i18n_keyword_arg_dict,
+    )
+    msg.attach(MIMEText(template, "html"))
+    send_generic_mail(msg)
+
+
+def notify_credential_change(user: User, change: str):
+    """
+    Sends the credential change notice once the change is committed.
+    A failure is logged and not raised, so the change stands even when the mail cannot go out.
+    """
+    try:
+        send_credential_change_notice(user, change)
+    except Exception:
+        current_app.logger.exception("Failed to send a credential change notice to user %s", user.id)
 
 
 def send_create_user_email(password: str | None, created_user: User, token: str, *, passkey: bool = False):
