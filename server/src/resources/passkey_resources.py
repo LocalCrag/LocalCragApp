@@ -30,7 +30,7 @@ from util.auth_session import (
     set_session_cookies,
 )
 from util.email import send_create_user_email
-from util.rate_limit import limit_by_ip, limit_mail_recipient
+from util.rate_limit import limit_by_ip, limit_public_mail_recipient
 from util.step_up import (
     clear_step_up_attempts,
     require_login_factor,
@@ -193,7 +193,7 @@ class PasskeySignupOptions(MethodView):
         Starts a passkey ceremony that will create an account with no password.
         """
         data = parser.parse(user_registration_args, request)
-        limit_mail_recipient("signup-recipient", (data["email"] or "").strip().lower())
+        limit_public_mail_recipient("signup-recipient", (data["email"] or "").strip().lower())
         return jsonify(signup_options(data["firstname"], data["lastname"], data["email"]))
 
 
