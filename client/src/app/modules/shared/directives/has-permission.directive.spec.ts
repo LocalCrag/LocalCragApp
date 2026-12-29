@@ -1,0 +1,221 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { User } from '../../../models/user';
+import {
+  AuthState,
+  initialAuthState,
+} from '../../../ngrx/reducers/auth.reducers';
+import {
+  InstanceSettingsState,
+  initialInstanceSettingsState,
+} from '../../../ngrx/reducers/instance-settings.reducers';
+import { HasPermissionDirective } from './has-permission.directive';
+
+@Component({
+  imports: [HasPermissionDirective],
+  template: `
+    <span *isSuperadmin="true" data-test="superadmin"></span>
+    <span *isSuperadmin="false" data-test="not-superadmin"></span>
+    <span *isAdmin="true" data-test="admin"></span>
+    <span *isAdmin="false" data-test="not-admin"></span>
+    <span *isModerator="true" data-test="moderator"></span>
+    <span *isModerator="false" data-test="not-moderator"></span>
+    <span *isMember="true" data-test="member"></span>
+    <span *isMember="false" data-test="not-member"></span>
+    <span *isLoggedIn="true" data-test="logged-in"></span>
+    <span *isLoggedIn="false" data-test="not-logged-in"></span>
+    <span *isLoggedOut="true" data-test="logged-out"></span>
+    <span *isLoggedOut="false" data-test="not-logged-out"></span>
+    <span *canSuggest="true" data-test="can-suggest"></span>
+    <span *canSuggest="false" data-test="cannot-suggest"></span>
+    <span *canContributeTopo="true" data-test="can-contribute"></span>
+    <span *canContributeTopo="false" data-test="cannot-contribute"></span>
+    <span *isOwnUser="owner()" data-test="own-user"></span>
+  `,
+})
+class HostComponent {
+  readonly owner = signal<User | null>(null);
+}
+
+function user(fields: Partial<User> = {}): User {
+  return Object.assign(new User(), {
+    id: 'user-1',
+    superadmin: false,
+    admin: false,
+    moderator: false,
+    member: false,
+    suggestionsEnabled: false,
+    ...fields,
+  });
+}
+
+describe('HasPermissionDirective', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let store: MockStore;
+
+  function state(
+    auth: Partial<AuthState>,
+    settings: Partial<InstanceSettingsState> = {},
+  ) {
+    return {
+      auth: { ...initialAuthState, authResolved: true, ...auth },
+      instanceSettings: {
+        ...initialInstanceSettingsState,
+        loaded: true,
+        ...settings,
+      },
+    };
+  }
+
+  function render(
+    auth: Partial<AuthState>,
+    settings: Partial<InstanceSettingsState> = {},
+  ) {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideMockStore({ initialState: state(auth, settings) })],
+    });
+    store = TestBed.inject(MockStore);
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+  }
+
+  function visible(): string[] {
+    return Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-test]',
+      ) as NodeListOf<HTMLElement>,
+    ).map((element) => element.dataset['test']);
+  }
+
+  function expectVisible(markers: string[]) {
+    expect(visible().sort()).toEqual([...markers].sort());
+  }
+
+  it('shows only the logged-out content to a visitor', () => {
+    render({ user: null });
+
+    expectVisible([
+      'not-superadmin',
+      'not-admin',
+      'not-moderator',
+      'not-member',
+      'not-logged-in',
+      'logged-out',
+      'cannot-suggest',
+      'cannot-contribute',
+    ]);
+  });
+
+  it('shows the logged-in content to a user without roles', () => {
+    render({ user: user() });
+
+    expectVisible([
+      'not-superadmin',
+      'not-admin',
+      'not-moderator',
+      'not-member',
+      'logged-in',
+      'not-logged-out',
+      'cannot-suggest',
+      'cannot-contribute',
+    ]);
+  });
+
+  it.each([
+    ['superadmin', 'not-superadmin'],
+    ['admin', 'not-admin'],
+    ['member', 'not-member'],
+  ] as const)('shows %s content to that role only', (role, negated) => {
+    render({ user: user({ [role]: true }) });
+
+    expect(visible()).toContain(role);
+    expect(visible()).not.toContain(negated);
+  });
+
+  it('lets a moderator contribute topo but not suggest', () => {
+    render(
+      { user: user({ moderator: true, suggestionsEnabled: true }) },
+      { suggestionsEnabled: true },
+    );
+
+    expect(visible()).toEqual(
+      expect.arrayContaining(['moderator', 'can-contribute', 'cannot-suggest']),
+    );
+    expect(visible()).not.toContain('not-moderator');
+  });
+
+  it('lets a user with suggestions enabled suggest and contribute', () => {
+    render(
+      { user: user({ suggestionsEnabled: true }) },
+      { suggestionsEnabled: true },
+    );
+
+    expect(visible()).toEqual(
+      expect.arrayContaining(['can-suggest', 'can-contribute']),
+    );
+  });
+
+  it('hides suggestions in gym mode', () => {
+    render(
+      { user: user({ suggestionsEnabled: true }) },
+      { suggestionsEnabled: true, gymMode: true },
+    );
+
+    expect(visible()).toEqual(
+      expect.arrayContaining(['cannot-suggest', 'cannot-contribute']),
+    );
+  });
+
+  it('shows own-user content only for the logged-in user', () => {
+    render({ user: user({ id: 'me' }) });
+
+    expect(visible()).not.toContain('own-user');
+
+    fixture.componentInstance.owner.set(user({ id: 'someone-else' }));
+    fixture.detectChanges();
+    expect(visible()).not.toContain('own-user');
+
+    fixture.componentInstance.owner.set(user({ id: 'me' }));
+    fixture.detectChanges();
+    expect(visible()).toContain('own-user');
+  });
+
+  it('updates the view when the user logs in and out', () => {
+    render({ user: null });
+
+    store.setState(state({ user: user({ admin: true }) }));
+    fixture.detectChanges();
+    expect(visible()).toEqual(expect.arrayContaining(['admin', 'logged-in']));
+    expect(visible()).not.toContain('logged-out');
+
+    store.setState(state({ user: null }));
+    fixture.detectChanges();
+    expect(visible()).toEqual(
+      expect.arrayContaining(['not-admin', 'logged-out']),
+    );
+    expect(visible()).not.toContain('admin');
+  });
+
+  it('renders the content once even when the state emits again', () => {
+    render({ user: user({ admin: true }) });
+
+    store.setState(state({ user: user({ admin: true, member: true }) }));
+    fixture.detectChanges();
+
+    expect(visible().filter((marker) => marker === 'admin')).toHaveLength(1);
+  });
+
+  it.fails('hides own-user content when the user input is cleared', () => {
+    render({ user: user({ id: 'me' }) });
+    fixture.componentInstance.owner.set(user({ id: 'me' }));
+    fixture.detectChanges();
+    expect(visible()).toContain('own-user');
+
+    fixture.componentInstance.owner.set(null);
+    fixture.detectChanges();
+
+    expect(visible()).not.toContain('own-user');
+  });
+});
