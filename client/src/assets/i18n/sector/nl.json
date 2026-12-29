@@ -31,6 +31,5 @@
   "sectorForm.editSectorTitle": "Sector bewerken",
   "sectorForm.createSectorTitle": "Sector aanmaken",
   "sectorForm.condicasterCragIdLabel": "CondiCaster-rots",
-  "sectorForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken.",
-  "sectorForm.invalidCondicasterCragId": "Vul een positieve CondiCaster-rots-ID in."
+  "sectorForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken."
 }

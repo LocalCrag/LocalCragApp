@@ -135,6 +135,14 @@ export class InstanceSettingsFormComponent implements OnInit {
     }
   }
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(instanceSettings.instanceSettingsForm.commonSettings)
+   * t(instanceSettings.instanceSettingsForm.imagesSettings)
+   * t(instanceSettings.instanceSettingsForm.matomoSettings)
+   * t(instanceSettings.instanceSettingsForm.mapSettings)
+   * t(instanceSettings.instanceSettingsForm.storageSettings)
+   */
   private refreshSettingsTabs(): void {
     const label = (key: string) =>
       this.translocoService.translate(

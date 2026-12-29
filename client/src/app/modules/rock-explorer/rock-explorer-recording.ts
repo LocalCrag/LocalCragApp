@@ -21,6 +21,11 @@ export const SYNC_POINT_INTERVAL = 10;
 /** Sync after this many ms while recording (discretion). */
 export const SYNC_TIME_INTERVAL_MS = 30_000;
 
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(rockExplorer.recordingState.recording)
+ * t(rockExplorer.recordingState.paused)
+ */
 export type RecordingState = 'recording' | 'paused';
 
 export type GpsFix = {

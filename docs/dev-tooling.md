@@ -118,7 +118,7 @@ Pending notification digest emails are normally sent by a daily scheduler. To tr
 curl -X POST http://localhost:5000/api/dev/notification-digest-mails
 ```
 
-The endpoint is unauthenticated, returns `404` outside development (`FLASK_ENV=production`, or neither `FLASK_ENV=development` nor `FLASK_DEBUG`), and sends all pending digest mails immediately (including weekly-digest users).
+The endpoint is unauthenticated, so the server registers the `/api/dev` routes only in development. Outside development (`FLASK_ENV=production`, or neither `FLASK_ENV=development` nor `FLASK_DEBUG`) they do not exist and return `404`. The endpoint sends all pending digest mails immediately (including weekly-digest users).
 
 ## Release notes
 

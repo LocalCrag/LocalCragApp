@@ -29,6 +29,5 @@
   "cragForm.editCragTitle": "Klimgebied bewerken",
   "cragForm.createCragTitle": "Nieuw klimgebied aanmaken",
   "cragForm.condicasterCragIdLabel": "CondiCaster-rots",
-  "cragForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken.",
-  "cragForm.invalidCondicasterCragId": "Vul een positieve CondiCaster-rots-ID in."
+  "cragForm.condicasterTooltip": "De omstandigheden voor deze plek komen van deze CondiCaster-rots. Laat leeg om de rots van het niveau erboven te gebruiken."
 }
