@@ -18,4 +18,4 @@ omit = [
 skip_covered = true
 show_missing = true
 # Raise this when coverage grows; don't lower it to get a PR through.
-fail_under = 89
+fail_under = 93
