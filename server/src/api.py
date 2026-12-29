@@ -271,6 +271,7 @@ from resources.user_resources import (
     UpdateAccount,
 )
 from resources.util_resources import SentryTest
+from util.flask_environment import is_development_mode
 
 
 def _register_dev_routes(app):
@@ -816,4 +817,6 @@ def configure_api(app):
     )
     app.register_blueprint(rock_explorer_bp, url_prefix="/api/rock-explorer")
 
-    _register_dev_routes(app)
+    # The dev routes are unauthenticated helpers for local work, so production apps must not have them at all.
+    if is_development_mode(app):
+        _register_dev_routes(app)

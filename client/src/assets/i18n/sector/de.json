@@ -31,6 +31,5 @@
   "sectorForm.editSectorTitle": "Sektor bearbeiten",
   "sectorForm.createSectorTitle": "Sektor erstellen",
   "sectorForm.condicasterCragIdLabel": "CondiCaster-Spot",
-  "sectorForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden.",
-  "sectorForm.invalidCondicasterCragId": "Gib eine positive CondiCaster-Spot-ID ein."
+  "sectorForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden."
 }

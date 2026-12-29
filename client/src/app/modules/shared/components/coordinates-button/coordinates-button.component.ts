@@ -25,6 +25,7 @@ import {
   lucideNameFromPrimeIcon,
   sharedLucideIcons,
 } from '../../utils/prime-icon';
+import { openExternalUrl } from '../../../../utility/open-external-url';
 
 @Component({
   selector: 'lc-coordinates-button',
@@ -96,7 +97,7 @@ export class CoordinatesButtonComponent {
   }
 
   openCoordinates() {
-    window.open(
+    openExternalUrl(
       `https://maps.google.com/?q=${this.coordinates.lat},${this.coordinates.lng}`,
     );
   }

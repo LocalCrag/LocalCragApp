@@ -1,3 +1,13 @@
+/**
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(condicaster.sky.clear)
+ * t(condicaster.sky.partlyCloudy)
+ * t(condicaster.sky.cloudy)
+ * t(condicaster.sky.rain)
+ * t(condicaster.sky.snow)
+ * t(condicaster.sky.night)
+ * t(condicaster.sky.nightCloudy)
+ */
 export type CondiSky =
   | 'clear'
   | 'partlyCloudy'

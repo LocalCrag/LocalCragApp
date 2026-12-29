@@ -29,6 +29,5 @@
   "cragForm.editCragTitle": "Modifica zona",
   "cragForm.createCragTitle": "Crea una nuova zona",
   "cragForm.condicasterCragIdLabel": "Falesia CondiCaster",
-  "cragForm.condicasterTooltip": "Le condizioni di questo luogo arrivano da questa falesia CondiCaster. Lascia vuoto per usare la falesia del livello superiore.",
-  "cragForm.invalidCondicasterCragId": "Inserisci un ID falesia CondiCaster positivo."
+  "cragForm.condicasterTooltip": "Le condizioni di questo luogo arrivano da questa falesia CondiCaster. Lascia vuoto per usare la falesia del livello superiore."
 }

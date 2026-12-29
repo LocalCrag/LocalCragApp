@@ -74,9 +74,10 @@ def test_database_setup(client, clean_db, smtp_mock):
     assert instance_settings.bar_chart_accent_color == "rgb(250, 204, 21)"
 
 
-def test_database_setup_with_missing_env_vars(client, clean_db):
-    current_app.config["SUPERADMIN_FIRSTNAME"] = None
-    current_app.config["SUPERADMIN_LASTNAME"] = None
-    current_app.config["SUPERADMIN_EMAIL"] = None
+def test_database_setup_with_missing_env_vars(client, clean_db, monkeypatch):
+    # monkeypatch restores the shared app config after the test, so later tests keep the superadmin settings.
+    monkeypatch.setitem(current_app.config, "SUPERADMIN_FIRSTNAME", None)
+    monkeypatch.setitem(current_app.config, "SUPERADMIN_LASTNAME", None)
+    monkeypatch.setitem(current_app.config, "SUPERADMIN_EMAIL", None)
     with pytest.raises(ValueError):
         database_setup()

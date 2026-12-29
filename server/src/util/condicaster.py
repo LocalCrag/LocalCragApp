@@ -28,7 +28,9 @@ _SEARCH_CACHE_SECONDS = 60 * 60
 _search_cache: dict[tuple, tuple[float, list]] = {}
 _DISTANCE_NUMBER = re.compile(r"(\d+(?:[.,]\d+)?)")
 
-API_ROOT = "https://condicaster.wtf"
+# The developer API (/api/v1) has its own domain. The public location catalogue stays on the website.
+API_ROOT = "https://condicaster-api.wtf"
+WEBSITE_ROOT = "https://condicaster.wtf"
 FORECAST_DAYS = 11
 # Hourly rows after today. Today itself is refreshed each hour outside quiet hours.
 HOURLY_FORECAST_DAYS = 7
@@ -812,7 +814,7 @@ def _quota_allows(requests_needed: int) -> bool:
 
 def _public_json(path: str):
     request = urllib.request.Request(
-        f"{API_ROOT}{path}",
+        f"{WEBSITE_ROOT}{path}",
         headers={"Accept": "application/json", "User-Agent": "localcrag"},
     )
     try:

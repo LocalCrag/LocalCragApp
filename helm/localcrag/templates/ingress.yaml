@@ -11,6 +11,9 @@ metadata:
       {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-redirect-www@kubernetescrd,
       {{ .Release.Namespace }}-{{ include "localcrag.fullname" . }}-security-headers@kubernetescrd
 spec:
+  {{- with .Values.client.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
   tls:
     - secretName: {{ printf "%s-tls" .Release.Name | quote }}
       hosts:
@@ -63,6 +66,9 @@ metadata:
       {{ $.Release.Namespace }}-{{ include "localcrag.fullname" $ }}-{{ . }}@kubernetescrd
       {{- end }}
 spec:
+  {{- with $.Values.client.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
   # The certificate is issued through the main ingress; this one only reuses its secret.
   tls:
     - secretName: {{ printf "%s-tls" $.Release.Name | quote }}
