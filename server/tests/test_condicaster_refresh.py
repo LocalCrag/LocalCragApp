@@ -521,11 +521,6 @@ def _html_body(request, timeout=None):
     return _FakeResponse(b"<html>maintenance</html>")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="_public_json only maps HTTPError and URLError. A read timeout or a non-JSON body escapes as a 500, "
-    "while _request maps both to CondicasterError(0).",
-)
 @pytest.mark.parametrize("urlopen", [_read_timeout, _html_body])
 def test_name_search_maps_timeouts_and_non_json_bodies_to_unavailable(client, moderator_token, monkeypatch, urlopen):
     condicaster._search_cache.clear()
