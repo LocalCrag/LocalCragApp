@@ -8,6 +8,10 @@ import {
 } from './password-strength';
 
 describe('password strength', () => {
+  it('scores nothing before the dictionaries are loaded', () => {
+    expect(scorePassword('correct-Horse-battery-staple-91!', [])).toBeNull();
+  });
+
   it('requires at least 12 characters and a Strong score', () => {
     expect(MIN_PASSWORD_LENGTH).toBe(12);
     expect(MIN_PASSWORD_SCORE).toBe(3);
