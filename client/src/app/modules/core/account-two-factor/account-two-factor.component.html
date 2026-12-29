@@ -11,6 +11,10 @@
     <p class="two-factor-description">{{ t("noPasswordHint") }}</p>
   }
 
+  <p class="two-factor-description" data-cy="two-factor-reset-hint">
+    {{ t("resetHint") }}
+  </p>
+
   @if (passwordWithoutTwoFactor) {
     <div hlmAlert class="mt-4 w-full" data-cy="two-factor-warning">
       {{ t("warning") }}

@@ -26,6 +26,5 @@
   "areaForm.editAreaTitle": "Editing area",
   "areaForm.createAreaTitle": "Create new area",
   "areaForm.condicasterCragIdLabel": "CondiCaster crag",
-  "areaForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above.",
-  "areaForm.invalidCondicasterCragId": "Enter a positive CondiCaster crag id."
+  "areaForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above."
 }

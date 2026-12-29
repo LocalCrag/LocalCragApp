@@ -29,6 +29,5 @@
   "cragForm.editCragTitle": "Gebiet bearbeiten",
   "cragForm.createCragTitle": "Neues Gebiet erstellen",
   "cragForm.condicasterCragIdLabel": "CondiCaster-Spot",
-  "cragForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden.",
-  "cragForm.invalidCondicasterCragId": "Gib eine positive CondiCaster-Spot-ID ein."
+  "cragForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden."
 }

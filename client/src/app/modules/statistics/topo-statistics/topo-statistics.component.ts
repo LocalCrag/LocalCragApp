@@ -265,6 +265,12 @@ export class TopoStatisticsComponent implements OnInit {
     });
   }
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(topoStatistics.childrenSectors)
+   * t(topoStatistics.childrenAreas)
+   * t(topoStatistics.childrenCrags)
+   */
   childHeadingKey(): string {
     switch (this.stats()?.childKind) {
       case 'sector':

@@ -5,6 +5,5 @@
   "region.regionForm.editRegionTitle": "Modifica organizzazione",
   "region.regionForm.regionDescriptionPlaceholder": "Informazioni generali sull'organizzazione.",
   "region.regionForm.regionNamePlaceholder": "ad es. nome dell'organizzazione",
-  "region.regionForm.regionRulesPlaceholder": "Regolamento",
-  "searchDialog.infoMessage": "La qualità della funzione di ricerca non è ancora ottimizzata."
+  "region.regionForm.regionRulesPlaceholder": "Regolamento"
 }
