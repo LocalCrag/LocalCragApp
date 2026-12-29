@@ -3,7 +3,6 @@
   "line.FA": "Geschraubt",
   "line.ascentCount": "Begehungen",
   "line.reorderLinePathsForLineButtonLabel": "Topo Bilder ordnen",
-  "lineForm.closedReasonPlaceholder": "z.B. Wartungsarbeiten, ...",
   "lineForm.lineDescriptionPlaceholder": "Beschreibe hier generelle Aspekte der Linie und anderes worauf es zu achten gilt. Dürfen Wandkanten nicht benutzt werden? Sind Volumen untersagt?",
   "lineForm.lineFADateLabel": "Datum des Schraubens",
   "lineForm.lineFANameLabel": "Schrauber",

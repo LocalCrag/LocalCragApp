@@ -1,9 +1,10 @@
 <ng-container *transloco="let t; read: 'instanceSettings.instanceSettingsForm'">
   <div [formGroup]="group" class="flex flex-col gap-4 pt-4">
     <div class="flex flex-col gap-2" lcControlGroup>
-      <label class="form-label" for="matomo-tracker-url">{{
-        t("matomoTrackerUrlLabel")
-      }}</label>
+      <span class="form-label flex items-center">
+        <label for="matomo-tracker-url">{{ t("matomoTrackerUrlLabel") }}</label>
+        <lc-help-tip class="ml-2" [text]="t('matomoTrackerUrlTooltip')" />
+      </span>
       <input
         type="text"
         hlmInput

@@ -74,6 +74,12 @@ export class TwoFactorPromptComponent implements OnInit {
       });
   }
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(twoFactor.eitherDescription)
+   * t(twoFactor.emailDescription)
+   * t(twoFactor.authenticatorDescription)
+   */
   public descriptionKey(): string {
     const challenge = this.challenge();
     if (challenge?.totpEnabled && challenge.emailTwoFactorEnabled) {

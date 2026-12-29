@@ -80,6 +80,12 @@ export class CondicasterQuotaPageComponent implements OnInit {
     return Math.min(100, Math.max(0, (amount / limit) * 100));
   }
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(condicasterQuota.level.crag)
+   * t(condicasterQuota.level.sector)
+   * t(condicasterQuota.level.area)
+   */
   spotLink(entry: CondicasterQuotaEntry): string[] | null {
     if (!entry.cragSlug) {
       return null;

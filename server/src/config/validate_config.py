@@ -10,7 +10,8 @@ SECRET_SETTINGS = ("SECRET_KEY", "TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD", "S3_PAS
 PLACEHOLDER_SECRET_PREFIX = "changeme"
 
 # Minimum lengths of secrets on every instance that is not local development (see
-# is_local_development). SECRET_KEY signs the session cookies. S3_PASSWORD is the storage
+# is_local_development). SECRET_KEY is the HMAC key for the rate-limit entries and for the
+# tokens in mailed activation and reset links. S3_PASSWORD is the storage
 # account's secret key; hosted S3 providers issue keys of 30 characters and more. The
 # documented `openssl rand -hex 32` gives 64 characters.
 MIN_SECRET_LENGTHS = {"SECRET_KEY": 32, "S3_PASSWORD": 16}

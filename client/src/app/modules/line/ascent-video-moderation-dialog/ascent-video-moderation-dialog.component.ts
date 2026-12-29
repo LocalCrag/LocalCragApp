@@ -47,11 +47,9 @@ function openAscentVideoDialog(
 ): BrnDialogRef<Video | null> {
   return dialogService.open(AscentVideoModerationDialogComponent, {
     title: transloco.translate(
-      marker(
-        removing
-          ? 'line.line.removeAscentVideoConfirm'
-          : 'line.line.editAscentVideos',
-      ),
+      removing
+        ? marker('line.line.removeAscentVideoConfirm')
+        : marker('line.line.editAscentVideos'),
     ),
     contentClass: 'sm:max-w-lg',
     context: {

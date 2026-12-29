@@ -29,6 +29,5 @@
   "cragForm.editCragTitle": "Modifier la falaise",
   "cragForm.createCragTitle": "Créer un nouveau rocher",
   "cragForm.condicasterCragIdLabel": "Falaise CondiCaster",
-  "cragForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur.",
-  "cragForm.invalidCondicasterCragId": "Saisis un identifiant de falaise CondiCaster positif."
+  "cragForm.condicasterTooltip": "Les conditions de ce site viennent de cette falaise CondiCaster. Laisse vide pour utiliser la falaise du niveau supérieur."
 }

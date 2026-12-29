@@ -1,4 +1,12 @@
-/** Sync chrome / sessions list status. */
+/**
+ * Sync chrome / sessions list status.
+ *
+ * Keys built at runtime, listed for transloco-keys-manager:
+ * t(rockExplorer.syncStatus.pending)
+ * t(rockExplorer.syncStatus.syncing)
+ * t(rockExplorer.syncStatus.synced)
+ * t(rockExplorer.syncStatus.error)
+ */
 export type DraftSyncStatus = 'pending' | 'syncing' | 'synced' | 'error';
 
 /**
