@@ -67,6 +67,10 @@ describe('AscentListComponent', () => {
   let queryParams$: BehaviorSubject<ParamMap>;
   let navigate: Mock;
 
+  // overrideSelector sets the result on the real selector, which outlives
+  // this TestBed; clear it so other specs compute the selector again.
+  afterEach(() => store?.resetSelectors());
+
   async function render(
     options: {
       inputs?: Record<string, unknown>;
