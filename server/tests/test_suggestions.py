@@ -149,7 +149,7 @@ def test_publish_and_reject_notify_the_author(client, member_token, moderator_to
     assert rejection.message == "Duplicate"
 
 
-def test_instance_setting_and_permission_block_new_suggestions(client, user_token, moderator_token):
+def test_instance_setting_and_permission_block_new_suggestions(client, user_token, admin_token):
     settings = InstanceSettings.return_it()
     settings.suggestions_enabled = False
     db.session.add(settings)
@@ -163,7 +163,7 @@ def test_instance_setting_and_permission_block_new_suggestions(client, user_toke
     user = User.find_by_email("user@localcrag.invalid.org")
     denied = client.put(
         f"/api/users/{user.id}/suggestion-permission",
-        token=moderator_token,
+        token=admin_token,
         json={"suggestionsEnabled": False},
     )
     assert denied.status_code == 200, denied.text
@@ -927,7 +927,7 @@ def test_project_climbed_suggestion_rejects_invalid_targets(client, member_token
         db.session.commit()
 
 
-def test_suggestion_ban_also_blocks_project_climbed_suggestions(client, user_token, moderator_token):
+def test_suggestion_ban_also_blocks_project_climbed_suggestions(client, user_token, moderator_token, admin_token):
     project = client.post(
         "/api/areas/shark-attack/lines",
         token=moderator_token,
@@ -937,7 +937,7 @@ def test_suggestion_ban_also_blocks_project_climbed_suggestions(client, user_tok
     user = User.find_by_email("user@localcrag.invalid.org")
     denied = client.put(
         f"/api/users/{user.id}/suggestion-permission",
-        token=moderator_token,
+        token=admin_token,
         json={"suggestionsEnabled": False},
     )
     assert denied.status_code == 200, denied.text

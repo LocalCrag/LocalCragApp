@@ -177,7 +177,8 @@ class RejectTopoImage(MethodView):
 
 
 class UpdateSuggestionPermission(MethodView):
-    @session_required(moderator=True)
+    # User management is for admins only.
+    @session_required(admin=True)
     def put(self, user_id):
         payload = parser.parse(suggestion_permission_args, request)
         user = User.find_by_id(user_id)
