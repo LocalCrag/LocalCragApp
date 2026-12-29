@@ -368,10 +368,6 @@ def test_suggestion_review_of_a_deleted_line_still_shows_the_message(client, mem
     assert item["properties"]["suggestionReview"] == {"message": "Duplicate", "targetLink": None, "subject": None}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="A rejected line is hidden from everyone, so the author's rejection notification loses its message",
-)
 def test_rejected_line_author_still_sees_the_rejection_message(client, member_token, moderator_token):
     from tests.test_suggestions import _create_draft_line
 
@@ -392,10 +388,6 @@ def test_rejected_line_author_still_sees_the_rejection_message(client, member_to
     assert item["properties"]["suggestionReview"]["targetLink"] is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="db.session.get(TopoImage, id) fails on TopoImage's composite primary key, so the list returns 500",
-)
 def test_suggestion_published_for_a_topo_image_links_to_the_image(client, member_token):
     image = TopoImage.query.filter_by(order_index=0).first()
     note = _notify(NotificationTypeEnum.SUGGESTION_PUBLISHED, "topo_image", image.id, recipient=MEMBER)

@@ -24,15 +24,12 @@ from models.notification import Notification
 from models.sector import Sector
 from models.topo_image import TopoImage
 from models.user import User
-from util.notification_visibility import user_can_see_entity, user_can_see_entity_ref
-from util.notifications import create_notification_for_user
-
-# TopoImage maps a composite primary key (area_id, file_id, id), so session.get(TopoImage, id)
-# raises InvalidRequestError instead of returning the image.
-TOPO_IMAGE_GET_BUG = pytest.mark.xfail(
-    strict=True,
-    reason="notification_visibility uses db.session.get(TopoImage, id), which fails on its composite primary key",
+from util.notification_visibility import (
+    user_can_see_entity,
+    user_can_see_entity_ref,
+    user_can_see_notification,
 )
+from util.notifications import create_notification_for_user
 
 ROLE_EMAILS = {
     "user": "user@localcrag.invalid.org",
@@ -309,7 +306,6 @@ def _unflushed_ascent(line: Line) -> Ascent:
             lambda: MapMarker(type=MapMarkerType.OTHER, topo_image_id=_draft(_image()).id),
             (F, T, T),
             id="marker-draft-topo-image",
-            marks=TOPO_IMAGE_GET_BUG,
         ),
         pytest.param(
             lambda: MapMarker(type=MapMarkerType.OTHER, area_id=_secret(Area.find_by_slug("shark-attack")).id),
@@ -365,12 +361,7 @@ def test_unflushed_line_without_publication_status_counts_as_published():
         pytest.param("admin_message", uuid.uuid4(), id="admin-message"),
     ]
     + [
-        pytest.param(
-            entity_type,
-            uuid.uuid4(),
-            id=f"deleted-{entity_type}",
-            marks=[TOPO_IMAGE_GET_BUG] if entity_type == "topo_image" else [],
-        )
+        pytest.param(entity_type, uuid.uuid4(), id=f"deleted-{entity_type}")
         for entity_type in (
             "comment",
             "ascent",
@@ -397,7 +388,7 @@ def test_reference_without_a_live_entity_counts_as_visible(entity_type, entity_i
         ("area", area_in_secret_sector),
         ("sector", sector_in_secret_crag),
         ("crag", secret_crag),
-        pytest.param("topo_image", topo_image_in_secret_area, marks=TOPO_IMAGE_GET_BUG),
+        ("topo_image", topo_image_in_secret_area),
         ("map_marker", marker_on_secret_area),
         ("moderator_task", moderator_task),
     ],
@@ -486,3 +477,19 @@ def test_list_strips_mention_in_hidden_map_marker(client, user_token, moderator_
     assert item["entityId"] == str(marker.id)
     assert item["properties"]["subject"]["topicName"] == "Marker"
     assert item["actionLink"] is not None
+
+
+@pytest.mark.parametrize("entity_type", ["line", "topo_image"])
+@pytest.mark.parametrize(
+    "notification_type", [NotificationTypeEnum.SUGGESTION_PUBLISHED, NotificationTypeEnum.SUGGESTION_REJECTED]
+)
+def test_suggestion_review_shows_the_rejected_suggestion_to_its_author_only(entity_type, notification_type):
+    entity = _draft(_spreader() if entity_type == "line" else _image(), PublicationStatusEnum.REJECTED)
+    note = Notification(type=notification_type, entity_type=entity_type, entity_id=entity.id)
+
+    assert user_can_see_notification(_recipient("member"), note) is True
+    assert user_can_see_notification(_recipient("other_member"), note) is False
+    assert user_can_see_notification(_recipient("moderator"), note) is False
+    # Other notification types keep the publication rules, also for the author.
+    mention = Notification(type=NotificationTypeEnum.USER_MENTION, entity_type=entity_type, entity_id=entity.id)
+    assert user_can_see_notification(_recipient("member"), mention) is False
