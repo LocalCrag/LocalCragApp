@@ -214,7 +214,7 @@ describe('LanguageService', () => {
       expect(transloco.setActiveLang).not.toHaveBeenCalled();
     });
 
-    it.fails('ignores an unsupported stored language', () => {
+    it('ignores an unsupported stored language', () => {
       localStorage.setItem(KEY, 'xx');
       const service = create('fr-FR');
       service.restorePreferredLanguage();

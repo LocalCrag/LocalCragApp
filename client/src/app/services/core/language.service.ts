@@ -210,9 +210,10 @@ export class LanguageService {
    * Can either be user language (logged in) or selected language (anonymous).
    */
   restorePreferredLanguage() {
-    const saved = readLocalStorageItem('preferredLanguage');
-    if (!saved) return;
-    this.setPreferredLanguage(saved as LanguageCode, true);
+    const saved = readLocalStorageItem('preferredLanguage') as LanguageCode;
+    // Skip unknown codes, which would load catalogs that don't exist.
+    if (!saved || !LANGUAGE_CODES.includes(saved)) return;
+    this.setPreferredLanguage(saved, true);
   }
 
   /**
