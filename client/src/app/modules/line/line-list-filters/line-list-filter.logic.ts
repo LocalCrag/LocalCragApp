@@ -136,6 +136,10 @@ function isDrying(v: unknown): v is Drying {
   return v === Drying.FAST || v === Drying.SLOW;
 }
 
+function isStartingPosition(v: unknown): v is StartingPosition {
+  return (Object.values(StartingPosition) as unknown[]).includes(v);
+}
+
 /**
  * Coerces partial or persisted advanced filter JSON into a safe {@link LineListAdvancedFilters}.
  * Invalid bool keys are dropped; ratings are clamped to 0–5 and min ≤ max.
@@ -151,7 +155,9 @@ export function sanitizeLineListAdvancedFilters(
           typeof k === 'string' && isLineListBoolKey(k),
       )
     : [];
-  const startingPosition = raw.startingPosition ?? null;
+  const startingPosition = isStartingPosition(raw.startingPosition)
+    ? raw.startingPosition
+    : null;
   const drying = isDrying(raw.drying) ? raw.drying : null;
   const hasVideo =
     raw.hasVideo === 'yes' || raw.hasVideo === 'no' ? raw.hasVideo : 'any';
