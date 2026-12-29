@@ -23,13 +23,26 @@ def user_can_see_entity_ref(user, entity_type: str | None, entity_id) -> bool:
     """
     if not entity_type or entity_id is None:
         return True
-    model = _entity_models().get(entity_type)
-    if model is None:
-        return True
-    entity = db.session.get(model, entity_id)
+    entity = _load_entity(entity_type, entity_id)
     if entity is None:
         return True
     return user_can_see_entity(user, entity)
+
+
+def user_can_see_notification(user, notification) -> bool:
+    """Whether ``user`` may see the entity ``notification`` names or links to.
+
+    A suggestion review goes to the suggestion's author. The author keeps seeing their own
+    line or topo image after a rejection, which hides it from everyone else, so the review
+    message reaches them. Secret spots still need secret access.
+    """
+    from models.enums.notification_type_enum import NotificationTypeEnum
+
+    if notification.type in (NotificationTypeEnum.SUGGESTION_PUBLISHED, NotificationTypeEnum.SUGGESTION_REJECTED):
+        entity = _load_entity(notification.entity_type, notification.entity_id)
+        if _is_own_publication(user, entity):
+            return user_can_view_secrets(user) or not _is_secret_topo_entity(entity)
+    return user_can_see_entity_ref(user, notification.entity_type, notification.entity_id)
 
 
 def user_can_see_entity(user, entity) -> bool:
@@ -80,6 +93,31 @@ def _publication_visible(user, entity) -> bool:
     return can_view_publication(entity, user)
 
 
+def _is_own_publication(user, entity) -> bool:
+    return (
+        user is not None
+        and entity is not None
+        and hasattr(entity, "publication_status")
+        and entity.created_by_id is not None
+        and entity.created_by_id == user.id
+    )
+
+
+def _load_entity(entity_type: str | None, entity_id):
+    if not entity_type or entity_id is None:
+        return None
+    model = _entity_models().get(entity_type)
+    if model is None:
+        return None
+    return _get_by_id(model, entity_id)
+
+
+def _get_by_id(model, entity_id):
+    """Look up by ``id`` instead of the primary key, which is composite for TopoImage (area_id, file_id, id)."""
+    with db.session.no_autoflush:
+        return model.query.filter_by(id=entity_id).first()
+
+
 def _entity_models() -> dict:
     from models.area import Area
     from models.ascent import Ascent
@@ -121,7 +159,7 @@ def _related(entity, relationship: str, model_name: str, fk: str):
     from models.topo_image import TopoImage
 
     models = {"Line": Line, "Area": Area, "Sector": Sector, "Crag": Crag, "TopoImage": TopoImage}
-    return db.session.get(models[model_name], parent_id)
+    return _get_by_id(models[model_name], parent_id)
 
 
 def _secret(entity) -> bool:
