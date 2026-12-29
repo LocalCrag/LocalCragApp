@@ -21,6 +21,7 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
+from util.email import notify_credential_change
 from util.rate_limit import limit_by_ip
 from util.step_up import clear_step_up_attempts, require_login_factor, require_step_up
 from util.two_factor import (
@@ -70,6 +71,8 @@ class LoginTwoFactor(MethodView):
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
+        if verified.pending_password_hash:
+            notify_credential_change(user, "password_reset")
         response = _auth_response(ResponseMessage.LOGIN_SUCCESS.value, user, status=202)
         set_session_cookies(response, session)
         return response
@@ -116,6 +119,7 @@ class TotpTwoFactor(MethodView):
             current_user, data.get("password"), data.get("stepUpCredential"), _code(data), authenticator_only=True
         )
         disable_totp(current_user)
+        notify_credential_change(current_user, "authenticator_disabled")
         return user_schema.dump(current_user), 200
 
 
@@ -132,6 +136,7 @@ class TotpConfirm(MethodView):
         """
         data = parser.parse(two_factor_code_args, request)
         user = current_user
+        change = "authenticator_replaced" if user.totp_secret else "authenticator_enabled"
         if user.totp_secret:
             # The new code is checked before the current one is used up, so a mistyped
             # new code does not cost a code of the current authenticator.
@@ -142,6 +147,7 @@ class TotpConfirm(MethodView):
             require_step_up(user, data.get("password"), data.get("stepUpCredential"), _code(data))
             confirm_totp_setup(user, data["code"])
         end_other_sessions(user)
+        notify_credential_change(user, change)
         return user_schema.dump(user), 200
 
 
@@ -167,6 +173,7 @@ class EmailTwoFactor(MethodView):
         data = parser.parse(two_factor_disable_args, request)
         require_step_up(current_user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
         disable_email_two_factor(current_user)
+        notify_credential_change(current_user, "email_codes_disabled")
         return user_schema.dump(current_user), 200
 
 
@@ -193,4 +200,5 @@ class EmailTwoFactorConfirm(MethodView):
         data = parser.parse(two_factor_code_args, request)
         confirm_email_setup(current_user, data["code"])
         end_other_sessions(current_user)
+        notify_credential_change(current_user, "email_codes_enabled")
         return user_schema.dump(current_user), 200

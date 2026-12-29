@@ -52,6 +52,7 @@ from util.auth_session import (
     session_required,
 )
 from util.email import (
+    notify_credential_change,
     send_change_email_address_email,
     send_create_user_email,
     send_email_change_notice,
@@ -138,6 +139,7 @@ class ChangePassword(MethodView):
             raise Unauthorized(ResponseMessage.OLD_PASSWORD_INCORRECT.value)
         require_step_up(user, old_password, data.get("stepUpCredential"), data.get("secondFactorCode"))
         validate_new_password(data["newPassword"])
+        change = "password_set" if user.password is None else "password_changed"
         user.password = User.generate_hash(data["newPassword"])
         user.mark_password_changed()
         # A link issued before this change must not set another password or move the address.
@@ -147,6 +149,7 @@ class ChangePassword(MethodView):
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
         db.session.commit()
+        notify_credential_change(user, change)
         simple_message = SimpleMessage(ResponseMessage.PASSWORD_CHANGED.value)
         return simple_message_schema.dump(simple_message), 201
 
@@ -370,9 +373,12 @@ class ClearUserAuthenticator(MethodView):
             raise BadRequest(ResponseMessage.CANNOT_CLEAR_OWN_AUTHENTICATOR.value)
         if user.superadmin or (user.admin and not actor.superadmin):
             raise Unauthorized(ResponseMessage.UNAUTHORIZED.value)
+        had_authenticator = user.totp_secret is not None
         clear_authenticator(user)
         db.session.add(user)
         db.session.commit()
+        if had_authenticator:
+            notify_credential_change(user, "authenticator_cleared")
         return user_schema.dump(user), 200
 
 
