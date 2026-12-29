@@ -234,3 +234,10 @@ def test_session_list_leaves_out_ended_sessions(client, member_token):
     rv = client.get("/api/account/sessions", token=member_token)
     assert rv.status_code == 200, rv.text
     assert [s["current"] for s in rv.json] == [True]
+
+
+def test_session_list_uses_the_schema_field_names(client, member_token):
+    rv = client.get("/api/account/sessions", token=member_token)
+    assert rv.status_code == 200, rv.text
+    assert set(rv.json[0]) == {"id", "browser", "operatingSystem", "createdAt", "lastUsedAt", "current"}
+    assert rv.json[0]["createdAt"] is not None and rv.json[0]["lastUsedAt"] is not None

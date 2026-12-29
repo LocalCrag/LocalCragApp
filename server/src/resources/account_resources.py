@@ -10,6 +10,7 @@ from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from marshmallow_schemas.account_settings_schema import account_settings_schema
 from marshmallow_schemas.rules_read_status_schema import rules_read_status_list_schema
+from marshmallow_schemas.session_schema import sessions_schema
 from messages.messages import ResponseMessage
 from models.app_alert_dismissal import AppAlertDismissal
 from models.crag import Crag
@@ -72,20 +73,11 @@ class EndOtherSessions(MethodView):
         return jsonify(None), 204
 
 
-def _iso_utc(value):
-    return value.astimezone(pytz.utc).isoformat() if value is not None else None
-
-
 class GetSessions(MethodView):
 
     @session_required()
     def get(self):
-        """
-        The requesting user's logged-in browsers and devices, this one first, then by last use.
-
-        The id is the stored SHA-256 of the session cookie, not the cookie itself, so it
-        cannot be used to sign in.
-        """
+        """The requesting user's logged-in browsers and devices, this one first, then by last use."""
         user = User.find_by_email(get_session_identity())
         current = load_request_session()
         now = datetime.datetime.now(pytz.utc)
@@ -94,23 +86,10 @@ class GetSessions(MethodView):
         sessions = Session.query.filter(
             Session.user_id == user.id, Session.expires_at > now, Session.last_used_at > idle_since
         ).all()
-        sessions.sort(key=lambda s: (s.id != current.id, -s.last_used_at.timestamp()))
-        return (
-            jsonify(
-                [
-                    {
-                        "id": s.id,
-                        "browser": s.browser,
-                        "operatingSystem": s.operating_system,
-                        "createdAt": _iso_utc(s.created_at),
-                        "lastUsedAt": _iso_utc(s.last_used_at),
-                        "current": s.id == current.id,
-                    }
-                    for s in sessions
-                ]
-            ),
-            200,
-        )
+        for session in sessions:
+            session.is_current = session.id == current.id
+        sessions.sort(key=lambda s: (not s.is_current, -s.last_used_at.timestamp()))
+        return jsonify(sessions_schema.dump(sessions)), 200
 
 
 class EndSession(MethodView):

@@ -17,7 +17,6 @@ from extensions import db
 from messages.messages import ResponseMessage
 from models.session import Session
 from util.device_label import describe_device
-from util.instance_timezone import instance_local_date
 
 if TYPE_CHECKING:
     from models.user import User
@@ -112,46 +111,49 @@ def _can_commit_presence_stamp() -> bool:
     return not (session._flushing or session.new or session.dirty or session.deleted)
 
 
-def touch_session_last_used(auth_session: Session) -> None:
-    """Remember that this session was used, so the idle timeout starts again.
+def touch_presence(auth_session: Session, user: User) -> None:
+    """Remember that this session and its user were just used.
 
-    Writes at most once per SESSION_LAST_USED_INTERVAL, with a bulk update and a commit,
-    under the same conditions as touch_last_seen.
-    """
-    if not _can_commit_presence_stamp():
-        return
-    now = datetime.now(pytz.utc)
-    if auth_session.last_used_at is not None and now - auth_session.last_used_at < SESSION_LAST_USED_INTERVAL:
-        return
-    db.session.execute(
-        update(Session).where(Session.id == auth_session.id).values(last_used_at=now),
-        execution_options={"synchronize_session": False},
-    )
-    db.session.commit()
+    Restarts the session's idle timeout and sets the user's last seen time, which the user
+    management shows. Each is written at most once per SESSION_LAST_USED_INTERVAL.
 
-
-def touch_last_seen(user: User) -> None:
-    """Remember that this user used the app. At most one write per local day.
-
-    A bulk update keeps the user out of the dirty set, so slug and search
-    listeners do not run for a presence stamp. The commit is required because
-    most authenticated traffic is a read and would otherwise roll the change back.
-    It must not run while this session is already flushing or holding other
-    changes: get_current_user is called from before_flush, and committing
-    there would finish that flush before listeners such as topo points run.
+    Bulk updates keep the user out of the dirty set, so slug and search listeners do not
+    run for a presence stamp. The commit is required because most authenticated traffic
+    is a read and would otherwise roll the change back. It must not run while this session
+    is already flushing or holding other changes: get_current_user is called from
+    before_flush, and committing there would finish that flush before listeners such as
+    topo points run.
     """
     from models.user import User
 
     if not _can_commit_presence_stamp():
         return
     now = datetime.now(pytz.utc)
-    if user.last_seen_at is not None and instance_local_date(user.last_seen_at) == instance_local_date(now):
-        return
-    db.session.execute(
-        update(User).where(User.id == user.id).values(last_seen_at=now),
-        execution_options={"synchronize_session": False},
-    )
-    db.session.commit()
+    session_due = _stamp_due(auth_session.last_used_at, now)
+    # Checked on its own: the user may have other sessions, or a session from before
+    # last_seen_at followed every use.
+    user_due = _stamp_due(user.last_seen_at, now)
+    if session_due:
+        db.session.execute(
+            update(Session).where(Session.id == auth_session.id).values(last_used_at=now),
+            execution_options={"synchronize_session": False},
+        )
+    if user_due:
+        db.session.execute(
+            update(User).where(User.id == user.id).values(last_seen_at=now),
+            execution_options={"synchronize_session": False},
+        )
+    if session_due or user_due:
+        db.session.commit()
+
+
+def _stamp_due(stamp: Optional[datetime], now: datetime) -> bool:
+    if stamp is None:
+        return True
+    if stamp.tzinfo is None:
+        # users.last_seen_at is stored without a time zone, in UTC.
+        stamp = pytz.utc.localize(stamp)
+    return now - stamp >= SESSION_LAST_USED_INTERVAL
 
 
 def load_request_session() -> Optional[Session]:
@@ -172,8 +174,7 @@ def load_request_session() -> Optional[Session]:
     is_moderator = bool(user.moderator) if user is not None else False
     is_admin = bool(user.admin) if user is not None else False
     if user is not None:
-        touch_session_last_used(session)
-        touch_last_seen(user)
+        touch_presence(session, user)
     environ[_REQUEST_SESSION_KEY] = session
     environ[_REQUEST_USER_KEY] = user
     environ[_REQUEST_IS_MODERATOR_KEY] = is_moderator

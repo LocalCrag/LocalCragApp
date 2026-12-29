@@ -11,7 +11,6 @@ from models.enums.map_marker_type_enum import MapMarkerType
 from models.session import Session
 from models.user import User
 from tests.link_tokens import mailed_token
-from util.instance_timezone import instance_local_date
 from util.token_hash import _derived_link_token, hash_token
 
 
@@ -169,23 +168,27 @@ def _as_utc(value):
     return value.astimezone(pytz.utc)
 
 
-def test_last_seen_advances_on_a_later_day(client, admin_token):
+def _age_session(auth, minutes):
+    stored = db.session.get(Session, hash_token(auth.session_id))
+    stored.last_used_at = datetime.now(pytz.utc) - timedelta(minutes=minutes)
+
+
+def test_last_seen_follows_use_of_the_session(client, admin_token):
     admin = User.find_by_email("admin@localcrag.invalid.org")
-    admin.last_seen_at = datetime.now(pytz.utc) - timedelta(days=3)
+    admin.last_seen_at = datetime.now(pytz.utc) - timedelta(hours=2)
+    _age_session(admin_token, 10)
     db.session.commit()
 
     rv = client.get("/api/me", token=admin_token)
     assert rv.status_code == 200
     db.session.refresh(admin)
-    assert _as_utc(admin.last_seen_at) > datetime.now(pytz.utc) - timedelta(minutes=2)
+    assert _as_utc(admin.last_seen_at) > datetime.now(pytz.utc) - timedelta(minutes=1)
 
 
-def test_last_seen_stays_put_for_the_rest_of_the_day(client, admin_token):
+def test_last_seen_is_not_rewritten_within_a_few_minutes(client, admin_token):
     admin = User.find_by_email("admin@localcrag.invalid.org")
-    earlier = datetime.now(pytz.utc) - timedelta(hours=1)
-    if instance_local_date(earlier) != instance_local_date():
-        earlier = datetime.now(pytz.utc)
-    admin.last_seen_at = earlier
+    admin.last_seen_at = datetime.now(pytz.utc) - timedelta(minutes=2)
+    _age_session(admin_token, 2)
     db.session.commit()
     db.session.refresh(admin)
     stored = admin.last_seen_at

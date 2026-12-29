@@ -17,6 +17,8 @@ class Session(db.Model):
 
     # The raw cookie value. Set only on a session created in this request, never stored.
     cookie_value = None
+    # Whether this is the session of the current request. Set for the session list, never stored.
+    is_current = False
 
     __tablename__ = "sessions"
 
