@@ -20,6 +20,8 @@ from tests.test_two_factor import _enable_totp, _forget_used_totp_codes, _totp
 from util.email import CREDENTIAL_CHANGES, send_credential_change_notice
 from util.token_hash import hash_token
 
+pytestmark = pytest.mark.usefixtures("frozen_totp_clock")
+
 ADMIN = "admin@localcrag.invalid.org"
 
 
