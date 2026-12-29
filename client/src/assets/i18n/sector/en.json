@@ -31,6 +31,5 @@
   "sectorForm.editSectorTitle": "Edit sector",
   "sectorForm.createSectorTitle": "Create sector",
   "sectorForm.condicasterCragIdLabel": "CondiCaster crag",
-  "sectorForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above.",
-  "sectorForm.invalidCondicasterCragId": "Enter a positive CondiCaster crag id."
+  "sectorForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above."
 }

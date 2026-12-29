@@ -29,8 +29,8 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
-from util.email import send_create_user_email
-from util.rate_limit import limit_by_ip, limit_mail_recipient
+from util.email import notify_credential_change, send_create_user_email
+from util.rate_limit import limit_by_ip, limit_public_mail_recipient
 from util.step_up import (
     clear_step_up_attempts,
     require_login_factor,
@@ -93,6 +93,7 @@ class PasskeyRegisterVerify(MethodView):
         )
         clear_step_up_attempts(user)
         end_other_sessions(user)
+        notify_credential_change(user, "passkey_added")
         return passkey_schema.dump(credential), 201
 
 
@@ -133,6 +134,7 @@ class DeletePasskey(MethodView):
         require_step_up(user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
         db.session.delete(credential)
         db.session.commit()
+        notify_credential_change(user, "passkey_removed")
         return "", 204
 
     @session_required()
@@ -193,7 +195,7 @@ class PasskeySignupOptions(MethodView):
         Starts a passkey ceremony that will create an account with no password.
         """
         data = parser.parse(user_registration_args, request)
-        limit_mail_recipient("signup-recipient", (data["email"] or "").strip().lower())
+        limit_public_mail_recipient("signup-recipient", (data["email"] or "").strip().lower())
         return jsonify(signup_options(data["firstname"], data["lastname"], data["email"]))
 
 
@@ -240,4 +242,5 @@ class RemovePassword(MethodView):
         Session.revoke_others_for_user(user.id, current.id if current is not None else None)
         db.session.add(user)
         db.session.commit()
+        notify_credential_change(user, "password_removed")
         return user_schema.dump(user), 200

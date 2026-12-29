@@ -96,6 +96,18 @@ jobs:
             echo "::endgroup::"
           done
 
+      # smtp.type must match the values the server accepts (config/validate_config.py).
+      - name: Assert SMTP types
+        run: |
+          values=helm/localcrag/ci/seaweedfs-values.yaml
+          for type in smtps starttls plain; do
+            helm template localcrag helm/localcrag -f "$values" --set smtp.type=$type > /dev/null
+          done
+          helm template localcrag helm/localcrag -f "$values" --set smtp.type=disabled --set smtp.host= --set smtp.port= > /dev/null
+          if helm template localcrag helm/localcrag -f "$values" --set smtp.type=ssl > /dev/null 2>&1; then
+            echo "smtp.type=ssl must be refused, the server only accepts smtps"; exit 1
+          fi
+
       # The backup job must use the published image and must not apt-get at runtime.
       - name: Assert backup image
         run: |

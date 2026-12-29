@@ -518,7 +518,7 @@ def test_resend_activation_is_rate_limited(client, smtp_mock):
     current_app.config["RATE_LIMIT_ENABLED"] = True
     reset_mail_rate_limits()
     try:
-        for _ in range(5):
+        for _ in range(3):
             rv = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
             assert rv.status_code == 200
         limited = client.post("/api/resend-activation", json={"email": "nobody-activation@example.com"})
@@ -1072,29 +1072,90 @@ def test_one_client_cannot_use_up_the_reset_mails_of_an_address(client, smtp_moc
     _with_rate_limits(run)
 
 
+def _signup_from(client, address, email, passkey=False):
+    if passkey:
+        return client.post(
+            "/api/passkeys/signup/options",
+            json={"firstname": "A", "lastname": "B", "email": email},
+            headers={"X-Forwarded-For": address},
+        )
+    return client.post(
+        "/api/users",
+        json={"firstname": "A", "lastname": "B", "email": email, "password": "chosen-password-1"},
+        headers={"X-Forwarded-For": address},
+    )
+
+
 def test_password_and_passkey_signup_share_the_recipient_limit(client, smtp_mock):
     def run():
         email = "flooded@example.com"
-        for index in range(3):
-            rv = client.post(
-                "/api/users",
-                json={"firstname": "A", "lastname": "B", "email": email, "password": "chosen-password-1"},
-                headers={"X-Forwarded-For": f"203.0.113.{index}"},
-            )
-            assert rv.status_code == 200
-        for index in range(2):
-            rv = client.post(
-                "/api/passkeys/signup/options",
-                json={"firstname": "A", "lastname": "B", "email": email},
-                headers={"X-Forwarded-For": f"192.0.2.{index}"},
-            )
-            assert rv.status_code == 200
-        limited = client.post(
-            "/api/users",
-            json={"firstname": "A", "lastname": "B", "email": email, "password": "chosen-password-1"},
-            headers={"X-Forwarded-For": "198.51.100.1"},
-        )
+        # One client: password and passkey sign-ups count against the same per-address limit.
+        for passkey in (False, True, False):
+            assert _signup_from(client, "203.0.113.1", email, passkey=passkey).status_code == 200
+        assert _signup_from(client, "203.0.113.1", email, passkey=True).status_code == 429
+        # All clients together: the overall cap still holds.
+        for index in range(12):
+            assert _signup_from(client, f"192.0.2.{index}", email, passkey=index % 2 == 0).status_code == 200
+        limited = _signup_from(client, "198.51.100.1", email)
         assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # Another recipient is not affected.
+        assert _signup_from(client, "198.51.100.1", "someone-else@example.com").status_code == 200
+
+    _with_rate_limits(run)
+
+
+def test_one_client_cannot_use_up_the_signup_mails_of_an_address(client, smtp_mock):
+    def run():
+        email = "victim-signup@example.com"
+        for _ in range(3):
+            assert _signup_from(client, "203.0.113.1", email).status_code == 200
+        assert _signup_from(client, "203.0.113.1", email).status_code == 429
+        # The owner signs up from another client and gets the activation mail.
+        sendmail = smtp_mock.return_value.__enter__.return_value.sendmail
+        sent_before = sendmail.call_count
+        assert _signup_from(client, "198.51.100.1", email, passkey=True).status_code == 200
+        assert _signup_from(client, "198.51.100.2", email).status_code == 200
+        assert sendmail.call_count > sent_before
+
+    _with_rate_limits(run)
+
+
+def _resend_activation_from(client, address, email):
+    return client.post("/api/resend-activation", json={"email": email}, headers={"X-Forwarded-For": address})
+
+
+def test_one_client_cannot_use_up_the_activation_mails_of_an_address(client, smtp_mock):
+    def run():
+        user = User.find_by_email("user@localcrag.invalid.org")
+        user.activated = False
+        db.session.add(user)
+        db.session.commit()
+        sendmail = smtp_mock.return_value.__enter__.return_value.sendmail
+
+        for _ in range(3):
+            assert _resend_activation_from(client, "203.0.113.1", user.email).status_code == 200
+        limited = _resend_activation_from(client, "203.0.113.1", user.email)
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # The owner asks from another client and still gets the mail.
+        sent_before = sendmail.call_count
+        assert _resend_activation_from(client, "198.51.100.1", user.email).status_code == 200
+        assert sendmail.call_count == sent_before + 1
+
+    _with_rate_limits(run)
+
+
+def test_activation_mails_to_one_address_are_limited_across_clients(client, smtp_mock):
+    def run():
+        email = "nobody-activation@example.com"
+        for index in range(15):
+            assert _resend_activation_from(client, f"203.0.113.{index}", email).status_code == 200
+        limited = _resend_activation_from(client, "198.51.100.1", email.upper())
+        assert limited.status_code == 429
+        assert limited.json["message"] == ResponseMessage.TOO_MANY_REQUESTS.value
+        # Another recipient is not affected.
+        assert _resend_activation_from(client, "198.51.100.1", "other-activation@example.com").status_code == 200
 
     _with_rate_limits(run)
 

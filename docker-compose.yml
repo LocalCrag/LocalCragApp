@@ -186,6 +186,9 @@ services:
       SMTP_PORT: ${SMTP_PORT}
       SMTP_TYPE: ${SMTP_TYPE}
       FRONTEND_HOST: ${FRONTEND_HOST}
+      # Empty keeps the defaults (Secure on, SameSite Lax). See .env.example.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-}
+      SESSION_COOKIE_SAMESITE: ${SESSION_COOKIE_SAMESITE:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENABLED: ${SENTRY_ENABLED:-}
       # The client container's nginx sets X-Forwarded-For to the one client address

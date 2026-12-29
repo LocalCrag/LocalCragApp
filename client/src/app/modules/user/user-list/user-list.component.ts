@@ -218,6 +218,16 @@ const userColumns = columnHelper.columns([
 export class UserListComponent implements OnInit {
   private confirmDialog = inject(ConfirmDialogService);
   readonly menuIcon = lucideNameFromPrimeIcon;
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(users.list.columnUser)
+   * t(users.list.columnRole)
+   * t(users.list.columnLastSeen)
+   * t(users.list.columnAscents)
+   * t(users.list.columnComments)
+   * t(users.list.columnGallery)
+   * t(users.list.columnReactions)
+   */
   readonly columnLabelKey: Record<string, string> = {
     name: 'columnUser',
     role: 'columnRole',

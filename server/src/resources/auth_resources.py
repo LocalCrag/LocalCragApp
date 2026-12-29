@@ -26,13 +26,17 @@ from util.auth_session import (
     session_required,
     set_session_cookies,
 )
-from util.email import send_create_user_email, send_forgot_password_email
+from util.email import (
+    notify_credential_change,
+    send_create_user_email,
+    send_forgot_password_email,
+)
 from util.password_policy import validate_new_password
 from util.rate_limit import (
     clear_failures,
     failures_limit_reached,
     limit_by_ip,
-    limit_mail_recipient,
+    limit_public_mail_recipient,
     limit_reset_mail_recipient,
     record_failure,
     remember_known_address,
@@ -224,7 +228,7 @@ class ResendActivation(MethodView):
         """
         data = parser.parse(forgot_password_args, request)
         email_canonical = data["email"].lower()
-        limit_mail_recipient("resend-activation-recipient", email_canonical)
+        limit_public_mail_recipient("resend-activation-recipient", email_canonical)
         user = User.find_by_email(email_canonical)
         if user and not user.activated:
             # As for reset links: a link that is still valid is mailed again unchanged.
@@ -301,6 +305,7 @@ class ResetPassword(MethodView):
         record_user_login(user)
         session = create_session_for_user(user)
         db.session.commit()
+        notify_credential_change(user, "password_reset")
         response = _auth_response(ResponseMessage.PASSWORD_RESET.value, user, status=202)
         set_session_cookies(response, session)
         return response
