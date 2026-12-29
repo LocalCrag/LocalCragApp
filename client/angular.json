@@ -158,7 +158,15 @@
             "setupFiles": ["src/vitest-setup.ts"],
             "buildTarget": ":build:testing",
             "runner": "vitest",
-            "runnerConfig": "vitest-base.config.mts"
+            "runnerConfig": "vitest-base.config.mts",
+            "coverageInclude": ["src/app/**/*.ts"],
+            "coverageExclude": [
+              "src/app/ui/**",
+              "src/app/**/*.spec.ts",
+              "src/app/**/*.mock.ts",
+              "src/app/**/*.routes.ts"
+            ],
+            "coverageReporters": ["html", "json", "text-summary"]
           }
         },
         "lint": {
