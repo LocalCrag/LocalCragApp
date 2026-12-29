@@ -279,14 +279,22 @@ Validate required configuration values.
 This template is included in the main deployments to ensure all mandatory values are set.
 */}}
 {{- define "localcrag.validateRequiredValues" -}}
+{{- if not .Values.smtp.type }}
+{{- fail "smtp.type is required but not set. Please provide an SMTP connection type (smtps, starttls, plain, or disabled)." }}
+{{- end }}
+{{- if eq .Values.smtp.type "ssl" }}
+{{- fail "smtp.type \"ssl\" is not supported by the server. Use \"smtps\" for SMTP over implicit TLS (usually port 465)." }}
+{{- end }}
+{{- if not (has .Values.smtp.type (list "smtps" "starttls" "plain" "disabled")) }}
+{{- fail (printf "smtp.type %q is not supported. Use smtps, starttls, plain, or disabled." .Values.smtp.type) }}
+{{- end }}
+{{- if ne .Values.smtp.type "disabled" }}
 {{- if not .Values.smtp.host }}
 {{- fail "smtp.host is required but not set. Please provide an SMTP server hostname." }}
 {{- end }}
 {{- if not .Values.smtp.port }}
 {{- fail "smtp.port is required but not set. Please provide an SMTP server port." }}
 {{- end }}
-{{- if not .Values.smtp.type }}
-{{- fail "smtp.type is required but not set. Please provide an SMTP connection type (starttls, ssl, or plain)." }}
 {{- end }}
 {{- if not .Values.systemEmail }}
 {{- fail "systemEmail is required but not set. Please provide a system email address." }}

@@ -29,6 +29,5 @@
   "cragForm.editCragTitle": "Edit crag",
   "cragForm.createCragTitle": "Create new crag",
   "cragForm.condicasterCragIdLabel": "CondiCaster crag",
-  "cragForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above.",
-  "cragForm.invalidCondicasterCragId": "Enter a positive CondiCaster crag id."
+  "cragForm.condicasterTooltip": "Conditions for this spot come from this CondiCaster crag. Leave it empty to use the crag from the level above."
 }

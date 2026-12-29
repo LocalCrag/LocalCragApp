@@ -951,6 +951,7 @@ export class WysiwygEditorComponent
   mentionTypeKey(type: MentionType): string {
     switch (type) {
       case 'line':
+        /** t(wysiwygEditor.mentionType.line) */
         return 'wysiwygEditor.mentionType.line';
       case 'area':
         return 'searchDialog.area';

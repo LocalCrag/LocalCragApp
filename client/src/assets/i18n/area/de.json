@@ -26,6 +26,5 @@
   "areaForm.editAreaTitle": "Bereich bearbeiten",
   "areaForm.createAreaTitle": "Neuen Bereich erstellen",
   "areaForm.condicasterCragIdLabel": "CondiCaster-Spot",
-  "areaForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden.",
-  "areaForm.invalidCondicasterCragId": "Gib eine positive CondiCaster-Spot-ID ein."
+  "areaForm.condicasterTooltip": "Die Bedingungen für diesen Ort kommen von diesem CondiCaster-Spot. Leer lassen, um den Spot der Ebene darüber zu verwenden."
 }

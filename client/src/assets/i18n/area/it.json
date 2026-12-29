@@ -26,6 +26,5 @@
   "areaForm.editAreaTitle": "Modifica area",
   "areaForm.createAreaTitle": "Crea una nuova area",
   "areaForm.condicasterCragIdLabel": "Falesia CondiCaster",
-  "areaForm.condicasterTooltip": "Le condizioni di questo luogo arrivano da questa falesia CondiCaster. Lascia vuoto per usare la falesia del livello superiore.",
-  "areaForm.invalidCondicasterCragId": "Inserisci un ID falesia CondiCaster positivo."
+  "areaForm.condicasterTooltip": "Le condizioni di questo luogo arrivano da questa falesia CondiCaster. Lascia vuoto per usare la falesia del livello superiore."
 }
