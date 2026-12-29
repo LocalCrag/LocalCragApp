@@ -16,6 +16,7 @@ from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from messages.messages import ResponseMessage
 from models.session import Session
+from util.device_label import describe_device
 from util.instance_timezone import instance_local_date
 
 if TYPE_CHECKING:
@@ -75,7 +76,10 @@ def clear_session_cookies(response):
 
 
 def create_session_for_user(user: User) -> Session:
-    return Session.create_for_user(user, current_app.config["SESSION_LIFETIME"])
+    browser, operating_system = describe_device(request.headers.get("User-Agent"))
+    return Session.create_for_user(
+        user, current_app.config["SESSION_LIFETIME"], browser=browser, operating_system=operating_system
+    )
 
 
 def end_other_sessions(user: User) -> None:

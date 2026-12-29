@@ -1,7 +1,7 @@
 import datetime
 
 import pytz
-from flask import jsonify, request
+from flask import current_app, jsonify, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
@@ -20,10 +20,12 @@ from models.enums.notification_digest_frequency_enum import (
 from models.region import Region
 from models.rules_read_status import RulesReadStatus
 from models.sector import Sector
+from models.session import Session
 from models.user import User
 from util.auth_session import (
     end_other_sessions,
     get_session_identity,
+    load_request_session,
     session_required,
 )
 from util.build_rankings import assign_competition_ranks
@@ -67,6 +69,68 @@ class EndOtherSessions(MethodView):
         """
         user = User.find_by_email(get_session_identity())
         end_other_sessions(user)
+        return jsonify(None), 204
+
+
+def _iso_utc(value):
+    return value.astimezone(pytz.utc).isoformat() if value is not None else None
+
+
+class GetSessions(MethodView):
+
+    @session_required()
+    def get(self):
+        """
+        The requesting user's logged-in browsers and devices, this one first, then by last use.
+
+        The id is the stored SHA-256 of the session cookie, not the cookie itself, so it
+        cannot be used to sign in.
+        """
+        user = User.find_by_email(get_session_identity())
+        current = load_request_session()
+        now = datetime.datetime.now(pytz.utc)
+        idle_since = now - datetime.timedelta(days=current_app.config["SESSION_IDLE_TIMEOUT_DAYS"])
+        # Ended sessions stay stored until they are next looked up, but are no longer listed.
+        sessions = Session.query.filter(
+            Session.user_id == user.id, Session.expires_at > now, Session.last_used_at > idle_since
+        ).all()
+        sessions.sort(key=lambda s: (s.id != current.id, -s.last_used_at.timestamp()))
+        return (
+            jsonify(
+                [
+                    {
+                        "id": s.id,
+                        "browser": s.browser,
+                        "operatingSystem": s.operating_system,
+                        "createdAt": _iso_utc(s.created_at),
+                        "lastUsedAt": _iso_utc(s.last_used_at),
+                        "current": s.id == current.id,
+                    }
+                    for s in sessions
+                ]
+            ),
+            200,
+        )
+
+
+class EndSession(MethodView):
+
+    @session_required()
+    def delete(self, session_id):
+        """
+        Logs the requesting user out on one other browser or device. Like ending all other
+        sessions, this only takes access away and needs no password or second factor.
+        """
+        user = User.find_by_email(get_session_identity())
+        current = load_request_session()
+        if session_id == current.id:
+            raise BadRequest(ResponseMessage.CANNOT_END_CURRENT_SESSION.value)
+        ended = Session.query.filter(Session.user_id == user.id, Session.id == session_id).delete(
+            synchronize_session=False
+        )
+        if not ended:
+            raise NotFound(ResponseMessage.ENTITY_NOT_FOUND.value)
+        db.session.commit()
         return jsonify(None), 204
 
 

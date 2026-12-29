@@ -28,6 +28,10 @@ class Session(db.Model):
     # Last request made with this session, kept to a few minutes' precision. A session that
     # stays unused for the idle timeout ends, even before expires_at.
     last_used_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(pytz.utc))
+    # Browser and operating system at sign-in, e.g. "Firefox" and "Windows", for the account's
+    # device list. Not the User-Agent itself. NULL for sessions from before this was stored.
+    browser = db.Column(db.String(40), nullable=True)
+    operating_system = db.Column(db.String(40), nullable=True)
 
     user = db.relationship("User", foreign_keys=[user_id])
 
@@ -40,7 +44,9 @@ class Session(db.Model):
         return secrets.token_urlsafe(32)
 
     @classmethod
-    def create_for_user(cls, user, lifetime: timedelta) -> "Session":
+    def create_for_user(
+        cls, user, lifetime: timedelta, browser: str | None = None, operating_system: str | None = None
+    ) -> "Session":
         token = cls.generate_id()
         now = datetime.now(pytz.utc)
         session = cls(
@@ -50,6 +56,8 @@ class Session(db.Model):
             expires_at=now + lifetime,
             created_at=now,
             last_used_at=now,
+            browser=browser,
+            operating_system=operating_system,
         )
         session.cookie_value = token
         db.session.add(session)

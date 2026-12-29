@@ -141,3 +141,96 @@ def test_idle_timeout_from_the_environment(monkeypatch):
 def test_invalid_idle_timeout_is_rejected(raw):
     with pytest.raises(Exception, match="SESSION_IDLE_TIMEOUT_DAYS"):
         validate_config(_valid_config(SESSION_IDLE_TIMEOUT_DAYS=raw))
+
+
+FIREFOX_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+
+def test_login_stores_browser_and_operating_system_only(client):
+    rv = client.post(
+        "/api/login",
+        json={"email": "admin@localcrag.invalid.org", "password": "admin"},
+        headers={"User-Agent": FIREFOX_WINDOWS},
+    )
+    assert rv.status_code == 202, rv.text
+
+    db.session.expire_all()
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    session = Session.query.filter_by(user_id=admin.id).order_by(Session.created_at.desc()).first()
+    assert session.browser == "Firefox"
+    assert session.operating_system == "Windows"
+
+
+def test_session_list_shows_own_sessions_with_the_current_one_first(client, member_token, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    other = Session.create_for_user(member, timedelta(days=1), browser="Safari", operating_system="iOS")
+    other_id = other.id
+    db.session.commit()
+
+    rv = client.get("/api/account/sessions", token=member_token)
+    assert rv.status_code == 200, rv.text
+
+    assert [s["current"] for s in rv.json] == [True, False]
+    assert rv.json[0]["id"] == hash_token(member_token.session_id)
+    assert rv.json[1] == {
+        "id": other_id,
+        "browser": "Safari",
+        "operatingSystem": "iOS",
+        "createdAt": rv.json[1]["createdAt"],
+        "lastUsedAt": rv.json[1]["lastUsedAt"],
+        "current": False,
+    }
+    # Another account's session is not listed, and the cookie value never is.
+    assert all(s["id"] != hash_token(admin_token.session_id) for s in rv.json)
+    assert other.cookie_value not in rv.text
+
+
+def test_end_one_other_session(client, member_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    sessions = [Session.create_for_user(member, timedelta(days=1)) for _ in range(2)]
+    ended, kept = [TestAuth(session_id=s.cookie_value, csrf_token=s.csrf_token) for s in sessions]
+    ended_id = sessions[0].id
+    db.session.commit()
+
+    rv = client.delete(f"/api/account/sessions/{ended_id}", token=member_token)
+    assert rv.status_code == 204, rv.text
+
+    assert _check(client, ended).status_code == 401
+    assert _check(client, kept).status_code == 204
+    assert _check(client, member_token).status_code == 204
+
+
+def test_cannot_end_the_current_session_through_the_list(client, member_token):
+    rv = client.delete(f"/api/account/sessions/{hash_token(member_token.session_id)}", token=member_token)
+    assert rv.status_code == 400
+    assert _check(client, member_token).status_code == 204
+
+
+def test_cannot_end_another_accounts_session(client, member_token, admin_token):
+    rv = client.delete(f"/api/account/sessions/{hash_token(admin_token.session_id)}", token=member_token)
+    assert rv.status_code == 404
+    assert _check(client, admin_token).status_code == 204
+
+
+def test_ending_a_session_needs_the_csrf_token(client, member_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    other = Session.create_for_user(member, timedelta(days=1))
+    other_id = other.id
+    db.session.commit()
+
+    rv = client.delete(f"/api/account/sessions/{other_id}", token=member_token, headers={"X-CSRF-Token": "wrong"})
+    assert rv.status_code == 401
+    db.session.expire_all()
+    assert db.session.get(Session, other_id) is not None
+
+
+def test_session_list_leaves_out_ended_sessions(client, member_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    idle = Session.create_for_user(member, timedelta(days=30))
+    idle.last_used_at = _utcnow() - timedelta(days=current_app.config["SESSION_IDLE_TIMEOUT_DAYS"], minutes=1)
+    Session.create_for_user(member, timedelta(seconds=-1))
+    db.session.commit()
+
+    rv = client.get("/api/account/sessions", token=member_token)
+    assert rv.status_code == 200, rv.text
+    assert [s["current"] for s in rv.json] == [True]

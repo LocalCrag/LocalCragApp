@@ -56,6 +56,9 @@ export class ApiService {
     deleteOwnUser: (): string => `${this.apiHost}account/delete-own-user`,
     endOtherSessions: (): string =>
       `${this.apiHost}account/sessions/end-others`,
+    getSessions: (): string => `${this.apiHost}account/sessions`,
+    endSession: (id: string): string =>
+      `${this.apiHost}account/sessions/${encodeURIComponent(id)}`,
     getSettings: (): string => `${this.apiHost}account/settings`,
     updateSettings: (): string => `${this.apiHost}account/settings`,
     getRecentSearches: (): string => `${this.apiHost}account/recent-searches`,
