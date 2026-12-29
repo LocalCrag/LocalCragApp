@@ -400,22 +400,14 @@ describe('AscentListComponent', () => {
       expect(ascentsService.getAscents).toHaveBeenCalledTimes(2);
     });
 
-    it.fails('loads again after a failed page request', async () => {
+    it('loads again after a failed page request', async () => {
       let fail = true;
       const getAscents = vi.fn(() =>
         fail
           ? throwError(() => new Error('offline'))
           : of({ items: [ascent('a')], hasNext: false }),
       );
-      // The error has no handler in the component; keep it off the real
-      // timer queue so it does not count as an unhandled test error.
-      vi.useFakeTimers();
-      try {
-        await render({ getAscents });
-      } finally {
-        vi.clearAllTimers();
-        vi.useRealTimers();
-      }
+      await render({ getAscents });
       fail = false;
       component.loadFirstPage();
       expect(getAscents).toHaveBeenCalledTimes(2);

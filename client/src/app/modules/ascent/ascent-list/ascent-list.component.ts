@@ -20,6 +20,7 @@ import { LoadingState } from '../../../enums/loading-state';
 import {
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
+  failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
@@ -468,15 +469,24 @@ export class AscentListComponent
     if (this.lineId) {
       params.line_id = this.lineId;
     }
-    this.ascentsService.getAscents(params).subscribe((ascents) => {
-      this.ascents.update((items) => [...(items ?? []), ...ascents.items]);
-      completePaginatedPageLoad(this, ascents.hasNext);
-      if (this.reloadWhenReady) {
-        this.reloadWhenReady = false;
-        this.loadFirstPage();
-        return;
-      }
-      this.tryOpenAscentCommentsDeepLink();
+    this.ascentsService.getAscents(params).subscribe({
+      next: (ascents) => {
+        this.ascents.update((items) => [...(items ?? []), ...ascents.items]);
+        completePaginatedPageLoad(this, ascents.hasNext);
+        if (this.reloadWhenReady) {
+          this.reloadWhenReady = false;
+          this.loadFirstPage();
+          return;
+        }
+        this.tryOpenAscentCommentsDeepLink();
+      },
+      error: () => {
+        failPaginatedPageLoad(this);
+        if (this.reloadWhenReady) {
+          this.reloadWhenReady = false;
+          this.loadFirstPage();
+        }
+      },
     });
   }
 

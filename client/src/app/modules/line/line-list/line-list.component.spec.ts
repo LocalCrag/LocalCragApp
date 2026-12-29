@@ -303,24 +303,18 @@ describe('LineListComponent', () => {
     });
   });
 
-  // Bug: applyPersistedGradeState restores the saved range whenever the
-  // current scale is concrete, even when the saved scale was not found. Grade
-  // values of the other scale then filter this list.
-  it.fails(
-    'ignores the range of a saved scale that this list does not have',
-    async () => {
-      persist({
-        advanced: defaultLineListAdvancedFilters(),
-        grade: {
-          scale: { lineType: LineType.TRAD, gradeScale: 'YDS' },
-          range: [10, 10],
-        },
-      });
-      await render();
-      expect(component.scaleKey.value?.gradeScale).toBe('FB');
-      expect(component.gradeFilterRange).toEqual([-2, 22]);
-    },
-  );
+  it('ignores the range of a saved scale that this list does not have', async () => {
+    persist({
+      advanced: defaultLineListAdvancedFilters(),
+      grade: {
+        scale: { lineType: LineType.TRAD, gradeScale: 'YDS' },
+        range: [10, 10],
+      },
+    });
+    await render();
+    expect(component.scaleKey.value?.gradeScale).toBe('FB');
+    expect(component.gradeFilterRange).toEqual([-2, 22]);
+  });
 
   it('applies saved advanced filters to the query', async () => {
     persist({
@@ -491,20 +485,12 @@ describe('LineListComponent', () => {
     });
   });
 
-  // Bug: loadNextPage has no error handler, so a failed request leaves the
-  // list in LOADING and loadFirstPage() ignores every later filter change.
-  it.fails('loads again after a failed page request', async () => {
+  it('loads again after a failed page request', async () => {
     await render();
     linesService.getLines.mockReturnValueOnce(
       throwError(() => new Error('500')),
     );
-    vi.useFakeTimers();
-    try {
-      // rxjs reports the unhandled error on a timer; never run it.
-      component.toggleArchive();
-    } finally {
-      vi.useRealTimers();
-    }
+    component.toggleArchive();
     const calls = linesService.getLines.mock.calls.length;
     component.toggleArchive();
     expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
