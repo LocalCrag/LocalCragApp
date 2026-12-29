@@ -50,6 +50,13 @@ def build_digest_items(
     instance_settings = InstanceSettings.return_it()
     display_user_grades = bool(instance_settings.display_user_grades) if instance_settings else False
     date_language = language or (instance_settings.language if instance_settings else None) or "en"
+    instance_name = instance_settings.instance_name if instance_settings else ""
+    # The suggestion rows use this label as link text, so its {instance_name} placeholder is filled here.
+    digest_i18n = digest_i18n or notification_digest_mail["en"]
+    digest_i18n = {
+        **digest_i18n,
+        "open_notifications": digest_i18n["open_notifications"].format(instance_name=instance_name),
+    }
     grade_name_cache: dict[tuple[str, str, int], str | None] = {}
     grouped: dict[tuple, int] = {}
     explicit_items: list[dict] = []

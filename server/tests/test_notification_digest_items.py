@@ -115,8 +115,7 @@ def _render(notes, language="en"):
 
 
 def _assert_fully_formatted(text):
-    # "{instance_name}" is left in the suggestion link labels; see test_suggestion_link_label_names_the_instance.
-    assert not re.search(r"\{(?!instance_name\})[a-z_]+\}", text), text
+    assert not re.search(r"\{[a-z_]+\}", text), text
 
 
 # Moderator tasks
@@ -474,10 +473,6 @@ def test_suggestion_submitted_item_counts_suggestions(client, count, text_key):
     assert item.endswith("</a>)")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="digest_i18n['open_notifications'] is used as link text without formatting {instance_name}",
-)
 @pytest.mark.parametrize(
     "notification_type",
     [
