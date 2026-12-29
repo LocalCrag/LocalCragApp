@@ -444,28 +444,25 @@ describe('LinePathFormComponent', () => {
       expect(linePaths.map((lp) => lp.tabuAreaIds)).toEqual([[], ['t2']]);
     });
 
-    it.fails(
-      'keeps the tabu areas of the preselected line when another is assigned',
-      async () => {
-        const a = line('a');
-        await render({
-          lines: [a],
-          topoImage: {
-            linePaths: [linePath('lp-a', a, 0, [0, 0, 1, 1], ['t1'])],
-            tabuAreas: [
-              { id: 't1', path: TRIANGLE },
-              { id: 't2', path: TRIANGLE },
-            ],
-          },
-        });
-        expect(component.isTabuAssignedToSelectedLine('t1')).toBe(true);
-        component.onTabuCheckboxChange('t2', true);
-        expect(component.linePathForm.get('tabuAreaIds')!.value).toEqual([
-          't1',
-          't2',
-        ]);
-      },
-    );
+    it('keeps the tabu areas of the preselected line when another is assigned', async () => {
+      const a = line('a');
+      await render({
+        lines: [a],
+        topoImage: {
+          linePaths: [linePath('lp-a', a, 0, [0, 0, 1, 1], ['t1'])],
+          tabuAreas: [
+            { id: 't1', path: TRIANGLE },
+            { id: 't2', path: TRIANGLE },
+          ],
+        },
+      });
+      expect(component.isTabuAssignedToSelectedLine('t1')).toBe(true);
+      component.onTabuCheckboxChange('t2', true);
+      expect(component.linePathForm.get('tabuAreaIds')!.value).toEqual([
+        't1',
+        't2',
+      ]);
+    });
 
     it('protects tabu areas used by lines the user cannot edit', async () => {
       const mine = line('mine', {
