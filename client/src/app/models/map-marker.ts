@@ -22,8 +22,6 @@ export class MapMarker extends AbstractModel {
   name: string;
   description: string;
   coordinates: Coordinates;
-  customIcon: string;
-  color: string;
   type: MapMarkerType;
 
   public static deserialize(payload: any): MapMarker {
@@ -32,8 +30,6 @@ export class MapMarker extends AbstractModel {
     mapMarker.name = payload.name;
     mapMarker.description = payload.description;
     mapMarker.coordinates = { lat: payload.lat, lng: payload.lng };
-    mapMarker.customIcon = payload.customIcon;
-    mapMarker.color = payload.color;
     mapMarker.type = payload.type;
     return mapMarker;
   }
@@ -45,8 +41,6 @@ export class MapMarker extends AbstractModel {
       description: mapMarker.description,
       lat: mapMarker.coordinates.lat,
       lng: mapMarker.coordinates.lng,
-      customIcon: mapMarker.customIcon,
-      color: mapMarker.color,
       type: mapMarker.type,
     };
   }
