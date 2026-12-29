@@ -21,7 +21,7 @@ import {
   selectCanSuggest,
 } from '../../../ngrx/selectors/instance-settings.selectors';
 import { User } from '../../../models/user';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, map, Observable, Subscription } from 'rxjs';
 
 @Directive({
   selector:
@@ -34,123 +34,88 @@ export class HasPermissionDirective {
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private subscription?: Subscription;
+  private hasView = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
+  }
 
   @Input()
-  set isOwnUser(testUser: User) {
-    if (testUser) {
-      this.store
-        .select(selectCurrentUser)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((user) => {
-          this.decideView(!!user && testUser.id === user.id);
-        });
-    }
+  set isOwnUser(testUser: User | null) {
+    this.watch(
+      this.store.select(selectCurrentUser),
+      (user) => !!testUser && !!user && testUser.id === user.id,
+    );
   }
 
   @Input()
   set isSuperadmin(value: boolean) {
-    this.store
-      .select(selectIsSuperadmin)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isSuperadmin) => {
-        if (value) {
-          this.decideView(isSuperadmin);
-        } else {
-          this.decideView(!isSuperadmin);
-        }
-      });
+    this.watch(this.store.select(selectIsSuperadmin), (isSuperadmin) =>
+      value ? isSuperadmin : !isSuperadmin,
+    );
   }
 
   @Input()
   set isAdmin(value: boolean) {
-    this.store
-      .select(selectIsAdmin)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isAdmin) => {
-        if (value) {
-          this.decideView(isAdmin);
-        } else {
-          this.decideView(!isAdmin);
-        }
-      });
+    this.watch(this.store.select(selectIsAdmin), (isAdmin) =>
+      value ? isAdmin : !isAdmin,
+    );
   }
 
   @Input()
   set isModerator(value: boolean) {
-    this.store
-      .select(selectIsModerator)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isModerator) => {
-        if (value) {
-          this.decideView(isModerator);
-        } else {
-          this.decideView(!isModerator);
-        }
-      });
+    this.watch(this.store.select(selectIsModerator), (isModerator) =>
+      value ? isModerator : !isModerator,
+    );
   }
 
   @Input()
   set isMember(value: boolean) {
-    this.store
-      .select(selectIsMember)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isMember) => {
-        if (value) {
-          this.decideView(isMember);
-        } else {
-          this.decideView(!isMember);
-        }
-      });
+    this.watch(this.store.select(selectIsMember), (isMember) =>
+      value ? isMember : !isMember,
+    );
   }
 
   @Input()
   set isLoggedIn(value: boolean) {
-    this.store
-      .select(selectIsLoggedIn)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isLoggedIn) => {
-        if (value) {
-          this.decideView(isLoggedIn);
-        } else {
-          this.decideView(!isLoggedIn);
-        }
-      });
+    this.watch(this.store.select(selectIsLoggedIn), (isLoggedIn) =>
+      value ? isLoggedIn : !isLoggedIn,
+    );
   }
 
   /** Logged-in non-moderators who may submit line and topo image suggestions. */
   @Input()
   set canSuggest(value: boolean) {
-    this.store
-      .select(selectCanSuggest)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((canSuggest) => {
-        this.decideView(value ? canSuggest : !canSuggest);
-      });
+    this.watch(this.store.select(selectCanSuggest), (canSuggest) =>
+      value ? canSuggest : !canSuggest,
+    );
   }
 
   /** Moderators, and anyone `canSuggest` matches. */
   @Input()
   set canContributeTopo(value: boolean) {
-    this.store
-      .select(selectCanContributeTopo)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((canContribute) => {
-        this.decideView(value ? canContribute : !canContribute);
-      });
+    this.watch(this.store.select(selectCanContributeTopo), (canContribute) =>
+      value ? canContribute : !canContribute,
+    );
   }
 
   @Input()
   set isLoggedOut(value: boolean) {
-    this.store
-      .select(selectIsLoggedIn)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((isLoggedIn) => {
-        if (value) {
-          this.decideView(!isLoggedIn);
-        } else {
-          this.decideView(isLoggedIn);
-        }
-      });
+    this.watch(this.store.select(selectIsLoggedIn), (isLoggedIn) =>
+      value ? !isLoggedIn : isLoggedIn,
+    );
+  }
+
+  /**
+   * Shows the template while `show` holds for the store value. Setting an
+   * input again replaces the previous subscription instead of adding one.
+   */
+  private watch<T>(source: Observable<T>, show: (value: T) => boolean) {
+    this.subscription?.unsubscribe();
+    this.subscription = source
+      .pipe(map(show), distinctUntilChanged())
+      .subscribe((visible) => this.decideView(visible));
   }
 
   decideView(show: boolean) {
@@ -164,10 +129,14 @@ export class HasPermissionDirective {
 
   removeComponent(): void {
     this.viewContainerRef.clear();
+    this.hasView = false;
   }
 
   showComponent(): void {
-    this.viewContainerRef.clear();
+    if (this.hasView) {
+      return;
+    }
     this.viewContainerRef.createEmbeddedView(this.templateRef);
+    this.hasView = true;
   }
 }

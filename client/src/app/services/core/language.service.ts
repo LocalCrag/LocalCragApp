@@ -3,11 +3,22 @@ import { Translation, TranslocoService } from '@jsverse/transloco';
 import { LANGUAGE_CODES, LanguageCode } from '../../utility/types/language';
 import { forkJoin, Observable, BehaviorSubject, of } from 'rxjs';
 import { Store } from '@ngrx/store';
-import { selectInstanceLanguage } from '../../ngrx/selectors/instance-settings.selectors';
+import {
+  selectGymMode,
+  selectInstanceLanguage,
+} from '../../ngrx/selectors/instance-settings.selectors';
 import { Actions, ofType } from '@ngrx/effects';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { loginSuccess } from '../../ngrx/actions/auth.actions';
-import { filter, finalize, map, take, tap } from 'rxjs/operators';
+import {
+  distinctUntilChanged,
+  filter,
+  finalize,
+  map,
+  skip,
+  take,
+  tap,
+} from 'rxjs/operators';
 import {
   readLocalStorageItem,
   writeLocalStorageItem,
@@ -19,6 +30,7 @@ export class LanguageService {
   private transloco = inject(TranslocoService);
   private actions$ = inject(Actions);
   private destroyRef = inject(DestroyRef);
+  // Gym instances render '<lang>-gym', which overrides the base catalog.
   private gymMode = false;
 
   // Language of the instance
@@ -157,6 +169,11 @@ export class LanguageService {
    * @param instanceLanguage The instances default language.
    */
   initApp(instanceLanguage: LanguageCode): Observable<any> {
+    // The instance settings are in the store before the app initializer calls this.
+    this.store
+      .select(selectGymMode)
+      .pipe(take(1))
+      .subscribe((gymMode) => (this.gymMode = !!gymMode));
     this.setInstanceLanguage(instanceLanguage, true);
     this.restorePreferredLanguage();
     return this.changeLanguage().pipe(
@@ -166,6 +183,19 @@ export class LanguageService {
             this.setInstanceLanguage(language);
           }
         });
+        // Re-render when an admin turns gym mode on or off.
+        this.store
+          .select(selectGymMode)
+          .pipe(
+            map((gymMode) => !!gymMode),
+            distinctUntilChanged(),
+            skip(1),
+            takeUntilDestroyed(this.destroyRef),
+          )
+          .subscribe((gymMode) => {
+            this.gymMode = gymMode;
+            this.changeLanguage().subscribe();
+          });
         this.actions$
           .pipe(ofType(loginSuccess), takeUntilDestroyed(this.destroyRef))
           .subscribe((action) => {
@@ -180,9 +210,10 @@ export class LanguageService {
    * Can either be user language (logged in) or selected language (anonymous).
    */
   restorePreferredLanguage() {
-    const saved = readLocalStorageItem('preferredLanguage');
-    if (!saved) return;
-    this.setPreferredLanguage(saved as LanguageCode, true);
+    const saved = readLocalStorageItem('preferredLanguage') as LanguageCode;
+    // Skip unknown codes, which would load catalogs that don't exist.
+    if (!saved || !LANGUAGE_CODES.includes(saved)) return;
+    this.setPreferredLanguage(saved, true);
   }
 
   /**
