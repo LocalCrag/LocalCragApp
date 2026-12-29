@@ -1,23 +1,26 @@
-import time
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+import pytest
 import pytz
 
 from app import db
 from models.session import Session
 from models.two_factor_challenge import TwoFactorChallenge
 from models.user import User
+from tests.conftest import TOTP_TEST_TIME
 from util.step_up import clear_step_up_attempts
 from util.token_hash import hash_token
 from util.totp_secret_box import open_totp_secret
 from util.two_factor import CURRENT_CODE_MAX_ATTEMPTS, _decode_secret, _hotp
 
+pytestmark = pytest.mark.usefixtures("frozen_totp_clock")
+
 ORIGIN = "http://localhost:4200"
 
 
 def _totp(secret: str, step: int = 0) -> str:
-    return _hotp(_decode_secret(secret), int(time.time()) // 30 + step)
+    return _hotp(_decode_secret(secret), TOTP_TEST_TIME // 30 + step)
 
 
 def _enable_totp(client, token, password="admin") -> str:
@@ -438,7 +441,7 @@ def test_a_code_used_for_a_step_up_cannot_be_replayed(client, admin_token):
     )
     assert started.status_code == 200
     db.session.expire_all()
-    assert User.find_by_email("admin@localcrag.invalid.org").totp_last_counter == int(time.time()) // 30 + 1
+    assert User.find_by_email("admin@localcrag.invalid.org").totp_last_counter == TOTP_TEST_TIME // 30 + 1
 
     again = client.post(
         "/api/account/two-factor/totp",
