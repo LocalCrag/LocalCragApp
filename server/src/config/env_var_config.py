@@ -57,6 +57,7 @@ def overwrite_config_by_env_vars(app):
         "LOG_LEVEL",
         "SESSION_COOKIE_SAMESITE",
         "SESSION_COOKIE_SECURE",
+        "SESSION_IDLE_TIMEOUT_DAYS",
         "UPLOAD_TMP_DIR",
         "RATE_LIMIT_ENABLED",
         "TRUSTED_PROXY_HOPS",

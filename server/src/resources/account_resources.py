@@ -1,7 +1,7 @@
 import datetime
 
 import pytz
-from flask import jsonify, request
+from flask import current_app, jsonify, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
@@ -10,6 +10,7 @@ from error_handling.http_exceptions.not_found import NotFound
 from extensions import db
 from marshmallow_schemas.account_settings_schema import account_settings_schema
 from marshmallow_schemas.rules_read_status_schema import rules_read_status_list_schema
+from marshmallow_schemas.session_schema import sessions_schema
 from messages.messages import ResponseMessage
 from models.app_alert_dismissal import AppAlertDismissal
 from models.crag import Crag
@@ -20,9 +21,12 @@ from models.enums.notification_digest_frequency_enum import (
 from models.region import Region
 from models.rules_read_status import RulesReadStatus
 from models.sector import Sector
+from models.session import Session
 from models.user import User
 from util.auth_session import (
+    end_other_sessions,
     get_session_identity,
+    load_request_session,
     session_required,
 )
 from util.build_rankings import assign_competition_ranks
@@ -50,6 +54,61 @@ class DeleteOwnUser(MethodView):
         require_step_up(user, data.get("password"), data.get("stepUpCredential"), data.get("secondFactorCode"))
 
         db.session.delete(user)
+        db.session.commit()
+        return jsonify(None), 204
+
+
+class EndOtherSessions(MethodView):
+
+    @session_required()
+    def post(self):
+        """
+        Logs the requesting user out on every other browser and device. This session stays.
+
+        Needs no password or second factor: it only takes access away, so a stolen session
+        gains nothing from it, and the owner can use it without a login factor at hand.
+        """
+        user = User.find_by_email(get_session_identity())
+        end_other_sessions(user)
+        return jsonify(None), 204
+
+
+class GetSessions(MethodView):
+
+    @session_required()
+    def get(self):
+        """The requesting user's logged-in browsers and devices, this one first, then by last use."""
+        user = User.find_by_email(get_session_identity())
+        current = load_request_session()
+        now = datetime.datetime.now(pytz.utc)
+        idle_since = now - datetime.timedelta(days=current_app.config["SESSION_IDLE_TIMEOUT_DAYS"])
+        # Ended sessions stay stored until they are next looked up, but are no longer listed.
+        sessions = Session.query.filter(
+            Session.user_id == user.id, Session.expires_at > now, Session.last_used_at > idle_since
+        ).all()
+        for session in sessions:
+            session.is_current = session.id == current.id
+        sessions.sort(key=lambda s: (not s.is_current, -s.last_used_at.timestamp()))
+        return jsonify(sessions_schema.dump(sessions)), 200
+
+
+class EndSession(MethodView):
+
+    @session_required()
+    def delete(self, session_id):
+        """
+        Logs the requesting user out on one other browser or device. Like ending all other
+        sessions, this only takes access away and needs no password or second factor.
+        """
+        user = User.find_by_email(get_session_identity())
+        current = load_request_session()
+        if session_id == current.id:
+            raise BadRequest(ResponseMessage.CANNOT_END_CURRENT_SESSION.value)
+        ended = Session.query.filter(Session.user_id == user.id, Session.id == session_id).delete(
+            synchronize_session=False
+        )
+        if not ended:
+            raise NotFound(ResponseMessage.ENTITY_NOT_FOUND.value)
         db.session.commit()
         return jsonify(None), 204
 

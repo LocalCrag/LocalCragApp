@@ -18,8 +18,8 @@ from webargs_schemas.uuid_string import UUIDString
 MALFORMED_ID = "not-a-uuid"
 
 # Id path parameters that stay strings: the video id is compared with the line's videos in Python and never
-# reaches a query.
-STRING_ID_ARGUMENTS = {"video_id"}
+# reaches a query. A session id is the hex SHA-256 of the session cookie, not a UUID.
+STRING_ID_ARGUMENTS = {"video_id", "session_id"}
 
 # Routes that the walking tests skip: they call external services, reset the database, fail on purpose or need a
 # database extension that the test database may lack. None of them takes an id.
