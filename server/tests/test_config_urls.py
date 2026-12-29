@@ -240,3 +240,15 @@ def test_env_var_boolean_overrides_and_empty_keeps_default(monkeypatch):
     overwrite_config_by_env_vars(target)
     assert target.config["RATE_LIMIT_ENABLED"] is True
     assert target.config["SESSION_COOKIE_SECURE"] is False
+
+
+def test_empty_session_cookie_env_vars_keep_defaults(monkeypatch):
+    """docker-compose.yml passes unset SESSION_COOKIE_* from .env as empty strings."""
+    target = Flask("config-test")
+    target.config["SESSION_COOKIE_SECURE"] = True
+    target.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "")
+    monkeypatch.setenv("SESSION_COOKIE_SAMESITE", "")
+    overwrite_config_by_env_vars(target)
+    assert target.config["SESSION_COOKIE_SECURE"] is True
+    assert target.config["SESSION_COOKIE_SAMESITE"] == "Lax"
