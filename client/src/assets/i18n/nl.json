@@ -846,6 +846,7 @@
   "accountTwoFactor.title": "Tweestapsverificatie",
   "accountTwoFactor.description": "Inloggen met een wachtwoord kan om een code uit een authenticator-app of per e-mail vragen. Passkeys blijven hetzelfde.",
   "accountTwoFactor.noPasswordHint": "Dit geldt zodra het account een wachtwoord heeft.",
+  "accountTwoFactor.resetHint": "Een wachtwoordreset via e-mail verwijdert je passkeys en je authenticator-app. Wie je e-mail kan lezen, kan dit account overnemen. Beveilig je e-mailaccount daarom goed.",
   "accountTwoFactor.warning": "Inloggen met een wachtwoord is actief zonder tweestapsverificatie. Voeg een authenticator-app of e-mailcodes toe.",
   "accountTwoFactor.authenticatorTitle": "Authenticator-app",
   "accountTwoFactor.authenticatorHint": "Gebruik bijvoorbeeld de app die al op je telefoon staat.",
