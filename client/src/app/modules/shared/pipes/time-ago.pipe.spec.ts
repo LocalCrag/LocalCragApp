@@ -63,7 +63,9 @@ describe('TimeAgoPipe', () => {
 
   // 360–364 days give months = 12, which skips the month branch, but
   // years = floor(days / 365) = 0, so the pipe renders "0 years ago".
-  it.fails('never renders zero years', () => {
-    expect(pipe.transform(ago(362 * DAY))).not.toBe('time.year:0');
+  it('never renders zero years', () => {
+    expect(pipe.transform(ago(360 * DAY))).toBe('time.year:1');
+    expect(pipe.transform(ago(362 * DAY))).toBe('time.year:1');
+    expect(pipe.transform(ago(364 * DAY))).toBe('time.year:1');
   });
 });

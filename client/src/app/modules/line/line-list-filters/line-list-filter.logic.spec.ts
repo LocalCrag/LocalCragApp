@@ -173,14 +173,21 @@ describe('line-list-filter.logic', () => {
       ).toBeNull();
     });
 
-    // The server answers 400 for unknown starting positions (util/line_list_query_args.py),
-    // so a corrupted stored value breaks the line list until storage is cleared.
-    it.fails('drops an unknown starting position', () => {
+    // The server answers 400 for unknown starting positions (util/line_list_query_args.py).
+    it('drops an unknown starting position', () => {
       expect(
         sanitizeLineListAdvancedFilters({
           startingPosition: 'HANGING' as never,
         }).startingPosition,
       ).toBeNull();
+    });
+
+    it('keeps a known starting position', () => {
+      expect(
+        sanitizeLineListAdvancedFilters({
+          startingPosition: StartingPosition.CROUCH,
+        }).startingPosition,
+      ).toBe(StartingPosition.CROUCH);
     });
   });
 

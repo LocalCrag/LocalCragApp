@@ -64,7 +64,8 @@ export class TimeAgoPipe implements PipeTransform {
       return this.transloco.translate('time.month', { count: months });
     }
 
-    const years = Math.floor(days / 365);
+    // 360-364 days are already 12 months but not yet a full 365-day year.
+    const years = Math.max(1, Math.floor(days / 365));
     return this.transloco.translate('time.year', { count: years });
   }
 }
