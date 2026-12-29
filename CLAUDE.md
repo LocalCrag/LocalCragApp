@@ -20,6 +20,8 @@ pipenv run flask db migrate -m "..."   # new Alembic migration in src/migrations
 # Tests: pytest against a real Postgres. conftest.py creates the DB, uses moto for S3.
 LOCALCRAG_CONFIG=config/test.cfg pipenv run pytest ../tests
 LOCALCRAG_CONFIG=config/test.cfg pipenv run pytest ../tests/test_area_resources.py::test_name
+# Line + branch coverage with the CI minimum (fail_under in server/pyproject.toml)
+LOCALCRAG_CONFIG=config/test.cfg pipenv run pytest ../tests --cov --cov-config=../pyproject.toml
 
 # Lint (run from server/; CI runs all three in check mode)
 cd server && pipenv run black . && pipenv run flake8 . && pipenv run isort .
@@ -35,7 +37,7 @@ npm run dev                 # Tailwind watch + ng serve
 npm run build
 npm run lint                # ESLint; CI also runs `npx prettier --check .`
 npm run test                # Vitest via @angular/build:unit-test (watch mode)
-npm run test:ci             # single run + coverage
+npm run test:ci             # single run + coverage; fails below the thresholds in vitest-base.config.mts
 npx ng test --include src/app/path/to/file.spec.ts   # one spec file
 npm run e2e:headless        # Playwright: seeds DB, starts API + client (scripts/run-playwright-with-dependencies.sh)
 npm run i18n:extract        # extract transloco keys into src/assets/i18n

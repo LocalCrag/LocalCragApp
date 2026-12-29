@@ -57,4 +57,6 @@ jobs:
           cd server/src
           export PYTHONPATH=.
           export LOCALCRAG_CONFIG=config/test-ci-unittests.cfg
-          pipenv run pytest ../tests
+          # Coverage settings and the minimum (fail_under) are in server/pyproject.toml.
+          pipenv run pytest ../tests --cov --cov-config=../pyproject.toml \
+            --cov-report=term --cov-report="markdown-append:$GITHUB_STEP_SUMMARY"

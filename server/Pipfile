@@ -39,6 +39,7 @@ black = "==26.*"
 isort = "==6.*"
 jsonschema = "==4.*"
 pip-audit = "==2.*"
+pytest-cov = "==7.*"
 
 [requires]
 python_version = "3.15"

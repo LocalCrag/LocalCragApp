@@ -3,3 +3,19 @@ line-length = 120
 
 [tool.isort]
 profile = "black"
+
+# Line and branch coverage, enforced in CI: from server/src run
+# `pipenv run pytest ../tests --cov --cov-config=../pyproject.toml`.
+[tool.coverage.run]
+branch = true
+source = ["."]
+omit = [
+    "migrations/*",
+    "util/scripts/*",
+]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true
+# Raise this when coverage grows; don't lower it to get a PR through.
+fail_under = 89
