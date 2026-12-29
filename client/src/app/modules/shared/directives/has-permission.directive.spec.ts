@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { User } from '../../../models/user';
@@ -207,7 +208,7 @@ describe('HasPermissionDirective', () => {
     expect(visible().filter((marker) => marker === 'admin')).toHaveLength(1);
   });
 
-  it.fails('hides own-user content when the user input is cleared', () => {
+  it('hides own-user content when the user input is cleared', () => {
     render({ user: user({ id: 'me' }) });
     fixture.componentInstance.owner.set(user({ id: 'me' }));
     fixture.detectChanges();
@@ -217,5 +218,115 @@ describe('HasPermissionDirective', () => {
     fixture.detectChanges();
 
     expect(visible()).not.toContain('own-user');
+  });
+});
+
+@Component({
+  selector: 'lc-render-probe',
+  template: '',
+})
+class RenderProbeComponent {
+  static renders = 0;
+
+  constructor() {
+    RenderProbeComponent.renders++;
+  }
+}
+
+@Component({
+  imports: [HasPermissionDirective, RenderProbeComponent],
+  template: `
+    <lc-render-probe *isOwnUser="owner()" />
+    <lc-render-probe *isAdmin="admin()" />
+  `,
+})
+class ResetHostComponent {
+  readonly owner = signal<User | null>(null);
+  readonly admin = signal(true);
+}
+
+describe('HasPermissionDirective subscriptions', () => {
+  let fixture: ComponentFixture<ResetHostComponent>;
+  let store: MockStore;
+  let activeSubscriptions: number;
+
+  beforeEach(() => {
+    RenderProbeComponent.renders = 0;
+    activeSubscriptions = 0;
+    TestBed.configureTestingModule({
+      imports: [ResetHostComponent],
+      providers: [
+        provideMockStore({
+          initialState: {
+            auth: {
+              ...initialAuthState,
+              authResolved: true,
+              user: user({ id: 'me', admin: true }),
+            },
+            instanceSettings: initialInstanceSettingsState,
+          },
+        }),
+      ],
+    });
+    store = TestBed.inject(MockStore);
+    const select = store.select.bind(store);
+    vi.spyOn(store, 'select').mockImplementation(
+      (...args: Parameters<MockStore['select']>) =>
+        new Observable((subscriber) => {
+          activeSubscriptions++;
+          const subscription = (
+            select(...args) as Observable<unknown>
+          ).subscribe(subscriber);
+          return () => {
+            activeSubscriptions--;
+            subscription.unsubscribe();
+          };
+        }),
+    );
+    fixture = TestBed.createComponent(ResetHostComponent);
+    fixture.detectChanges();
+  });
+
+  it('keeps one subscription and one render when inputs are set again', () => {
+    fixture.componentInstance.owner.set(user({ id: 'me' }));
+    fixture.detectChanges();
+    fixture.componentInstance.owner.set(user({ id: 'me', member: true }));
+    fixture.detectChanges();
+    fixture.componentInstance.admin.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.admin.set(true);
+    fixture.detectChanges();
+
+    expect(activeSubscriptions).toBe(2);
+    expect(
+      fixture.nativeElement.querySelectorAll('lc-render-probe'),
+    ).toHaveLength(2);
+    // Admin content: first render plus the re-show after the false/true toggle.
+    // Own-user content: rendered once although the user input was set twice.
+    expect(RenderProbeComponent.renders).toBe(3);
+  });
+
+  it('does not render again when the store emits the same permission', () => {
+    const renders = RenderProbeComponent.renders;
+
+    store.setState({
+      auth: {
+        ...initialAuthState,
+        authResolved: true,
+        user: user({ id: 'me', admin: true, member: true }),
+      },
+      instanceSettings: initialInstanceSettingsState,
+    });
+    fixture.detectChanges();
+
+    expect(RenderProbeComponent.renders).toBe(renders);
+  });
+
+  it('stops listening to the store once destroyed', () => {
+    expect(activeSubscriptions).toBe(2);
+
+    fixture.destroy();
+
+    expect(activeSubscriptions).toBe(0);
   });
 });
