@@ -27,6 +27,7 @@ import { LoadingState } from '../../../enums/loading-state';
 import {
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
+  failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
@@ -447,7 +448,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
           );
         }),
       )
-      .subscribe();
+      .subscribe({ error: () => failPaginatedPageLoad(this) });
   }
 
   openVideo(event: MouseEvent, line: Line) {
@@ -596,19 +597,20 @@ export class LineListComponent implements OnInit, PaginatedListView {
     this.scaleKey = defaultScale;
 
     // Prefer the scale from localStorage if it still exists in this list's options.
-    if (persisted?.grade?.scale) {
-      const match = this.availableScales().find(
-        (s) =>
-          s.value?.lineType === persisted.grade.scale.lineType &&
-          s.value?.gradeScale === persisted.grade.scale.gradeScale,
-      );
-      if (match) {
-        this.scaleKey = match;
-      }
+    const match = persisted?.grade?.scale
+      ? this.availableScales().find(
+          (s) =>
+            s.value?.lineType === persisted.grade.scale.lineType &&
+            s.value?.gradeScale === persisted.grade.scale.gradeScale,
+        )
+      : undefined;
+    if (match) {
+      this.scaleKey = match;
     }
 
+    // The saved range belongs to the saved scale, so it only applies when that scale matched.
     const persistedRange =
-      this.scaleKey?.value &&
+      match?.value &&
       persisted?.grade?.range?.length === 2 &&
       typeof persisted.grade.range[0] === 'number' &&
       typeof persisted.grade.range[1] === 'number'

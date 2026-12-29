@@ -1,0 +1,498 @@
+import { ApplicationInitStatus } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
+import { TranslocoTestingModule } from '@jsverse/transloco';
+import { provideMockActions } from '@ngrx/effects/testing';
+import { Action } from '@ngrx/store';
+import { provideMockStore } from '@ngrx/store/testing';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import {
+  asapScheduler,
+  Observable,
+  observeOn,
+  of,
+  Subject,
+  throwError,
+} from 'rxjs';
+import type { Mock } from 'vitest';
+import { LineType } from '../../../enums/line-type';
+import { Line } from '../../../models/line';
+import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
+import { todoAdded } from '../../../ngrx/actions/todo.actions';
+import { initialDeviceState } from '../../../ngrx/reducers/device.reducers';
+import { initialInstanceSettingsState } from '../../../ngrx/reducers/instance-settings.reducers';
+import { LanguageService } from '../../../services/core/language.service';
+import { AreasService } from '../../../services/crud/areas.service';
+import { CragsService } from '../../../services/crud/crags.service';
+import { IsTodoService } from '../../../services/crud/is-todo.service';
+import { LinesService } from '../../../services/crud/lines.service';
+import { RegionService } from '../../../services/crud/region.service';
+import { ScalesService } from '../../../services/crud/scales.service';
+import { SectorsService } from '../../../services/crud/sectors.service';
+import { TicksService } from '../../../services/crud/ticks.service';
+import {
+  defaultLineListAdvancedFilters,
+  LineListFiltersPersisted,
+} from '../line-list-filters/line-list-filter.logic';
+import { LineListComponent } from './line-list.component';
+
+const STORAGE_KEY = 'lineListFiltersV1';
+
+type Scope = { crag?: string; sector?: string; area?: string };
+
+function line(id: string): Line {
+  return Object.assign(new Line(), {
+    id,
+    slug: id,
+    name: id,
+    type: LineType.BOULDER,
+    gradeScale: 'FB',
+    authorGradeValue: 10,
+    userGradeValue: 10,
+    videos: [],
+  });
+}
+
+describe('LineListComponent', () => {
+  let fixture: ComponentFixture<LineListComponent>;
+  let component: LineListComponent;
+  let linesService: { getLines: Mock };
+  let ticksService: { getTicks: Mock };
+  let isTodoService: { getIsTodo: Mock };
+  let scalesService: { getScale: Mock };
+  let grades: Record<string, Mock>;
+  let actions$: Subject<Action>;
+  let dialogOpen: Mock;
+  let navigate: Mock;
+
+  beforeEach(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem(STORAGE_KEY);
+  });
+
+  async function render(
+    options: {
+      scope?: Scope;
+      distribution?: Record<string, Record<string, number>>;
+      pages?: { items: Line[]; hasNext: boolean }[];
+      ticks?: string[];
+      todos?: string[];
+      gymMode?: boolean;
+    } = {},
+  ) {
+    const scope = options.scope ?? {
+      crag: 'crag',
+      sector: 'sector',
+      area: 'area',
+    };
+    const distribution = options.distribution ?? { BOULDER: { FB: 5 } };
+    const pages = [...(options.pages ?? [{ items: [], hasNext: false }])];
+    linesService = {
+      getLines: vi.fn(() => of(pages.shift() ?? { items: [], hasNext: false })),
+    };
+    ticksService = {
+      getTicks: vi.fn(() => of(new Set(options.ticks ?? []))),
+    };
+    isTodoService = {
+      getIsTodo: vi.fn(() => of(new Set(options.todos ?? []))),
+    };
+    scalesService = {
+      getScale: vi.fn(() =>
+        of({
+          grades: [
+            { name: 'P', value: -1 },
+            { name: '6A', value: 10 },
+            { name: '8A', value: 22 },
+          ],
+        }),
+      ),
+    };
+    // Like HTTP, the distribution arrives after ngOnInit has finished.
+    const later = () => of(distribution).pipe(observeOn(asapScheduler));
+    grades = {
+      getAreaGrades: vi.fn(later),
+      getSectorGrades: vi.fn(later),
+      getCragGrades: vi.fn(later),
+      getRegionGrades: vi.fn(later),
+    };
+    actions$ = new Subject<Action>();
+    dialogOpen = vi.fn();
+    const paramMap = convertToParamMap({
+      ...(scope.crag ? { 'crag-slug': scope.crag } : {}),
+      ...(scope.sector ? { 'sector-slug': scope.sector } : {}),
+      ...(scope.area ? { 'area-slug': scope.area } : {}),
+    });
+    await TestBed.configureTestingModule({
+      imports: [
+        LineListComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        provideMockStore({
+          initialState: {
+            auth: { authResolved: true, user: null },
+            device: initialDeviceState,
+            instanceSettings: {
+              ...initialInstanceSettingsState,
+              gymMode: options.gymMode ?? false,
+            },
+          },
+        }),
+        provideMockActions(() => actions$ as Observable<Action>),
+        {
+          provide: ActivatedRoute,
+          useValue: { parent: { parent: { snapshot: { paramMap } } } },
+        },
+        { provide: LinesService, useValue: linesService },
+        { provide: TicksService, useValue: ticksService },
+        { provide: IsTodoService, useValue: isTodoService },
+        { provide: ScalesService, useValue: scalesService },
+        {
+          provide: AreasService,
+          useValue: { getAreaGrades: grades['getAreaGrades'] },
+        },
+        {
+          provide: SectorsService,
+          useValue: { getSectorGrades: grades['getSectorGrades'] },
+        },
+        {
+          provide: CragsService,
+          useValue: { getCragGrades: grades['getCragGrades'] },
+        },
+        {
+          provide: RegionService,
+          useValue: { getRegionGrades: grades['getRegionGrades'] },
+        },
+        {
+          provide: LanguageService,
+          useValue: { renderedLanguage$: of(true), calculatedLanguage: 'en' },
+        },
+        { provide: HlmDialogService, useValue: { open: dialogOpen } },
+      ],
+    })
+      // The list rows pull in topo viewers, grade pipes and many buttons; the
+      // decisions under test live in the component class.
+      .overrideTemplate(LineListComponent, '')
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true) as Mock;
+    fixture = TestBed.createComponent(LineListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  function lastParams(): Record<string, unknown> {
+    return linesService.getLines.mock.lastCall![0];
+  }
+
+  function persist(payload: LineListFiltersPersisted): void {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }
+
+  describe('grade distribution source', () => {
+    it.each([
+      [{ crag: 'c', sector: 's', area: 'a' }, 'getAreaGrades', 'a'],
+      [{ crag: 'c', sector: 's' }, 'getSectorGrades', 's'],
+      [{ crag: 'c' }, 'getCragGrades', 'c'],
+      [{}, 'getRegionGrades', undefined],
+    ] as [Scope, string, string | undefined][])(
+      'scope %j uses %s',
+      async (scope, method, slug) => {
+        await render({ scope });
+        expect(grades[method]).toHaveBeenCalledTimes(1);
+        if (slug) {
+          expect(grades[method]).toHaveBeenCalledWith(slug);
+        }
+        for (const other of Object.keys(grades).filter((m) => m !== method)) {
+          expect(grades[other]).not.toHaveBeenCalled();
+        }
+      },
+    );
+  });
+
+  it('loads the first page sorted by grade, scoped and with the full grade range', async () => {
+    await render();
+    expect(lastParams()).toEqual({
+      page: 1,
+      order_by: 'grade_value',
+      order_direction: 'desc',
+      per_page: 10,
+      crag_slug: 'crag',
+      sector_slug: 'sector',
+      area_slug: 'area',
+      line_type: LineType.BOULDER,
+      grade_scale: 'FB',
+      min_grade: -2,
+      max_grade: 22,
+    });
+    expect(component.maxGradeValue()).toBe(22);
+  });
+
+  it('only scopes by the slugs that are present', async () => {
+    await render({ scope: { crag: 'crag' } });
+    expect(lastParams()['crag_slug']).toBe('crag');
+    expect(lastParams()).not.toHaveProperty('sector_slug');
+    expect(lastParams()).not.toHaveProperty('area_slug');
+  });
+
+  it('offers ALL plus every scale with lines, and does not filter grades for ALL', async () => {
+    await render({
+      distribution: { BOULDER: { FB: 3, Hueco: 0 }, SPORT: { French: 2 } },
+    });
+    expect(
+      component.availableScales().map((s) => s.value?.gradeScale ?? 'ALL'),
+    ).toEqual(['ALL', 'FB', 'French']);
+    expect(component.scaleKey.value).toBeUndefined();
+    expect(lastParams()).not.toHaveProperty('grade_scale');
+    expect(lastParams()).not.toHaveProperty('min_grade');
+  });
+
+  it('loads without grade filters when there is nothing to filter', async () => {
+    await render({ distribution: {} });
+    expect(linesService.getLines).toHaveBeenCalledTimes(1);
+    expect(scalesService.getScale).not.toHaveBeenCalled();
+  });
+
+  it('restores a saved scale and clamps the saved range to the scale', async () => {
+    persist({
+      advanced: defaultLineListAdvancedFilters(),
+      grade: {
+        scale: { lineType: LineType.SPORT, gradeScale: 'French' },
+        range: [-5, 99],
+      },
+    });
+    await render({
+      distribution: { BOULDER: { FB: 3 }, SPORT: { French: 2 } },
+    });
+    expect(component.scaleKey.value).toEqual({
+      lineType: LineType.SPORT,
+      gradeScale: 'French',
+    });
+    expect(component.gradeFilterRange).toEqual([-2, 22]);
+    expect(lastParams()).toMatchObject({
+      line_type: LineType.SPORT,
+      grade_scale: 'French',
+      min_grade: -2,
+      max_grade: 22,
+    });
+  });
+
+  it('ignores the range of a saved scale that this list does not have', async () => {
+    persist({
+      advanced: defaultLineListAdvancedFilters(),
+      grade: {
+        scale: { lineType: LineType.TRAD, gradeScale: 'YDS' },
+        range: [10, 10],
+      },
+    });
+    await render();
+    expect(component.scaleKey.value?.gradeScale).toBe('FB');
+    expect(component.gradeFilterRange).toEqual([-2, 22]);
+  });
+
+  it('applies saved advanced filters to the query', async () => {
+    persist({
+      advanced: { ...defaultLineListAdvancedFilters(), climbState: 'climbed' },
+      grade: { scale: null, range: [-2, -2] },
+    });
+    await render();
+    expect(lastParams()['climb_filter']).toBe('climbed');
+    expect(component.filtersMayHideLines()).toBe(true);
+  });
+
+  it('appends pages and merges ticks and todos', async () => {
+    await render({
+      pages: [
+        { items: [line('a'), line('b')], hasNext: true },
+        { items: [line('c')], hasNext: false },
+      ],
+      ticks: ['a'],
+      todos: ['b'],
+    });
+    expect(ticksService.getTicks).toHaveBeenCalledWith(null, null, null, [
+      'a',
+      'b',
+    ]);
+    expect(component.lines()!.map((l) => l.id)).toEqual(['a', 'b']);
+    expect(component.hasNextPage).toBe(true);
+    component.loadNextPage();
+    expect(lastParams()['page']).toBe(2);
+    expect(component.lines()!.map((l) => l.id)).toEqual(['a', 'b', 'c']);
+    expect(component.hasNextPage).toBe(false);
+    expect(component.ticks().has('a')).toBe(true);
+    expect(component.isTodo().has('b')).toBe(true);
+  });
+
+  it('skips tick and todo lookups for an empty page', async () => {
+    await render();
+    expect(ticksService.getTicks).not.toHaveBeenCalled();
+    expect(isTodoService.getIsTodo).not.toHaveBeenCalled();
+    expect(component.lines()).toEqual([]);
+  });
+
+  it('toggling the archive reloads archived lines', async () => {
+    await render();
+    component.toggleArchive();
+    expect(lastParams()['archived']).toBe('1');
+    expect(lastParams()['page']).toBe(1);
+    component.toggleArchive();
+    expect(lastParams()).not.toHaveProperty('archived');
+  });
+
+  it('reloads only when the slider range actually changed and remembers it', async () => {
+    await render();
+    const calls = linesService.getLines.mock.calls.length;
+    component.reloadOnSlideEnd();
+    expect(linesService.getLines.mock.calls.length).toBe(calls);
+
+    component.gradeFilterRange = [10, 22];
+    component.reloadOnSlideEnd();
+    expect(lastParams()).toMatchObject({ min_grade: 10, max_grade: 22 });
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(saved.grade).toEqual({
+      scale: { lineType: LineType.BOULDER, gradeScale: 'FB' },
+      range: [10, 22],
+    });
+  });
+
+  it('moving the slider while ALL is selected switches to the slider scale', async () => {
+    await render({
+      distribution: { BOULDER: { FB: 3 }, SPORT: { French: 2 } },
+    });
+    component.gradeFilterRange = [10, 22];
+    component.reloadOnSlideEnd();
+    expect(component.scaleKey.value?.gradeScale).toBe('FB');
+    expect(lastParams()).toMatchObject({ grade_scale: 'FB', min_grade: 10 });
+  });
+
+  describe('store actions', () => {
+    it('marks a ticked line and reloads only when filtering by climb state', async () => {
+      await render();
+      const calls = linesService.getLines.mock.calls.length;
+      actions$.next(reloadAfterAscent({ ascendedLineId: 'x' }));
+      expect(component.ticks().has('x')).toBe(true);
+      expect(linesService.getLines.mock.calls.length).toBe(calls);
+    });
+
+    it('reloads after an ascent when the list hides climbed lines', async () => {
+      persist({
+        advanced: {
+          ...defaultLineListAdvancedFilters(),
+          climbState: 'notClimbed',
+        },
+        grade: { scale: null, range: [-2, -2] },
+      });
+      await render();
+      const calls = linesService.getLines.mock.calls.length;
+      actions$.next(reloadAfterAscent({ ascendedLineId: 'x' }));
+      expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
+    });
+
+    it('marks lines added to the todo list', async () => {
+      await render();
+      actions$.next(todoAdded({ todoLineId: 't' }));
+      expect(component.isTodo().has('t')).toBe(true);
+    });
+  });
+
+  describe('openVideo', () => {
+    function click(): MouseEvent {
+      return new MouseEvent('click');
+    }
+
+    it('opens the video page of a line with videos', async () => {
+      await render();
+      const l = Object.assign(line('v'), {
+        videos: [{ url: 'x' }],
+        cragSlug: 'c',
+        sectorSlug: 's',
+        areaSlug: 'a',
+      });
+      component.openVideo(click(), l);
+      expect(navigate).toHaveBeenCalledWith([
+        '/topo',
+        'c',
+        's',
+        'a',
+        'v',
+        'videos',
+      ]);
+    });
+
+    it('does nothing for lines without videos or hierarchy slugs', async () => {
+      await render();
+      component.openVideo(click(), line('v'));
+      component.openVideo(
+        click(),
+        Object.assign(line('w'), { videos: [{ url: 'x' }] }),
+      );
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens the advanced filter dialog and applies its result', async () => {
+    const closed$ = new Subject<unknown>();
+    await render({
+      distribution: { BOULDER: { FB: 3 }, SPORT: { French: 2 } },
+    });
+    dialogOpen.mockReturnValue({ closed$ });
+    component.openAdvancedFiltersDialog();
+    expect(dialogOpen.mock.lastCall![1].context).toMatchObject({
+      availableScales: component.availableScales(),
+      gradeFilterRange: [-2, 22],
+    });
+    closed$.next({
+      advanced: { ...defaultLineListAdvancedFilters(), minRating: 3 },
+      scaleKey: {
+        label: 'other label',
+        value: { lineType: LineType.SPORT, gradeScale: 'French' },
+      },
+      gradeFilterRange: [10, 22],
+      maxGradeValue: 22,
+    });
+    expect(component.scaleKey).toBe(component.availableScales()[2]);
+    expect(lastParams()).toMatchObject({
+      grade_scale: 'French',
+      min_grade: 10,
+      max_grade: 22,
+      min_rating: 3,
+    });
+  });
+
+  it('loads again after a failed page request', async () => {
+    await render();
+    linesService.getLines.mockReturnValueOnce(
+      throwError(() => new Error('500')),
+    );
+    component.toggleArchive();
+    const calls = linesService.getLines.mock.calls.length;
+    component.toggleArchive();
+    expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
+  });
+});

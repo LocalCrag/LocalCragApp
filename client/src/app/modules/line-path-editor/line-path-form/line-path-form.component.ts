@@ -342,13 +342,20 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       this.selectedLineId.set(initialLine?.id);
       this.linePathEditor?.setDrawMode('line');
       this.updateEditorTopoImage(this.selectedLineId());
-      this.linePathForm.patchValue({
-        line: initialLine,
-        path: initialLine ? (this.draftPaths[initialLine.id]?.path ?? []) : [],
-        tabuAreaIds: initialLine
-          ? cloneTabuAreaIds(this.draftPaths[initialLine.id]?.tabuAreaIds)
-          : [],
-      });
+      // The values come from the draft, so the path listener must not write
+      // them back before tabuAreaIds is patched.
+      this.linePathForm.patchValue(
+        {
+          line: initialLine,
+          path: initialLine
+            ? (this.draftPaths[initialLine.id]?.path ?? [])
+            : [],
+          tabuAreaIds: initialLine
+            ? cloneTabuAreaIds(this.draftPaths[initialLine.id]?.tabuAreaIds)
+            : [],
+        },
+        { emitEvent: false },
+      );
       this.editorTabuInProgress.set([]);
       this.loadingState.set(LoadingState.DEFAULT);
     });

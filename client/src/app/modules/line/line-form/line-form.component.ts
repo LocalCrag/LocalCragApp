@@ -357,7 +357,21 @@ export class LineFormComponent implements OnInit {
               });
             return;
           }
-          if (this.editMode()) return;
+          if (this.editMode()) {
+            // Lines without ascents may switch to another scale. The scales
+            // from getScales() already carry their grades.
+            const scale = this.groupedScales[
+              this.lineForm.get('type').value
+            ]?.find((scale) => scale.name === item);
+            if (!scale) return;
+            this.grades.set(this.filterGradesForSelect(scale.grades));
+            if (item !== this.line()?.gradeScale) {
+              this.lineForm.get('grade').reset();
+              this.lineForm.get('assumedGradeMin').setValue(null);
+              this.lineForm.get('assumedGradeMax').setValue(null);
+            }
+            return;
+          }
 
           this.scalesService
             .getScale(this.lineForm.get('type').value, item)
