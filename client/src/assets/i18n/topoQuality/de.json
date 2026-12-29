@@ -1,7 +1,4 @@
 {
-  "ui.qualityTab": "Qualität",
-  "ui.rankingTab": "Moderation",
-  "ui.trendsTab": "Verlauf",
   "ui.excludeSecret": "Geheime Spots ausblenden",
   "ui.points": "{{earned}} / {{max}}",
   "ui.bonus": "+{{bonus}} Bonus",
@@ -13,7 +10,6 @@
   "ui.empty": "Hier gibt es noch nichts zu bewerten.",
   "ui.back": "Alle Spots",
   "ui.legend": "Die Topo-Qualität wird anhand wichtiger Basisinformationen gemessen (z.B. vorhandene Bilder). Wichtige Zusatzinformationen, die nicht immer verfügbar sind, geben Bonuspunkte (z.B. FA / Videos).",
-  "ui.scoreHint": "Der Prozentwert sind die Pflichtpunkte dieses Spots und alles darunter, geteilt durch das Maximum.\n\nEine eingezeichnete Linie gibt 2 Punkte. Ein Linienstil gibt 5. Ein Portraitbild gibt 10. Eine Beschreibung an Fels, Sektor oder Gebiet gibt 5. GPS am Topobild gibt 10, GPS am Spot 8, ein Parkplatz 8, und Beschreibungen für 20 % der Linien eines Gebiets geben 2 Punkte je Platz.\n\nEin Video gibt 3 Bonuspunkte. Ein Erstbegeher mit Datum gibt 3 Bonuspunkte. Bonuspunkte stehen neben dem Balken und ändern den Prozentwert nicht.\n\nProjekte brauchen keinen Linienstil, um 100 % Topo-Qualität zu erreichen. Videos und Erstbegehungen an Projekten geben keine Punkte. Hat ein übergeordneter Spot einen Parkplatz, brauchen die Spots darunter keinen eigenen Parkplatz, um 100 % Topo-Qualität zu erreichen.\n\nEin Spot, für den es keine Punkte mehr zu holen gibt, ist Platin.",
   "ui.checkHint.lineDrawn": "2 Punkte für jede veröffentlichte Linie, die auf mindestens einem Topobild eingezeichnet ist.",
   "ui.checkHint.lineStyle": "5 Punkte für jede veröffentlichte Linie mit mindestens einem Linienstil. Eigenschaften, Linientyp, Schlüsselelemente und Grifftypen zählen alle, zum Beispiel Morpho, Platte, technisch oder Leisten. Projekte brauchen keinen Stil, um 100 % Topo-Qualität zu erreichen.",
   "ui.checkHint.spotImage": "10 Punkte für jeden Fels, Sektor und jedes Gebiet mit einem Portraitbild.",
@@ -50,10 +46,6 @@
   "ui.pointsHistory": "Punkte je Moderation",
   "ui.pointsHistoryHint": "Punkte je Woche. Kumulativ zählt die Wochen zusammen. Punkte von vor diesem Verlauf bleiben in der Rangliste und stehen nicht in diesem Diagramm.",
   "ui.cumulative": "Kumulativ",
-  "ui.range3Months": "Letzte 3 Monate",
-  "ui.range1Year": "Letztes Jahr",
-  "ui.range5Years": "Letzte 5 Jahre",
-  "ui.rangeAll": "Seit Beginn",
   "ui.rangeEmpty": "In diesem Zeitraum ist nichts festgehalten.",
   "ui.pointsEmpty": "Noch keine Wochenpunkte. Das Diagramm füllt sich, sobald Moderationen Punkte holen."
 }

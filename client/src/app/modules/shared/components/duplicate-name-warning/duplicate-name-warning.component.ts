@@ -74,6 +74,13 @@ export class DuplicateNameWarningComponent implements OnInit, OnChanges {
   private excludeId$ = new BehaviorSubject<string | null>(null);
   private matchesKey = '';
 
+  /**
+   * Keys built at runtime, listed for transloco-keys-manager:
+   * t(duplicateNameWarning.cragMessage)
+   * t(duplicateNameWarning.sectorMessage)
+   * t(duplicateNameWarning.areaMessage)
+   * t(duplicateNameWarning.lineMessage)
+   */
   get messageKey(): string {
     return `${this.entityType}Message`;
   }

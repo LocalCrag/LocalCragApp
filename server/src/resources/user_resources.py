@@ -59,7 +59,11 @@ from util.email import (
 )
 from util.password_policy import validate_new_password
 from util.password_util import generate_password
-from util.rate_limit import limit_by_ip, limit_mail_recipient
+from util.rate_limit import (
+    limit_by_ip,
+    limit_mail_recipient,
+    limit_public_mail_recipient,
+)
 from util.regexes import is_valid_email
 from util.secret_service import SecretService
 from util.step_up import clear_step_up_attempts, count_step_up_attempt, require_step_up
@@ -558,7 +562,7 @@ class RegisterUser(MethodView):
 
         password = user_data.get("password") or ""
         validate_new_password(password)
-        limit_mail_recipient("signup-recipient", email_canonical)
+        limit_public_mail_recipient("signup-recipient", email_canonical)
 
         existing_user = account_blocking_signup(email_canonical)
         if existing_user:

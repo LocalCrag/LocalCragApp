@@ -60,8 +60,8 @@ def limit_by_ip(bucket: str, max_calls: int, window_seconds: int):
     return decorator
 
 
-# Mails to one address, whichever clients ask for them. Sign-up by password and by passkey
-# share a bucket because both mail the same address.
+# Mails to one address, whichever clients ask for them. Only admins can trigger mails counted
+# this way, so the whole quota of an address may be shared.
 MAIL_RECIPIENT_MAX = 5
 MAIL_RECIPIENT_WINDOW = 60 * 60
 
@@ -72,9 +72,30 @@ def limit_mail_recipient(bucket: str, recipient: str) -> None:
 
     The per-address limit does not stop someone using many addresses to flood one
     inbox. The key is the address whether or not an account exists, so the limit
-    does not reveal registered addresses.
+    does not reveal registered addresses. For mails that anyone can request, use
+    limit_public_mail_recipient, so one client cannot use up the quota of an address.
     """
     limit_by_account(bucket, recipient, MAIL_RECIPIENT_MAX, MAIL_RECIPIENT_WINDOW)
+
+
+# Sign-up and activation mails that anyone can request. Counted like reset mails: a few per
+# client address and more for all addresses together. Sign-up by password and by passkey share
+# a bucket because both mail the same address.
+PUBLIC_MAIL_PER_ADDRESS_MAX = 3
+PUBLIC_MAIL_RECIPIENT_MAX = 15
+PUBLIC_MAIL_WINDOW = 60 * 60
+
+
+def limit_public_mail_recipient(bucket: str, recipient: str) -> None:
+    """
+    Limits public sign-up and activation mails to one recipient, per client address and across all addresses.
+
+    Works like limit_reset_mail_recipient, so one client cannot keep the owner of an address
+    from getting their activation mail.
+    """
+    limit_by_account_and_address(
+        bucket, recipient, PUBLIC_MAIL_PER_ADDRESS_MAX, PUBLIC_MAIL_RECIPIENT_MAX, PUBLIC_MAIL_WINDOW
+    )
 
 
 # Password reset mails to one address. One client address may ask for a few, and all

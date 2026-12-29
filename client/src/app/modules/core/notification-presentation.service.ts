@@ -165,6 +165,10 @@ export class NotificationPresentationService {
       notification.type === 'suggestion_published' ||
       notification.type === 'suggestion_rejected'
     ) {
+      /**
+       * t(menu.notificationTextSuggestionPublished)
+       * t(menu.notificationTextSuggestionRejected)
+       */
       const key =
         notification.type === 'suggestion_published'
           ? 'menu.notificationTextSuggestionPublished'
