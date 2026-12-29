@@ -24,13 +24,22 @@ def _require_ffmpeg() -> str:
     return path
 
 
+# Built once with the ffmpeg command in _sample_video (libtheora and libvorbis), because some ffmpeg builds,
+# such as Homebrew's, have no Theora encoder. The upload only remuxes, so reading it needs no encoder.
+_OGG_SAMPLE = os.path.join(os.path.dirname(__file__), "assets", "video_sample.ogg")
+
+
 def _sample_video(tmp_path, extension: str) -> bytes:
     """One second of test pattern and tone, tagged like a phone recording."""
+    if extension == "ogg":
+        with open(_OGG_SAMPLE, "rb") as sample:
+            data = sample.read()
+        assert b"47.1234" in data
+        return data
     codecs = {
         "mov": ["-c:v", "libx264", "-c:a", "aac", "-movflags", "use_metadata_tags"],
         "mp4": ["-c:v", "libx264", "-c:a", "aac", "-movflags", "use_metadata_tags"],
         "webm": ["-c:v", "libvpx", "-c:a", "libopus"],
-        "ogg": ["-c:v", "libtheora", "-c:a", "libvorbis"],
     }[extension]
     target = tmp_path / f"sample.{extension}"
     subprocess.run(
