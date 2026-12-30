@@ -6,6 +6,7 @@ from flask import jsonify, request
 from flask.views import MethodView
 from sqlalchemy import func
 from webargs.flaskparser import parser
+from werkzeug.routing import PathConverter
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
@@ -90,6 +91,15 @@ def _parse_type_filter(object_type: str) -> SearchableItemTypeEnum:
 
 def _has_control_characters(value: str) -> bool:
     return any(unicodedata.category(char) == "Cc" for char in value)
+
+
+class SearchQueryConverter(PathConverter):
+    """
+    URL converter for the search query. Like "path" it accepts slashes, which "string" does not.
+    Unlike "path" it also matches line breaks, so the view answers them with a 400 like other control characters.
+    """
+
+    regex = r"[^/][\s\S]*?"
 
 
 class Search(MethodView):
