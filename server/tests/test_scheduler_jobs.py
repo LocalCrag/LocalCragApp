@@ -358,7 +358,7 @@ def test_daily_jobs_follow_the_instance_timezone(client, job, reschedule, job_id
 EXPECTED_JOBS = {
     "build_rankings_every_15m": (build_rankings, IntervalTrigger),
     "condicaster_refresh_hourly": (condicaster, IntervalTrigger),
-    "send_notification_digests_daily": (notification_digests, IntervalTrigger),
+    "send_notification_digests_daily": (notification_digests, CronTrigger),
     "apply_closure_schedules_daily": (closure_materialization, CronTrigger),
     "delete_unattached_files_daily": (delete_unattached_files, CronTrigger),
     "topo_quality_week_daily": (topo_quality_week, CronTrigger),
