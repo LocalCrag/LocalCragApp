@@ -257,7 +257,7 @@ def ancestor_closure_alerts(entity, on_date: Optional[date] = None) -> list[dict
     """Return closure alerts inherited from the nearest closing ancestor."""
     if isinstance(entity, Line):
         area = Area.find_by_id(entity.area_id)
-        return _ancestor_closure_alerts_from_area(area, on_date, include_self=False)
+        return _ancestor_closure_alerts_from_area(area, on_date, include_self=True)
     if isinstance(entity, Area):
         return _ancestor_closure_alerts_from_area(entity, on_date, include_self=False)
     if isinstance(entity, Sector):
@@ -310,7 +310,7 @@ def effective_active_schedules(entity: _ClosableLike, on_date: Optional[date] = 
 
     if isinstance(entity, Line):
         area = Area.find_by_id(entity.area_id)
-        return _ancestor_active_schedules_from_area(area, on_date, include_self=False)
+        return _ancestor_active_schedules_from_area(area, on_date, include_self=True)
     if isinstance(entity, Area):
         return _ancestor_active_schedules_from_area(entity, on_date, include_self=False)
     if isinstance(entity, Sector):

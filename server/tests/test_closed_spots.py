@@ -440,6 +440,34 @@ def test_move_topo_image_into_closed_area_forces_connected_lines_closed(client, 
     assert moved_line.closed is True
 
 
+def test_line_inherits_reasons_and_permanent_flag_from_its_own_area(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    area = Area.find_by_id(line.area_id)
+    area_data = {
+        "name": area.name,
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "portraitImage": None,
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [{"scheduleType": "PERMANENT", "reason": "Birds"}],
+    }
+
+    rv = client.put(f"/api/areas/{area.slug}", token=moderator_token, json=area_data)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is True
+    assert rv.json["closureIsPermanent"] is True
+    assert rv.json["closedReasons"] == [{"reason": "Birds"}]
+
+    for url in ("/api/lines/the-vessel", "/api/lines/the-vessel/closure-state"):
+        rv = client.get(url)
+        assert rv.status_code == 200
+        assert rv.json["closed"] is True
+        assert rv.json["closureIsPermanent"] is True
+        assert rv.json["closedReasons"] == [{"reason": "Birds"}]
+
+
 def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_token, any_file):
     crag_data = {
         "name": "brione",
