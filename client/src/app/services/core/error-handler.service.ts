@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Store } from '@ngrx/store';
 import { AppState } from '../../ngrx/reducers';
 import { toastNotification } from '../../ngrx/actions/notifications.actions';
+import { unauthorizedResponse } from '../../ngrx/actions/auth.actions';
 import { NOTIFICATIONS } from '../../utility/notifications';
 import {
   isNetworkConnectivityError,
@@ -44,6 +45,18 @@ export class ErrorHandlerService {
       this.store.dispatch(toastNotification(errIdentifier));
     }
     console.error(error);
+  }
+
+  /**
+   * Reports a 401 UNAUTHORIZED response to the auth state, which then checks whether the session has ended.
+   * Other 401 messages (wrong password, invalid two-factor code, ...) say nothing about the session.
+   *
+   * @param error The error to handle.
+   */
+  public handleUnauthorized(error: HttpErrorResponse) {
+    if (error.status === 401 && error.error?.['message'] === 'UNAUTHORIZED') {
+      this.store.dispatch(unauthorizedResponse());
+    }
   }
 
   /**

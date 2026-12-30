@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { Observable, of, ReplaySubject, throwError } from 'rxjs';
+import { Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { LoginResponse } from '../../models/login-response';
 import { TwoFactorChallenge } from '../../models/two-factor-challenge';
@@ -11,6 +11,7 @@ import { User } from '../../models/user';
 import { AuthCrudService } from '../../services/crud/auth-crud.service';
 import * as AuthActions from '../actions/auth.actions';
 import { toastNotification } from '../actions/notifications.actions';
+import { selectCurrentUser } from '../selectors/auth.selectors';
 import { AuthEffects } from './auth.effects';
 
 function loginResponse(): LoginResponse {
@@ -271,6 +272,72 @@ describe('AuthEffects', () => {
       actions$.next(AuthActions.cleanupCredentials({ navigateToLogin: false }));
 
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unauthorized response', () => {
+    const user = Object.assign(new User(), { id: 'user-1' });
+
+    function loggedInAs(currentUser: User | null) {
+      TestBed.inject(MockStore).overrideSelector(
+        selectCurrentUser,
+        currentUser,
+      );
+    }
+
+    it('clears the auth state when the session is gone', () => {
+      loggedInAs(user);
+      authCrud.getMe.mockReturnValue(throwError(() => ({ status: 401 })));
+      actions$.next(AuthActions.unauthorizedResponse());
+
+      expect(collect(effects.onUnauthorizedResponse)).toEqual([
+        AuthActions.cleanupCredentials({ navigateToLogin: true }),
+      ]);
+      expect(dispatch).toHaveBeenCalledWith(
+        toastNotification('AUTO_LOGOUT_SUCCESS'),
+      );
+    });
+
+    it('keeps the user logged in when only a permission was missing', () => {
+      loggedInAs(user);
+      authCrud.getMe.mockReturnValue(of(loginResponse()));
+      actions$.next(AuthActions.unauthorizedResponse());
+
+      expect(collect(effects.onUnauthorizedResponse)).toEqual([]);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the user logged in when the session lookup fails otherwise', () => {
+      loggedInAs(user);
+      authCrud.getMe.mockReturnValue(throwError(() => ({ status: 0 })));
+      actions$.next(AuthActions.unauthorizedResponse());
+
+      expect(collect(effects.onUnauthorizedResponse)).toEqual([]);
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('does not look up the session for a logged-out visitor', () => {
+      loggedInAs(null);
+      actions$.next(AuthActions.unauthorizedResponse());
+
+      expect(collect(effects.onUnauthorizedResponse)).toEqual([]);
+      expect(authCrud.getMe).not.toHaveBeenCalled();
+    });
+
+    it('looks up the session once for several failing requests', () => {
+      loggedInAs(user);
+      const pending = new Subject<LoginResponse>();
+      authCrud.getMe.mockReturnValue(pending);
+      const emitted = collect(effects.onUnauthorizedResponse);
+
+      actions$.next(AuthActions.unauthorizedResponse());
+      actions$.next(AuthActions.unauthorizedResponse());
+      pending.error({ status: 401 });
+
+      expect(authCrud.getMe).toHaveBeenCalledTimes(1);
+      expect(emitted).toEqual([
+        AuthActions.cleanupCredentials({ navigateToLogin: true }),
+      ]);
     });
   });
 
