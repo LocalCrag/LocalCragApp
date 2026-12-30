@@ -456,14 +456,19 @@ class UpdateAccount(MethodView):
         if not is_valid_email(email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
+        changes_email = user.email != email_canonical
+        if changes_email:
+            # Same response either way, and only after the account holder proves
+            # they still have the password or passkey. A session cookie is not enough.
+            # Checked before any field is set: the passkey check commits the session,
+            # which would save the other edits of a request that is then refused.
+            _require_email_change_proof(user, user_data)
+
         user.avatar_id = user_data["avatar"]
         user.firstname = user_data["firstname"]
         user.lastname = user_data["lastname"]
 
-        if user.email != email_canonical:
-            # Same response either way, and only after the account holder proves
-            # they still have the password or passkey. A session cookie is not enough.
-            _require_email_change_proof(user, user_data)
+        if changes_email:
             tokens = _start_email_change(user, email_canonical)
             if tokens is not None:
                 confirm_token, cancel_token = tokens
