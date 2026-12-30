@@ -532,15 +532,7 @@ class UpdateLine(MethodView):
             raise BadRequest(str(error)) from error
         line.type = line_data["type"]
         line.grade_scale = line_data["gradeScale"]
-        if line.publication_status == PublicationStatusEnum.PUBLISHED:
-            HistoryItem.create_history_item(
-                HistoryItemTypeEnum.UPDATED,
-                line,
-                actor,
-                old_value=line.author_grade_value,
-                new_value=line_data["authorGradeValue"],
-                property_name="grade_value",
-            )
+        old_author_grade_value = line.author_grade_value
         line.author_grade_value = line_data["authorGradeValue"]
         line.assumed_grade_min, line.assumed_grade_max = normalize_assumed_grade_bounds(
             line_data["authorGradeValue"],
@@ -623,6 +615,16 @@ class UpdateLine(MethodView):
         db.session.commit()
         if actor.moderator:
             finalize_closable_save(line)
+        # The history item commits the session, so it is written only after every validation has passed.
+        if line.publication_status == PublicationStatusEnum.PUBLISHED:
+            HistoryItem.create_history_item(
+                HistoryItemTypeEnum.UPDATED,
+                line,
+                actor,
+                old_value=old_author_grade_value,
+                new_value=line.author_grade_value,
+                property_name="grade_value",
+            )
 
         return line_schema.dump(line), 200
 
