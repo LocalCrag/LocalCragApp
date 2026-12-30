@@ -14,6 +14,7 @@ from models.sector import Sector
 from models.topo_image import TopoImage
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
+from util.topo_quality_data import load_quality_snapshot
 
 
 def _enable_gym_mode():
@@ -417,3 +418,33 @@ def test_cannot_archive_a_draft_line(client, member_token, moderator_token):
     assert rv.status_code == 400
     line = Line.find_by_slug(created.json["slug"])
     assert line.publication_status == PublicationStatusEnum.DRAFT
+
+
+def test_line_on_an_archived_topo_image_is_not_scored_as_drawn(client, moderator_token, gym_mode):
+    area_id = Area.get_id_by_slug("shark-attack")
+    vessel_id = str(Line.find_by_slug("the-vessel").id)
+
+    def drawn_line_ids():
+        _region, _spots, lines, _topos = load_quality_snapshot(False, True)
+        return {line.id for line in lines if line.drawn}
+
+    assert vessel_id in drawn_line_ids()
+
+    topo_images = TopoImage.query.filter_by(area_id=area_id).all()
+    for topo_image in topo_images:
+        archive_data = {"type": ArchiveTypeEnum.TOPO_IMAGE, "slug": str(topo_image.id), "value": True, "cascade": False}
+        assert client.put("/api/archive", token=moderator_token, json=archive_data).status_code == 204
+
+    assert Line.find_by_slug("the-vessel").publication_status == PublicationStatusEnum.PUBLISHED
+    assert vessel_id not in drawn_line_ids()
+
+    archive_data = {
+        "type": ArchiveTypeEnum.TOPO_IMAGE,
+        "slug": str(topo_images[0].id),
+        "value": False,
+        "cascade": False,
+    }
+    for topo_image in topo_images:
+        archive_data["slug"] = str(topo_image.id)
+        assert client.put("/api/archive", token=moderator_token, json=archive_data).status_code == 204
+    assert vessel_id in drawn_line_ids()
