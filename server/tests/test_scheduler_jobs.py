@@ -11,6 +11,7 @@ from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import text
+from sqlalchemy.orm import scoped_session, sessionmaker
 
 import schedulers as sched
 from app import app
@@ -90,6 +91,22 @@ def _lock_is_free(lock_name):
         return got
 
 
+def _lock_holders(lock_name):
+    """Count the connections holding the lock, whichever pool they sit in.
+
+    ``_lock_is_free`` cannot see a lock leaked into this process's own pool: advisory locks are
+    re-entrant, so the pooled connection that holds it can take it again.
+    """
+    with db.engine.connect() as other:
+        return other.execute(
+            text(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = :id "
+                "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+            ),
+            {"id": _lock_id(lock_name)},
+        ).scalar()
+
+
 @contextmanager
 def _app_log(caplog):
     # app.logger does not propagate; attach caplog's handler directly.
@@ -159,7 +176,7 @@ def test_build_rankings_job_commits_the_rankings(client):
         build_rankings._run_with_lock(app)
 
     work.assert_called_once_with()
-    # Once for the rankings and once after releasing the lock.
+    # Once for the rankings and once by the lock helper after the work.
     assert commit.call_count == 2
 
 
@@ -201,35 +218,89 @@ def test_condicaster_single_crag_refresh_skips_while_locked(client):
 # run_with_advisory_lock error handling
 
 
-def test_work_runs_when_the_lock_query_fails(client, caplog):
-    """Without the lock table the job still runs, rather than never running at all."""
+def _run_test_lock(lock_name, work):
+    sched.run_with_advisory_lock(
+        app, lock_name, work, skip_message="skip", start_message="start", complete_message="done"
+    )
+
+
+@pytest.mark.parametrize("commits", [1, 2, 3])
+def test_lock_is_released_when_the_work_commits_on_a_pooled_session(client, monkeypatch, commits):
+    """Every commit returns the session's connection to the pool, as in production.
+
+    The test session is pinned to one connection, which hides a lock that is taken on one pooled
+    connection and released on another.
+    """
+    lock_name = f"test_lock_pooled_{commits}"
+    pooled_session = scoped_session(sessionmaker(bind=db.engine))
+    monkeypatch.setattr(db, "session", pooled_session)
+    # Leave two idle connections in the pool, as after two parallel requests.
+    with db.engine.connect(), db.engine.connect():
+        pass
+
+    def work():
+        for _ in range(commits):
+            db.session.execute(text("SELECT 1"))
+            db.session.commit()
+
+    try:
+        _run_test_lock(lock_name, work)
+        assert _lock_holders(lock_name) == 0
+    finally:
+        pooled_session.remove()
+        # Drop the pool so a leaked lock cannot outlive a failing run of this test.
+        db.engine.dispose()
+
+
+def test_lock_is_held_on_another_connection_while_the_work_runs(client):
+    seen = []
+
+    _run_test_lock("test_lock_held", lambda: seen.append(_lock_is_free("test_lock_held")))
+
+    assert seen == [False]
+    assert _lock_holders("test_lock_held") == 0
+
+
+def test_work_runs_when_the_lock_connection_fails(client, caplog):
+    """Without the lock the job still runs, rather than never running at all."""
     work = MagicMock()
-    unlock_result = MagicMock()
-    with patch.object(db.session, "execute", side_effect=[RuntimeError("db down"), unlock_result]) as execute:
-        with patch.object(db.session, "rollback") as rollback, _app_log(caplog):
-            sched.run_with_advisory_lock(
-                app, "test_lock", work, skip_message="skip", start_message="start", complete_message="done"
-            )
+    with patch.object(db.engine, "connect", side_effect=RuntimeError("db down")), _app_log(caplog):
+        _run_test_lock("test_lock", work)
 
     work.assert_called_once_with()
-    rollback.assert_called_once_with()
-    assert execute.call_count == 2
-    assert "pg_advisory_unlock" in str(execute.call_args_list[1].args[0])
     assert "Failed to acquire lock" in caplog.text
 
 
-def test_failed_unlock_is_rolled_back_and_not_raised(client):
+def test_work_runs_when_the_lock_query_fails(client, caplog):
+    work = MagicMock()
+    connection = MagicMock()
+    connection.execution_options.return_value = connection
+    connection.execute.side_effect = RuntimeError("lock query failed")
+    with patch.object(db.engine, "connect", return_value=connection), _app_log(caplog):
+        _run_test_lock("test_lock", work)
+
+    work.assert_called_once_with()
+    # The lock was never taken, so there is nothing to unlock; the connection is still returned.
+    connection.execute.assert_called_once()
+    connection.close.assert_called_once_with()
+    assert "Failed to acquire lock" in caplog.text
+
+
+def test_failed_unlock_drops_the_connection_and_is_not_raised(client, caplog):
     work = MagicMock()
     lock_result = MagicMock()
     lock_result.scalar.return_value = True
-    with patch.object(db.session, "execute", side_effect=[lock_result, RuntimeError("unlock failed")]):
-        with patch.object(db.session, "rollback") as rollback:
-            sched.run_with_advisory_lock(
-                app, "test_lock", work, skip_message="skip", start_message="start", complete_message="done"
-            )
+    connection = MagicMock()
+    connection.execution_options.return_value = connection
+    connection.execute.side_effect = [lock_result, RuntimeError("unlock failed")]
+    with patch.object(db.engine, "connect", return_value=connection), _app_log(caplog):
+        _run_test_lock("test_lock", work)
 
     work.assert_called_once_with()
-    rollback.assert_called_once_with()
+    # A pooled connection would keep the lock; a closed database connection releases it.
+    connection.invalidate.assert_called_once_with()
+    connection.close.assert_called_once_with()
+    assert "Failed to release lock" in caplog.text
 
 
 def test_failing_work_rolls_back_before_raising(client):
