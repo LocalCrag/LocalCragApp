@@ -1315,3 +1315,18 @@ def test_promote_rejects_an_unactivated_user(client, admin_token, smtp_mock):
     assert rv.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
     db.session.expire_all()
     assert User.find_by_email(email).member is False
+
+
+def test_update_account_with_unknown_avatar_returns_404(client, member_token):
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Test",
+        "email": "member@localcrag.invalid.org",
+        "avatar": str(uuid4()),
+    }
+    rv = client.put("/api/account", token=member_token, json=data)
+    assert rv.status_code == 404
+    db.session.rollback()
+    user = User.find_by_email("member@localcrag.invalid.org")
+    assert user.avatar_id is None
+    assert user.firstname != "Thorsten"
