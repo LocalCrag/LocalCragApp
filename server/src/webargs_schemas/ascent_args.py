@@ -62,6 +62,7 @@ clear_ascent_fa_args = {
 def cross_validate_ascent_args(args):
     if args["soft"] and args["hard"]:
         return False
-    if args["year"] and args["date"]:
+    # An ascent has either a year or a full date, never both and never neither.
+    if (args["year"] is None) == (args["date"] is None):
         return False
     return True
