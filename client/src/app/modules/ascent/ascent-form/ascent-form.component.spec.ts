@@ -337,6 +337,21 @@ describe('AscentFormComponent', () => {
       expect(component.videoFormOpen).toBe(true);
     });
 
+    it('saves a year-only ascent of the current year in January', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 0, 15, 12));
+      try {
+        await render({ ascent: existingAscent({ year: 2026, date: null }) });
+        expect(form().get('date')!.errors).toBeNull();
+        submit();
+        const updated: Ascent = ascentsService.updateAscent.mock.lastCall![0];
+        expect(updated.year).toBe(2026);
+        expect(updated.date).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('updates the existing ascent', async () => {
       await render({ ascent: existingAscent() });
       form().patchValue({ rating: 1 });
