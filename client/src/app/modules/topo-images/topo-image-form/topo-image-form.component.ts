@@ -435,16 +435,21 @@ export class TopoImageFormComponent implements OnInit {
     this.uploadService
       .saveFileFocusIfChanged(topoImage.image)
       .pipe(switchMap(() => this.topoImagesService.updateTopoImage(topoImage)))
-      .subscribe(() => {
-        this.store.dispatch(toastNotification('TOPO_IMAGE_UPDATED'));
-        this.router.navigate([
-          '/topo',
-          this.cragSlug,
-          this.sectorSlug,
-          this.areaSlug,
-          'topo-images',
-        ]);
-        this.loadingState.set(LoadingState.DEFAULT);
+      .subscribe({
+        next: () => {
+          this.store.dispatch(toastNotification('TOPO_IMAGE_UPDATED'));
+          this.router.navigate([
+            '/topo',
+            this.cragSlug,
+            this.sectorSlug,
+            this.areaSlug,
+            'topo-images',
+          ]);
+          this.loadingState.set(LoadingState.DEFAULT);
+        },
+        error: () => {
+          this.loadingState.set(LoadingState.DEFAULT);
+        },
       });
   }
 
