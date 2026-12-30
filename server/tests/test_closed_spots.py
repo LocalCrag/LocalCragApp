@@ -1,3 +1,7 @@
+from datetime import date
+
+import pytest
+
 from extensions import db
 from models.area import Area
 from models.closure_schedule import ClosureSchedule
@@ -8,6 +12,7 @@ from models.line import Line
 from models.line_path import LinePath
 from models.sector import Sector
 from models.topo_image import TopoImage
+from util.scheduled_closure import apply_materialized_closures
 
 
 def test_create_closed_line_in_open_area(client, moderator_token):
@@ -486,3 +491,47 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
             "endDate": "2026-12-31",
         },
     ]
+
+
+@pytest.mark.parametrize(
+    "today,expected_closed",
+    [
+        (date(2027, 2, 28), False),
+        (date(2027, 3, 1), True),
+        (date(2028, 2, 29), True),
+    ],
+)
+def test_annual_schedule_on_feb_29_can_be_saved_and_read_in_any_year(
+    client, moderator_token, monkeypatch, today, expected_closed
+):
+    monkeypatch.setattr("util.scheduled_closure.instance_local_date", lambda: today)
+    area_data = {
+        "name": "Shark Attack",
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "portraitImage": None,
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [
+            {
+                "scheduleType": "ANNUAL",
+                "reason": "Nesting season",
+                "startMonth": 2,
+                "startDay": 29,
+                "endMonth": 6,
+                "endDay": 30,
+            }
+        ],
+    }
+
+    rv = client.put("/api/areas/shark-attack", token=moderator_token, json=area_data)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is expected_closed
+
+    rv = client.get("/api/areas/shark-attack")
+    assert rv.status_code == 200
+    assert rv.json["closed"] is expected_closed
+
+    apply_materialized_closures(today)
+    assert Area.find_by_slug("shark-attack").closed is expected_closed
