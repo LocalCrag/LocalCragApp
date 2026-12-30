@@ -110,6 +110,8 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }[] = [];
   private loadedQueryKey: string | null = null;
   private loadRequest = 0;
+  /** True while the dialog edits a marker it created itself, which is not in the list yet. */
+  private isNewMarker = false;
 
   typeLabel = (type: string | null): string =>
     type ? this.transloco.translate(`markerList.${type}`, {}, 'maps') : '';
@@ -195,6 +197,7 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }
 
   public open(marker?: MapMarker) {
+    this.isNewMarker = !marker;
     if (!marker) {
       marker = new MapMarker();
       marker.type = this.defaultMarkerType;
@@ -219,7 +222,9 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
       marker.description = this.mapMarkerForm.get('description').value || null;
       marker.coordinates = this.mapMarkerForm.get('coordinates').value;
       marker.type = this.mapMarkerForm.get('type').value;
-      if (!marker.id) {
+      // A marker without an id can already be in the list: added earlier, not saved yet.
+      if (this.isNewMarker) {
+        this.isNewMarker = false;
         this.newMarker.emit(marker);
       }
       this.close();

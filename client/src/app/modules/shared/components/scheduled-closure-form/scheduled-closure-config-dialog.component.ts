@@ -84,6 +84,9 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
   /** Stable reference — do not recreate on every change detection (PrimeNG re-renders otherwise). */
   annualScheduleReferenceDate = new Date(annualScheduleReferenceYear(), 0, 1);
 
+  /** True while the dialog edits a schedule it created itself, which is not in the list yet. */
+  private isNewSchedule = false;
+
   private destroyRef = inject(DestroyRef);
   private fb = inject(FormBuilder);
   private languageService = inject(LanguageService);
@@ -161,6 +164,7 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
   }
 
   open(schedule?: ClosureSchedule): void {
+    this.isNewSchedule = !schedule;
     if (!schedule) {
       schedule = new ClosureSchedule();
       schedule.scheduleType = ClosureScheduleType.ANNUAL;
@@ -251,7 +255,9 @@ export class ScheduledClosureConfigDialogComponent implements OnInit {
     if (this.scheduleForm.valid) {
       const schedule = this.schedule();
       readClosureScheduleFromDialogForm(this.scheduleForm, schedule);
-      if (!schedule.id) {
+      // A schedule without an id can already be in the list: added earlier, not saved yet.
+      if (this.isNewSchedule) {
+        this.isNewSchedule = false;
         this.newSchedule.emit(schedule);
       }
       this.isOpen.set(false);
