@@ -1,5 +1,7 @@
 import json
 
+from sqlalchemy import func
+
 from extensions import db
 from models.area import Area
 from models.crag import Crag
@@ -12,6 +14,7 @@ from models.line import Line
 from models.notification import Notification
 from models.sector import Sector
 from models.topo_image import TopoImage
+from models.topo_point_event import TopoPointEvent
 from models.user import User
 from tests.test_line_resources import _boulder_line_payload
 from util.topo_quality_data import load_quality_snapshot
@@ -448,3 +451,40 @@ def test_line_on_an_archived_topo_image_is_not_scored_as_drawn(client, moderator
         archive_data["slug"] = str(topo_image.id)
         assert client.put("/api/archive", token=moderator_token, json=archive_data).status_code == 204
     assert vessel_id in drawn_line_ids()
+
+
+def _topo_points_total() -> int:
+    return db.session.query(func.coalesce(func.sum(TopoPointEvent.points), 0)).scalar()
+
+
+def test_archiving_and_restoring_pays_no_topo_points(client, moderator_token, gym_mode):
+    for archive_type, slug in (
+        (ArchiveTypeEnum.LINE, "the-vessel"),
+        (ArchiveTypeEnum.AREA, "shark-attack"),
+        (ArchiveTypeEnum.SECTOR, "pampelmousse"),
+        (ArchiveTypeEnum.CRAG, "brione"),
+    ):
+        before = _topo_points_total()
+        for value in (True, False, True, False):
+            rv = client.put(
+                "/api/archive", token=moderator_token, json={"type": archive_type, "slug": slug, "value": value}
+            )
+            assert rv.status_code == 204
+            assert rv.headers.get("X-Topo-Points-Delta") is None, (archive_type, value)
+        assert _topo_points_total() == before, archive_type
+    assert Line.find_by_slug("the-vessel").publication_status == PublicationStatusEnum.PUBLISHED
+
+
+def test_editing_after_a_restore_still_pays_topo_points(client, moderator_token, gym_mode):
+    for value in (True, False):
+        rv = client.put(
+            "/api/archive",
+            token=moderator_token,
+            json={"type": ArchiveTypeEnum.LINE, "slug": "the-vessel", "value": value},
+        )
+        assert rv.status_code == 204
+    before = _topo_points_total()
+    payload = _boulder_line_payload("Paid after restore", 10)
+    rv = client.post("/api/areas/shark-attack/lines", token=moderator_token, json=payload)
+    assert rv.status_code == 201, rv.text
+    assert _topo_points_total() > before
