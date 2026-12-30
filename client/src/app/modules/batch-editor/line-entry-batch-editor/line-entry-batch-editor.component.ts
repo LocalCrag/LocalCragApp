@@ -50,6 +50,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { filterSelectableGrades } from '../../../utility/grade/filter-selectable-grades';
+import { formatLocalCalendarDate } from '../../../utility/local-calendar-date';
 import { Grade } from '../../../models/scale';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { SpartanStepper, SpartanStepperImports } from '../../../ui/stepper/src';
@@ -321,14 +322,14 @@ export class LineEntryBatchEditorComponent implements OnInit {
             faDate:
               this.gymMode || !this.topoImageBatchUploadForm.value.lines.faDate
                 ? null
-                : this.topoImageBatchUploadForm.value.lines.faDate
-                    .toISOString()
-                    .split('T')[0],
+                : formatLocalCalendarDate(
+                    this.topoImageBatchUploadForm.value.lines.faDate,
+                  ),
             setDate:
               this.gymMode && this.topoImageBatchUploadForm.value.lines.faDate
-                ? this.topoImageBatchUploadForm.value.lines.faDate
-                    .toISOString()
-                    .split('T')[0]
+                ? formatLocalCalendarDate(
+                    this.topoImageBatchUploadForm.value.lines.faDate,
+                  )
                 : null,
             lines: this.lines.value.map((lineData) => ({
               name: lineData.name,
