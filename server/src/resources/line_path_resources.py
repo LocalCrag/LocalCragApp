@@ -3,7 +3,7 @@ from uuid import UUID
 
 from flask import jsonify, request
 from flask.views import MethodView
-from sqlalchemy import text
+from sqlalchemy import func, text
 from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
@@ -39,6 +39,12 @@ from webargs_schemas.line_path_args import (
 
 def _as_uuid(value) -> UUID:
     return value if isinstance(value, UUID) else UUID(str(value))
+
+
+def _next_order_index_for_line(line_id) -> int:
+    """Position of a new path among the line's paths: after the ones it already has on other topo images."""
+    highest = db.session.query(func.max(LinePath.order_index_for_line)).filter(LinePath.line_id == line_id).scalar()
+    return 0 if highest is None else highest + 1
 
 
 def _tabu_paths_equal(left, right) -> bool:
@@ -287,6 +293,7 @@ def _sync_owned_draft_paths(topo_image: TopoImage, actor, sync_data, image_id):
         else:
             line_path = LinePath()
             line_path.line_id = _as_uuid(item["line"])
+            line_path.order_index_for_line = _next_order_index_for_line(line_path.line_id)
             line_path.topo_image_id = _as_uuid(image_id)
             line_path.path = item["path"]
             line_path.tabu_area_ids = selected_tabu_ids
@@ -378,6 +385,7 @@ class SyncLinePaths(MethodView):
             else:
                 line_path = LinePath()
                 line_path.line_id = _as_uuid(item["line"])
+                line_path.order_index_for_line = _next_order_index_for_line(line_path.line_id)
                 line_path.topo_image_id = _as_uuid(image_id)
                 line_path.path = item["path"]
                 line_path.tabu_area_ids = selected_tabu_ids

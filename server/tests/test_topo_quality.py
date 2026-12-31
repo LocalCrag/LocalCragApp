@@ -1019,3 +1019,26 @@ def test_weekly_summary_and_trends(client, moderator_token, member_token):
     assert format_iso_date("2026-10-19", admin.account_settings.language) in items[0]["html"]
     assert should_show_notification_to_user(admin, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
     assert should_send_notification_mail(admin.account_settings, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
+
+
+def test_points_history_runs_through_the_current_week(client, moderator_token):
+    from util.instance_timezone import instance_local_date
+    from util.topo_quality_history import points_history, week_start
+
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    settings = InstanceSettings.return_it()
+    settings.timezone = "UTC"
+    db.session.add(TopoPointEvent(user_id=admin.id, points=9, time_created=datetime(2026, 10, 20, 12, 0)))
+    db.session.commit()
+
+    history = points_history(today=datetime(2026, 11, 18).date())
+    assert history["weeks"] == ["2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16"]
+    assert history["series"][0]["points"] == [9, 0, 0, 0, 0]
+
+    # A day before the last award does not cut the chart short.
+    assert points_history(today=datetime(2026, 10, 1).date())["weeks"] == ["2026-10-19"]
+
+    response = client.get("/api/topo-quality/points-history", token=moderator_token)
+    assert response.status_code == 200
+    assert response.json["weeks"][0] == "2026-10-19"
+    assert response.json["weeks"][-1] == week_start(instance_local_date()).isoformat()
