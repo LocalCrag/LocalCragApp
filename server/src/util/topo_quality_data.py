@@ -290,12 +290,17 @@ def _published(model, *criteria):
 
 
 def _drawn_line_ids(area_ids) -> set:
+    """Lines with a path on a topo image that is not archived.
+
+    An archived image is hidden, so a line that is only drawn there has no visible drawing.
+    """
     if not area_ids:
         return set()
     rows = (
         db.session.query(LinePath.line_id)
         .join(Line, Line.id == LinePath.line_id)
-        .filter(Line.area_id.in_(area_ids))
+        .join(TopoImage, TopoImage.id == LinePath.topo_image_id)
+        .filter(Line.area_id.in_(area_ids), TopoImage.publication_status != PublicationStatusEnum.ARCHIVED)
         .distinct()
         .all()
     )
