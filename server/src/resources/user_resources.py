@@ -727,14 +727,9 @@ class GetUserStatistics(MethodView):
                 ascents_per_year[y] = ascents_per_year.get(y, 0) + 1
 
             ref = line.user_grade_value if display_user_grades else line.author_grade_value
-            if (
-                ascent.ascent_date is not None
-                and ref is not None
-                and ref > 0
-                and line.type is not None
-                and line.grade_scale
-            ):
-                session_grades[(ascent.ascent_date.isoformat(), line.type.value, line.grade_scale)].append(int(ref))
+            # An ascent logged with only a year has no session day: its `ascent_date` is 1 January of that year.
+            if ascent.date is not None and ref is not None and ref > 0 and line.type is not None and line.grade_scale:
+                session_grades[(ascent.date.isoformat(), line.type.value, line.grade_scale)].append(int(ref))
             if ref > 0 and ascent.grade_value > 0:
                 if ascent.grade_value > ref:
                     upgrades += 1

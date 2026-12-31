@@ -1,5 +1,7 @@
 """Advanced GET /api/lines filters (util/line_list_sql_filters.py)."""
 
+import datetime
+
 import pytest
 
 from extensions import db
@@ -201,6 +203,23 @@ def test_position_drying_and_video_filters(client, lines, query, expected):
 )
 def test_fa_year_bounds_only_match_lines_with_a_year(client, lines, query, expected):
     assert _slugs(client, query) == expected
+
+
+def test_fa_year_bounds_match_lines_with_an_exact_fa_date(client, lines):
+    _new_line(
+        "Dated Line",
+        "shark-attack",
+        type=LineTypeEnum.BOULDER,
+        grade_scale="FB",
+        author_grade_value=10,
+        user_grade_value=10,
+        starting_position=StartingPositionEnum.STAND,
+        fa_date=datetime.date(2018, 5, 1),
+    )
+    db.session.commit()
+    assert _slugs(client, "fa_year_from=2018&fa_year_to=2018") == {"dated-line"}
+    assert _slugs(client, "fa_year_from=2015") == {S, "dated-line"}
+    assert _slugs(client, "fa_year_to=2017") == {R}
 
 
 @pytest.mark.parametrize(
