@@ -1315,3 +1315,41 @@ def test_promote_rejects_an_unactivated_user(client, admin_token, smtp_mock):
     assert rv.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
     db.session.expire_all()
     assert User.find_by_email(email).member is False
+
+
+def test_user_statistics_sessions_leave_out_ascents_logged_with_only_a_year(client):
+    import datetime
+
+    from models.area import Area
+    from models.enums.line_type_enum import LineTypeEnum
+    from models.enums.starting_position_enum import StartingPositionEnum
+    from models.line import Line
+
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    before = client.get(f"/api/users/{admin.slug}/statistics").json
+    line = Line()
+    line.name = "Year Only Session"
+    line.type = LineTypeEnum.BOULDER
+    line.area_id = Area.get_id_by_slug("shark-attack")
+    line.grade_scale = "FB"
+    line.author_grade_value = 12
+    line.user_grade_value = 12
+    line.starting_position = StartingPositionEnum.STAND
+    db.session.add(line)
+    db.session.flush()
+    ascent = Ascent()
+    ascent.rating = 3
+    ascent.grade_value = 12
+    ascent.year = 2023
+    ascent.date = None
+    # Stored for sorting. It is not a day the user climbed on.
+    ascent.ascent_date = datetime.date(2023, 1, 1)
+    ascent.created_by_id = admin.id
+    ascent.line_id = line.id
+    db.session.add(ascent)
+    db.session.commit()
+
+    after = client.get(f"/api/users/{admin.slug}/statistics").json
+    assert after["sessions"] == before["sessions"]
+    assert all(row["date"] != "2023-01-01" for row in after["sessions"])
+    assert after["ascentsPerYear"].get("2023", 0) == before["ascentsPerYear"].get("2023", 0) + 1

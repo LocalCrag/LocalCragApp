@@ -15,7 +15,7 @@ from models.user import User
 from util.secret_service import SecretService
 
 
-def _add_line(name, grade, fa_year=None):
+def _add_line(name, grade, fa_year=None, fa_date=None):
     area = Area.find_by_slug("shark-attack")
     line = Line()
     line.name = name
@@ -26,6 +26,7 @@ def _add_line(name, grade, fa_year=None):
     line.user_grade_value = grade
     line.starting_position = StartingPositionEnum.STAND
     line.fa_year = fa_year
+    line.fa_date = fa_date
     db.session.add(line)
     db.session.flush()
     return line
@@ -271,6 +272,17 @@ def test_comment_count_includes_child_items(client, moderator_token):
     assert _comment_total(client, paths["crag"]) == before["crag"] + 3
     assert _comment_total(client, paths["region"]) == before["region"] + 3
     assert _comment_total(client, paths["area"], token=moderator_token) == before_secret + 3
+
+
+def test_first_ascents_per_year_count_lines_with_an_exact_fa_date(client):
+    before = client.get("/api/statistics/topo/area/shark-attack").json
+    _add_line("Stats Dated", 10, fa_date=datetime.date(2017, 6, 3))
+    _add_line("Stats Year Only", 10, fa_year=2017)
+    db.session.commit()
+
+    after = client.get("/api/statistics/topo/area/shark-attack").json
+    assert after["firstAscentsPerYear"].get("2017", 0) == before["firstAscentsPerYear"].get("2017", 0) + 2
+    assert after["firstAscentsUndated"] == before["firstAscentsUndated"]
 
 
 def test_gym_mode_omits_first_ascents(client):
