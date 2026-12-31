@@ -43,6 +43,7 @@ from util.rules_emphasis import apply_rules_emphasis
 from util.scheduled_closure import (
     apply_closable_configuration,
     finalize_closable_save,
+    request_closure_materialization,
 )
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
@@ -90,6 +91,8 @@ class MoveSector(MethodView):
 
         db.session.add(sector)
         db.session.commit()
+        # The closed flags depend on the parent chain, which has just changed.
+        request_closure_materialization()
 
         return sector_search_schema.dump(sector), 200
 
