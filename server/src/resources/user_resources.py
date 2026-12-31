@@ -10,6 +10,7 @@ from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
+from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from helpers.user_helpers import (
@@ -34,6 +35,7 @@ from models.crag import Crag
 from models.enums.line_type_enum import LineTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.enums.user_promotion_enum import UserPromotionEnum
+from models.file import File
 from models.gallery_image import GalleryImage
 from models.instance_settings import InstanceSettings
 from models.line import Line
@@ -456,6 +458,8 @@ class UpdateAccount(MethodView):
         if not is_valid_email(email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
+        if user_data["avatar"] is not None and db.session.get(File, user_data["avatar"]) is None:
+            raise NotFound()
         user.avatar_id = user_data["avatar"]
         user.firstname = user_data["firstname"]
         user.lastname = user_data["lastname"]
