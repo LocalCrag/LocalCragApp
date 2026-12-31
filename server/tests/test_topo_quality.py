@@ -24,6 +24,7 @@ from util.auth_session import SESSION_COOKIE_NAME
 from util.topo_quality_backfill import backfill_creator_points
 from util.topo_quality_score import (
     CREATE_ITEM,
+    EDIT_BONUS,
     LINE_DESCRIPTION,
     LINE_DRAWN,
     LINE_FA,
@@ -521,6 +522,40 @@ def test_creating_a_crag_awards_points_for_its_initial_properties(client, modera
     assert _header_points(rich) == expected
     db.session.refresh(user)
     assert _points(user) == before + CREATE_ITEM + expected
+
+
+def test_saving_a_spot_with_an_unchanged_portrait_image_pays_nothing(client, moderator_token):
+    first_file, second_file = File.query.limit(2).all()
+    spot = {
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [],
+    }
+    for url, payload in (
+        ("/api/crags/brione", _crag_payload(name=Crag.find_by_slug("brione").name)),
+        (
+            "/api/sectors/pampelmousse",
+            {**spot, "name": Sector.find_by_slug("pampelmousse").name, "rules": None, "rulesTitle": None},
+        ),
+        ("/api/areas/shark-attack", {**spot, "name": Area.find_by_slug("shark-attack").name}),
+    ):
+        payload["portraitImage"] = str(first_file.id)
+        _clear_points_header()
+        assert client.put(url, token=moderator_token, json=payload).status_code == 200, url
+
+        _clear_points_header()
+        again = client.put(url, token=moderator_token, json=payload)
+        assert again.status_code == 200
+        assert _header_points(again) == 0, url
+
+        payload["portraitImage"] = str(second_file.id)
+        _clear_points_header()
+        replaced = client.put(url, token=moderator_token, json=payload)
+        assert replaced.status_code == 200
+        assert _header_points(replaced) == EDIT_BONUS, url
 
 
 def test_creating_a_topo_image_with_gps_awards_points(client, moderator_token):
