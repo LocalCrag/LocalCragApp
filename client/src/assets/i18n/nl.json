@@ -1137,7 +1137,7 @@
   "notifications.INVALID_IMAGE_TRANSFORM_TITLE": "Afbeelding kan niet worden bewerkt",
   "notifications.INVALID_IMAGE_TRANSFORM_MESSAGE": "Draaien of bijsnijden is voor dit bestand niet mogelijk.",
   "notifications.FORBIDDEN_TITLE": "Niet toegestaan",
-  "notifications.FORBIDDEN_MESSAGE": "Je kunt alleen afbeeldingen draaien en bijsnijden die je zelf hebt geüpload.",
+  "notifications.FORBIDDEN_MESSAGE": "Je hebt geen toestemming voor deze actie.",
   "notifications.LOG_OUT_TO_USE_THIS_FUNCTION_TITLE": "Afmelden vooraleer te gebruiken",
   "notifications.LOG_OUT_TO_USE_THIS_FUNCTION_MESSAGE": "Deze functie kan alleen worden gebruikt door uitgelogde gebruikers.",
   "notifications.CRAG_CREATED_TITLE": "Gebied gecreëerd",
