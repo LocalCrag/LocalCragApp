@@ -1,7 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { switchMap } from 'rxjs/operators';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EMPTY, throwError } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { LCObject, ObjectType } from '../../../models/object';
 import { ObjectUtilsService } from '../../../services/utils/object-utils.service';
 import { CommentsComponent } from '../comments/comments.component';
@@ -20,6 +21,7 @@ import { CommentsComponent } from '../comments/comments.component';
 })
 export class RoutedCommentsComponent {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private objectUtilsService = inject(ObjectUtilsService);
 
   public readonly object = toSignal(this.commentsTarget(), {
@@ -61,7 +63,20 @@ export class RoutedCommentsComponent {
                 objectSlug = params.get('post-slug') ?? '';
                 break;
             }
-            return this.objectUtilsService.getObject(objectType, objectSlug);
+            return this.objectUtilsService
+              .getObject(objectType, objectSlug)
+              .pipe(
+                // A deleted, mistyped or hidden secret target is an expected
+                // answer, so it opens the not-found page instead of an
+                // unhandled error.
+                catchError((e) => {
+                  if (e.status === 404 || e.status === 401) {
+                    this.router.navigate(['/not-found']);
+                    return EMPTY;
+                  }
+                  return throwError(() => e);
+                }),
+              );
           }),
         );
       }),

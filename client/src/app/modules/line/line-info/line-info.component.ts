@@ -18,7 +18,7 @@ import { Actions, ofType } from '@ngrx/effects';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
 import { IsTodoService } from '../../../services/crud/is-todo.service';
 import { catchError, switchMap } from 'rxjs/operators';
-import { EMPTY, forkJoin, of } from 'rxjs';
+import { EMPTY, forkJoin, of, throwError } from 'rxjs';
 import { todoAdded } from '../../../ngrx/actions/todo.actions';
 import { UpcomingClosureAlertComponent } from '../../shared/components/upcoming-closure-alert/upcoming-closure-alert.component';
 import { TopoImageDetailsComponent } from '../../topo-images/topo-image-details/topo-image-details.component';
@@ -141,6 +141,15 @@ export class LineInfoComponent implements OnInit {
     this.linesService
       .getLine(this.lineSlug)
       .pipe(
+        // A deleted line, a stale link or a hidden secret line is an expected
+        // answer, so it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404 || e.status === 401) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
         switchMap((line) => {
           // Suggestor and moderators who open the project slug directly (bookmark,
           // typed address, or an old link) are sent to the suggestion. The topo
