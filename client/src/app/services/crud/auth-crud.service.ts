@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { ApiService } from '../core/api.service';
 import { LoginResponse } from '../../models/login-response';
 import {
@@ -8,6 +8,7 @@ import {
   PasswordAuthResult,
 } from '../../models/two-factor-challenge';
 import { map } from 'rxjs/operators';
+import { SKIP_UNAUTHORIZED_HANDLING } from '../../utility/http-context/skip-unauthorized-handling.context';
 
 /**
  * A simple response that only contains a message.
@@ -140,7 +141,9 @@ export class AuthCrudService {
    */
   public getMe(): Observable<LoginResponse> {
     return this.http
-      .get(this.api.auth.me())
+      .get(this.api.auth.me(), {
+        context: new HttpContext().set(SKIP_UNAUTHORIZED_HANDLING, true),
+      })
       .pipe(map((res) => LoginResponse.deserialize(res)));
   }
 

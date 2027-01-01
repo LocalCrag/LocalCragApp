@@ -6,6 +6,7 @@ import pytest
 import pytz
 
 from error_handling.http_exceptions.not_found import NotFound
+from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from messages.messages import ResponseMessage
 from models.ascent import Ascent
@@ -631,6 +632,34 @@ def test_update_user_different_email(client, mocker, member_token):
     assert mock_SMTP_SSL.return_value.__enter__.return_value.quit.call_count == 2
     stored = User.find_by_email("member@localcrag.invalid.org")
     assert stored.new_email == "horstpopelfritze@fengelmann.de"
+
+
+def test_update_user_saves_nothing_when_the_passkey_proof_for_a_new_email_fails(client, mocker, member_token):
+    user = User.find_by_email("member@localcrag.invalid.org")
+    user.password = None
+    db.session.add(user)
+    db.session.commit()
+    firstname, lastname = user.firstname, user.lastname
+
+    def failing_passkey(_credential):
+        # The real check consumes the challenge, which commits, before the signature is verified.
+        db.session.commit()
+        raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+
+    mocker.patch("resources.user_resources.authenticate_passkey", side_effect=failing_passkey)
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Changed",
+        "email": "horstpopelfritze@fengelmann.de",
+        "avatar": None,
+        "passkey": {"id": "invalid"},
+    }
+    rv = client.put("/api/account", token=member_token, json=data)
+    assert rv.status_code == 401
+    db.session.expire_all()
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert (stored.firstname, stored.lastname) == (firstname, lastname)
+    assert stored.new_email is None
 
 
 def test_change_email_drops_the_password_reset_link(client):
@@ -1315,3 +1344,56 @@ def test_promote_rejects_an_unactivated_user(client, admin_token, smtp_mock):
     assert rv.json["message"] == ResponseMessage.USER_NOT_ACTIVATED.value
     db.session.expire_all()
     assert User.find_by_email(email).member is False
+
+
+def test_update_account_with_unknown_avatar_returns_404(client, member_token):
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Test",
+        "email": "member@localcrag.invalid.org",
+        "avatar": str(uuid4()),
+    }
+    rv = client.put("/api/account", token=member_token, json=data)
+    assert rv.status_code == 404
+    db.session.rollback()
+    user = User.find_by_email("member@localcrag.invalid.org")
+    assert user.avatar_id is None
+    assert user.firstname != "Thorsten"
+
+
+def test_user_statistics_sessions_leave_out_ascents_logged_with_only_a_year(client):
+    import datetime
+
+    from models.area import Area
+    from models.enums.line_type_enum import LineTypeEnum
+    from models.enums.starting_position_enum import StartingPositionEnum
+    from models.line import Line
+
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    before = client.get(f"/api/users/{admin.slug}/statistics").json
+    line = Line()
+    line.name = "Year Only Session"
+    line.type = LineTypeEnum.BOULDER
+    line.area_id = Area.get_id_by_slug("shark-attack")
+    line.grade_scale = "FB"
+    line.author_grade_value = 12
+    line.user_grade_value = 12
+    line.starting_position = StartingPositionEnum.STAND
+    db.session.add(line)
+    db.session.flush()
+    ascent = Ascent()
+    ascent.rating = 3
+    ascent.grade_value = 12
+    ascent.year = 2023
+    ascent.date = None
+    # Stored for sorting. It is not a day the user climbed on.
+    ascent.ascent_date = datetime.date(2023, 1, 1)
+    ascent.created_by_id = admin.id
+    ascent.line_id = line.id
+    db.session.add(ascent)
+    db.session.commit()
+
+    after = client.get(f"/api/users/{admin.slug}/statistics").json
+    assert after["sessions"] == before["sessions"]
+    assert all(row["date"] != "2023-01-01" for row in after["sessions"])
+    assert after["ascentsPerYear"].get("2023", 0) == before["ascentsPerYear"].get("2023", 0) + 1

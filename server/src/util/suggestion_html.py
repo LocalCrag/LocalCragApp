@@ -20,7 +20,10 @@ _UUID = re.compile(
 )
 _MENTION_TYPES = {"line", "area", "sector", "crag", "user", "rock_explorer_feature"}
 _PASS_THROUGH = {"p", "strong", "b", "em", "i", "u", "s", "span", "ul", "ol", "li", "blockquote"}
-_VOID = {"br", "img", "iframe", "video"}
+_VOID = {"br", "img"}
+# Emitted as an empty element with its end tag. An `iframe` or `video` left open
+# makes a browser swallow the markup that follows it.
+_CLOSED_EMPTY = {"iframe", "video"}
 _DROP_WITH_CONTENT = {"script", "style", "noscript", "template", "svg", "math", "object", "embed", "form"}
 _CLASSES = {
     "lc-wysiwyg-link",
@@ -75,6 +78,15 @@ class _SuggestionSanitizer(HTMLParser):
             self.parts.append(f"</{self.open_tags.pop()}>")
         return "".join(self.parts)
 
+    def set_cdata_mode(self, elem, *args, **kwargs):
+        # Newer Python versions read `iframe` content as raw text up to `</iframe>`.
+        # Stored frames written without an end tag would then turn the rest of the
+        # text into frame content. Every tag is rebuilt from the allowlist here, so
+        # the content is parsed as markup instead.
+        if elem == "iframe":
+            return
+        super().set_cdata_mode(elem, *args, **kwargs)
+
     def handle_starttag(self, tag, attrs):
         self._start(tag, attrs, void=False)
 
@@ -120,7 +132,7 @@ class _SuggestionSanitizer(HTMLParser):
         if tag in _DROP_WITH_CONTENT and self.drop:
             self.drop -= 1
             return
-        if self.drop or tag in _VOID:
+        if self.drop or tag in _VOID or tag in _CLOSED_EMPTY:
             return
         if tag == "button" and self.button is not None:
             self.parts.append(_mention_or_text(self.button, "".join(self.button_text)))
@@ -198,7 +210,8 @@ def _media_tag(tag: str, attributes: dict[str, str], storage_prefixes: tuple[str
     if tag == "iframe" and "allowfullscreen" in attributes:
         pieces.append(' allow="fullscreen"')
         pieces.append(" allowfullscreen")
-    return f"<{tag}{''.join(pieces)}>"
+    rendered = f"<{tag}{''.join(pieces)}>"
+    return f"{rendered}</{tag}>" if tag in _CLOSED_EMPTY else rendered
 
 
 def _classes(value: str) -> str:
