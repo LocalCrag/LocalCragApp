@@ -4,6 +4,8 @@ from extensions import db
 from models.area import Area
 from models.crag import Crag
 from models.enums.history_item_type_enum import HistoryItemTypeEnum
+from models.enums.line_type_enum import LineTypeEnum
+from models.enums.starting_position_enum import StartingPositionEnum
 from models.history_item import HistoryItem
 from models.line import Line
 from models.sector import Sector
@@ -232,3 +234,88 @@ def test_history_hides_items_without_object_from_users_without_secret_access(cli
     db.session.commit()
 
     assert _get_history_objects(client) == []
+
+
+def _get_history_with_statements(client, url):
+    from sqlalchemy import event
+
+    statements = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = db.session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        rv = client.get(url)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert rv.status_code == 200, rv.text
+    return rv.json, statements
+
+
+def test_history_loads_a_page_in_a_bounded_number_of_statements(client):
+    actors = [
+        User.find_by_email(f"{name}@localcrag.invalid.org")
+        for name in ("user", "moderator", "member", "admin", "superadmin")
+    ]
+    assert all(actors)
+    actor_ids = [str(actor.id) for actor in actors]
+    # Every branch has its own crag, sector, area and line, so no parent is shared between two items
+    for index in range(5):
+        crag = Crag()
+        crag.name = f"History crag {index}"
+        db.session.add(crag)
+        sector = Sector()
+        sector.name = f"History sector {index}"
+        sector.crag = crag
+        db.session.add(sector)
+        area = Area()
+        area.name = f"History area {index}"
+        area.sector = sector
+        db.session.add(area)
+        line = Line()
+        line.name = f"History line {index}"
+        line.area = area
+        line.type = LineTypeEnum.BOULDER
+        line.grade_scale = "FB"
+        line.author_grade_value = 10
+        line.user_grade_value = 10
+        line.starting_position = StartingPositionEnum.STAND
+        db.session.add(line)
+        db.session.commit()
+        for target_object in (crag, sector, area, line):
+            HistoryItem.create_history_item(HistoryItemTypeEnum.CREATED, target_object, actors[index])
+    db.session.expunge_all()
+
+    few, few_statements = _get_history_with_statements(client, "/api/history?page=1&per_page=4")
+    db.session.expunge_all()
+    many, many_statements = _get_history_with_statements(client, "/api/history?page=1&per_page=20")
+    assert len(few["items"]) == 4
+    assert len(many["items"]) == 20
+
+    # The response content is the same as before: newest first, every kind with its parents and its creator
+    assert [item["objectType"] for item in many["items"][:4]] == ["Line", "Area", "Sector", "Crag"]
+    assert many["items"][:4] == few["items"]
+    assert few["hasNext"] is True
+    assert many["hasNext"] is False
+    line_item, area_item, sector_item, crag_item = few["items"]
+    assert line_item["type"] == "CREATED"
+    assert line_item["object"]["name"] == "History line 4"
+    assert line_item["object"]["slug"] == "history-line-4"
+    assert line_item["object"]["gradeScale"] == "FB"
+    assert line_item["object"]["area"]["slug"] == "history-area-4"
+    assert line_item["object"]["area"]["sector"]["slug"] == "history-sector-4"
+    assert line_item["object"]["area"]["sector"]["crag"]["slug"] == "history-crag-4"
+    assert area_item["object"] == line_item["object"]["area"]
+    assert sector_item["object"] == area_item["object"]["sector"]
+    assert crag_item["object"] == sector_item["object"]["crag"]
+    assert crag_item["object"]["portraitImage"] is None
+    assert {item["createdBy"]["id"] for item in few["items"]} == {actor_ids[4]}
+    assert {item["createdBy"]["id"] for item in many["items"]} == set(actor_ids)
+    assert all(set(item["createdBy"]) >= {"id", "slug", "firstname", "lastname", "avatar"} for item in many["items"])
+
+    # Settings, count and page query, then one query per object type and one for the creators.
+    # The count must not grow with the number of items on the page.
+    assert len(many_statements) <= 10, many_statements
+    assert len(many_statements) <= len(few_statements) + 2, (len(many_statements), len(few_statements))
