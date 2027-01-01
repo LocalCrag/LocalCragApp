@@ -27,11 +27,13 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
 import { RatingControversiesService } from '../../../services/crud/rating-controversies.service';
 import { ScalesService } from '../../../services/crud/scales.service';
 import {
+  appendNewPaginatedItems,
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
   failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
+  rewindPaginatedListAfterRemoval,
 } from '../../../utility/paginated-list';
 import { TopoHierarchyBreadcrumbsComponent } from '../../shared/components/topo-hierarchy-breadcrumbs/topo-hierarchy-breadcrumbs.component';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -105,6 +107,8 @@ export class RatingControversiesPageComponent
   resetFailed = signal(false);
   dismissingId = signal<string | null>(null);
   dismissFailedId = signal<string | null>(null);
+
+  private readonly pageSize = 20;
 
   /** Written by the paginated-list helpers; the setters notify the template. */
   private readonly loadingState = signal<LoadingState>(LoadingState.DEFAULT);
@@ -205,6 +209,11 @@ export class RatingControversiesPageComponent
       .subscribe({
         next: () => {
           this.rows.set(this.rows().filter((item) => item.id !== row.id));
+          rewindPaginatedListAfterRemoval(
+            this,
+            this.rows().length,
+            this.pageSize,
+          );
           this.dismissingId.set(null);
         },
         error: () => {
@@ -244,7 +253,7 @@ export class RatingControversiesPageComponent
     }
     this.failed.set(false);
     this.controversiesService
-      .list(page, 20, this.kind(), this.minAscents)
+      .list(page, this.pageSize, this.kind(), this.minAscents)
       .pipe(
         switchMap((payload) => {
           const items$ =
@@ -262,10 +271,12 @@ export class RatingControversiesPageComponent
           this.compareFa.set(payload.compareFa);
           this.syncKindOptions();
           this.kind.set(payload.kind);
-          this.rows.set([
-            ...this.rows(),
-            ...(payload.items as ControversyRow[]),
-          ]);
+          this.rows.set(
+            appendNewPaginatedItems(
+              this.rows(),
+              payload.items as ControversyRow[],
+            ),
+          );
           this.loaded.set(true);
           completePaginatedPageLoad(this, payload.hasNext);
         },

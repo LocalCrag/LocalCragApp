@@ -11,7 +11,6 @@ import { LoadingState } from '../../../enums/loading-state';
 import { Store } from '@ngrx/store';
 import { Router } from '@angular/router';
 import { UploadService } from '../../../services/crud/upload.service';
-import { InstanceSettingsService } from '../../../services/crud/instance-settings.service';
 import {
   TranslocoDirective,
   TranslocoPipe,
@@ -19,7 +18,7 @@ import {
 } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { catchError, switchMap } from 'rxjs/operators';
-import { forkJoin, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { RegionService } from '../../../services/crud/region.service';
 import { Region } from '../../../models/region';
@@ -28,7 +27,6 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { SingleImageUploadComponent } from '../../shared/forms/controls/single-image-upload/single-image-upload.component';
-import { InstanceSettings } from '../../../models/instance-settings';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmTooltip } from '@spartan-ng/helm/tooltip';
@@ -79,14 +77,12 @@ export class RegionFormComponent implements OnInit {
   public loadingStates = LoadingState;
   public region: Region;
   public editMode = false;
-  public instanceSettings: InstanceSettings;
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
   private uploadService = inject(UploadService);
   private regionsService = inject(RegionService);
-  private instanceSettingsService = inject(InstanceSettingsService);
   private translocoService = inject(TranslocoService);
   private pageTitleService = inject(PageTitleService);
 
@@ -98,8 +94,9 @@ export class RegionFormComponent implements OnInit {
     this.editMode = true;
     this.setPageTitle();
     this.regionForm.disable();
-    forkJoin([
-      this.regionsService.getRegion().pipe(
+    this.regionsService
+      .getRegion()
+      .pipe(
         catchError((e) => {
           if (e.status === 404) {
             this.router.navigate(['/not-found']);
@@ -107,19 +104,15 @@ export class RegionFormComponent implements OnInit {
           }
           return throwError(() => e);
         }),
-      ),
-      this.instanceSettingsService
-        .getInstanceSettings()
-        .pipe(catchError(() => of(null))),
-    ]).subscribe(([region, instanceSettings]) => {
-      if (!region) {
-        return;
-      }
-      this.region = region;
-      this.instanceSettings = instanceSettings;
-      this.setFormValue();
-      this.loadingState.set(LoadingState.DEFAULT);
-    });
+      )
+      .subscribe((region) => {
+        if (!region) {
+          return;
+        }
+        this.region = region;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {
@@ -153,7 +146,8 @@ export class RegionFormComponent implements OnInit {
       description: this.region.description,
       rules: this.region.rules,
       rulesTitle: this.region.rulesTitle,
-      image: this.region.image ?? this.instanceSettings?.bgImage ?? null,
+      // No fallback to the instance background image: it would be stored as the region's own image.
+      image: this.region.image ?? null,
     });
   }
 
