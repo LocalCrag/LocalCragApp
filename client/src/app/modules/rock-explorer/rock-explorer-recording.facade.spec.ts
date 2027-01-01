@@ -844,6 +844,42 @@ describe('RockExplorerRecordingFacade', () => {
       expect(facade.deviceLockDialogVisible()).toBe(true);
       expect(await store.get(localId)).toBeDefined();
     });
+
+    it('keeps recording when the lock conflict is for another queued draft', async () => {
+      const other = new RockExplorerRecordingSession('device-x');
+      for (const [lng, lat] of TRIANGLE) {
+        other.tryAppendFix({ lng, lat });
+      }
+      await store.putSnapshot('L-other', other, {
+        serverId: 'srv-other',
+        syncStatus: 'pending',
+      });
+      const localId = await recordTriangle();
+      expect(ui.recordingState()).toBe('recording');
+      expect(ui.syncStatus()).toBe('synced');
+
+      // The real sync service: only the other draft's update answers 409.
+      api.updateFeature.mockImplementation((f: RockExplorerFeature) =>
+        f.id === 'srv-other'
+          ? throwError(() => new HttpErrorResponse({ status: 409 }))
+          : of(f),
+      );
+      await sync.enqueueUpsert('L-other');
+      await facade.flushDraftQueue();
+      await vi.waitFor(async () =>
+        expect((await store.get('L-other'))?.syncStatus).toBe('error'),
+      );
+
+      expect(ui.recordingState()).toBe('recording');
+      expect(ui.recordModeActive()).toBe(true);
+      expect(geo.watchers.size).toBe(1);
+      expect(ui.syncStatus()).toBe('synced');
+      expect(facade.deviceLockDialogVisible()).toBe(false);
+      expect((await store.get(localId))?.syncStatus).toBe('synced');
+      // Still tracking.
+      geo.emit(8.002, 50.002);
+      expect(ui.recordPathVertexCount()).toBe(TRIANGLE.length + 1);
+    });
   });
 
   describe('syncRecordingSessionFromEditedFeature', () => {

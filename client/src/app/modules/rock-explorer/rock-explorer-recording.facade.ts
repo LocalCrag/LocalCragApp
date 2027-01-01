@@ -1648,6 +1648,17 @@ export class RockExplorerRecordingFacade {
   private async handleDeviceLockConflict(
     event: DeviceLockConflictEvent,
   ): Promise<void> {
+    if (this.activeLocalId != null && event.localId !== this.activeLocalId) {
+      // Another queued draft is locked, not the one in this session: keep
+      // recording. That draft is marked as failed in the sessions list, and
+      // its lock dialog opens when the user continues it (the clone would
+      // otherwise replace the session being recorded).
+      await this.draftStore.patch(event.localId, {
+        recordingState: 'paused',
+        syncStatus: 'error',
+      });
+      return;
+    }
     if (this.recordingSession) {
       this.recordingSession.pause();
       this.stopGeoWatch();
