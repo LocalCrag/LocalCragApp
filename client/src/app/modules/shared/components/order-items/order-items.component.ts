@@ -131,9 +131,14 @@ export class OrderItemsComponent {
     if (this.slugParameter) {
       callback = this.callback(newOrder, this.slugParameter);
     }
-    callback.subscribe(() => {
-      this.loadingState.set(LoadingState.DEFAULT);
-      this.ref.close();
+    callback.subscribe({
+      next: () => {
+        this.loadingState.set(LoadingState.DEFAULT);
+        this.ref.close();
+      },
+      error: () => {
+        this.loadingState.set(LoadingState.DEFAULT);
+      },
     });
   }
 }

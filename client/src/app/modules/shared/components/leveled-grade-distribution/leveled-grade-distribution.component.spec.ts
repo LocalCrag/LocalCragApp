@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { LineType } from '../../../../enums/line-type';
 import { GradeDistribution } from '../../../../models/scale';
 import { ScalesService } from '../../../../services/crud/scales.service';
@@ -17,14 +17,17 @@ describe('LeveledGradeDistributionComponent', () => {
     gradeBrackets: { showDiagrams: true, stackedChartBrackets: [10, 20, 30] },
   };
 
-  function create(gradeDistribution: GradeDistribution | null) {
+  function create(
+    gradeDistribution: GradeDistribution | null,
+    getScale: () => Observable<unknown> = () => of(scale),
+  ) {
     TestBed.configureTestingModule({
       imports: [LeveledGradeDistributionComponent],
       providers: [
         {
           provide: ScalesService,
           useValue: {
-            getScale: () => of(scale),
+            getScale,
             gradeNameByValueMap: () => of({ 10: '5A', 20: '6A', 30: '7A' }),
           },
         },
@@ -61,6 +64,20 @@ describe('LeveledGradeDistributionComponent', () => {
 
   it('shows nothing instead of a skeleton when the distribution is missing', () => {
     const component = create(null);
+
+    expect(component.gradeDistributionEmpty()).toBe(false);
+    expect(component.stackChartData()).toBeNull();
+  });
+
+  it('drops the skeleton when the scale cannot be loaded', () => {
+    const component = create(
+      {
+        [LineType.BOULDER]: { FB: { 10: 2 } },
+        [LineType.SPORT]: {},
+        [LineType.TRAD]: {},
+      },
+      () => throwError(() => new Error('failed')),
+    );
 
     expect(component.gradeDistributionEmpty()).toBe(false);
     expect(component.stackChartData()).toBeNull();

@@ -34,13 +34,15 @@ export class FormControlDirective implements OnInit, OnDestroy {
     ).subscribe(() => touchedChangedSubject.next(true));
     const touchedChanged = touchedChangedSubject.asObservable();
     // Also listen to programmatic touched changes (e.g. when the user tabs out of the field)
-    this.ngControl.control.events.subscribe((event) => {
-      if (event instanceof TouchedChangeEvent) {
-        if (event.touched) {
-          touchedChangedSubject.next(true);
+    this.fromEventSubscription.add(
+      this.ngControl.control.events.subscribe((event) => {
+        if (event instanceof TouchedChangeEvent) {
+          if (event.touched) {
+            touchedChangedSubject.next(true);
+          }
         }
-      }
-    });
+      }),
+    );
     // Register control on the ControlGroupService
     this.controlGroupService.registerControlElement({
       control: this.ngControl,
@@ -48,15 +50,18 @@ export class FormControlDirective implements OnInit, OnDestroy {
       touchedChangedSubject,
       name: this.ngControl.name,
     });
-    this.ngControl.statusChanges.subscribe(() => {
-      this.controlGroupService.onDisabledStateChange();
-    });
+    this.fromEventSubscription.add(
+      this.ngControl.statusChanges.subscribe(() => {
+        this.controlGroupService.onDisabledStateChange();
+      }),
+    );
   }
 
   /**
-   * Unsubscribes from Observables.
+   * Unsubscribes from Observables. The control belongs to the parent form and
+   * can outlive this directive, so its streams are released here too.
    */
   ngOnDestroy() {
-    this.fromEventSubscription.unsubscribe();
+    this.fromEventSubscription?.unsubscribe();
   }
 }

@@ -94,6 +94,7 @@ export class AdvancedColorPickerComponent
     this.formControl = this.inj.get(NgControl);
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) => {
         this.colorForm = this.fb.group({
           customColor: [instanceSettings.gymMode],
