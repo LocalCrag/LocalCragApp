@@ -97,11 +97,12 @@ def apply_get_lines_advanced_filters(
     elif filters.has_video == "no":
         query = query.filter(~Line.videos.any())
 
-    # FA year bounds only apply to lines that have fa_year set.
+    # FA year bounds only apply to lines with a known FA year: fa_year, or the year of an exact fa_date.
+    fa_year = func.coalesce(Line.fa_year, func.extract("year", Line.fa_date))
     if filters.fa_year_from is not None:
-        query = query.filter(Line.fa_year.isnot(None), Line.fa_year >= filters.fa_year_from)
+        query = query.filter(fa_year.isnot(None), fa_year >= filters.fa_year_from)
     if filters.fa_year_to is not None:
-        query = query.filter(Line.fa_year.isnot(None), Line.fa_year <= filters.fa_year_to)
+        query = query.filter(fa_year.isnot(None), fa_year <= filters.fa_year_to)
 
     # Each required_bools key must be true on the line (AND across keys).
     for key in filters.required_bools:
