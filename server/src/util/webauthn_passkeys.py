@@ -21,7 +21,7 @@ from webauthn.helpers.base64url_to_bytes import base64url_to_bytes
 from webauthn.helpers.exceptions import (
     InvalidAuthenticationResponse,
     InvalidJSONStructure,
-    InvalidRegistrationResponse,
+    WebAuthnException,
 )
 from webauthn.helpers.options_to_json_dict import options_to_json_dict
 from webauthn.helpers.structs import (
@@ -56,6 +56,10 @@ from util.token_hash import issue_link_token
 CHALLENGE_TTL = timedelta(minutes=5)
 # Conditional UI keeps an authentication ceremony open while the login form is visible.
 AUTHENTICATION_CHALLENGE_TTL = timedelta(minutes=30)
+# What py_webauthn raises for a registration it cannot verify. The attestation object is
+# client-controlled CBOR. Besides its own exception types the library lets KeyError, IndexError,
+# TypeError and ValueError through when the public key in it is malformed.
+_INVALID_REGISTRATION_ERRORS = (WebAuthnException, KeyError, IndexError, TypeError, ValueError)
 # Every ceremony requires user verification (PIN, biometric or device unlock). A passkey login
 # skips the second factor, so possession of the authenticator alone must not be enough.
 
@@ -253,7 +257,7 @@ def register_passkey(
             expected_rp_id=rp_id,
             require_user_verification=True,
         )
-    except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
+    except _INVALID_REGISTRATION_ERRORS as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
 
     row = _passkey_from_verification(user, verified, credential, name)
@@ -379,7 +383,7 @@ def signup_with_passkey(credential: dict, name: str | None) -> tuple[User, str]:
             expected_rp_id=rp_id,
             require_user_verification=True,
         )
-    except (InvalidRegistrationResponse, InvalidJSONStructure) as exc:
+    except _INVALID_REGISTRATION_ERRORS as exc:
         raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value) from exc
 
     existing = account_blocking_signup(consumed.signup_email)

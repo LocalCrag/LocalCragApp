@@ -1,8 +1,11 @@
+import hashlib
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
 import pytz
+from webauthn.helpers.encode_cbor import encode_cbor
 
 from extensions import db
 from messages.messages import ResponseMessage
@@ -676,3 +679,66 @@ def test_adding_a_passkey_ends_other_sessions(client, admin_token):
     assert registered.status_code == 201
     assert Session.query.filter_by(id=other_id).first() is None
     assert Session.query.filter_by(id=hash_token(admin_token.session_id)).first() is not None
+
+
+class _MalformedKeyPasskey(VirtualPasskey):
+    """An authenticator whose attestation carries a hand-made COSE public key."""
+
+    def __init__(self, user_handle: str, cose_key: bytes):
+        super().__init__(user_handle)
+        self.cose_key = cose_key
+
+    def _authenticator_data(self, rp_id: str, sign_count: int, attested: bool) -> bytes:
+        flags = 0x01 | 0x04 | 0x40
+        attested_data = bytes(16) + len(self.credential_id).to_bytes(2, "big") + self.credential_id + self.cose_key
+        return hashlib.sha256(rp_id.encode()).digest() + bytes([flags]) + sign_count.to_bytes(4, "big") + attested_data
+
+
+_MALFORMED_COSE_KEYS = {
+    "unsupported key type": encode_cbor({1: 99, 3: -7}),
+    "no algorithm": encode_cbor({1: 2, -1: 1, -2: bytes(32), -3: bytes(32)}),
+    "no key type": encode_cbor({3: -7}),
+    "unknown algorithm": encode_cbor({1: 2, 3: 12345, -1: 1, -2: bytes(32), -3: bytes(32)}),
+    "not a map": encode_cbor([1, 2, 3]),
+    "truncated": encode_cbor({1: 2, 3: -7, -1: 1, -2: bytes(32), -3: bytes(32)})[:20],
+    "empty": b"",
+}
+
+
+@pytest.mark.parametrize("cose_key", _MALFORMED_COSE_KEYS.values(), ids=_MALFORMED_COSE_KEYS.keys())
+def test_passkey_signup_rejects_malformed_public_key(client, cose_key):
+    email = "malformed-key@localcrag.invalid.org"
+    options = client.post(
+        "/api/passkeys/signup/options",
+        json={"firstname": "Ada", "lastname": "Lovelace", "email": email},
+    )
+    assert options.status_code == 200
+    authenticator = _MalformedKeyPasskey(options.json["user"]["id"], cose_key)
+    rejected = client.post(
+        "/api/passkeys/signup/verify",
+        json={"credential": authenticator.registration_credential(options.json, ORIGIN), "name": "Phone"},
+    )
+    assert rejected.status_code == 401
+    assert rejected.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
+    assert User.find_by_email(email) is None
+    assert PasskeyCredential.query.count() == 0
+
+
+@pytest.mark.parametrize("cose_key", _MALFORMED_COSE_KEYS.values(), ids=_MALFORMED_COSE_KEYS.keys())
+def test_passkey_registration_rejects_malformed_public_key(client, admin_token, cose_key):
+    user = User.find_by_email("admin@localcrag.invalid.org")
+    options = client.post("/api/passkeys/register/options", json={"password": "admin"}, token=admin_token)
+    assert options.status_code == 200
+    authenticator = _MalformedKeyPasskey(options.json["user"]["id"], cose_key)
+    rejected = client.post(
+        "/api/passkeys/register/verify",
+        json={
+            "credential": authenticator.registration_credential(options.json, ORIGIN),
+            "name": "Laptop",
+            "password": "admin",
+        },
+        token=admin_token,
+    )
+    assert rejected.status_code == 401
+    assert rejected.json["message"] == ResponseMessage.WRONG_CREDENTIALS.value
+    assert PasskeyCredential.query.filter_by(user_id=user.id).count() == 0
