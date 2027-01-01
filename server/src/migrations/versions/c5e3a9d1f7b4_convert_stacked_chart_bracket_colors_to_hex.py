@@ -1,7 +1,7 @@
 """Convert stacked chart bracket colors of scales to hex.
 
 Revision ID: c5e3a9d1f7b4
-Revises: a3c7e1f5b9d2
+Revises: b7d4e2a9c6f1
 Create Date: 2027-01-01
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 from migrations.util_scripts.bracket_color_to_hex import bracket_color_to_hex
 
 revision = "c5e3a9d1f7b4"
-down_revision = "a3c7e1f5b9d2"
+down_revision = "b7d4e2a9c6f1"
 branch_labels = None
 depends_on = None
 
