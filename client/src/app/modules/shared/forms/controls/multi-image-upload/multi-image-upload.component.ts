@@ -1,5 +1,8 @@
 import {
+  AfterViewInit,
   Component,
+  computed,
+  DestroyRef,
   forwardRef,
   Injector,
   OnInit,
@@ -17,8 +20,12 @@ import {
 } from '../../../../../utility/image-edit';
 import {
   ControlValueAccessor,
+  NG_VALIDATORS,
   NG_VALUE_ACCESSOR,
   NgControl,
+  TouchedChangeEvent,
+  ValidationErrors,
+  Validator,
 } from '@angular/forms';
 import { File } from '../../../../../models/file';
 import { User } from '../../../../../models/user';
@@ -26,6 +33,7 @@ import { Store } from '@ngrx/store';
 import { selectInstanceSettingsState } from '../../../../../ngrx/selectors/instance-settings.selectors';
 import { selectCurrentUser } from '../../../../../ngrx/selectors/auth.selectors';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -50,6 +58,11 @@ import { sharedLucideIcons } from '../../../utils/prime-icon';
       useExisting: forwardRef(() => MultiImageUploadComponent),
       multi: true,
     },
+    {
+      provide: NG_VALIDATORS,
+      useExisting: forwardRef(() => MultiImageUploadComponent),
+      multi: true,
+    },
     provideIcons(sharedLucideIcons),
   ],
   encapsulation: ViewEncapsulation.None,
@@ -64,7 +77,9 @@ import { sharedLucideIcons } from '../../../utils/prime-icon';
     FileDropZoneComponent,
   ],
 })
-export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
+export class MultiImageUploadComponent
+  implements OnInit, AfterViewInit, ControlValueAccessor, Validator
+{
   public uploadUrl: string;
   public readonly isDisabled = signal(false);
   public formControl: NgControl;
@@ -88,6 +103,18 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
   private inj = inject(Injector);
   private store = inject(Store);
   private uploadService = inject(UploadService);
+  private destroyRef = inject(DestroyRef);
+  private pendingUploads = 0;
+  private readonly uploading = signal(false);
+  private readonly touched = signal(false);
+
+  /**
+   * Saving is blocked while an upload runs. The forms mark their controls as
+   * touched on a rejected save, which is when the reason is shown.
+   */
+  public readonly showUploadingHint = computed(
+    () => this.uploading() && this.touched(),
+  );
 
   /**
    * Initializes the uploader component.
@@ -101,6 +128,25 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
     this.store.select(selectCurrentUser).subscribe((user) => {
       this.currentUser.set(user);
     });
+  }
+
+  /**
+   * Follows the touched state of the bound control. It is only available once
+   * the form directive on the host element has been initialised.
+   */
+  ngAfterViewInit() {
+    const control = this.formControl?.control;
+    if (!control) {
+      return;
+    }
+    this.touched.set(control.touched);
+    control.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event instanceof TouchedChangeEvent) {
+          this.touched.set(event.touched);
+        }
+      });
   }
 
   /**
@@ -139,10 +185,11 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
   }
 
   /**
-   * Validates whether there is an image uploaded.
+   * The control is invalid while an upload is running. The value only changes
+   * when the upload has ended, so a form saved before that would miss the image.
    */
-  validate() {
-    return this.files().length > 0;
+  validate(): ValidationErrors | null {
+    return this.pendingUploads > 0 ? { uploading: true } : null;
   }
 
   /**
@@ -268,13 +315,28 @@ export class MultiImageUploadComponent implements OnInit, ControlValueAccessor {
       return;
     }
     this.startProgress();
+    this.setPendingUploads(this.pendingUploads + 1);
     uploadFormFiles(this.http, this.uploadUrl, accepted, {
       onProgress: (progress) => this.setProgress({ progress }),
-      onBody: (body) => this.setMedia({ originalEvent: { body } }),
+      onBody: (body) => {
+        this.setPendingUploads(this.pendingUploads - 1);
+        this.setMedia({ originalEvent: { body } });
+      },
       onError: () => {
+        this.setPendingUploads(this.pendingUploads - 1);
         this.showProgressBar.set(false);
       },
     });
+  }
+
+  /**
+   * Re-runs the validators so the parent form is invalid while an upload runs.
+   * The value has not changed, so no value or status event is emitted.
+   */
+  private setPendingUploads(count: number): void {
+    this.pendingUploads = count;
+    this.uploading.set(count > 0);
+    this.formControl?.control?.updateValueAndValidity({ emitEvent: false });
   }
 
   /**

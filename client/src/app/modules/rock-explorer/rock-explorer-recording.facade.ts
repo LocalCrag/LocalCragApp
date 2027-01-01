@@ -1109,12 +1109,11 @@ export class RockExplorerRecordingFacade {
     tag.object = feature;
     tag.objectType = ObjectType.RockExplorerFeature;
     galleryImage.tags = [tag];
-    const created = await firstValueFrom(
-      this.galleryService.createGalleryImage(galleryImage),
-    );
-    created.lat = lat;
-    created.lng = lng;
-    await firstValueFrom(this.galleryService.updateGalleryImage(created));
+    // Position goes with the create: a second request could fail after the
+    // image exists, and the retry would then upload it again.
+    galleryImage.lat = lat;
+    galleryImage.lng = lng;
+    await firstValueFrom(this.galleryService.createGalleryImage(galleryImage));
   }
 
   async editRecordInfo(): Promise<void> {
@@ -1515,6 +1514,17 @@ export class RockExplorerRecordingFacade {
     }
     if (this.recordingSession.shouldSyncNow()) {
       void this.persistAndSync(false);
+    }
+  }
+
+  /**
+   * Paint the recorded track again after the host cleared the path overlay
+   * (closing the feature panel) or recreated the layers (base style switch).
+   * Without this the track stays hidden until the next kept GPS fix.
+   */
+  restoreRecordingPathsOnMap(): void {
+    if (this.host.ui.recordModeActive()) {
+      this.refreshRecordingPathsOnMap();
     }
   }
 

@@ -88,6 +88,7 @@
   "todoButton.choosePriority": "Scegli la priorità",
   "singleImageUploader.browseFilesButtonLabel": "Sfoglia",
   "singleImageUploader.dropImageHint": "Trascina un'immagine qui",
+  "singleImageUploader.uploadInProgressHint": "Attendi il completamento del caricamento.",
   "singleImageUploader.dropImagesHint": "Trascina le immagini qui",
   "singleImageUploader.adjustCropDoneButtonLabel": "Fine",
   "singleImageUploader.adjustCropResetButtonLabel": "Ripristina al centro",

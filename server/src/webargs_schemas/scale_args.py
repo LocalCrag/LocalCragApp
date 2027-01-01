@@ -2,6 +2,7 @@ from marshmallow import ValidationError, validate
 from webargs import fields
 
 from models.enums.line_type_enum import LineTypeEnum
+from util.validators import color_validator
 
 
 def validate_bar_chart_brackets(brackets):
@@ -32,7 +33,7 @@ bar_chart_bracket_args = {
 
 stacked_chart_bracket_args = {
     "value": fields.Integer(required=True, allow_none=False),
-    "color": fields.String(required=True, allow_none=False),
+    "color": fields.String(required=True, allow_none=False, validate=color_validator),
 }
 
 grade_bracket_args = {
