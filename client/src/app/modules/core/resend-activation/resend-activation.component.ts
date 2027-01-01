@@ -90,7 +90,10 @@ export class ResendActivationComponent implements OnInit {
       return;
     }
     this.submitting.set(true);
-    const email = (this.resendForm.get('email').value as string).toLowerCase();
+    // Autofill and copy-paste often add a space that matches no account.
+    const email = (this.resendForm.get('email').value as string)
+      .trim()
+      .toLowerCase();
     this.authCrud
       .resendActivation(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
