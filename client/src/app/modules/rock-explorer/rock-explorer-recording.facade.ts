@@ -1004,6 +1004,23 @@ export class RockExplorerRecordingFacade {
   }
 
   /**
+   * Id for creating `feature` on the server from the panel. Only the active
+   * recording draft that has no server id yet gets one: the id the draft sync
+   * uses, so that both creates end up as one server draft. Every other new
+   * feature gets its id from the server.
+   */
+  createIdForEditedFeature(feature: RockExplorerFeature): string | undefined {
+    const session = this.recordingSession;
+    if (!session || !this.activeLocalId) {
+      return undefined;
+    }
+    if (feature.id || session.feature.id || feature.status !== 'draft') {
+      return undefined;
+    }
+    return this.draftSync.createIdFor(this.activeLocalId);
+  }
+
+  /**
    * Copy parking sites saved in the Misc tab onto the active recording
    * session, so the next draft sync or publish does not send the old list.
    */

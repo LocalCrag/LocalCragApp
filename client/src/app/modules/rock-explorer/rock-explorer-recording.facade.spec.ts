@@ -5,7 +5,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { toast } from '@spartan-ng/brain/sonner';
 import { FeatureCollection, Geometry, Polygon } from 'geojson';
-import { of, throwError } from 'rxjs';
+import { Observable, firstValueFrom, from, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
 import { Tag } from '../../models/tag';
@@ -1029,6 +1029,79 @@ describe('RockExplorerRecordingFacade', () => {
         (await store.get(localId))!.snapshot,
       );
       expect(restored.feature.topoLinks).toEqual(saved.topoLinks);
+    });
+
+    it('creates an unsynced draft from the panel under the id of a sync that is in flight', async () => {
+      // Stand-in for the server: a create with a known id updates that row.
+      const rows = new Map<string, RockExplorerFeature>();
+      let releaseQueued!: () => void;
+      const queuedMayAnswer = new Promise<void>((resolve) => {
+        releaseQueued = resolve;
+      });
+      api.createFeature.mockImplementation(
+        (feature: RockExplorerFeature, clientId?: string) => {
+          const id = clientId ?? `generated-${rows.size + 1}`;
+          const row = Object.assign(new RockExplorerFeature(), feature, { id });
+          rows.set(id, row);
+          // The first create (from the draft sync) stays in flight.
+          return rows.size === 1 && api.createFeature.mock.calls.length === 1
+            ? from(queuedMayAnswer.then(() => row))
+            : of(row);
+        },
+      );
+
+      online = false;
+      const localId = await recordTriangle();
+      expect((await store.get(localId))?.serverId).toBeNull();
+      online = true;
+
+      const flushing = facade.persistAndSync(true);
+      await vi.waitFor(() =>
+        expect(api.createFeature).toHaveBeenCalledTimes(1),
+      );
+
+      // Edit info is saved while that request is still open.
+      const edited = new RockExplorerFeature();
+      edited.status = 'draft';
+      edited.title = 'Hidden wall';
+      edited.accessIssues = [];
+      facade.syncRecordingSessionFromEditedFeature(edited);
+      const createId = facade.createIdForEditedFeature(edited);
+      expect(createId).toBe(localId);
+      const saved = await firstValueFrom(
+        api.createFeature(edited, createId) as Observable<RockExplorerFeature>,
+      );
+      facade.syncRecordingSessionFromEditedFeature(saved);
+      const afterSave = facade.persistAndSync(true);
+
+      releaseQueued();
+      await Promise.all([flushing, afterSave]);
+
+      expect([...rows.keys()]).toEqual([localId]);
+      expect(api.createFeature).toHaveBeenCalledTimes(2);
+      const draft = await store.get(localId);
+      expect(draft?.serverId).toBe(localId);
+      expect(draft?.syncStatus).toBe('synced');
+      const resent = api.updateFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(resent.id).toBe(localId);
+      expect(resent.title).toBe('Hidden wall');
+      // Synced now: the panel updates instead of creating.
+      expect(facade.createIdForEditedFeature(edited)).toBeUndefined();
+    });
+
+    it('leaves the id of other new features to the server', async () => {
+      const newFeature = new RockExplorerFeature();
+      newFeature.status = 'published';
+      expect(facade.createIdForEditedFeature(newFeature)).toBeUndefined();
+      const draftWithoutSession = new RockExplorerFeature();
+      draftWithoutSession.status = 'draft';
+      expect(
+        facade.createIdForEditedFeature(draftWithoutSession),
+      ).toBeUndefined();
+
+      online = false;
+      await recordTriangle();
+      expect(facade.createIdForEditedFeature(newFeature)).toBeUndefined();
     });
   });
 

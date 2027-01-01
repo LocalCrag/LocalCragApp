@@ -883,7 +883,11 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.ui.saving.set(true);
     const request$ = feature.id
       ? this.rockExplorerService.updateFeature(feature)
-      : this.rockExplorerService.createFeature(feature);
+      : this.rockExplorerService.createFeature(
+          feature,
+          // An unsynced recording draft is created under the id its sync uses.
+          this.recording.createIdForEditedFeature(feature),
+        );
 
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (saved) => {

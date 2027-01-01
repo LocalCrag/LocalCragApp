@@ -449,3 +449,50 @@ def test_publish_draft_with_body_device_id(client, member_token):
     geo = client.get("/api/rock-explorer/features.geojson", token=member_token).json
     ids = {f["id"] for f in geo["features"]}
     assert feature_id in ids
+
+
+def test_create_draft_with_client_id_is_idempotent(client, member_token, admin_token):
+    """A create repeated with the same client id updates the draft instead of adding a second one."""
+    client_id = "3f6f1d0e-6c1b-4c56-9a7e-0d1f6f1d2a11"
+    first = client.post(
+        "/api/rock-explorer/features",
+        token=member_token,
+        json=_draft_payload(id=client_id),
+    )
+    assert first.status_code == 201
+    assert first.json["id"] == client_id
+
+    # Response lost: the client sends the create again, with a newer body.
+    again = client.post(
+        "/api/rock-explorer/features",
+        token=member_token,
+        json=_draft_payload(id=client_id, title="Edited since", paths=[_gps_path()]),
+    )
+    assert again.status_code == 200
+    assert again.json["id"] == client_id
+    assert again.json["title"] == "Edited since"
+    assert len(again.json["paths"]) == 1
+
+    drafts = client.get("/api/rock-explorer/features?status=draft", token=member_token).json
+    assert [d["id"] for d in drafts] == [client_id]
+
+    # The repeat is checked like an update: device lock and ownership still apply.
+    other_device = client.post(
+        "/api/rock-explorer/features",
+        token=member_token,
+        json=_draft_payload(id=client_id, recordingDeviceId="device-b"),
+    )
+    assert other_device.status_code == 409
+    other_user = client.post(
+        "/api/rock-explorer/features",
+        token=admin_token,
+        json=_draft_payload(id=client_id),
+    )
+    assert other_user.status_code == 401
+
+    invalid = client.post(
+        "/api/rock-explorer/features",
+        token=member_token,
+        json=_draft_payload(id="not-a-uuid"),
+    )
+    assert invalid.status_code == 400
