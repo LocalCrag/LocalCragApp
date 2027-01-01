@@ -44,13 +44,19 @@ export class RockExplorerService {
       .pipe(map(RockExplorerFeature.deserialize));
   }
 
+  /**
+   * @param clientId Optional UUID the server uses as the feature id. Sending
+   * the same create again then updates that feature instead of adding another.
+   */
   public createFeature(
     feature: RockExplorerFeature,
+    clientId?: string,
   ): Observable<RockExplorerFeature> {
+    const body = RockExplorerFeature.serialize(feature);
     return this.http
       .post(
         this.api.rockExplorer.createFeature(),
-        RockExplorerFeature.serialize(feature),
+        clientId ? { ...body, id: clientId } : body,
       )
       .pipe(map(RockExplorerFeature.deserialize));
   }

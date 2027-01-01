@@ -191,6 +191,32 @@ describe('RockExplorerDraftSyncService', () => {
     expect(await rockExplorerDraftDb.ops.count()).toBe(0);
   });
 
+  it('sends the local id with a create so a repeated create is not a second draft', async () => {
+    const localId = '3f6f1d0e-6c1b-4c56-9a7e-0d1f6f1d2a11';
+    await seedDraft(localId, { twoPoints: true });
+    await sync.enqueueUpsert(localId);
+
+    // The server created the draft, but the response never arrived.
+    createFeature.mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' }),
+      ),
+    );
+    await sync.flush({ online: true });
+    expect((await store.get(localId))?.serverId).toBeNull();
+
+    const created = new RockExplorerFeature();
+    created.id = localId;
+    created.status = 'draft';
+    createFeature.mockReturnValueOnce(of(created));
+    await sync.flush({ online: true });
+
+    expect(createFeature).toHaveBeenCalledTimes(2);
+    expect(createFeature.mock.calls[0][1]).toBe(localId);
+    expect(createFeature.mock.calls[1][1]).toBe(localId);
+    expect((await store.get(localId))?.serverId).toBe(localId);
+  });
+
   it('uploads the draft again when its server copy was deleted (404)', async () => {
     await seedDraft('L-gone', { twoPoints: true, serverId: 'srv-deleted' });
     await sync.enqueueUpsert('L-gone');

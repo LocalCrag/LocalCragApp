@@ -22,6 +22,8 @@ export type FlushOptions = {
 const MAX_TRANSIENT_ATTEMPTS = 5;
 const BACKOFF_START_MS = 1000;
 const BACKOFF_MAX_MS = 30_000;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Coalesced outbound upsert queue + flush against RockExplorerService.
@@ -53,6 +55,14 @@ export class RockExplorerDraftSyncService {
 
   isOnline(): boolean {
     return typeof navigator !== 'undefined' && navigator.onLine;
+  }
+
+  /**
+   * Id to send when a draft is created on the server. The local id doubles as
+   * the server id, so every create of the same draft addresses the same row.
+   */
+  createIdFor(localId: string): string | undefined {
+    return UUID_PATTERN.test(localId) ? localId : undefined;
   }
 
   /**
@@ -213,7 +223,11 @@ export class RockExplorerDraftSyncService {
       }
     }
     if (!draft.serverId) {
-      const created = await firstValueFrom(this.api.createFeature(feature));
+      // The local id doubles as the server id, so a create that is sent again
+      // after its response was lost does not leave a second server draft.
+      const created = await firstValueFrom(
+        this.api.createFeature(feature, this.createIdFor(localId)),
+      );
       await this.store.patch(localId, {
         serverId: created.id,
         syncStatus: 'syncing',
