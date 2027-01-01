@@ -83,6 +83,21 @@ describe('topoLinePaintFrom', () => {
     expect(paint.color).toBe('#FFE016');
     expect(paint.highlight).toBe('#FF0000');
   });
+
+  it('derives valid colors from a scale color that is not hex', () => {
+    const paint = topoLinePaintFrom(settings, line, 'rgb(239, 68, 68)');
+    expect(paint.color).toBe('rgb(239, 68, 68)');
+    expect(paint.highlight).toBe('#ff8080');
+    expect(paint.text).toBe('#ffffff');
+    expect(paint.highlightText).toBe('#000000');
+  });
+
+  it('falls back to the arrow colors for a scale color it cannot read', () => {
+    const paint = topoLinePaintFrom(settings, line, 'hsv(0, 72%, 94%)');
+    expect(paint.highlight).toBe('#FF0000');
+    expect(paint.text).toBe('#000000');
+    expect(paint.highlightText).toBe('#ffffff');
+  });
 });
 
 describe('TopoLineColorPipe', () => {
