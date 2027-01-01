@@ -10,6 +10,7 @@ from webargs.flaskparser import parser
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from error_handling.http_exceptions.conflict import Conflict
+from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from helpers.user_helpers import (
@@ -34,6 +35,7 @@ from models.crag import Crag
 from models.enums.line_type_enum import LineTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.enums.user_promotion_enum import UserPromotionEnum
+from models.file import File
 from models.gallery_image import GalleryImage
 from models.instance_settings import InstanceSettings
 from models.line import Line
@@ -456,14 +458,22 @@ class UpdateAccount(MethodView):
         if not is_valid_email(email_canonical):
             raise BadRequest(ResponseMessage.EMAIL_INVALID.value)
 
+        if user_data["avatar"] is not None and db.session.get(File, user_data["avatar"]) is None:
+            raise NotFound()
+
+        changes_email = user.email != email_canonical
+        if changes_email:
+            # Same response either way, and only after the account holder proves
+            # they still have the password or passkey. A session cookie is not enough.
+            # Checked before any field is set: the passkey check commits the session,
+            # which would save the other edits of a request that is then refused.
+            _require_email_change_proof(user, user_data)
+
         user.avatar_id = user_data["avatar"]
         user.firstname = user_data["firstname"]
         user.lastname = user_data["lastname"]
 
-        if user.email != email_canonical:
-            # Same response either way, and only after the account holder proves
-            # they still have the password or passkey. A session cookie is not enough.
-            _require_email_change_proof(user, user_data)
+        if changes_email:
             tokens = _start_email_change(user, email_canonical)
             if tokens is not None:
                 confirm_token, cancel_token = tokens
@@ -723,14 +733,9 @@ class GetUserStatistics(MethodView):
                 ascents_per_year[y] = ascents_per_year.get(y, 0) + 1
 
             ref = line.user_grade_value if display_user_grades else line.author_grade_value
-            if (
-                ascent.ascent_date is not None
-                and ref is not None
-                and ref > 0
-                and line.type is not None
-                and line.grade_scale
-            ):
-                session_grades[(ascent.ascent_date.isoformat(), line.type.value, line.grade_scale)].append(int(ref))
+            # An ascent logged with only a year has no session day: its `ascent_date` is 1 January of that year.
+            if ascent.date is not None and ref is not None and ref > 0 and line.type is not None and line.grade_scale:
+                session_grades[(ascent.date.isoformat(), line.type.value, line.grade_scale)].append(int(ref))
             if ref > 0 and ascent.grade_value > 0:
                 if ascent.grade_value > ref:
                     upgrades += 1
