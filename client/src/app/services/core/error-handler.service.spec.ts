@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { ErrorHandlerService } from './error-handler.service';
 import { toastNotification } from '../../ngrx/actions/notifications.actions';
+import { unauthorizedResponse } from '../../ngrx/actions/auth.actions';
 
 describe('ErrorHandlerService', () => {
   let service: ErrorHandlerService;
@@ -37,4 +38,27 @@ describe('ErrorHandlerService', () => {
       expect(store.dispatch).toHaveBeenCalledWith(toastNotification(message));
     },
   );
+
+  it('reports a 401 UNAUTHORIZED response to the auth state', () => {
+    service.handleUnauthorized(
+      new HttpErrorResponse({
+        status: 401,
+        error: { message: 'UNAUTHORIZED' },
+      }),
+    );
+
+    expect(store.dispatch).toHaveBeenCalledWith(unauthorizedResponse());
+  });
+
+  it.each([
+    [401, 'OLD_PASSWORD_INCORRECT'],
+    [401, 'WRONG_CREDENTIALS'],
+    [403, 'UNAUTHORIZED'],
+  ] as const)('does not question the session for %s %s', (status, message) => {
+    service.handleUnauthorized(
+      new HttpErrorResponse({ status, error: { message } }),
+    );
+
+    expect(store.dispatch).not.toHaveBeenCalled();
+  });
 });

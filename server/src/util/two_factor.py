@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import io
+import logging
 import secrets
 import struct
 import time
@@ -33,10 +34,14 @@ from util.rate_limit import (
 )
 from util.token_hash import hash_token
 from util.totp_secret_box import (
+    TotpKeyMissing,
+    TotpSecretUnreadable,
     open_totp_secret,
     seal_totp_secret,
     totp_encryption_available,
 )
+
+logger = logging.getLogger(__name__)
 
 CHALLENGE_TTL = timedelta(minutes=10)
 EMAIL_CODE_TTL = timedelta(minutes=10)
@@ -136,8 +141,19 @@ def match_totp(secret: str | None, code: str, last_counter: int | None) -> int |
     """
     Returns the matched time counter, or None. A counter at or below last_counter is rejected
     so the same authenticator code cannot be used twice. secret is the stored, encrypted value.
+
+    A secret that cannot be read, because TOTP_ENCRYPTION_KEY was changed or removed, matches no
+    code. The user then signs in with an emailed code or a reset link and sets the authenticator
+    up again.
     """
-    secret = open_totp_secret(secret)
+    try:
+        secret = open_totp_secret(secret)
+    except (TotpSecretUnreadable, TotpKeyMissing):
+        logger.error(
+            "An authenticator secret cannot be read: TOTP_ENCRYPTION_KEY is missing or is not the key "
+            "the secret was stored with. No authenticator code is accepted for this user."
+        )
+        return None
     if not secret:
         return None
     normalized = code.strip()

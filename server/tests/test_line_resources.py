@@ -9,6 +9,7 @@ from models.enums.line_type_enum import LineTypeEnum
 from models.enums.publication_status_enum import PublicationStatusEnum
 from models.enums.starting_position_enum import StartingPositionEnum
 from models.file import File
+from models.history_item import HistoryItem
 from models.line import Line
 from models.line_path import LinePath
 from models.scale import Scale
@@ -1569,6 +1570,49 @@ def test_edit_line_with_ascents_to_a_scale_without_the_voted_grade(client, moder
     # The sample ascent is a "hard" vote for grade 22, which the new scale does not have.
     assert rv.status_code == 200
     assert (rv.json["authorGradeValue"], rv.json["userGradeValue"]) == (2, 2)
+
+
+def test_rejected_line_update_commits_nothing(client, moderator_token, monkeypatch):
+    line = Line.find_by_slug("super-spreader")
+    assert line.ascent_count > 0
+    old_name = line.name
+    old_grade = line.author_grade_value
+    history_items_before = HistoryItem.query.count()
+
+    # The test transaction hides the difference between flushed and committed state, so the commits
+    # of the request are recorded together with what they would have persisted.
+    committed = []
+    real_commit = db.session.commit
+
+    def recording_commit():
+        committed.append((line.name, line.author_grade_value, HistoryItem.query.count()))
+        real_commit()
+
+    monkeypatch.setattr(db.session, "commit", recording_commit)
+
+    line_data = _boulder_line_payload("Renamed by a rejected update", -1)
+    rv = client.put("/api/lines/super-spreader", token=moderator_token, json=line_data)
+    monkeypatch.undo()
+
+    assert rv.status_code == 400
+    assert rv.json["message"] == "Cannot change a line to a project if it has been ticked!"
+    assert all(state == (old_name, old_grade, history_items_before) for state in committed)
+
+
+def test_line_update_writes_grade_history_after_saving(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line_id = line.id
+    old_grade = line.author_grade_value
+    new_grade = old_grade + 1
+    history_items_before = HistoryItem.query.filter_by(object_id=line_id).count()
+
+    rv = client.put("/api/lines/the-vessel", token=moderator_token, json=_boulder_line_payload("The Vessel", new_grade))
+
+    assert rv.status_code == 200
+    assert rv.json["authorGradeValue"] == new_grade
+    items = HistoryItem.query.filter_by(object_id=line_id, property_name="grade_value").all()
+    assert HistoryItem.query.filter_by(object_id=line_id).count() == history_items_before + 1
+    assert (items[-1].old_value, items[-1].new_value) == (str(old_grade), str(new_grade))
 
 
 def test_successful_get_lines_for_line_editor(client, moderator_token):

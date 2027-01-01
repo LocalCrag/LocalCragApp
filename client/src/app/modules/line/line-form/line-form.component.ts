@@ -997,22 +997,24 @@ export class LineFormComponent implements OnInit {
       // Edit an existing line.
       if (existing) {
         line.slug = existing.slug;
-        this.linesService.updateLine(line).subscribe((line) => {
-          this.store.dispatch(toastNotification('LINE_UPDATED'));
-          this.router.navigate([
-            '/topo',
-            this.cragSlug,
-            this.sectorSlug,
-            this.areaSlug,
-            line.slug,
-          ]);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.linesService.updateLine(line).subscribe({
+          next: (line) => {
+            this.store.dispatch(toastNotification('LINE_UPDATED'));
+            this.router.navigate([
+              '/topo',
+              this.cragSlug,
+              this.sectorSlug,
+              this.areaSlug,
+              line.slug,
+            ]);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
         // Create a new line. From a topo image, continue by drawing its path.
-        this.linesService
-          .createLine(line, this.areaSlug)
-          .subscribe((createdLine) => {
+        this.linesService.createLine(line, this.areaSlug).subscribe({
+          next: (createdLine) => {
             this.store.dispatch(toastNotification('LINE_CREATED'));
             if (this.drawOnTopoImageId) {
               void this.router.navigate(
@@ -1037,7 +1039,9 @@ export class LineFormComponent implements OnInit {
               ]);
             }
             this.loadingState.set(LoadingState.DEFAULT);
-          });
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
+        });
       }
     } else {
       this.formDirective.markAsTouched();
