@@ -100,6 +100,8 @@ describe('LineListComponent', () => {
       todos?: string[];
       gymMode?: boolean;
       renderedLanguage$?: Observable<string>;
+      distributionFails?: boolean;
+      scaleFails?: boolean;
     } = {},
   ) {
     const scope = options.scope ?? {
@@ -120,17 +122,23 @@ describe('LineListComponent', () => {
     };
     scalesService = {
       getScale: vi.fn(() =>
-        of({
-          grades: [
-            { name: 'P', value: -1 },
-            { name: '6A', value: 10 },
-            { name: '8A', value: 22 },
-          ],
-        }),
+        options.scaleFails
+          ? throwError(() => new Error('500'))
+          : of({
+              grades: [
+                { name: 'P', value: -1 },
+                { name: '6A', value: 10 },
+                { name: '8A', value: 22 },
+              ],
+            }),
       ),
     };
     // Like HTTP, the distribution arrives after ngOnInit has finished.
-    const later = () => of(distribution).pipe(observeOn(asapScheduler));
+    const later = () =>
+      (options.distributionFails
+        ? throwError(() => new Error('500'))
+        : of(distribution)
+      ).pipe(observeOn(asapScheduler));
     grades = {
       getAreaGrades: vi.fn(later),
       getSectorGrades: vi.fn(later),
@@ -636,5 +644,42 @@ describe('LineListComponent', () => {
     expect(component.scaleKey).toBe(component.availableScales()[2]);
     component.loadNextPage();
     expect(lastParams()).toEqual({ ...loaded, page: 2 });
+  });
+
+  it('lists the lines when the grade distribution request fails', async () => {
+    await render({
+      distributionFails: true,
+      pages: [{ items: [line('a')], hasNext: false }],
+    });
+
+    expect(linesService.getLines).toHaveBeenCalledTimes(1);
+    expect(lastParams()).not.toHaveProperty('grade_scale');
+    expect(component.lines().map((l) => l.id)).toEqual(['a']);
+    expect(component.loading).toBe(component.loadingStates.DEFAULT);
+  });
+
+  it('lists the lines without a grade range when the scale bounds request fails', async () => {
+    const saved: LineListFiltersPersisted = {
+      advanced: defaultLineListAdvancedFilters(),
+      grade: {
+        scale: { lineType: LineType.BOULDER, gradeScale: 'FB' },
+        range: [5, 12],
+      },
+    };
+    persist(saved);
+
+    await render({
+      scaleFails: true,
+      pages: [{ items: [line('a')], hasNext: false }],
+    });
+
+    expect(linesService.getLines).toHaveBeenCalledTimes(1);
+    expect(lastParams()).not.toHaveProperty('grade_scale');
+    expect(lastParams()).not.toHaveProperty('max_grade');
+    expect(component.lines().map((l) => l.id)).toEqual(['a']);
+    expect(component.gradeScaleBoundsLoading()).toBe(false);
+    expect(component.loading).toBe(component.loadingStates.DEFAULT);
+    // The saved filter is kept for the next visit.
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(saved);
   });
 });

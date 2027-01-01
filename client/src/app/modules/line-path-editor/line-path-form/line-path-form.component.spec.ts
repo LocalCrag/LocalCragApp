@@ -596,4 +596,23 @@ describe('LinePathFormComponent', () => {
       expect(orderedIds()).toEqual(['a']);
     });
   });
+
+  it('stops following the instance name when the editor is destroyed', async () => {
+    await render();
+    const title = TestBed.inject(Title);
+    const renamed = (instanceName: string) => ({
+      auth: { authResolved: true, user: null },
+      device: initialDeviceState,
+      instanceSettings: { ...initialInstanceSettingsState, instanceName },
+    });
+
+    store.setState(renamed('Renamed'));
+    expect(title.getTitle()).toBe('manageLinePathsBrowserTitle - Renamed');
+
+    fixture.destroy();
+    title.setTitle('Next page');
+    store.setState(renamed('Renamed again'));
+
+    expect(title.getTitle()).toBe('Next page');
+  });
 });

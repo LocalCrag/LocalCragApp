@@ -222,11 +222,14 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       this.refreshData();
     }
     if (!this.embedded) {
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('manageLinePathsBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('manageLinePathsBrowserTitle'))} - ${instanceName}`,
+          );
+        });
     }
   }
 

@@ -506,11 +506,14 @@ export class LineFormComponent implements OnInit {
           });
       } else {
         this.setPageTitle();
-        this.store.select(selectInstanceName).subscribe((instanceName) => {
-          this.title.setTitle(
-            `${this.translocoService.translate(marker('lineFormBrowserTitle'))} - ${instanceName}`,
-          );
-        });
+        this.store
+          .select(selectInstanceName)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((instanceName) => {
+            this.title.setTitle(
+              `${this.translocoService.translate(marker('lineFormBrowserTitle'))} - ${instanceName}`,
+            );
+          });
         this.lineForm.get('secret').setValue(this.parentArea()?.secret);
         this.lineForm.get('type').setValue(LineType.BOULDER);
         this.loadingState.set(LoadingState.DEFAULT);
@@ -537,6 +540,7 @@ export class LineFormComponent implements OnInit {
   private buildForm() {
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) => {
         this.faFormat.set(instanceSettings.faDefaultFormat);
         this.lineForm = this.fb.group(

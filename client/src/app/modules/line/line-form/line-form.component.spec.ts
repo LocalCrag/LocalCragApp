@@ -1,5 +1,6 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ActivatedRoute,
@@ -770,5 +771,26 @@ describe('LineFormComponent', () => {
         'the-line',
       ]);
     });
+  });
+
+  it('stops following the instance settings when the form is destroyed', async () => {
+    await render();
+    const store = TestBed.inject(MockStore);
+    const title = TestBed.inject(Title);
+    const renamed = (instanceName: string) => ({
+      auth: { authResolved: true, user: null },
+      instanceSettings: { ...initialInstanceSettingsState, instanceName },
+    });
+
+    store.setState(renamed('Renamed'));
+    expect(title.getTitle()).toBe('lineFormBrowserTitle - Renamed');
+    const lineForm = form();
+
+    fixture.destroy();
+    title.setTitle('Next page');
+    store.setState(renamed('Renamed again'));
+
+    expect(title.getTitle()).toBe('Next page');
+    expect(form()).toBe(lineForm);
   });
 });

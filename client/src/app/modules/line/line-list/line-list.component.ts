@@ -265,12 +265,17 @@ export class LineListComponent implements OnInit, PaginatedListView {
     } else {
       gradeDistributionObserver = this.regionService.getRegionGrades();
     }
-    gradeDistributionObserver.subscribe((gradeDistribution) => {
-      this.buildAvailableScales(gradeDistribution);
-      this.applyPersistedGradeState(loadLineListFilters(), () =>
-        this.loadFirstPage(),
-      );
-      this.cdr.markForCheck();
+    gradeDistributionObserver.subscribe({
+      next: (gradeDistribution) => {
+        this.buildAvailableScales(gradeDistribution);
+        this.applyPersistedGradeState(loadLineListFilters(), () =>
+          this.loadFirstPage(),
+        );
+        this.cdr.markForCheck();
+      },
+      // The grade distribution only feeds the grade filter. Without it the
+      // lines are still listed, just without that filter.
+      error: () => this.loadFirstPage(),
     });
 
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
@@ -676,24 +681,36 @@ export class LineListComponent implements OnInit, PaginatedListView {
     this.gradeScaleBoundsLoading.set(true);
     this.scalesService
       .getScale(sliderScale.value.lineType, sliderScale.value.gradeScale)
-      .subscribe((scale) => {
-        const maxGradeValue = Math.max(
-          ...scale.grades.map((grade) => grade.value),
-        );
-        this.maxGradeValue.set(maxGradeValue);
-        if (persistedRange) {
-          this.gradeFilterRange = [
-            Math.max(-2, Math.min(persistedRange[0], maxGradeValue)),
-            Math.max(-2, Math.min(persistedRange[1], maxGradeValue)),
-          ];
-        } else {
-          this.gradeFilterRange = [-2, maxGradeValue];
-        }
-        this.loadedGradeFilterRange = [...this.gradeFilterRange];
-        this.gradeScaleBoundsLoading.set(false);
-        this.persistLineListFilters();
-        this.cdr.markForCheck();
-        onReady?.();
+      .subscribe({
+        next: (scale) => {
+          const maxGradeValue = Math.max(
+            ...scale.grades.map((grade) => grade.value),
+          );
+          this.maxGradeValue.set(maxGradeValue);
+          if (persistedRange) {
+            this.gradeFilterRange = [
+              Math.max(-2, Math.min(persistedRange[0], maxGradeValue)),
+              Math.max(-2, Math.min(persistedRange[1], maxGradeValue)),
+            ];
+          } else {
+            this.gradeFilterRange = [-2, maxGradeValue];
+          }
+          this.loadedGradeFilterRange = [...this.gradeFilterRange];
+          this.gradeScaleBoundsLoading.set(false);
+          this.persistLineListFilters();
+          this.cdr.markForCheck();
+          onReady?.();
+        },
+        // Without the bounds there is no slider. The list still loads, with
+        // no grade range, and the saved filters stay as they are.
+        error: () => {
+          this.maxGradeValue.set(null);
+          this.gradeFilterRange = [-2, null];
+          this.loadedGradeFilterRange = [...this.gradeFilterRange];
+          this.gradeScaleBoundsLoading.set(false);
+          this.cdr.markForCheck();
+          onReady?.();
+        },
       });
   }
 
