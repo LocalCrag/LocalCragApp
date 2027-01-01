@@ -59,6 +59,55 @@ describe('MapMarkerConfigDialogComponent', () => {
     component.newMarker.subscribe((marker) => emitted.push(marker));
   });
 
+  function fill(type: MapMarkerType, name: string | null = null) {
+    component.mapMarkerForm.patchValue({
+      type,
+      name,
+      coordinates: { lat: 50, lng: 8 },
+    });
+  }
+
+  it('emits a new marker once', () => {
+    component.open();
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(MapMarkerType.PARKING);
+    expect(emitted[0].name).toBe('Lot');
+    expect(component.isOpen()).toBe(false);
+  });
+
+  it('does not emit a marker again when it is edited before the form is saved', () => {
+    component.open();
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+    const added = emitted[0];
+    expect(added.id).toBeFalsy();
+
+    // The parent list opens the unsaved marker for editing.
+    component.open(added);
+    fill(MapMarkerType.PARKING, 'Lower lot');
+    component.save();
+
+    expect(emitted).toEqual([added]);
+    expect(added.name).toBe('Lower lot');
+  });
+
+  it('does not emit a stored marker that is edited', () => {
+    const stored = Object.assign(new MapMarker(), {
+      id: 'marker-1',
+      type: MapMarkerType.PARKING,
+      coordinates: { lat: 50, lng: 8 },
+    });
+    component.open(stored);
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+
+    expect(emitted).toEqual([]);
+    expect(stored.name).toBe('Lot');
+  });
+
   it('refuses to add a marker without coordinates', () => {
     component.open();
     component.mapMarkerForm.patchValue({ type: MapMarkerType.PARKING });
