@@ -75,6 +75,8 @@ export class RulesReadStatusService {
 
   private cache = new Map<string, RulesReadStatusEntry>();
   private loaded$: Observable<void> | null = null;
+  /** Login state the current `loaded$` resolved with; null while it is pending. */
+  private loadedAsLoggedIn: boolean | null = null;
 
   /**
    * Returns the stored read entry for a given entity, loading the backing store
@@ -140,41 +142,58 @@ export class RulesReadStatusService {
    * the account API (see #1230). Always seeds from localStorage first; when
    * the user is logged in, merges account API rows on top and writes the merged
    * cache back to localStorage. Memoized via `shareReplay(1)`.
+   *
+   * A load that resolved as logged out is repeated once the user has logged in
+   * within the app, so the account rows are not skipped until a page reload.
    */
   private ensureLoaded(): Observable<void> {
-    if (!this.loaded$) {
-      this.loaded$ = this.waitForAuthResolved().pipe(
-        switchMap((isLoggedIn) => {
-          this.hydrateFromLocalStorage();
-          if (!isLoggedIn) {
-            return of(void 0);
-          }
-          return this.http
-            .get<RulesReadStatusRow[]>(this.api.account.getRulesReadStatus())
-            .pipe(
-              map((rows) => {
-                rows.forEach((row) => {
-                  this.cache.set(
-                    this.key(row.entityType as RulesEntityType, row.entityId),
-                    {
-                      readAt: this.normalizeAcknowledgedUpdatedAt(row.readAt),
-                      acknowledgedUpdatedAt:
-                        this.normalizeAcknowledgedUpdatedAt(
-                          row.acknowledgedRulesUpdatedAt,
-                        ),
-                    },
-                  );
-                });
-                // Keep localStorage in sync with the merged cache.
-                this.persistLocalStorage();
-              }),
-              catchError(() => of(void 0)),
-            );
-        }),
-        shareReplay(1),
-      );
-    }
-    return this.loaded$;
+    return this.store.pipe(
+      select(selectIsLoggedIn),
+      take(1),
+      switchMap((isLoggedInNow) => {
+        if (isLoggedInNow && this.loadedAsLoggedIn === false) {
+          this.loaded$ = null;
+        }
+        if (!this.loaded$) {
+          this.loaded$ = this.load();
+        }
+        return this.loaded$;
+      }),
+    );
+  }
+
+  private load(): Observable<void> {
+    this.loadedAsLoggedIn = null;
+    return this.waitForAuthResolved().pipe(
+      switchMap((isLoggedIn) => {
+        this.loadedAsLoggedIn = isLoggedIn;
+        this.hydrateFromLocalStorage();
+        if (!isLoggedIn) {
+          return of(void 0);
+        }
+        return this.http
+          .get<RulesReadStatusRow[]>(this.api.account.getRulesReadStatus())
+          .pipe(
+            map((rows) => {
+              rows.forEach((row) => {
+                this.cache.set(
+                  this.key(row.entityType as RulesEntityType, row.entityId),
+                  {
+                    readAt: this.normalizeAcknowledgedUpdatedAt(row.readAt),
+                    acknowledgedUpdatedAt: this.normalizeAcknowledgedUpdatedAt(
+                      row.acknowledgedRulesUpdatedAt,
+                    ),
+                  },
+                );
+              });
+              // Keep localStorage in sync with the merged cache.
+              this.persistLocalStorage();
+            }),
+            catchError(() => of(void 0)),
+          );
+      }),
+      shareReplay(1),
+    );
   }
 
   /**

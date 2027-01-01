@@ -4,6 +4,8 @@ from sqlalchemy import text
 from extensions import db
 from models.area import Area
 from models.crag import Crag
+from models.enums.line_type_enum import LineTypeEnum
+from models.enums.starting_position_enum import StartingPositionEnum
 from models.line import Line
 from models.recent_search import RecentSearch
 from models.secret_topo_entity import SecretTopoEntity
@@ -311,6 +313,56 @@ def test_search_caps_query_length(client):
     assert all(len(value) <= MAX_SEARCH_QUERY_LENGTH for value in sent_strings if value.startswith("superspread"))
 
 
+def _search_with_statements(client, url):
+    from sqlalchemy import event
+
+    statements = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = db.session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        rv = client.get(url)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert rv.status_code == 200, rv.text
+    return rv.json, statements
+
+
+def test_search_loads_results_in_a_bounded_number_of_statements(client):
+    _enable_fuzzystrmatch()
+    area_id = Area.get_id_by_slug("shark-attack")
+    for index in range(8):
+        line = Line()
+        line.name = f"Superspread {index}"
+        line.area_id = area_id
+        line.type = LineTypeEnum.BOULDER
+        line.grade_scale = "FB"
+        line.author_grade_value = 10
+        line.user_grade_value = 10
+        line.starting_position = StartingPositionEnum.STAND
+        db.session.add(line)
+    db.session.commit()
+
+    mixed, mixed_statements = _search_with_statements(client, "/api/search/superspread")
+    assert len(mixed) == 10
+    assert len({result["type"] for result in mixed}) >= 1
+    lines, line_statements = _search_with_statements(client, "/api/search/superspread?objectType=Line")
+    assert len(lines) == 10
+    assert all(result["type"] == "LINE" for result in lines)
+    assert all(result["item"]["area"]["sector"]["crag"]["slug"] for result in lines)
+    few, few_statements = _search_with_statements(client, "/api/search/superspread?objectType=Crag")
+    assert 0 < len(few) < len(lines)
+
+    # One statement for the settings, one for the matches, then one per result type plus its
+    # eager loads. The count must not grow with the number of results.
+    assert len(line_statements) <= 6, line_statements
+    assert len(line_statements) <= len(few_statements) + 3, (line_statements, few_statements)
+    assert len(mixed_statements) <= 14, mixed_statements
+
+
 def test_search_rejects_control_characters(client):
     _enable_fuzzystrmatch()
     for query in ["super%00spread", "super%0Aspread", "super%1Bspread", "super%7Fspread", "super%C2%85spread"]:
@@ -322,6 +374,15 @@ def test_search_allows_non_ascii_names(client):
     _enable_fuzzystrmatch()
     rv = client.get("/api/search/Gr%C3%BCne%20W%C3%A4nd")
     assert rv.status_code == 200, rv.text
+
+
+def test_search_allows_slashes_in_query(client):
+    _enable_fuzzystrmatch()
+    # A slash arrives percent-encoded and is decoded before routing.
+    for query in ("6a%2F6b", "Hin%2FHer", "trailing%2F"):
+        rv = client.get(f"/api/search/{query}")
+        assert rv.status_code == 200, query
+        assert isinstance(rv.json, list)
 
 
 def test_search_is_rate_limited_per_client_address(client):
