@@ -1,0 +1,19 @@
+<ng-container *transloco="let t; read: 'loadError'">
+  <div class="load-error" data-cy="load-error">
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleX" />
+      <p hlmAlertDescription>{{ message() || t("message") }}</p>
+    </div>
+    <button
+      lcLoadingButton
+      type="button"
+      variant="outline"
+      icon="lucideRefreshCw"
+      [loading]="retrying()"
+      (click)="retry.emit()"
+      data-cy="load-error-retry"
+    >
+      {{ t("retry") }}
+    </button>
+  </div>
+</ng-container>

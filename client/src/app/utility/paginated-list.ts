@@ -11,6 +11,15 @@ export interface PaginatedListLoadingContext {
   loading: LoadingState;
   currentPage: number;
   hasNextPage: boolean;
+  /**
+   * True after the request for the first page failed and the list has nothing
+   * to show, until the next load starts. The template shows a "could not
+   * load, try again" state for it instead of the empty-list message.
+   *
+   * Opt-in: the helpers only maintain it on lists that declare it
+   * (`firstPageFailed = false`).
+   */
+  firstPageFailed?: boolean;
 }
 
 /**
@@ -65,9 +74,27 @@ const pendingReloads = new WeakMap<object, () => void>();
  */
 const keepItemsOnFirstPage = new WeakSet<object>();
 
+/**
+ * Lists whose running request fetches page 1 again while their loaded items
+ * stay. If it fails, the list still has items to show.
+ */
+const refillingFirstPage = new WeakSet<object>();
+
+/** Writes `firstPageFailed` on the lists that declare it. */
+function setFirstPageFailed(
+  ctx: PaginatedListLoadingContext,
+  failed: boolean,
+): void {
+  if (ctx.firstPageFailed !== undefined) {
+    ctx.firstPageFailed = failed;
+  }
+}
+
 /** Resets pagination before a filter change or full reload. */
 export function resetPaginatedList(ctx: PaginatedListLoadingContext): void {
   keepItemsOnFirstPage.delete(ctx);
+  refillingFirstPage.delete(ctx);
+  setFirstPageFailed(ctx, false);
   ctx.currentPage = 0;
   ctx.hasNextPage = true;
   ctx.loading = LoadingState.DEFAULT;
@@ -87,6 +114,7 @@ export function startNextPaginatedPageLoad(
 
   ctx.currentPage += 1;
   ctx.loading = LoadingState.LOADING;
+  setFirstPageFailed(ctx, false);
   return ctx.currentPage;
 }
 
@@ -133,6 +161,9 @@ export function beginPaginatedPageLoad(
     return page;
   }
   const keepItems = keepItemsOnFirstPage.delete(view);
+  if (page === 1 && keepItems) {
+    refillingFirstPage.add(view);
+  }
   if (page === 1 && !keepItems) {
     clearOnFirstPage?.();
   }
@@ -144,13 +175,21 @@ export function completePaginatedPageLoad(
   ctx: PaginatedListLoadingContext,
   hasNext: boolean,
 ): void {
+  refillingFirstPage.delete(ctx);
   ctx.hasNextPage = hasNext;
   ctx.loading = LoadingState.DEFAULT;
   runPendingReload(ctx);
 }
 
-/** Call after a failed page fetch to undo the page increment. */
+/**
+ * Call after a failed page fetch to undo the page increment.
+ *
+ * On lists that declare `firstPageFailed`, it is set when the failed request
+ * was for the first page and no loaded items were kept.
+ */
 export function failPaginatedPageLoad(ctx: PaginatedListLoadingContext): void {
+  const keptItems = refillingFirstPage.delete(ctx);
+  setFirstPageFailed(ctx, ctx.currentPage === 1 && !keptItems);
   ctx.currentPage = Math.max(0, ctx.currentPage - 1);
   ctx.loading = LoadingState.DEFAULT;
   runPendingReload(ctx);

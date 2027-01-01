@@ -140,6 +140,8 @@
   "unsavedChangesAreLost": "Unsaved changes will be lost when moving.",
   "moveObjectDialog.cancel": "Cancel",
   "moveObjectDialog.submit": "Move",
+  "loadError.message": "This content could not be loaded.",
+  "loadError.retry": "Try again",
   "lines": "Lines",
   "leveledGradeDistributionUngraded": "unrated",
   "leveledGradeDistributionProjects": "Projects",
