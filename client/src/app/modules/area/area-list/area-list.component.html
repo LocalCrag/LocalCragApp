@@ -146,7 +146,7 @@
                   ></div>
                 }
                 <lc-leveled-grade-distribution
-                  [fetchingObservable]="areasService.getAreaGrades(area.slug)"
+                  [gradeDistribution]="area.gradeDistribution"
                   [linesListUrl]="
                     '/topo/' +
                     cragSlug() +

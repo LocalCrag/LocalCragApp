@@ -1,9 +1,13 @@
 import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { RockExplorerFeature } from '../../../models/rock-explorer-feature';
 import { RockExplorerService } from '../../../services/crud/rock-explorer.service';
-import { RockExplorerRecordingSession } from '../rock-explorer-recording';
+import {
+  RockExplorerRecordingSession,
+  getOrCreateRecordingDeviceId,
+} from '../rock-explorer-recording';
 import { rockExplorerDraftDb } from './rock-explorer-draft.db';
 import { RockExplorerDraftReconcileService } from './rock-explorer-draft-reconcile.service';
 import {
@@ -38,10 +42,12 @@ describe('RockExplorerDraftReconcileService', () => {
   let store: RockExplorerDraftStoreService;
   let reconcile: RockExplorerDraftReconcileService;
   let listDrafts: Mock;
+  let updateFeature: Mock;
 
   beforeEach(async () => {
     await deleteRockExplorerDraftDb();
     listDrafts = vi.fn().mockName('listDrafts').mockReturnValue(of([]));
+    updateFeature = vi.fn((feature: RockExplorerFeature) => of(feature));
 
     TestBed.configureTestingModule({
       providers: [
@@ -50,7 +56,7 @@ describe('RockExplorerDraftReconcileService', () => {
         RockExplorerDraftReconcileService,
         {
           provide: RockExplorerService,
-          useValue: { listDrafts },
+          useValue: { listDrafts, updateFeature },
         },
       ],
     });
@@ -188,5 +194,40 @@ describe('RockExplorerDraftReconcileService', () => {
 
     expect(result.inserted).toBe(0);
     expect(await store.getByServerId('srv-gone')).toBeUndefined();
+  });
+
+  it('stores a draft recorded on another device with this device id, so the server lock applies', async () => {
+    listDrafts.mockReturnValue(
+      of([
+        remoteDraft({
+          id: 'srv-phone',
+          title: 'Recorded on the phone',
+          recordingUpdatedAt: '2026-08-01T10:00:00',
+          deviceId: 'phone-device',
+        }),
+      ]),
+    );
+    await reconcile.pullAndMerge({ online: true });
+
+    const ownDeviceId = getOrCreateRecordingDeviceId();
+    const local = await store.getByServerId('srv-phone');
+    expect(ownDeviceId).not.toBe('phone-device');
+    expect(local?.deviceId).toBe(ownDeviceId);
+
+    // Editing the pulled draft here must identify this device to the server,
+    // which answers 409 and opens the lock dialog.
+    updateFeature.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    const sync = TestBed.inject(RockExplorerDraftSyncService);
+    const conflicts: string[] = [];
+    sync.deviceLockConflict$.subscribe((e) => conflicts.push(e.serverId!));
+    await sync.enqueueUpsert(local!.localId);
+    await sync.flush({ online: true });
+
+    expect(updateFeature).toHaveBeenCalledTimes(1);
+    const sent = updateFeature.mock.lastCall![0] as RockExplorerFeature;
+    expect(sent.recordingDeviceId).toBe(ownDeviceId);
+    expect(conflicts).toEqual(['srv-phone']);
   });
 });

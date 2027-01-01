@@ -113,7 +113,8 @@ export const authRoutes: Routes = [
       import('../change-email/change-email.component').then(
         (m) => m.ChangeEmailComponent,
       ),
-    canActivate: [isLoggedIn],
+    // No guard: the link is often opened in a browser without a session, and
+    // the token in it is the proof.
     data: hidePageTitle,
   },
   {

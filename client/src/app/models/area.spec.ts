@@ -59,6 +59,18 @@ describe('Area', () => {
     expect(area.timeCreated).toEqual(new Date('2026-01-02T10:00:00Z'));
   });
 
+  it('keeps the grade distribution of a list response', () => {
+    const gradeDistribution = {
+      BOULDER: { FB: { 20: 1 } },
+      SPORT: {},
+      TRAD: {},
+    };
+    expect(
+      Area.deserialize({ ...payload, gradeDistribution }).gradeDistribution,
+    ).toEqual(gradeDistribution);
+    expect(Area.deserialize(payload).gradeDistribution).toBeNull();
+  });
+
   it('has no router link without the full hierarchy', () => {
     expect(
       Area.deserialize({ ...payload, sector: null }).routerLink,

@@ -27,7 +27,12 @@ import {
 } from '@angular/forms';
 import { $insertGeneratedNodes } from '@lexical/clipboard';
 import { $generateNodesFromDOM } from '@lexical/html';
-import { $isLinkNode, $toggleLink, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import {
+  $createLinkNode,
+  $isLinkNode,
+  $toggleLink,
+  TOGGLE_LINK_COMMAND,
+} from '@lexical/link';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -225,6 +230,12 @@ export class WysiwygEditorComponent
   private mounted = false;
   private disabled = false;
   private lastHtml = '';
+  /**
+   * The editor's own serialization of its content. A value written from outside
+   * never equals it (the server drops `white-space: pre-wrap` and the editor
+   * classes), so changes are detected against this and not against `lastHtml`.
+   */
+  private editorHtml = '';
   private queuedHtml: string | null = null;
   private selectedMediaKey: string | null = null;
   private sizeTargetKey: string | null = null;
@@ -333,6 +344,7 @@ export class WysiwygEditorComponent
     this.mounted = true;
     this.syncEditable();
     writeWysiwygHtml(this.editor, this.queuedHtml ?? this.lastHtml);
+    this.editorHtml = readWysiwygHtml(this.editor);
     const removeUpdateListener = this.editor.registerUpdateListener(
       ({ tags }) => {
         this.refreshChrome();
@@ -340,7 +352,8 @@ export class WysiwygEditorComponent
           return;
         }
         const html = readWysiwygHtml(this.editor);
-        if (html !== this.lastHtml) {
+        if (html !== this.editorHtml) {
+          this.editorHtml = html;
           this.lastHtml = html;
           this.onChange(html);
         }
@@ -391,6 +404,7 @@ export class WysiwygEditorComponent
       return;
     }
     writeWysiwygHtml(this.editor, next);
+    this.editorHtml = readWysiwygHtml(this.editor);
     this.refreshChrome();
   }
 
@@ -534,6 +548,15 @@ export class WysiwygEditorComponent
     this.editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection) && selection.isCollapsed()) {
+        if (!linkFromSelection(selection)) {
+          // Inserted text merges into the text at the caret, and `$toggleLink`
+          // on a caret links that whole text. Insert the link as its own node.
+          const text = $createTextNode(label);
+          text.setFormat(selection.format);
+          text.setStyle(selection.style);
+          selection.insertNodes([$createLinkNode(url).append(text)]);
+          return;
+        }
         selection.insertText(label);
       }
       $toggleLink(url);
@@ -1245,12 +1268,6 @@ function linkUrl(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed || /\s/.test(trimmed)) {
     return null;
-  }
-  if (trimmed.includes('@') || trimmed.toLowerCase().startsWith('mailto:')) {
-    const mailto = trimmed.toLowerCase().startsWith('mailto:')
-      ? trimmed
-      : `mailto:${trimmed}`;
-    return /^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mailto) ? mailto : null;
   }
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed

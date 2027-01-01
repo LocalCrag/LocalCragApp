@@ -65,6 +65,8 @@ export class UserChartsComponent implements OnInit {
   private store = inject(Store);
   private themeService = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
+  // toObservable needs an injection context, so it cannot run in ngOnInit.
+  private isDarkMode$ = toObservable(this.themeService.isDarkMode);
 
   ngOnInit() {
     const userSlug =
@@ -104,7 +106,7 @@ export class UserChartsComponent implements OnInit {
     combineLatest([
       this.store.select(selectBarChartColor),
       this.store.select(selectDarkBarChartColor),
-      toObservable(this.themeService.isDarkMode),
+      this.isDarkMode$,
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([barChartColor, darkBarChartColor, isDarkMode]) => {

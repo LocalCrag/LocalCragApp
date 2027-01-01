@@ -67,6 +67,31 @@ describe('ThemeService', () => {
     expect(isDarkClass()).toBe(true);
   });
 
+  it('updates isDarkMode when the system scheme changes', () => {
+    const service = create();
+    service.init();
+    expect(service.isDarkMode()).toBe(false);
+    systemDark = true;
+    changeListener!();
+    expect(service.isDarkMode()).toBe(true);
+    // The first toggle after the switch has to leave dark mode.
+    service.toggleGuestColorScheme();
+    expect(service.colorScheme()).toBe('light');
+    expect(isDarkClass()).toBe(false);
+  });
+
+  it('knows the current system scheme after leaving an explicit scheme', () => {
+    const service = create();
+    service.init();
+    service.applyColorScheme('light');
+    systemDark = true;
+    changeListener!();
+    expect(service.isDarkMode()).toBe(false);
+    service.applyColorScheme('system');
+    expect(service.isDarkMode()).toBe(true);
+    expect(isDarkClass()).toBe(true);
+  });
+
   it('ignores system changes with an explicit scheme', () => {
     const service = create();
     service.init();

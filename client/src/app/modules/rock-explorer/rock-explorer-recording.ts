@@ -268,7 +268,14 @@ export class RockExplorerRecordingSession {
         geometry: f.geometry ? structuredClone(f.geometry) : null,
         parkingSites: cloneParkingSites(f.parkingSites),
         paths: clonePaths(f.paths),
-        topoLinks: [],
+        // Same shape as the API ({objectType, object}) so hydrate restores
+        // full tags; an empty list here would wipe the links on the next sync.
+        topoLinks: (f.topoLinks ?? [])
+          .filter((tag) => !!tag.object)
+          .map((tag) => ({
+            objectType: tag.objectType,
+            object: JSON.parse(JSON.stringify(tag.object)),
+          })),
         createdBy: null,
       },
       recordingState: this._recordingState,

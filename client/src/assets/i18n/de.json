@@ -1404,6 +1404,7 @@
   "rockExplorer.publishNoGeometry": "Füge vor dem Veröffentlichen Pfade, Parkplätze oder Bilder hinzu.",
   "rockExplorer.loadError": "Features konnten nicht geladen werden",
   "rockExplorer.publishSuccess": "Feature veröffentlicht.",
+  "rockExplorer.publishImagesPending": "Die vorgemerkten Bilder konnten nicht hochgeladen werden. Der Entwurf wurde nicht veröffentlicht, bitte versuche es erneut.",
   "rockExplorer.recordGeoDenied": "Standortzugriff verweigert. Aufzeichnung gestoppt.",
   "rockExplorer.imageUploadSuccess": "Bild hinzugefügt",
   "rockExplorer.imageQueuedOffline": "Bild in Warteschlange — Upload nach Sync.",
