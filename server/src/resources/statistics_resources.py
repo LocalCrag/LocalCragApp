@@ -97,6 +97,8 @@ class GetCompletion(MethodView):
             .join(Sector, Area.sector_id == Sector.id)
             .join(Crag, Sector.crag_id == Crag.id)
             .filter(Ascent.created_by_id == user_id)
+            # The same lines as in lines_query, so that no ascent is counted for a line that is not.
+            .filter(Line.author_grade_value >= 0, Line.publication_status == PublicationStatusEnum.PUBLISHED)
         )
 
         # Filter ascents for grades
@@ -113,6 +115,10 @@ class GetCompletion(MethodView):
         # Filter secret spots
         if not SecretService.can_view_secrets():
             ascents_query = ascents_query.filter(Ascent.line.has(secret=False))
+        if line_type is not None:
+            ascents_query = ascents_query.filter(Line.type == line_type)
+        if grade_scale is not None:
+            ascents_query = ascents_query.filter(Line.grade_scale == grade_scale)
         if not include_closed:
             ascents_query = ascents_query.filter(
                 Line.closed.is_(False),

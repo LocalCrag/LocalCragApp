@@ -32,37 +32,56 @@ def run_with_advisory_lock(
     start_message: str,
     complete_message: str,
 ) -> None:
-    """Run ``work`` inside an app context, guarded by a Postgres advisory lock."""
+    """Run ``work`` inside an app context, guarded by a Postgres advisory lock.
+
+    Session-level advisory locks belong to one database connection. The lock is therefore taken and
+    released on a dedicated connection that is held for the whole job. ``db.session`` hands its
+    connection back to the pool on every commit, so an unlock sent through it can reach a different
+    connection and leave the lock held.
+    """
     with app.app_context():
         lock_id = zlib.crc32(lock_name.encode("utf-8"))
-        got_lock = False
+        lock_connection = None
+        locked = False
         try:
             try:
-                got_lock = db.session.execute(
+                lock_connection = db.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+                locked = lock_connection.execute(
                     text("SELECT pg_try_advisory_lock(:lock_id)"), {"lock_id": lock_id}
                 ).scalar()
+                run_work = locked
             except Exception:
+                # Without a working lock the job still runs, rather than never running at all.
                 app.logger.exception("Failed to acquire lock %s", lock_id)
-                db.session.rollback()
-                got_lock = True
+                run_work = True
 
-            if not got_lock:
+            if not run_work:
                 app.logger.info(skip_message)
                 return
 
             app.logger.info(start_message)
             work()
+            # Some jobs leave their last changes uncommitted and rely on this commit.
+            db.session.commit()
             app.logger.info(complete_message)
         except Exception:
             db.session.rollback()
             raise
         finally:
-            if got_lock:
-                try:
-                    db.session.execute(text("SELECT pg_advisory_unlock(:lock_id)"), {"lock_id": lock_id})
-                    db.session.commit()
-                except Exception:
-                    db.session.rollback()
+            if lock_connection is not None:
+                _release_advisory_lock(app, lock_connection, lock_id, locked)
+
+
+def _release_advisory_lock(app, lock_connection, lock_id: int, locked: bool) -> None:
+    try:
+        if locked:
+            lock_connection.execute(text("SELECT pg_advisory_unlock(:lock_id)"), {"lock_id": lock_id})
+    except Exception:
+        app.logger.exception("Failed to release lock %s", lock_id)
+        # Closing the database connection releases the lock; a pooled one would keep it.
+        lock_connection.invalidate()
+    finally:
+        lock_connection.close()
 
 
 def schedule_immediate_job(job_id: str, func: Callable[[], None]) -> bool:
