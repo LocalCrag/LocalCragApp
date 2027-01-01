@@ -213,3 +213,26 @@ def test_uuid_string_field():
     for value in (MALFORMED_ID, "", 5, ["6bbf1ddf-81d0-4229-825c-efb7633eb837"]):
         with pytest.raises(ValidationError):
             field.deserialize(value)
+
+
+def test_nul_byte_in_login_email_is_a_bad_request(client):
+    rv = client.post("/api/login", json={"email": "admin\x00@localcrag.invalid.org", "password": "admin"})
+    assert rv.status_code == 400
+
+
+def test_nul_byte_in_forgot_password_email_is_a_bad_request(client):
+    rv = client.post("/api/forgot-password", json={"email": "admin\x00@localcrag.invalid.org"})
+    assert rv.status_code == 400
+
+
+def test_nul_byte_in_url_slug_is_a_bad_request(client):
+    rv = client.get("/api/users/%00")
+    assert rv.status_code == 400
+
+
+def test_nul_byte_in_stored_text_is_a_bad_request(client, admin_token):
+    post = Post.query.first()
+    rv = client.put(f"/api/posts/{post.slug}", token=admin_token, json={"title": "a\x00b", "text": "<p>text</p>"})
+    assert rv.status_code == 400
+    db.session.rollback()
+    assert Post.query.filter_by(id=post.id).one().title == post.title

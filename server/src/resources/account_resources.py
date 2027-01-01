@@ -12,6 +12,7 @@ from marshmallow_schemas.account_settings_schema import account_settings_schema
 from marshmallow_schemas.rules_read_status_schema import rules_read_status_list_schema
 from marshmallow_schemas.session_schema import sessions_schema
 from messages.messages import ResponseMessage
+from models.app_alert import AppAlert
 from models.app_alert_dismissal import AppAlertDismissal
 from models.crag import Crag
 from models.enums.color_scheme_enum import ColorSchemeEnum
@@ -209,6 +210,7 @@ class MarkAppAlertDismissed(MethodView):
         user = User.find_by_email(get_session_identity())
         data = parser.parse(mark_app_alert_dismissed_args, request)
         alert_id = data["alertId"]
+        AppAlert.find_by_id(alert_id)
 
         existing = AppAlertDismissal.query.filter_by(
             user_id=user.id,
