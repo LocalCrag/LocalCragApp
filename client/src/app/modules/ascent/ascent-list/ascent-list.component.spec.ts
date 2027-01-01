@@ -80,6 +80,7 @@ describe('AscentListComponent', () => {
       currentUser?: User | null;
       gymMode?: boolean;
       query?: Record<string, string>;
+      renderedLanguage$?: Observable<string>;
     } = {},
   ) {
     const pages = [...(options.pages ?? [{ items: [], hasNext: false }])];
@@ -140,7 +141,10 @@ describe('AscentListComponent', () => {
         { provide: RegionService, useValue: regionService },
         {
           provide: LanguageService,
-          useValue: { renderedLanguage$: of(true), calculatedLanguage: 'en' },
+          useValue: {
+            renderedLanguage$: options.renderedLanguage$ ?? of(true),
+            calculatedLanguage: 'en',
+          },
         },
         { provide: HlmDialogService, useValue: { open: dialogOpen } },
         { provide: ConfirmDialogService, useValue: { open: confirmOpen } },
@@ -596,5 +600,35 @@ describe('AscentListComponent', () => {
       actions$.next(reloadAfterAscent({ ascendedLineId: 'l' }));
       expect(dialogOpen).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('keeps the sort order when the language changes', async () => {
+    const renderedLanguage$ = new BehaviorSubject('en');
+    await render({
+      renderedLanguage$,
+      pages: [
+        { items: [ascent('a')], hasNext: true },
+        { items: [ascent('b')], hasNext: true },
+        { items: [ascent('c')], hasNext: false },
+      ],
+    });
+    component.orderKey = component.orderOptions()[2];
+    component.orderDirectionKey = component.orderDirectionOptions()[1];
+    component.loadFirstPage();
+    const loaded = { ...lastParams() };
+    expect(loaded).toMatchObject({
+      page: 1,
+      order_by: 'grade_value',
+      order_direction: 'asc',
+    });
+
+    renderedLanguage$.next('de');
+
+    expect(component.orderKey).toBe(component.orderOptions()[2]);
+    expect(component.orderDirectionKey).toBe(
+      component.orderDirectionOptions()[1],
+    );
+    component.loadNextPage();
+    expect(lastParams()).toEqual({ ...loaded, page: 2 });
   });
 });
