@@ -35,6 +35,7 @@ from webargs_schemas.rock_explorer_args import (
     cross_validate_rock_explorer_feature_args,
     rock_explorer_clone_args,
     rock_explorer_feature_args,
+    rock_explorer_feature_create_args,
 )
 
 
@@ -82,6 +83,22 @@ def _published_feature_creator_ids_subquery():
 def _dump_feature(feature: RockExplorerFeature):
     prefetch_tag_objects(list(feature.topo_links or []))
     return rock_explorer_feature_schema.dump(feature)
+
+
+def _update_feature(feature: RockExplorerFeature, data: dict):
+    user = _current_user()
+    assert_can_change_published_feature(feature, user)
+    if feature.status == RockExplorerFeatureStatusEnum.PUBLISHED and data.get("status") == "draft":
+        raise BadRequest("Published features cannot be turned back into drafts.")
+    device_id = data.get("recordingDeviceId")
+    assert_draft_mutable(feature, user, device_id)
+
+    feature.geometry = data["geometry"]
+    apply_rock_explorer_metadata(feature, data)
+
+    db.session.add(feature)
+    db.session.commit()
+    return _dump_feature(feature), 200
 
 
 def _current_user():
@@ -154,12 +171,22 @@ class RockExplorerFeatures(MethodView):
     @session_required(member=True)
     def post(self):
         data = parser.parse(
-            rock_explorer_feature_args,
+            rock_explorer_feature_create_args,
             request,
             validate=cross_validate_rock_explorer_feature_args,
         )
 
+        # A client may choose the id so that a create whose response was lost can be
+        # sent again: the repeat updates the feature instead of adding a second one.
+        client_id = data.get("id")
+        if client_id is not None:
+            existing = db.session.get(RockExplorerFeature, client_id)
+            if existing is not None:
+                return _update_feature(existing, data)
+
         feature = RockExplorerFeature()
+        if client_id is not None:
+            feature.id = client_id
         feature.geometry = data["geometry"]
         apply_rock_explorer_metadata(feature, data)
 
@@ -177,19 +204,7 @@ class UpdateRockExplorerFeature(MethodView):
             validate=cross_validate_rock_explorer_feature_args,
         )
         feature = RockExplorerFeature.find_by_id(feature_id)
-        user = _current_user()
-        assert_can_change_published_feature(feature, user)
-        if feature.status == RockExplorerFeatureStatusEnum.PUBLISHED and data.get("status") == "draft":
-            raise BadRequest("Published features cannot be turned back into drafts.")
-        device_id = data.get("recordingDeviceId")
-        assert_draft_mutable(feature, user, device_id)
-
-        feature.geometry = data["geometry"]
-        apply_rock_explorer_metadata(feature, data)
-
-        db.session.add(feature)
-        db.session.commit()
-        return _dump_feature(feature), 200
+        return _update_feature(feature, data)
 
 
 class DeleteRockExplorerFeature(MethodView):

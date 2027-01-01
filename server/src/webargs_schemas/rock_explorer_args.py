@@ -128,6 +128,12 @@ rock_explorer_feature_args = {
     "geometry": fields.Nested(_feature_geometry, required=False, allow_none=True, load_default=None),
 }
 
+# Create only: optional client-chosen id, makes a repeated create idempotent.
+rock_explorer_feature_create_args = {
+    **rock_explorer_feature_args,
+    "id": fields.UUID(load_default=None, allow_none=True),
+}
+
 
 def cross_validate_rock_explorer_feature_args(args):
     grade_min = args.get("gradeValueMin")
