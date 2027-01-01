@@ -105,6 +105,9 @@ export class MenuItemsFormComponent implements OnInit {
     MenuItemType.GALLERY,
     MenuItemType.NEWS,
     MenuItemType.HISTORY,
+    MenuItemType.ROCK_EXPLORER,
+    MenuItemType.TOPO_QUALITY,
+    MenuItemType.RATING_CONTROVERSIES,
     MenuItemType.URL,
   ];
   public positions = [MenuItemPosition.TOP, MenuItemPosition.BOTTOM];

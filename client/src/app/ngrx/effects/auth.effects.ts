@@ -8,13 +8,22 @@ import {
   newAuthCredentials,
   tryAutoLogin,
 } from '../actions/auth.actions';
-import { catchError, map, mergeMap, tap } from 'rxjs/operators';
+import {
+  catchError,
+  exhaustMap,
+  filter,
+  map,
+  mergeMap,
+  tap,
+  withLatestFrom,
+} from 'rxjs/operators';
 import { AuthCrudService } from '../../services/crud/auth-crud.service';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { toastNotification } from '../actions/notifications.actions';
 import { isTwoFactorChallenge } from '../../models/two-factor-challenge';
 import { removeLocalStorageItem } from '../../utility/local-storage';
+import { selectCurrentUser } from '../selectors/auth.selectors';
 
 // noinspection JSUnusedGlobalSymbols
 /**
@@ -256,6 +265,34 @@ export class AuthEffects {
             }),
           ),
           catchError(() => of(autoLoginFailed())),
+        ),
+      ),
+    ),
+  );
+
+  /**
+   * Notices a session that ended while the app was open (ended from another device, idle or absolute timeout).
+   *
+   * A 401 alone does not prove that: the server answers 401 for missing permissions as well. So while the store holds
+   * a user, the session is looked up via GET /api/me, and only its 401 clears the local auth state.
+   */
+  onUnauthorizedResponse = createEffect(() =>
+    this.actions$.pipe(
+      ofType(AuthActions.unauthorizedResponse),
+      withLatestFrom(this.store.select(selectCurrentUser)),
+      filter(([, user]) => !!user),
+      exhaustMap(() =>
+        this.authCrud.getMe().pipe(
+          mergeMap(() => EMPTY),
+          catchError((err) => {
+            if (err?.status !== 401) {
+              return EMPTY;
+            }
+            this.store.dispatch(toastNotification('AUTO_LOGOUT_SUCCESS'));
+            return of(
+              AuthActions.cleanupCredentials({ navigateToLogin: true }),
+            );
+          }),
         ),
       ),
     ),

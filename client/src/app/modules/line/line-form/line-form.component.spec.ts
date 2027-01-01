@@ -348,6 +348,18 @@ describe('LineFormComponent', () => {
       ]);
     });
 
+    it('leaves the loading state when creating fails', async () => {
+      await render();
+      form().patchValue({ name: 'New line', grade: 12 });
+      linesService.createLine.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 400 })),
+      );
+      component.saveLine();
+      expect(linesService.createLine).toHaveBeenCalledTimes(1);
+      expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
     it('keeps bolting info for sport lines', async () => {
       await render();
       form().get('type')!.setValue(LineType.SPORT);
@@ -552,6 +564,22 @@ describe('LineFormComponent', () => {
         'area',
         'the-line',
       ]);
+    });
+
+    it('leaves the loading state when the update fails', async () => {
+      await render({ lineSlug: 'the-line' });
+      linesService.updateLine.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 400 })),
+      );
+      component.saveLine();
+      expect(linesService.updateLine).toHaveBeenCalledTimes(1);
+      expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
+      expect(navigate).not.toHaveBeenCalled();
+
+      // The form can be saved again.
+      component.saveLine();
+      expect(linesService.updateLine).toHaveBeenCalledTimes(2);
+      expect(dispatch).toHaveBeenCalledWith(toastNotification('LINE_UPDATED'));
     });
 
     it('reloads the grades when the scale of a line without ascents changes', async () => {
