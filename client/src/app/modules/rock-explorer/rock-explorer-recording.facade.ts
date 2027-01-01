@@ -46,6 +46,9 @@ import { RockExplorerDraftReconcileService } from './offline/rock-explorer-draft
 import { RockExplorerPendingImageService } from './offline/rock-explorer-pending-image.service';
 import { toast } from '@spartan-ng/brain/sonner';
 
+/** `GeolocationPositionError.PERMISSION_DENIED` */
+const GEO_ERROR_PERMISSION_DENIED = 1;
+
 /**
  * Component behaviors the facade calls back into. Kept intentionally small —
  * most read-state (draw mode, panel open, record signals, ...) flows through
@@ -1344,8 +1347,13 @@ export class RockExplorerRecordingFacade {
       (pos) => {
         this.onRecordingGeoPosition(pos);
       },
-      () => {
-        this.onGeoPermissionDenied();
+      (error) => {
+        // Only a denied permission ends the session. "Position unavailable"
+        // and "timeout" pass (forest, gorge, cold start) and the watch keeps
+        // running, so the track continues with the next fix.
+        if (error.code === GEO_ERROR_PERMISSION_DENIED) {
+          this.onGeoPermissionDenied();
+        }
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
