@@ -252,4 +252,15 @@ describe('locale files', () => {
       }
     },
   );
+
+  it.each(['de.json', 'en.json', 'fr.json', 'it.json', 'nl.json'])(
+    'keep the FORBIDDEN toast of %s free of image wording',
+    (file) => {
+      // The server answers FORBIDDEN from several endpoints, not only from
+      // the image rotate and crop one, so the text must fit all of them.
+      const message = LOCALE_FILES[file]['notifications.FORBIDDEN_MESSAGE'];
+      expect(message).toBeTruthy();
+      expect(message).not.toMatch(/bild|image|immagin|afbeelding/i);
+    },
+  );
 });
