@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { from, of, throwError } from 'rxjs';
 import { RockExplorerFeature } from '../../../models/rock-explorer-feature';
 import { RockExplorerService } from '../../../services/crud/rock-explorer.service';
 import { RockExplorerRecordingSession } from '../rock-explorer-recording';
@@ -249,5 +249,38 @@ describe('RockExplorerDraftSyncService', () => {
 
     expect(updateFeature).toHaveBeenCalledTimes(2);
     expect((await store.get('L-500'))?.syncStatus).toBe('synced');
+  });
+
+  it('pushes again when the draft is edited while a push is in flight', async () => {
+    await seedDraft('L-race', { twoPoints: true });
+    await sync.enqueueUpsert('L-race');
+
+    const created = new RockExplorerFeature();
+    created.id = 'srv-race';
+    created.status = 'draft';
+    createFeature.mockImplementation(() => {
+      // The request body is built; this edit is not part of it.
+      const edit = (async () => {
+        const session = new RockExplorerRecordingSession('device-1');
+        session.tryAppendFix({ lng: 8, lat: 50 });
+        session.tryAppendFix({ lng: 8.00015, lat: 50 });
+        session.tryAppendFix({ lng: 8.0003, lat: 50 });
+        await store.putSnapshot('L-race', session, { deviceId: 'device-1' });
+        await sync.enqueueUpsert('L-race');
+        return created;
+      })();
+      return from(edit);
+    });
+    updateFeature.mockReturnValue(of(created));
+
+    await sync.flush({ online: true });
+
+    expect(createFeature).toHaveBeenCalledTimes(1);
+    expect(updateFeature).toHaveBeenCalledTimes(1);
+    const sent = updateFeature.mock.calls[0][0] as RockExplorerFeature;
+    expect(sent.id).toBe('srv-race');
+    expect(sent.paths[0].geometry.coordinates.length).toBe(3);
+    expect(await rockExplorerDraftDb.ops.count()).toBe(0);
+    expect((await store.get('L-race'))?.syncStatus).toBe('synced');
   });
 });

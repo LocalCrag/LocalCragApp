@@ -2,13 +2,15 @@
  * Helpers for vertical image focus in page-title hero banners.
  *
  * Portrait images are shown with CSS `background-size: cover` in a wide 3:1
- * header. `focusY` (0–1) chooses which vertical slice stays centered; it is
- * stored on {@link File} and edited via `lc-single-image-upload`.
+ * header. `focusY` (0–1) chooses the visible vertical slice the way CSS
+ * `background-position` does: the image point at `focusY` sits at `focusY` of
+ * the header height (0 shows the top, 1 the bottom). It is stored on
+ * {@link File} and edited via `lc-single-image-upload`.
  */
 
 import { File } from '../models/file';
 
-/** Vertical center (0 = top, 1 = bottom) for page-title cover backgrounds. */
+/** Vertical position (0 = top, 1 = bottom) for page-title cover backgrounds. */
 export type ImageFocusY = number;
 
 /** Width-to-height ratio of the page title hero banner. */
@@ -36,10 +38,13 @@ export function clampImageFocusY(focusY: number): ImageFocusY {
  * Computes the 3:1 reference frame shown while adjusting focus in the uploader.
  *
  * The frame is horizontally centered; only its vertical position follows `focusY`.
+ * It is placed like the banner places the image, see
+ * {@link imageFocusBackgroundStyles}: `background-position: center P%` puts the
+ * top of the visible slice at `P * (1 - sliceHeight)`.
  *
  * @param imageWidth Native image width in pixels.
  * @param imageHeight Native image height in pixels.
- * @param focusY Vertical center of the visible slice (0–1).
+ * @param focusY Vertical position of the visible slice (0–1).
  */
 export function computeFocusFrameRect(
   imageWidth: number,
@@ -58,9 +63,7 @@ export function computeFocusFrameRect(
     height = imageAspect / PAGE_TITLE_ASPECT;
   }
 
-  const clampedFocusY = clampImageFocusY(focusY);
-  const maxTop = 1 - height;
-  const top = Math.min(maxTop, Math.max(0, clampedFocusY - height / 2));
+  const top = clampImageFocusY(focusY) * (1 - height);
   const left = (1 - width) / 2;
 
   return {

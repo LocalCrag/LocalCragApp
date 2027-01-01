@@ -38,6 +38,9 @@ export class RockExplorerDraftSyncService {
 
   private flushInFlight = false;
 
+  /** Drafts that were enqueued again since their last push started. */
+  private readonly editedSincePush = new Set<string>();
+
   /** Emitted when HTTP 409 device lock stops drain for a draft. */
   readonly deviceLockConflict$ = new Subject<DeviceLockConflictEvent>();
 
@@ -56,6 +59,7 @@ export class RockExplorerDraftSyncService {
    * Ensure at most one upsert op per localId (coalesce).
    */
   async enqueueUpsert(localId: string): Promise<void> {
+    this.editedSincePush.add(localId);
     const existing = await this.db.ops.where('localId').equals(localId).first();
     if (existing) {
       await this.db.ops.update(existing.id!, { createdAt: Date.now() });
@@ -122,15 +126,25 @@ export class RockExplorerDraftSyncService {
 
     await this.store.patch(op.localId, { syncStatus: 'syncing' });
 
+    let opId = op.id;
     let attempt = 0;
     let backoff = BACKOFF_START_MS;
 
     while (attempt < MAX_TRANSIENT_ATTEMPTS) {
       attempt += 1;
       try {
+        this.editedSincePush.delete(op.localId);
         await this.pushDraft(draft.localId);
-        if (op.id != null) {
-          await this.db.ops.delete(op.id);
+        if (opId != null) {
+          await this.db.ops.delete(opId);
+        }
+        if (this.editedSincePush.has(op.localId)) {
+          // Edited while the request was in flight: what was sent is stale.
+          // Keep an op queued and push again instead of marking it synced.
+          opId = await this.requeueUpsert(op.localId);
+          attempt = 0;
+          backoff = BACKOFF_START_MS;
+          continue;
         }
         await this.store.patch(op.localId, { syncStatus: 'synced' });
         return 'ok';
@@ -237,5 +251,18 @@ export class RockExplorerDraftSyncService {
 
   private isNetworkFailure(err: unknown): boolean {
     return err instanceof HttpErrorResponse && err.status === 0;
+  }
+
+  /** Make sure an upsert op is queued for the draft and return its id. */
+  private async requeueUpsert(localId: string): Promise<number | undefined> {
+    const existing = await this.db.ops
+      .where('localId')
+      .equals(localId)
+      .filter((o) => o.kind === 'upsert')
+      .first();
+    if (existing) {
+      return existing.id;
+    }
+    return this.db.ops.add({ localId, kind: 'upsert', createdAt: Date.now() });
   }
 }
