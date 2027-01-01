@@ -340,20 +340,10 @@ export class MenuComponent implements OnInit, AfterViewInit {
                 label: this.translocoService.translate(marker('menu.menus')),
                 routerLink: '/menu-items',
               },
-              {
-                icon: 'lucideSlidersHorizontal',
-                label: this.translocoService.translate(marker('menu.scales')),
-                routerLink: '/scales',
-              },
             ];
 
             if (!gymMode) {
-              const scalesIndex = systemItems.findIndex(
-                (item) => item.routerLink === '/scales',
-              );
-              const insertAt =
-                scalesIndex === -1 ? systemItems.length : scalesIndex;
-              systemItems.splice(insertAt, 0, {
+              systemItems.push({
                 icon: 'lucideFlag',
                 label: this.translocoService.translate(
                   marker('menu.suggestions'),
@@ -382,6 +372,12 @@ export class MenuComponent implements OnInit, AfterViewInit {
                   marker('menu.adminMessages'),
                 ),
                 routerLink: '/admin-messages',
+              });
+              // The scales routes and API endpoints are admin-only.
+              systemItems.push({
+                icon: 'lucideSlidersHorizontal',
+                label: this.translocoService.translate(marker('menu.scales')),
+                routerLink: '/scales',
               });
               systemItems.push({
                 icon: 'lucideSettings',
