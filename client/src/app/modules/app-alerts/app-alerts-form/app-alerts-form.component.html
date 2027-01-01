@@ -168,6 +168,9 @@
           ) {
             <small class="lc-error">{{ t("invalidTime") }}</small>
           }
+          @if (appAlertForm.hasError("endBeforeStart")) {
+            <small class="lc-error">{{ t("endBeforeStart") }}</small>
+          }
         </div>
       </div>
     </form>

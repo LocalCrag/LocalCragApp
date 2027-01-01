@@ -575,6 +575,7 @@
                 <input
                   hlmInput
                   [placeholder]="t('rockExplorer.fields.createdBy')"
+                  [value]="createdByQuery()"
                   (input)="searchCreatedBy($any($event.target).value)"
                 />
                 @for (user of createdBySuggestions(); track user.id) {
@@ -834,6 +835,7 @@
         <input
           hlmInput
           [placeholder]="t('rockExplorer.fields.createdBy')"
+          [value]="createdByQuery()"
           (input)="searchCreatedBy($any($event.target).value)"
         />
         @for (user of createdBySuggestions(); track user.id) {

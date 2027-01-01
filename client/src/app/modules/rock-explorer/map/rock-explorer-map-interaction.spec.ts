@@ -241,6 +241,56 @@ describe('RockExplorerMapInteraction', () => {
       expect(ui.polygonVertexCount()).toBe(0);
       expect(host.openEditPanel).not.toHaveBeenCalled();
     });
+
+    describe('dragging a vertex', () => {
+      function vertexMouseDown(index: number): MapLayerMouseEvent {
+        return {
+          preventDefault: vi.fn(),
+          features: [{ properties: { vertexIndex: index } }],
+        } as unknown as MapLayerMouseEvent;
+      }
+
+      beforeEach(() => {
+        host.map = {
+          getCanvas: () => ({
+            style: {},
+            getBoundingClientRect: () => ({ left: 0, top: 0 }),
+          }),
+          unproject: ([x, y]: [number, number]) => ({
+            lng: 8 + x / 1000,
+            lat: 50 + y / 1000,
+          }),
+          dragPan: { enable: vi.fn(), disable: vi.fn() },
+        } as never;
+        interaction.onMapClick(click(8, 50));
+        interaction.onMapClick(click(8.001, 50));
+        interaction.onMapClick(click(8.001, 50.001));
+      });
+
+      it('does not swallow the next map click after a vertex was dragged', async () => {
+        interaction.onDraftVertexMouseDown(vertexMouseDown(1));
+        window.dispatchEvent(
+          new MouseEvent('mousemove', { clientX: 40, clientY: 40 }),
+        );
+        // A real drag: the browser sends no click after this mouseup.
+        window.dispatchEvent(new MouseEvent('mouseup'));
+        expect(interaction.isDraggingVertex).toBe(false);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        interaction.onMapClick(click(8, 50.001));
+
+        expect(ui.polygonVertexCount()).toBe(4);
+      });
+
+      it('still swallows the click that belongs to a press on a vertex', () => {
+        interaction.onDraftVertexMouseDown(vertexMouseDown(1));
+        window.dispatchEvent(new MouseEvent('mouseup'));
+        // Same task as the mouseup: this is the click of the press itself.
+        interaction.onMapClick(click(8.001, 50));
+
+        expect(ui.polygonVertexCount()).toBe(3);
+      });
+    });
   });
 
   it('point mode opens the create form for the clicked point', () => {
