@@ -55,6 +55,13 @@
               data-cy="marker-form-coordinates"
               #coordinates
             ></lc-coordinates>
+            @if (coordinatesMissing()) {
+              <small
+                class="lc-error"
+                data-cy="marker-form-coordinates-required"
+                >{{ "validation.required" | transloco }}</small
+              >
+            }
           </div>
           @if (!nameAndDescriptionHidden()) {
             <div class="flex flex-col gap-2" lcControlGroup>
