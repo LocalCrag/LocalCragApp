@@ -210,10 +210,18 @@ export class InstanceSettingsFormComponent implements OnInit {
     });
   }
 
-  private setFormValue() {
-    this.instanceSettingsForm.enable();
-    populateMapsFormGroup(this.fb, this.mapsGroup(), this.instanceSettings);
-    this.instanceSettingsForm.patchValue({
+  /**
+   * Writes the loaded settings into the form. After saving one tab, only that
+   * tab is written, so unsaved edits in the other tabs are kept.
+   */
+  private setFormValue(tab?: SettingsTabId) {
+    if (!tab) {
+      this.instanceSettingsForm.enable();
+    }
+    if (!tab || tab === 'maps') {
+      populateMapsFormGroup(this.fb, this.mapsGroup(), this.instanceSettings);
+    }
+    const value = {
       general: {
         instanceName: this.instanceSettings.instanceName,
         copyrightOwner: this.instanceSettings.copyrightOwner,
@@ -260,7 +268,12 @@ export class InstanceSettingsFormComponent implements OnInit {
         matomoTrackerUrl: this.instanceSettings.matomoTrackerUrl,
         condicasterApiKey: this.instanceSettings.condicasterApiKey,
       },
-    });
+    };
+    if (!tab) {
+      this.instanceSettingsForm.patchValue(value);
+    } else if (tab !== 'maps') {
+      this.instanceSettingsForm.get(tab).patchValue(value[tab]);
+    }
   }
 
   public saveTab(tab: SettingsTabId) {
@@ -291,7 +304,7 @@ export class InstanceSettingsFormComponent implements OnInit {
         next: (instanceSettings) => {
           this.store.dispatch(toastNotification('INSTANCE_SETTINGS_UPDATED'));
           this.instanceSettings = instanceSettings;
-          this.setFormValue();
+          this.setFormValue(tab);
           this.loadingState.set(LoadingState.DEFAULT);
           this.store.dispatch(
             updateInstanceSettings({ settings: instanceSettings }),
