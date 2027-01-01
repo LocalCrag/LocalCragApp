@@ -42,6 +42,7 @@ import { FormArrayDirective } from '../../shared/forms/form-array.directive';
 import { FormControlDirective } from '../../shared/forms/form-control.directive';
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import {
+  applyOverlayType,
   createBaseLayerGroup,
   createCategoricalStopGroup,
   createMapLayerGroup,
@@ -267,14 +268,13 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
     layers.updateValueAndValidity();
   }
 
-  onOverlayTypeChange(overlayIndex: number): void {
-    const group = this.mapOverlaysControls().at(overlayIndex);
-    const layers = group.get('layers') as FormArray;
-    if (group.get('type')?.value === 'vector' && layers.length === 0) {
-      layers.push(createVectorLayerGroup(this.fb));
-    }
-    layers.updateValueAndValidity();
-    group.updateValueAndValidity();
+  // The select emits its value untyped.
+  onOverlayTypeChange(overlayIndex: number, type: unknown): void {
+    applyOverlayType(
+      this.fb,
+      this.mapOverlaysControls().at(overlayIndex),
+      type as MapOverlayType,
+    );
   }
 
   addVectorLayer(overlayIndex: number): void {
