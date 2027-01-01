@@ -277,7 +277,8 @@ export class AscentFormComponent implements OnInit {
             : this.ascent.date,
           date: this.ascent.date
             ? this.ascent.date
-            : new Date(this.ascent.year, 1, 1),
+            : // Hidden for a year-only ascent, but still validated: 1 January is never in the future for a valid year.
+              new Date(this.ascent.year, 0, 1),
           yearOnly: this.ascent.year !== null,
         });
         this.ascentForm.enable();
