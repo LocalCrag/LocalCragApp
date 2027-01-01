@@ -282,19 +282,26 @@ export class CragFormComponent implements OnInit {
         this.uploadService
           .saveFileFocusIfChanged(crag.portraitImage)
           .pipe(switchMap(() => this.cragsService.updateCrag(crag)))
-          .subscribe((crag) => {
-            this.store.dispatch(toastNotification('CRAG_UPDATED'));
-            this.router.navigate(['/topo', crag.slug]);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: (crag) => {
+              this.store.dispatch(toastNotification('CRAG_UPDATED'));
+              this.router.navigate(['/topo', crag.slug]);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            // Without this the form stays disabled on its spinner after a failed save.
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       } else {
         this.uploadService
           .saveFileFocusIfChanged(crag.portraitImage)
           .pipe(switchMap(() => this.cragsService.createCrag(crag)))
-          .subscribe(() => {
-            this.store.dispatch(toastNotification('CRAG_CREATED'));
-            this.router.navigate(['/topo/crags']);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: () => {
+              this.store.dispatch(toastNotification('CRAG_CREATED'));
+              this.router.navigate(['/topo/crags']);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       }
     } else {

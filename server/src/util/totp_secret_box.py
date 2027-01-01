@@ -21,6 +21,10 @@ class TotpKeyMissing(Exception):
     """TOTP_ENCRYPTION_KEY is not set, so authenticator secrets cannot be stored or read."""
 
 
+class TotpSecretUnreadable(RuntimeError):
+    """A stored authenticator secret cannot be decrypted with the current TOTP_ENCRYPTION_KEY."""
+
+
 def fernet_for(key: str) -> Fernet:
     """Any string of at least 32 characters works, for example the output of `openssl rand -hex 32`."""
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()))
@@ -53,6 +57,6 @@ def open_totp_secret(stored: str | None) -> str | None:
     try:
         return _fernet().decrypt(stored.removeprefix(PREFIX).encode()).decode()
     except InvalidToken as exc:
-        raise RuntimeError(
+        raise TotpSecretUnreadable(
             "TOTP_ENCRYPTION_KEY does not match the key the authenticator secrets were stored with."
         ) from exc
