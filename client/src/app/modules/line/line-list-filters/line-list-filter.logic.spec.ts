@@ -9,6 +9,7 @@ import {
   LineListScaleSelectItem,
   lineListSliderScale,
   omitGymHiddenLineFilters,
+  omitLoggedInOnlyLineFilters,
   sanitizeLineListAdvancedFilters,
 } from './line-list-filter.logic';
 
@@ -56,6 +57,29 @@ describe('line-list-filter.logic', () => {
           ...patch,
         }),
       ).toBe(true);
+    });
+  });
+
+  describe('omitLoggedInOnlyLineFilters', () => {
+    it('drops the climb filter and keeps the rest', () => {
+      const filters: LineListAdvancedFilters = {
+        ...defaultLineListAdvancedFilters(),
+        requiredBoolKeys: ['dyno'],
+        minRating: 2,
+        hasVideo: 'yes',
+        climbState: 'climbed',
+      };
+      const result = omitLoggedInOnlyLineFilters(filters);
+      expect(result).toEqual({ ...filters, climbState: 'any' });
+      expect(filters.climbState).toBe('climbed');
+      expect(
+        advancedLineListFiltersActive(
+          omitLoggedInOnlyLineFilters({
+            ...defaultLineListAdvancedFilters(),
+            climbState: 'notClimbed',
+          }),
+        ),
+      ).toBe(false);
     });
   });
 

@@ -1,4 +1,6 @@
 import { Feature, FeatureCollection, Geometry } from 'geojson';
+import { RockExplorerPotential } from '../../../enums/rock-explorer-potential';
+import { RockExplorerRockQuality } from '../../../enums/rock-explorer-rock-quality';
 import { geometryAreaSqM } from '../../../utility/geo/polygon-area';
 
 export type RockExplorerListRow = {
@@ -50,6 +52,11 @@ export function formatRockExplorerAreaSqM(
   return `${Math.round(areaSqM).toLocaleString()} m²`;
 }
 
+const RANKED_FIELDS: Partial<Record<keyof RockExplorerListRow, string[]>> = {
+  potential: Object.values(RockExplorerPotential),
+  rockQuality: Object.values(RockExplorerRockQuality),
+};
+
 export function compareRockExplorerListRows(
   a: RockExplorerListRow,
   b: RockExplorerListRow,
@@ -62,6 +69,13 @@ export function compareRockExplorerListRows(
     const an = av == null ? -1 : (av as number);
     const bn = bv == null ? -1 : (bv as number);
     return (an - bn) * order;
+  }
+  // Ranked values sort in the order of their enum (best first), not by key.
+  const ranking = RANKED_FIELDS[field];
+  if (ranking) {
+    return (
+      (ranking.indexOf(av as string) - ranking.indexOf(bv as string)) * order
+    );
   }
   const as = (av ?? '').toString().toLocaleLowerCase();
   const bs = (bv ?? '').toString().toLocaleLowerCase();

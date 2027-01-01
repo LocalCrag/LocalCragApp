@@ -168,15 +168,18 @@ export class AppAlertsFormComponent implements OnInit {
   }
 
   private buildForm() {
-    this.appAlertForm = this.fb.group({
-      message: [null, [Validators.required, Validators.maxLength(500)]],
-      severity: [AppAlertSeverity.INFO, [Validators.required]],
-      readMoreUrl: [null, [Validators.maxLength(500), httpUrlValidator()]],
-      startsDate: [null, [Validators.required]],
-      startsTime: ['', [Validators.required, timeValidator]],
-      endsDate: [null, [Validators.required]],
-      endsTime: ['', [Validators.required, timeValidator]],
-    });
+    this.appAlertForm = this.fb.group(
+      {
+        message: [null, [Validators.required, Validators.maxLength(500)]],
+        severity: [AppAlertSeverity.INFO, [Validators.required]],
+        readMoreUrl: [null, [Validators.maxLength(500), httpUrlValidator()]],
+        startsDate: [null, [Validators.required]],
+        startsTime: ['', [Validators.required, timeValidator]],
+        endsDate: [null, [Validators.required]],
+        endsTime: ['', [Validators.required, timeValidator]],
+      },
+      { validators: [periodValidator] },
+    );
   }
 
   private setFormValue() {
@@ -280,6 +283,26 @@ function timeValidator(control: AbstractControl): ValidationErrors | null {
     return null;
   }
   return TIME_PATTERN.test(value) ? null : { invalidTime: true };
+}
+
+/**
+ * An alert is shown from its start to its end, so the end has to be later.
+ * Incomplete or invalid dates and times are left to the control validators.
+ */
+function periodValidator(group: AbstractControl): ValidationErrors | null {
+  const { startsDate, startsTime, endsDate, endsTime } = group.value;
+  if (
+    !(startsDate instanceof Date) ||
+    !(endsDate instanceof Date) ||
+    !TIME_PATTERN.test(`${startsTime ?? ''}`.trim()) ||
+    !TIME_PATTERN.test(`${endsTime ?? ''}`.trim())
+  ) {
+    return null;
+  }
+  return combineDateAndTime(endsDate, endsTime) >
+    combineDateAndTime(startsDate, startsTime)
+    ? null
+    : { endBeforeStart: true };
 }
 
 function formatTime(date: Date): string {

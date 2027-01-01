@@ -49,6 +49,9 @@ import { RockExplorerDraftReconcileService } from './offline/rock-explorer-draft
 import { RockExplorerPendingImageService } from './offline/rock-explorer-pending-image.service';
 import { toast } from '@spartan-ng/brain/sonner';
 
+/** `GeolocationPositionError.PERMISSION_DENIED` */
+const GEO_ERROR_PERMISSION_DENIED = 1;
+
 /**
  * Component behaviors the facade calls back into. Kept intentionally small —
  * most read-state (draw mode, panel open, record signals, ...) flows through
@@ -1130,6 +1133,34 @@ export class RockExplorerRecordingFacade {
     this.host.applyFeatureToPanel(feature, true);
   }
 
+  /**
+   * Saving Edit info of the active recording draft failed because the server
+   * could not be reached. The values are already on the session
+   * (`syncRecordingSessionFromEditedFeature`): store them on the device and
+   * queue them for the next draft sync.
+   * @returns false if this is another failure or another feature.
+   */
+  async keepEditedInfoForLaterSync(
+    feature: RockExplorerFeature,
+    error: unknown,
+  ): Promise<boolean> {
+    const session = this.recordingSession;
+    if (!session || !this.activeLocalId || feature.status !== 'draft') {
+      return false;
+    }
+    if (feature.id && session.feature.id && feature.id !== session.feature.id) {
+      return false;
+    }
+    const unreachable =
+      !this.draftSync.isOnline() ||
+      (error instanceof HttpErrorResponse && error.status === 0);
+    if (!unreachable) {
+      return false;
+    }
+    await this.persistAndSync(true);
+    return true;
+  }
+
   // ---------------------------------------------------------------------
   // Delete draft
   // ---------------------------------------------------------------------
@@ -1405,8 +1436,13 @@ export class RockExplorerRecordingFacade {
       (pos) => {
         this.onRecordingGeoPosition(pos);
       },
-      () => {
-        this.onGeoPermissionDenied();
+      (error) => {
+        // Only a denied permission ends the session. "Position unavailable"
+        // and "timeout" pass (forest, gorge, cold start) and the watch keeps
+        // running, so the track continues with the next fix.
+        if (error.code === GEO_ERROR_PERMISSION_DENIED) {
+          this.onGeoPermissionDenied();
+        }
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
@@ -1709,6 +1745,17 @@ export class RockExplorerRecordingFacade {
   private async handleDeviceLockConflict(
     event: DeviceLockConflictEvent,
   ): Promise<void> {
+    if (this.activeLocalId != null && event.localId !== this.activeLocalId) {
+      // Another queued draft is locked, not the one in this session: keep
+      // recording. That draft is marked as failed in the sessions list, and
+      // its lock dialog opens when the user continues it (the clone would
+      // otherwise replace the session being recorded).
+      await this.draftStore.patch(event.localId, {
+        recordingState: 'paused',
+        syncStatus: 'error',
+      });
+      return;
+    }
     if (this.recordingSession) {
       this.recordingSession.pause();
       this.stopGeoWatch();
