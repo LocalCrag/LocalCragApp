@@ -1,3 +1,7 @@
+import copy
+
+import pytest
+
 from models.enums.line_type_enum import LineTypeEnum
 from models.scale import DEFAULT_SCALE_NAMES, GRADE_BRACKETS, GRADES
 
@@ -167,3 +171,32 @@ def test_cannot_change_type_of_default_scale(client, admin_token):
     }
     rv = client.put("/api/scales/TRAD/British", token=admin_token, json=scale_data)
     assert rv.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "color",
+    ["rgb(239, 68, 68)", "hsl(0, 84%, 60%)", "hsv(0, 72%, 94%)", "cmyk(0%, 72%, 72%, 6%)", "#ef4444cc", "#e44", "red"],
+)
+def test_scale_bracket_color_must_be_hex(client, admin_token, color):
+    scale_data = {
+        "type": "TRAD",
+        "name": "Colorful",
+        "grades": [{"name": "easy", "value": 1}, {"name": "hard", "value": 2}],
+        "gradeBrackets": {
+            "barChartBrackets": [{"name": "easy", "value": 1}, {"name": "hard", "value": 2}],
+            "stackedChartBrackets": [{"value": 1, "color": "#eab308"}, {"value": 2, "color": color}],
+        },
+    }
+
+    rv = client.post("/api/scales", token=admin_token, json=scale_data)
+    assert rv.status_code == 400
+
+    update_data = {
+        "type": "BOULDER",
+        "name": "FB",
+        "grades": [{"name": f"g{val}", "value": val} for val in range(28)],
+        "gradeBrackets": copy.deepcopy(GRADE_BRACKETS[LineTypeEnum.BOULDER]["FB"]),
+    }
+    update_data["gradeBrackets"]["stackedChartBrackets"][0]["color"] = color
+    rv = client.put("/api/scales/BOULDER/FB", token=admin_token, json=update_data)
+    assert rv.status_code == 400

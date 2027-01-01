@@ -88,6 +88,7 @@
   "todoButton.choosePriority": "Choisir la priorité",
   "singleImageUploader.browseFilesButtonLabel": "Parcourir",
   "singleImageUploader.dropImageHint": "Déposez une image ici",
+  "singleImageUploader.uploadInProgressHint": "Veuillez patienter jusqu'à la fin du téléversement.",
   "singleImageUploader.dropImagesHint": "Déposez des images ici",
   "singleImageUploader.adjustCropDoneButtonLabel": "Terminé",
   "singleImageUploader.adjustCropResetButtonLabel": "Réinitialiser au centre",

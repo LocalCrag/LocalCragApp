@@ -217,6 +217,66 @@ describe('RockExplorerDraftSyncService', () => {
     expect((await store.get(localId))?.serverId).toBe(localId);
   });
 
+  it('uploads the draft again when its server copy was deleted (404)', async () => {
+    await seedDraft('L-gone', { twoPoints: true, serverId: 'srv-deleted' });
+    await sync.enqueueUpsert('L-gone');
+    updateFeature.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    const created = new RockExplorerFeature();
+    created.id = 'srv-new';
+    created.status = 'draft';
+    createFeature.mockReturnValue(of(created));
+
+    await sync.flush({ online: true });
+
+    expect(updateFeature).toHaveBeenCalledTimes(1);
+    expect(createFeature).toHaveBeenCalledTimes(1);
+    const draft = await store.get('L-gone');
+    expect(draft?.serverId).toBe('srv-new');
+    expect(draft?.syncStatus).toBe('synced');
+    expect(await rockExplorerDraftDb.ops.count()).toBe(0);
+  });
+
+  it.each([400, 401, 403, 413])(
+    'does not retry a permanent HTTP %i within one flush and keeps the op',
+    async (status) => {
+      await seedDraft('L-perm', { twoPoints: true, serverId: 'srv-1' });
+      await sync.enqueueUpsert('L-perm');
+      updateFeature.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+      const delays = vi.fn(() => Promise.resolve());
+      sync.delayFn = delays;
+
+      await sync.flush({ online: true });
+
+      expect(updateFeature).toHaveBeenCalledTimes(1);
+      expect(delays).not.toHaveBeenCalled();
+      expect((await store.get('L-perm'))?.syncStatus).toBe('error');
+      expect(
+        await rockExplorerDraftDb.ops.where('localId').equals('L-perm').count(),
+      ).toBe(1);
+    },
+  );
+
+  it('still retries a server error (5xx) with backoff', async () => {
+    await seedDraft('L-500', { twoPoints: true, serverId: 'srv-1' });
+    await sync.enqueueUpsert('L-500');
+    const updated = new RockExplorerFeature();
+    updated.id = 'srv-1';
+    updateFeature
+      .mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      )
+      .mockReturnValue(of(updated));
+
+    await sync.flush({ online: true });
+
+    expect(updateFeature).toHaveBeenCalledTimes(2);
+    expect((await store.get('L-500'))?.syncStatus).toBe('synced');
+  });
+
   it('pushes again when the draft is edited while a push is in flight', async () => {
     await seedDraft('L-race', { twoPoints: true });
     await sync.enqueueUpsert('L-race');

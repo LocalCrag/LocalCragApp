@@ -16,9 +16,16 @@ test.describe('Create area', () => {
     await page
       .locator('[data-cy="area-form-description"] .ql-editor')
       .fill('Upper Brione is very great.');
+    // The form cannot be saved while the upload is still running.
+    const uploaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/upload') &&
+        response.request().method() === 'POST',
+    );
     await page
       .locator('[data-cy="area-form-portraitImage"] input')
       .setInputFiles(sampleImagePath);
+    await uploaded;
     await page.locator('[data-cy="open-marker-config-modal"]').nth(0).click();
     await page
       .locator('[data-cy="type-dropdown"] [data-slot="select-trigger"]')

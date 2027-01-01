@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from flask import current_app
 
 from extensions import db
@@ -254,14 +256,16 @@ def test_mention_mails_can_be_turned_off(client, admin_token, member_token):
 
     send_notification_digests(current_app._get_current_object(), respect_digest_schedule=False)
     db.session.expire_all()
-    assert Notification.query.filter_by(id=note_id).one().delivered_at is None
+    # Left out of the mail for good: it is marked as delivered, so it is not mailed later.
+    assert Notification.query.filter_by(id=note_id).one().delivered_at is not None
 
-    # Turned on again, the same notification is mailed with the next digest.
+    # Turned on again, the old notification is not mailed with the next digest.
     rv = client.put("/api/account/settings", token=member_token, json=_account_settings_payload())
     assert rv.status_code == 200, rv.text
-    send_notification_digests(current_app._get_current_object(), respect_digest_schedule=False)
-    db.session.expire_all()
-    assert Notification.query.filter_by(id=note_id).one().delivered_at is not None
+    with patch("scheduler_jobs.notification_digests.send_notification_digest_email") as mock_send:
+        counts = send_notification_digests(current_app._get_current_object(), respect_digest_schedule=False)
+    assert counts == {"usersMailed": 0, "notificationsMailed": 0}
+    mock_send.assert_not_called()
 
 
 def test_account_settings_require_the_mention_mail_setting(client, member_token):

@@ -90,4 +90,29 @@ describe('RockExplorerPendingImageService', () => {
     expect(createGalleryImage).toHaveBeenCalledTimes(2);
     expect((await pending.listGpsPins('z')).length).toBe(1);
   });
+
+  it('creates a queued image with its position in a single request', async () => {
+    const upload = TestBed.inject(UploadService);
+    const gallery = TestBed.inject(GalleryService);
+    vi.spyOn(upload, 'uploadFile').mockReturnValue(of(new File()));
+    const updateGalleryImage = vi
+      .spyOn(gallery, 'updateGalleryImage')
+      .mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+    const createGalleryImage = vi
+      .spyOn(gallery, 'createGalleryImage')
+      .mockReturnValue(of(new GalleryImage()));
+    await pending.enqueue('s', new Blob(['a']), 50.1, 8.2, 'a.jpg');
+
+    expect(await pending.drainForLocalId('s', 'srv-1')).toBe(0);
+    expect(await pending.drainForLocalId('s', 'srv-1')).toBe(0);
+
+    expect(createGalleryImage).toHaveBeenCalledTimes(1);
+    const sent = createGalleryImage.mock.calls[0][0];
+    expect(sent.lat).toBe(50.1);
+    expect(sent.lng).toBe(8.2);
+    expect(updateGalleryImage).not.toHaveBeenCalled();
+    expect((await pending.listGpsPins('s')).length).toBe(0);
+  });
 });

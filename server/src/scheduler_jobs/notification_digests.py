@@ -81,6 +81,8 @@ def send_notification_digests(app, *, respect_digest_schedule: bool = True) -> d
 def _send_digest_for_user(user_id, *, respect_digest_schedule: bool) -> int:
     """Mail one user's pending notifications and mark them as delivered. Does not commit.
 
+    Notifications that the user's mail settings leave out are marked as delivered without a mail.
+
     Returns the number of notifications in the mail (0 when no mail was sent).
     """
     user = User.find_by_id(user_id)
@@ -101,11 +103,18 @@ def _send_digest_for_user(user_id, *, respect_digest_schedule: bool) -> int:
         .order_by(Notification.time_created.asc())
         .all()
     )
+    visible_notifications = [
+        notification for notification in user_notifications if should_show_notification_to_user(user, notification.type)
+    ]
     mail_notifications = [
         notification
-        for notification in user_notifications
-        if should_show_notification_to_user(user, notification.type)
-        and should_send_notification_mail(settings, notification.type)
+        for notification in visible_notifications
+        if should_send_notification_mail(settings, notification.type)
+    ]
+    # Left out because of the user's mail settings. They are marked as delivered too: otherwise they stay
+    # pending forever, are reloaded on every run and are all mailed once the user switches the type back on.
+    skipped_notifications = [
+        notification for notification in visible_notifications if notification not in mail_notifications
     ]
     # Never mail names or links of entities the recipient may not see (any more).
     hidden_notifications = [
@@ -117,7 +126,7 @@ def _send_digest_for_user(user_id, *, respect_digest_schedule: bool) -> int:
     if mail_notifications:
         send_notification_digest_email(user, mail_notifications)
     now_ts = text("CURRENT_TIMESTAMP")
-    for notification in hidden_notifications + mail_notifications:
+    for notification in skipped_notifications + hidden_notifications + mail_notifications:
         db.session.query(Notification).filter(Notification.id == notification.id).update(
             {"delivered_at": now_ts}, synchronize_session=False
         )

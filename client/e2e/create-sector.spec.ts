@@ -22,9 +22,16 @@ test.describe('Create sector', () => {
     await page
       .locator('[data-cy="sector-form-rules"] .ql-editor')
       .fill('No fires allowed!');
+    // The form cannot be saved while the upload is still running.
+    const uploaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/upload') &&
+        response.request().method() === 'POST',
+    );
     await page
       .locator('[data-cy="sector-form-portraitImage"] input')
       .setInputFiles(sampleImagePath);
+    await uploaded;
     await page.locator('[data-cy="open-marker-config-modal"]').nth(0).click();
     await page
       .locator('[data-cy="type-dropdown"] [data-slot="select-trigger"]')

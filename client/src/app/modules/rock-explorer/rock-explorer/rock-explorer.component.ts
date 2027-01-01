@@ -630,6 +630,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.map.once('style.load', () => {
       void this.rebindMapLayers().then(() => {
         this.mapInteraction.reattachAfterStyleReload();
+        this.recording.restoreRecordingPathsOnMap();
         const editingId = this.ui.editingFeature()?.id;
         if (editingId) {
           this.images.loadFeature(editingId);
@@ -1030,6 +1031,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
     this.layers?.clearDraft();
     this.images.clearFeature();
     this.layers?.clearMiscOverlays(this.ui.isPolygonToolActive());
+    this.recording.restoreRecordingPathsOnMap();
     this.applySelectionFilters();
     if (!options?.skipUrlSync) {
       this.syncFeatureUrl(null);
