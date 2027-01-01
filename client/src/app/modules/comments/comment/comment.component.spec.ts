@@ -11,7 +11,8 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { LoadingState } from '../../../enums/loading-state';
 import type { Mock } from 'vitest';
 import { Comment } from '../../../models/comment';
 import { Line } from '../../../models/line';
@@ -309,6 +310,29 @@ describe('CommentComponent', () => {
       expect(component.currentPage).toBe(2);
       expect(component.hasNextPage()).toBe(true);
       expect(loadMoreButton()).toBeDefined();
+    });
+
+    it('loads the same page again after a failed request', async () => {
+      await render({
+        comment: comment('c1', { replyCount: 25 }),
+        replyPages: [page(0, true), page(10, false)],
+      });
+      component.toggleShowReplies();
+      commentsService.getComments.mockReturnValueOnce(
+        throwError(() => new Error('offline')),
+      );
+
+      component.loadNextPageOfReplies();
+
+      expect(component.loadingReplies()).toBe(LoadingState.DEFAULT);
+      expect(component.replies()).toHaveLength(10);
+
+      component.loadNextPageOfReplies();
+
+      expect(commentsService.getComments).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2 }),
+      );
+      expect(component.replies()).toHaveLength(20);
     });
 
     it('a reply to a root comment is shown right away and bumps the count', async () => {

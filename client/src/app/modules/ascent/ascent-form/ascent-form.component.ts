@@ -172,6 +172,7 @@ export class AscentFormComponent implements OnInit {
     } else {
       this.store
         .select(selectInstanceSettingsState)
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((instanceSettings) =>
           this.scalesService
             .gradeNameByValue(
@@ -235,6 +236,7 @@ export class AscentFormComponent implements OnInit {
       });
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) =>
         this.ascentForm
           .get('grade')
@@ -307,23 +309,29 @@ export class AscentFormComponent implements OnInit {
       ascent.video = this.ascentVideo();
       ascent.line = this.line;
       if (!this.editMode) {
-        this.ascentsService.createAscent(ascent).subscribe(() => {
-          this.store.dispatch(toastNotification('ASCENT_ADDED'));
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(
-            reloadAfterAscent({ ascendedLineId: this.line.id }),
-          );
-          this.ref.close();
+        this.ascentsService.createAscent(ascent).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('ASCENT_ADDED'));
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(
+              reloadAfterAscent({ ascendedLineId: this.line.id }),
+            );
+            this.ref.close();
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
         ascent.id = this.ascent.id;
-        this.ascentsService.updateAscent(ascent).subscribe(() => {
-          this.store.dispatch(toastNotification('ASCENT_UPDATED'));
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(
-            reloadAfterAscent({ ascendedLineId: this.line.id }),
-          );
-          this.ref.close();
+        this.ascentsService.updateAscent(ascent).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('ASCENT_UPDATED'));
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(
+              reloadAfterAscent({ ascendedLineId: this.line.id }),
+            );
+            this.ref.close();
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {

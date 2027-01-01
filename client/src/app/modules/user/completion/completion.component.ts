@@ -186,54 +186,58 @@ export class CompletionComponent implements OnInit {
           });
         }),
       )
-      .subscribe(({ menuItems, gradeDistribution }) => {
-        const cragMap = new Map<string, Crag>();
-        const sectorMap = new Map<string, Sector>();
-        const areaMap = new Map<string, Area>();
-        menuItems.forEach((crag) => {
-          cragMap.set(crag.id, crag);
-          crag.sectors.forEach((sector) => {
-            sectorMap.set(sector.id, sector);
-            sector.areas.forEach((area) => {
-              areaMap.set(area.id, area);
+      .subscribe({
+        next: ({ menuItems, gradeDistribution }) => {
+          const cragMap = new Map<string, Crag>();
+          const sectorMap = new Map<string, Sector>();
+          const areaMap = new Map<string, Area>();
+          menuItems.forEach((crag) => {
+            cragMap.set(crag.id, crag);
+            crag.sectors.forEach((sector) => {
+              sectorMap.set(sector.id, sector);
+              sector.areas.forEach((area) => {
+                areaMap.set(area.id, area);
+              });
             });
           });
-        });
-        this.crags.set(menuItems);
-        this.cragMap.set(cragMap);
-        this.sectorMap.set(sectorMap);
-        this.areaMap.set(areaMap);
+          this.crags.set(menuItems);
+          this.cragMap.set(cragMap);
+          this.sectorMap.set(sectorMap);
+          this.areaMap.set(areaMap);
 
-        const availableScales: SelectItem<
-          { lineType: LineType; gradeScale: string } | undefined
-        >[] = [
-          {
-            label: this.translocoService.translate('ALL'),
-            value: undefined,
-          },
-        ];
-        for (const lineType in gradeDistribution) {
-          for (const gradeScale in gradeDistribution[lineType]) {
-            if (gradeDistribution[lineType][gradeScale]) {
-              availableScales.push({
-                label: scaleChoiceLabel(
-                  this.translocoService.translate(lineType),
-                  gradeScale,
-                ),
-                value: { lineType: lineType as LineType, gradeScale },
-              });
+          const availableScales: SelectItem<
+            { lineType: LineType; gradeScale: string } | undefined
+          >[] = [
+            {
+              label: this.translocoService.translate('ALL'),
+              value: undefined,
+            },
+          ];
+          for (const lineType in gradeDistribution) {
+            for (const gradeScale in gradeDistribution[lineType]) {
+              if (gradeDistribution[lineType][gradeScale]) {
+                availableScales.push({
+                  label: scaleChoiceLabel(
+                    this.translocoService.translate(lineType),
+                    gradeScale,
+                  ),
+                  value: { lineType: lineType as LineType, gradeScale },
+                });
+              }
             }
           }
-        }
-        this.availableScales.set(availableScales);
+          this.availableScales.set(availableScales);
 
-        if (availableScales.length <= 2) {
-          this.scaleKey = availableScales[1]; // Default: Select first scale, so range slider is available
-        } else {
-          this.scaleKey = availableScales[0]; // Default: Select "ALL" if multiple scales are available
-        }
-        this.cdr.markForCheck();
-        this.selectScale();
+          if (availableScales.length <= 2) {
+            this.scaleKey = availableScales[1]; // Default: Select first scale, so range slider is available
+          } else {
+            this.scaleKey = availableScales[0]; // Default: Select "ALL" if multiple scales are available
+          }
+          this.cdr.markForCheck();
+          this.selectScale();
+        },
+        // Nothing loads the completion after a failure, so stop the skeleton here.
+        error: () => this.loading.set(false),
       });
   }
 

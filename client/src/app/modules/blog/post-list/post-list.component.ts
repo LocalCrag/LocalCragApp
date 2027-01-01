@@ -99,11 +99,14 @@ export class PostListComponent implements OnInit {
       });
     this.refreshData();
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('postListBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('postListBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   private setPageTitle(): void {
@@ -124,18 +127,24 @@ export class PostListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
-    forkJoin([this.postsService.getPosts()]).subscribe(([posts]) => {
-      this.posts.set(posts);
-      this.loading.set(LoadingState.DEFAULT);
-      this.buildSortOptions();
-      this.cdr.markForCheck();
-      this.languageService.renderedLanguage$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((rendered) => {
-          if (!rendered) return;
-          this.buildSortOptions();
-          this.cdr.markForCheck();
-        });
+    forkJoin([this.postsService.getPosts()]).subscribe({
+      next: ([posts]) => {
+        this.posts.set(posts);
+        this.loading.set(LoadingState.DEFAULT);
+        this.buildSortOptions();
+        this.cdr.markForCheck();
+        this.languageService.renderedLanguage$
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((rendered) => {
+            if (!rendered) return;
+            this.buildSortOptions();
+            this.cdr.markForCheck();
+          });
+      },
+      error: () => {
+        // Leave the loading state, so the page is not stuck on the skeleton.
+        this.loading.set(LoadingState.DEFAULT);
+      },
     });
   }
 

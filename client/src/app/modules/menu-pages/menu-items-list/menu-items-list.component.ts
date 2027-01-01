@@ -112,19 +112,22 @@ export class MenuItemsListComponent implements OnInit {
       .subscribe((isMobile) => {
         this.isMobile.set(isMobile);
       });
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('menuItemsListBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('menuItemsListBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   /**
    * Loads new data.
    */
   refreshData() {
-    forkJoin([this.menuItemsService.getMenuItems()]).subscribe(
-      ([menuItems]) => {
+    forkJoin([this.menuItemsService.getMenuItems()]).subscribe({
+      next: ([menuItems]) => {
         this.menuItemsTop.set(
           this.withDepth(
             menuItems.filter(
@@ -139,7 +142,11 @@ export class MenuItemsListComponent implements OnInit {
         );
         this.loading.set(LoadingState.DEFAULT);
       },
-    );
+      error: () => {
+        // Leave the loading state, so the page is not stuck on the skeleton.
+        this.loading.set(LoadingState.DEFAULT);
+      },
+    });
   }
 
   /**

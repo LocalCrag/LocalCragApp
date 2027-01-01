@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideTransloco, TranslocoLoader } from '@jsverse/transloco';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
+import { LoadingState } from '../../../enums/loading-state';
 import { Crag } from '../../../models/crag';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
@@ -46,10 +47,21 @@ describe('TodoListComponent', () => {
     },
   ] as unknown as Crag[];
 
-  async function setup() {
+  async function setup(
+    options: {
+      regionGradesAnswer?: (regionGrades: Subject<object>) => void;
+      getScale?: () => Observable<unknown>;
+    } = {},
+  ) {
     getTodos = vi.fn().mockReturnValue(of({ items: [], hasNext: false }));
     // Answers after ngOnInit has run, as the HTTP request does.
     const regionGrades = new Subject<object>();
+    const answer =
+      options.regionGradesAnswer ??
+      ((subject) => {
+        subject.next({});
+        subject.complete();
+      });
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -78,7 +90,10 @@ describe('TodoListComponent', () => {
           provide: RegionService,
           useValue: { getRegionGrades: () => regionGrades },
         },
-        { provide: ScalesService, useValue: { getScale: () => EMPTY } },
+        {
+          provide: ScalesService,
+          useValue: { getScale: options.getScale ?? (() => EMPTY) },
+        },
         { provide: TodosService, useValue: { getTodos } },
       ],
     }).compileComponents();
@@ -88,8 +103,7 @@ describe('TodoListComponent', () => {
     const component =
       TestBed.createComponent(TodoListComponent).componentInstance;
     component.ngOnInit();
-    regionGrades.next({});
-    regionGrades.complete();
+    answer(regionGrades);
     return component;
   }
 
@@ -147,6 +161,34 @@ describe('TodoListComponent', () => {
       expect(lastParams().area_id).toBeUndefined();
       expect(component.sectorFilterOptions()).toBeNull();
       expect(component.areaFilterOptions()).toBeNull();
+    });
+  });
+
+  describe('failed filter requests', () => {
+    it('lists the todos without the scale filter when the region grades fail', async () => {
+      const component = await setup({
+        regionGradesAnswer: (regionGrades) =>
+          regionGrades.error(new Error('offline')),
+      });
+
+      expect(getTodos).toHaveBeenCalledTimes(1);
+      expect(lastParams().line_type).toBeUndefined();
+      expect(component.loading).toBe(LoadingState.DEFAULT);
+    });
+
+    it('lists the todos without grade bounds when the scale fails', async () => {
+      const component = await setup({
+        regionGradesAnswer: (regionGrades) => {
+          regionGrades.next({ BOULDER: { FB: { 10: 1 } } });
+          regionGrades.complete();
+        },
+        getScale: () => throwError(() => new Error('offline')),
+      });
+
+      expect(getTodos).toHaveBeenCalledTimes(1);
+      expect(lastParams().grade_scale).toBe('FB');
+      expect(lastParams().max_grade).toBeUndefined();
+      expect(component.loading).toBe(LoadingState.DEFAULT);
     });
   });
 });

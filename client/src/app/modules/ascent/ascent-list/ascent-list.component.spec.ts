@@ -77,6 +77,8 @@ describe('AscentListComponent', () => {
       distribution?: Record<string, Record<string, number>>;
       pages?: Page[];
       getAscents?: Mock;
+      getRegionGrades?: Mock;
+      getScale?: Mock;
       currentUser?: User | null;
       gymMode?: boolean;
       query?: Record<string, string>;
@@ -91,20 +93,22 @@ describe('AscentListComponent', () => {
       deleteAscent: vi.fn(() => of(null)),
     };
     scalesService = {
-      getScale: vi.fn(() =>
-        of({
-          grades: [
-            { name: 'P', value: -1 },
-            { name: '6A', value: 10 },
-            { name: '8A', value: 22 },
-          ],
-        }),
-      ),
+      getScale:
+        options.getScale ??
+        vi.fn(() =>
+          of({
+            grades: [
+              { name: 'P', value: -1 },
+              { name: '6A', value: 10 },
+              { name: '8A', value: 22 },
+            ],
+          }),
+        ),
     };
     regionService = {
-      getRegionGrades: vi.fn(() =>
-        of(options.distribution ?? { BOULDER: { FB: 5 } }),
-      ),
+      getRegionGrades:
+        options.getRegionGrades ??
+        vi.fn(() => of(options.distribution ?? { BOULDER: { FB: 5 } })),
     };
     dialogOpen = vi.fn(() => ({ closed$: new Subject() }));
     confirmOpen = vi.fn();
@@ -416,6 +420,31 @@ describe('AscentListComponent', () => {
       component.loadFirstPage();
       expect(getAscents).toHaveBeenCalledTimes(2);
       expect(component.ascents()!.map((a) => a.id)).toEqual(['a']);
+    });
+
+    it('lists the ascents without the scale filter when the region grades fail', async () => {
+      await render({
+        inputs: { cragId: 'crag-1' },
+        pages: [{ items: [ascent('a')], hasNext: false }],
+        getRegionGrades: vi.fn(() => throwError(() => new Error('offline'))),
+      });
+
+      expect(component.loading).toBe(LoadingState.DEFAULT);
+      expect(component.ascents()!.map((a) => a.id)).toEqual(['a']);
+      expect(lastParams()['line_type']).toBeUndefined();
+      expect(lastParams()['crag_id']).toBe('crag-1');
+    });
+
+    it('lists the ascents without grade bounds when the scale fails', async () => {
+      await render({
+        pages: [{ items: [ascent('a')], hasNext: false }],
+        getScale: vi.fn(() => throwError(() => new Error('offline'))),
+      });
+
+      expect(component.loading).toBe(LoadingState.DEFAULT);
+      expect(component.ascents()!.map((a) => a.id)).toEqual(['a']);
+      expect(lastParams()['grade_scale']).toBe('FB');
+      expect(lastParams()['max_grade']).toBeUndefined();
     });
   });
 

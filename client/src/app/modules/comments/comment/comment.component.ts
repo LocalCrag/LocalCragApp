@@ -216,7 +216,13 @@ export class CommentComponent implements OnInit {
             this.loadingReplies.set(LoadingState.DEFAULT);
           }),
         )
-        .subscribe();
+        .subscribe({
+          error: () => {
+            // Ask for the same page again on the next try.
+            this.currentPage -= 1;
+            this.loadingReplies.set(LoadingState.DEFAULT);
+          },
+        });
     }
   }
 

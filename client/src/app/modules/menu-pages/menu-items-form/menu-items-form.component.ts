@@ -168,11 +168,14 @@ export class MenuItemsFormComponent implements OnInit {
       this.menuItems = menuItems;
       this.buildForm();
       if (menuItem) {
-        this.store.select(selectInstanceName).subscribe((instanceName) => {
-          this.title.setTitle(
-            `${this.translocoService.translate(marker('editMenuItemFormBrowserTitle'))} - ${instanceName}`,
-          );
-        });
+        this.store
+          .select(selectInstanceName)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((instanceName) => {
+            this.title.setTitle(
+              `${this.translocoService.translate(marker('editMenuItemFormBrowserTitle'))} - ${instanceName}`,
+            );
+          });
         this.editMode.set(true);
         this.setPageTitle();
         this.menuItemForm.disable();
@@ -183,11 +186,14 @@ export class MenuItemsFormComponent implements OnInit {
       } else {
         this.refreshParentOptions();
         this.setPageTitle();
-        this.store.select(selectInstanceName).subscribe((instanceName) => {
-          this.title.setTitle(
-            `${this.translocoService.translate(marker('menuItemFormBrowserTitle'))} - ${instanceName}`,
-          );
-        });
+        this.store
+          .select(selectInstanceName)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((instanceName) => {
+            this.title.setTitle(
+              `${this.translocoService.translate(marker('menuItemFormBrowserTitle'))} - ${instanceName}`,
+            );
+          });
         this.loadingState.set(LoadingState.DEFAULT);
       }
     });
@@ -440,18 +446,24 @@ export class MenuItemsFormComponent implements OnInit {
       menuItem.parentId = this.menuItemForm.get('parent').value?.id ?? null;
       if (this.menuItem) {
         menuItem.id = this.menuItem.id;
-        this.menuItemsService.updateMenuItem(menuItem).subscribe(() => {
-          this.store.dispatch(toastNotification('MENU_ITEM_UPDATED'));
-          this.router.navigate(['/menu-items']);
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(reloadMenus());
+        this.menuItemsService.updateMenuItem(menuItem).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('MENU_ITEM_UPDATED'));
+            this.router.navigate(['/menu-items']);
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(reloadMenus());
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
-        this.menuItemsService.createMenuItem(menuItem).subscribe(() => {
-          this.store.dispatch(toastNotification('MENU_ITEM_CREATED'));
-          this.router.navigate(['/menu-items']);
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(reloadMenus());
+        this.menuItemsService.createMenuItem(menuItem).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('MENU_ITEM_CREATED'));
+            this.router.navigate(['/menu-items']);
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(reloadMenus());
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {

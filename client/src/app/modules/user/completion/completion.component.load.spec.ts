@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { LineType } from '../../../enums/line-type';
 import { MenuItemsService } from '../../../services/crud/menu-items.service';
@@ -14,7 +14,10 @@ import { CompletionComponent } from './completion.component';
 describe('CompletionComponent loading', () => {
   let getCompletion: Mock;
 
-  async function render(grades: Record<string, Record<string, object>>) {
+  async function render(
+    grades: Record<string, Record<string, object>>,
+    gradesRequest: Observable<unknown> = of(grades),
+  ) {
     getCompletion = vi.fn(() => of({ crags: {}, sectors: {}, areas: {} }));
     // The requests are under test, not the filters and bars of the template.
     TestBed.overrideComponent(CompletionComponent, {
@@ -50,7 +53,7 @@ describe('CompletionComponent loading', () => {
         },
         {
           provide: RegionService,
-          useValue: { getRegionGrades: () => of(grades) },
+          useValue: { getRegionGrades: () => gradesRequest },
         },
         {
           provide: ScalesService,
@@ -91,5 +94,15 @@ describe('CompletionComponent loading', () => {
     expect(getCompletion).toHaveBeenLastCalledWith(
       expect.objectContaining({ include_closed: '1' }),
     );
+  });
+
+  it('stops the skeleton when the filters cannot be loaded', async () => {
+    const fixture = await render(
+      {},
+      throwError(() => new Error('grades failed')),
+    );
+
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(getCompletion).not.toHaveBeenCalled();
   });
 });

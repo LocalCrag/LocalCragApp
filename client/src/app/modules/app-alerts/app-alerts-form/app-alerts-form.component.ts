@@ -1,4 +1,12 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   AbstractControl,
@@ -82,6 +90,7 @@ export class AppAlertsFormComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private appAlertsService = inject(AppAlertsService);
@@ -113,11 +122,14 @@ export class AppAlertsFormComponent implements OnInit {
     this.buildForm();
     const alertId = this.route.snapshot.paramMap.get('alert-id');
     if (alertId) {
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('editAppAlertFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('editAppAlertFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.editMode = true;
       this.setPageTitle();
       this.appAlertForm.disable();
@@ -139,11 +151,14 @@ export class AppAlertsFormComponent implements OnInit {
         });
     } else {
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('appAlertFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('appAlertFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       const now = new Date();
       const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
       this.appAlertForm.patchValue({
@@ -217,16 +232,22 @@ export class AppAlertsFormComponent implements OnInit {
       );
       if (this.appAlert) {
         appAlert.id = this.appAlert.id;
-        this.appAlertsService.updateAlert(appAlert).subscribe(() => {
-          this.store.dispatch(toastNotification('APP_ALERT_UPDATED'));
-          this.router.navigate(['/app-alerts']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.appAlertsService.updateAlert(appAlert).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('APP_ALERT_UPDATED'));
+            this.router.navigate(['/app-alerts']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
-        this.appAlertsService.createAlert(appAlert).subscribe(() => {
-          this.store.dispatch(toastNotification('APP_ALERT_CREATED'));
-          this.router.navigate(['/app-alerts']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.appAlertsService.createAlert(appAlert).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('APP_ALERT_CREATED'));
+            this.router.navigate(['/app-alerts']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {

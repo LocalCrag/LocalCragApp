@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, DestroyRef, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { filter, map, switchMap, take } from 'rxjs/operators';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EMPTY, throwError } from 'rxjs';
+import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { Title } from '@angular/platform-browser';
@@ -42,6 +43,7 @@ export class PostDetailComponent implements OnInit {
   public readonly post = signal<Post | null>(null);
 
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private postsService = inject(PostsService);
   private title = inject(Title);
   private store = inject(Store);
@@ -53,8 +55,20 @@ export class PostDetailComponent implements OnInit {
       .pipe(
         map((p) => p.get('post-slug')),
         filter((slug): slug is string => !!slug),
+        switchMap((slug) =>
+          this.postsService.getPost(slug).pipe(
+            // A deleted or mistyped post is an expected answer: open the
+            // not-found page and keep listening for the next post.
+            catchError((e) => {
+              if (e.status === 404) {
+                this.router.navigate(['/not-found']);
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
-        switchMap((slug) => this.postsService.getPost(slug)),
       )
       .subscribe((post) => {
         this.post.set(post);

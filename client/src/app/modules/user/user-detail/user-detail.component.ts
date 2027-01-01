@@ -19,7 +19,7 @@ interface UserDetailTab {
   routerLinkActiveOptions?: { exact: boolean };
   visible: boolean;
 }
-import { combineLatest, EMPTY, forkJoin, throwError } from 'rxjs';
+import { combineLatest, EMPTY, forkJoin, Subscription, throwError } from 'rxjs';
 import { catchError, filter, take } from 'rxjs/operators';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { User } from '../../../models/user';
@@ -49,6 +49,7 @@ export class UserDetailComponent implements OnInit {
   public readonly user = signal<User | undefined>(undefined);
   public items: UserDetailTab[];
   private todosTabVisible = false;
+  private languageSubscription?: Subscription;
 
   private destroyRef = inject(DestroyRef);
   private usersService = inject(UsersService);
@@ -93,7 +94,9 @@ export class UserDetailComponent implements OnInit {
                 !user.todoListPrivate || currentUser?.id === user.id;
               this.buildItems(userSlug);
             });
-          this.languageService.renderedLanguage$
+          // One subscription per shown user, not one more for every user visited.
+          this.languageSubscription?.unsubscribe();
+          this.languageSubscription = this.languageService.renderedLanguage$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((rendered) => {
               if (!rendered) return;

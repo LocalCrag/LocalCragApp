@@ -1,4 +1,12 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -67,6 +75,7 @@ export class AdminMessagesFormComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private adminMessagesService = inject(AdminMessagesService);
@@ -78,11 +87,14 @@ export class AdminMessagesFormComponent implements OnInit {
     this.buildForm();
     const messageId = this.route.snapshot.paramMap.get('message-id');
     if (messageId) {
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('editAdminMessageFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('editAdminMessageFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.editMode = true;
       this.setPageTitle();
       this.adminMessageForm.disable();
@@ -104,11 +116,14 @@ export class AdminMessagesFormComponent implements OnInit {
         });
     } else {
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('adminMessageFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('adminMessageFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.loadingState.set(LoadingState.DEFAULT);
     }
   }
@@ -150,16 +165,22 @@ export class AdminMessagesFormComponent implements OnInit {
       adminMessage.text = this.adminMessageForm.get('text').value;
       if (this.adminMessage) {
         adminMessage.id = this.adminMessage.id;
-        this.adminMessagesService.updateMessage(adminMessage).subscribe(() => {
-          this.store.dispatch(toastNotification('ADMIN_MESSAGE_UPDATED'));
-          this.router.navigate(['/admin-messages']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.adminMessagesService.updateMessage(adminMessage).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('ADMIN_MESSAGE_UPDATED'));
+            this.router.navigate(['/admin-messages']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
-        this.adminMessagesService.createMessage(adminMessage).subscribe(() => {
-          this.store.dispatch(toastNotification('ADMIN_MESSAGE_CREATED'));
-          this.router.navigate(['/admin-messages']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.adminMessagesService.createMessage(adminMessage).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('ADMIN_MESSAGE_CREATED'));
+            this.router.navigate(['/admin-messages']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {
