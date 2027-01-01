@@ -210,11 +210,13 @@ export class LineEntryBatchLineFormComponent
         });
     });
 
-    this.control.events.subscribe((event) => {
-      if (event instanceof TouchedChangeEvent && event.touched) {
-        this.markAsTouched();
-      }
-    });
+    this.control.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event instanceof TouchedChangeEvent && event.touched) {
+          this.markAsTouched();
+        }
+      });
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -229,6 +231,7 @@ export class LineEntryBatchLineFormComponent
   private buildForm() {
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) => {
         this.faFormat = instanceSettings.faDefaultFormat;
 

@@ -212,23 +212,32 @@ export class TopoImageFormComponent implements OnInit {
         this.setFormValue();
         this.loadingState.set(LoadingState.DEFAULT);
       });
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('editTopoImageBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('editTopoImageBrowserTitle'))} - ${instanceName}`,
+          );
+        });
     } else {
       this.buildCreateForm();
       this.uploadUrl = this.api.uploader.uploadFile();
-      this.store.select(selectInstanceSettingsState).subscribe((settings) => {
-        this.maxImageSize = settings?.maxImageSize * 1048576;
-      });
+      this.store
+        .select(selectInstanceSettingsState)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((settings) => {
+          this.maxImageSize = settings?.maxImageSize * 1048576;
+        });
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('addTopoImageBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('addTopoImageBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.loadingState.set(LoadingState.DEFAULT);
     }
   }

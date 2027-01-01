@@ -3,9 +3,10 @@ import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { LineType } from '../../../enums/line-type';
+import { LoadingState } from '../../../enums/loading-state';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { BatchEditorService } from '../../../services/crud/batch-editor.service';
@@ -74,5 +75,14 @@ describe('LineEntryBatchEditorComponent', () => {
     const payload = batchCreateLines.mock.calls[0][0];
     expect(payload.faDate).toBe('2026-05-10');
     expect(payload.setDate).toBeNull();
+  });
+
+  it('lets the user save again after saving failed', () => {
+    batchCreateLines.mockReturnValue(throwError(() => new Error('500')));
+    fillForm(new Date(2026, 4, 10));
+
+    component.saveLinesAndTopoImages();
+
+    expect(component.loadingState()).toBe(LoadingState.DEFAULT);
   });
 });

@@ -304,7 +304,10 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   constructor() {
     this.destroyRef.onDestroy(() => this.stopAnchorScroll?.());
     this.router.events
-      .pipe(filter((event): event is Scroll => event instanceof Scroll))
+      .pipe(
+        filter((event): event is Scroll => event instanceof Scroll),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe((e) => {
         if (e.position) {
           this.scrollTarget = e;
@@ -345,6 +348,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
       });
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) => {
         this.displayUserRating.set(instanceSettings.displayUserRatings);
         this.gymMode = instanceSettings.gymMode;
@@ -475,21 +479,31 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
           ]);
         }),
       )
-      .subscribe(([topoImages, ticks, isTodo]) => {
-        if (generation !== this.loadGeneration) {
-          return;
-        }
-        this.ticks.set(ticks);
-        this.isTodo = isTodo;
-        this.topoImages.set(topoImages);
-        this.sortTopoImages();
-        this.loading = LoadingState.DEFAULT;
-        this.ensureSortOptions();
-        if (this.scrollTarget) {
-          this.restoreScrollPosition();
-        } else {
-          this.scrollToAnchor();
-        }
+      .subscribe({
+        next: ([topoImages, ticks, isTodo]) => {
+          if (generation !== this.loadGeneration) {
+            return;
+          }
+          this.ticks.set(ticks);
+          this.isTodo = isTodo;
+          this.topoImages.set(topoImages);
+          this.sortTopoImages();
+          this.loading = LoadingState.DEFAULT;
+          this.ensureSortOptions();
+          if (this.scrollTarget) {
+            this.restoreScrollPosition();
+          } else {
+            this.scrollToAnchor();
+          }
+        },
+        // Leave the loading state, or the skeleton and the disabled toolbar
+        // stay for good.
+        error: () => {
+          if (generation !== this.loadGeneration) {
+            return;
+          }
+          this.loading = LoadingState.DEFAULT;
+        },
       });
   }
 
@@ -966,14 +980,19 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   public deleteTopoImage(topoImage: TopoImage) {
     topoImage.loadingState = LoadingState.LOADING;
     this.topoImages.set([...this.topoImages()]);
-    this.topoImagesService
-      .deleteTopoImage(this.areaSlug, topoImage)
-      .subscribe(() => {
+    this.topoImagesService.deleteTopoImage(this.areaSlug, topoImage).subscribe({
+      next: () => {
         this.store.dispatch(toastNotification('TOPO_IMAGE_DELETED'));
         this.topoImages().splice(this.topoImages().indexOf(topoImage), 1);
         this.topoImages.set([...this.topoImages()]);
         topoImage.loadingState = LoadingState.DEFAULT;
-      });
+      },
+      // The image is still there, so its menu must work again.
+      error: () => {
+        topoImage.loadingState = LoadingState.DEFAULT;
+        this.topoImages.set([...this.topoImages()]);
+      },
+    });
   }
 
   /**
@@ -1014,16 +1033,23 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   public deleteLinePath(linePath: LinePath, topoImage: TopoImage) {
     linePath.loadingState = LoadingState.LOADING;
     this.topoImages.set([...this.topoImages()]);
-    this.linePathsService.deleteLinePath(linePath).subscribe(() => {
-      this.store.dispatch(toastNotification('LINE_PATH_DELETED'));
-      topoImage.linePaths.splice(topoImage.linePaths.indexOf(linePath), 1);
-      this.topoImages.set([...this.topoImages()]);
-      linePath.konvaLine?.destroy();
-      linePath.konvaTabuShapes?.forEach((shape) => shape.destroy());
-      linePath.konvaRect?.destroy();
-      linePath.konvaText?.destroy();
-      linePath.konvaNumberGroup?.destroy();
-      linePath.loadingState = LoadingState.DEFAULT;
+    this.linePathsService.deleteLinePath(linePath).subscribe({
+      next: () => {
+        this.store.dispatch(toastNotification('LINE_PATH_DELETED'));
+        topoImage.linePaths.splice(topoImage.linePaths.indexOf(linePath), 1);
+        this.topoImages.set([...this.topoImages()]);
+        linePath.konvaLine?.destroy();
+        linePath.konvaTabuShapes?.forEach((shape) => shape.destroy());
+        linePath.konvaRect?.destroy();
+        linePath.konvaText?.destroy();
+        linePath.konvaNumberGroup?.destroy();
+        linePath.loadingState = LoadingState.DEFAULT;
+      },
+      // The line path is still there, so its button must work again.
+      error: () => {
+        linePath.loadingState = LoadingState.DEFAULT;
+        this.topoImages.set([...this.topoImages()]);
+      },
     });
   }
 

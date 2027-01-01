@@ -1,5 +1,6 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ActivatedRoute,
@@ -476,4 +477,35 @@ describe('TopoImageFormComponent', () => {
       'topo-images',
     ]);
   });
+
+  it.each([
+    ['create', undefined],
+    ['edit', 'topo-1'],
+  ])(
+    'stops following the instance settings when the %s form is destroyed',
+    async (_mode, imageId) => {
+      await render({ imageId });
+      const store = TestBed.inject(MockStore);
+      const setTitle = vi.spyOn(TestBed.inject(Title), 'setTitle');
+      const settings = (maxImageSize: number, instanceName: string) => ({
+        auth: { authResolved: true, user: null },
+        device: initialDeviceState,
+        instanceSettings: {
+          ...initialInstanceSettingsState,
+          maxImageSize,
+          instanceName,
+        },
+      });
+
+      store.setState(settings(2, 'Renamed'));
+      expect(setTitle).toHaveBeenCalledTimes(1);
+      const maxImageSize = component.maxImageSize;
+
+      fixture.destroy();
+      store.setState(settings(3, 'Renamed again'));
+
+      expect(setTitle).toHaveBeenCalledTimes(1);
+      expect(component.maxImageSize).toBe(maxImageSize);
+    },
+  );
 });

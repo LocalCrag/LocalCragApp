@@ -124,7 +124,7 @@ export class LineVideosComponent implements OnInit {
         forkJoin({
           line: this.linesService.getLine(lineSlug).pipe(
             catchError((e) => {
-              if (e.status === 404) {
+              if (e.status === 404 || e.status === 401) {
                 this.router.navigate(['/not-found']);
                 return of(null);
               }

@@ -163,14 +163,18 @@ export class LineEntryBatchEditorComponent implements OnInit {
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
     this.areaSlug = this.route.snapshot.paramMap.get('area-slug');
 
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('batchUploadTopoImageBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('batchUploadTopoImageBrowserTitle'))} - ${instanceName}`,
+        );
+      });
 
     this.store
       .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((instanceSettings) => {
         this.faFormat.set(instanceSettings.faDefaultFormat);
       });
@@ -342,15 +346,19 @@ export class LineEntryBatchEditorComponent implements OnInit {
           },
           this.areaSlug,
         )
-        .subscribe((result) => {
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.topoImages.set(result.topoImages);
-          if (this.topoImages().length > 0) {
-            this.topoImageBatchUploadForm
-              .get('selectedTopoImage')
-              .setValue(this.topoImages()[0]);
-          }
-          this.stepper?.next();
+        .subscribe({
+          next: (result) => {
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.topoImages.set(result.topoImages);
+            if (this.topoImages().length > 0) {
+              this.topoImageBatchUploadForm
+                .get('selectedTopoImage')
+                .setValue(this.topoImages()[0]);
+            }
+            this.stepper?.next();
+          },
+          // Nothing was created, so the form can be saved again.
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
     } else {
       this.topoImageBatchUploadForm.get('lines').markAllAsTouched();

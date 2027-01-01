@@ -19,7 +19,7 @@ import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
 import { EMPTY, forkJoin, throwError } from 'rxjs';
-import { catchError, switchMap, take } from 'rxjs/operators';
+import { catchError, skip, switchMap, take, takeUntil } from 'rxjs/operators';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { environment } from '../../../../environments/environment';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -243,8 +243,15 @@ export class LineComponent implements OnInit {
                 );
                 this.buildTabs(isModerator);
 
+                // Ends when another line is opened in this component or the
+                // component is destroyed. Otherwise the title of this line
+                // would come back when the instance name changes.
                 this.store
                   .select(selectInstanceName)
+                  .pipe(
+                    takeUntil(this.route.paramMap.pipe(skip(1))),
+                    takeUntilDestroyed(this.destroyRef),
+                  )
                   .subscribe((instanceName) => {
                     this.title.setTitle(
                       `${line.name} ${displayGrade} / ${area.name} / ${sector.name} / ${crag.name} - ${instanceName}`,
