@@ -173,6 +173,69 @@ def test_successful_get_empty_user_filtered_completion(client):
     assert not res["crags"]
 
 
+def _add_unticked_sport_line(area_id):
+    line = Line()
+    line.name = "Unticked sport route"
+    line.type = LineTypeEnum.SPORT
+    line.area_id = area_id
+    line.author_rating = 3
+    line.user_rating = 3
+    line.grade_scale = "UIAA"
+    line.author_grade_value = 10
+    line.user_grade_value = 10
+    line.starting_position = StartingPositionEnum.STAND
+    db.session.add(line)
+    db.session.commit()
+    return line
+
+
+def _assert_completion(res, ascent, ascents, total_lines):
+    for level, spot_id in (("areas", ascent.area_id), ("sectors", ascent.sector_id), ("crags", ascent.crag_id)):
+        assert res[level][str(spot_id)] == {"ascents": ascents, "totalLines": total_lines}
+
+
+def test_completion_line_type_filter_applies_to_ascents(client):
+    admin_id = User.find_by_email("admin@localcrag.invalid.org").id
+    ascent = Ascent.query.filter(Ascent.created_by_id == admin_id).one()
+    assert Line.find_by_id(ascent.line_id).type == LineTypeEnum.BOULDER
+    _add_unticked_sport_line(ascent.area_id)
+
+    rv = client.get(f"/api/statistics/completion?line_type=SPORT&user_id={admin_id}")
+    assert rv.status_code == 200
+    _assert_completion(rv.json, ascent, ascents=0, total_lines=1)
+
+    rv = client.get(f"/api/statistics/completion?line_type=BOULDER&user_id={admin_id}")
+    assert rv.status_code == 200
+    _assert_completion(rv.json, ascent, ascents=1, total_lines=2)
+
+
+def test_completion_grade_scale_filter_applies_to_ascents(client):
+    admin_id = User.find_by_email("admin@localcrag.invalid.org").id
+    ascent = Ascent.query.filter(Ascent.created_by_id == admin_id).one()
+    _add_unticked_sport_line(ascent.area_id)
+
+    rv = client.get(f"/api/statistics/completion?line_type=SPORT&grade_scale=UIAA&user_id={admin_id}")
+    assert rv.status_code == 200
+    _assert_completion(rv.json, ascent, ascents=0, total_lines=1)
+
+    rv = client.get(f"/api/statistics/completion?line_type=BOULDER&grade_scale=FB&user_id={admin_id}")
+    assert rv.status_code == 200
+    _assert_completion(rv.json, ascent, ascents=1, total_lines=2)
+
+
+def test_completion_ignores_ascents_of_archived_lines(client):
+    admin_id = User.find_by_email("admin@localcrag.invalid.org").id
+    ascent = Ascent.query.filter(Ascent.created_by_id == admin_id).one()
+    line = Line.find_by_id(ascent.line_id)
+    line.publication_status = PublicationStatusEnum.ARCHIVED
+    db.session.add(line)
+    db.session.commit()
+
+    rv = client.get(f"/api/statistics/completion?user_id={admin_id}")
+    assert rv.status_code == 200
+    _assert_completion(rv.json, ascent, ascents=0, total_lines=1)
+
+
 def test_completion_excludes_closed_lines_by_default(client):
     admin_id = User.find_by_email("admin@localcrag.invalid.org").id
     ascent = Ascent.query.filter(Ascent.created_by_id == admin_id).first()

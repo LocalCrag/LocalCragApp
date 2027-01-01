@@ -1,3 +1,6 @@
+from uuid import UUID
+
+from extensions import db
 from models.area import Area
 from models.line import Line
 from models.line_path import LinePath
@@ -419,3 +422,28 @@ def test_sync_line_paths_rejects_invalid_line_path_id(client, moderator_token):
         },
     )
     assert rv.status_code == 400
+
+
+def test_sync_line_paths_puts_a_new_path_after_the_lines_other_paths(client, moderator_token):
+    topo_images = client.get("/api/areas/shark-attack/topo-images").json
+    the_vessel = Line.find_by_slug("the-vessel")
+    first_path = LinePath.query.filter_by(line_id=the_vessel.id).one()
+    assert first_path.order_index_for_line == 0
+    other_image = next(image for image in topo_images if str(first_path.topo_image_id) != image["id"])
+    kept = [
+        {"id": line_path["id"], "line": line_path["line"]["id"], "path": line_path["path"]}
+        for line_path in other_image["linePaths"]
+    ]
+
+    rv = client.put(
+        f"/api/topo-images/{other_image['id']}/line-paths",
+        token=moderator_token,
+        json={"linePaths": [*kept, {"line": str(the_vessel.id), "path": [1.0, 2.0, 3.0, 4.0]}]},
+    )
+    assert rv.status_code == 200, rv.text
+
+    paths = LinePath.query.filter_by(line_id=the_vessel.id).order_by(LinePath.order_index_for_line).all()
+    assert [path.order_index_for_line for path in paths] == [0, 1]
+    assert [path.topo_image_id for path in paths] == [first_path.topo_image_id, UUID(other_image["id"])]
+    db.session.expire_all()
+    assert Line.find_by_slug("the-vessel").line_paths[0].id == first_path.id

@@ -125,7 +125,7 @@ def quality_history() -> dict:
     return {"scopes": scopes, "weeks": weeks, "series": by_scope}
 
 
-def points_history() -> dict:
+def points_history(today: datetime.date | None = None) -> dict:
     """Weekly points for moderators, from the first tracked award through this week.
 
     Opening balances are the pre-tracking ranking total and are not a week.
@@ -151,7 +151,8 @@ def points_history() -> dict:
         return {"weeks": [], "series": []}
     ordered = []
     cursor = min(weeks)
-    last = max(weeks)
+    # Weeks without an award since the last one are part of the chart, with zero points.
+    last = max(max(weeks), week_start(today or instance_local_date()))
     while cursor <= last:
         ordered.append(cursor)
         cursor += datetime.timedelta(days=7)

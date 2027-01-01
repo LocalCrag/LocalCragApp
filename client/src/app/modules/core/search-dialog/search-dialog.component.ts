@@ -73,9 +73,16 @@ export class SearchDialogComponent {
       });
     this.queryUpdate.pipe(debounceTime(400)).subscribe(() => {
       if (this.query) {
-        this.searchService.search(this.query).subscribe((searchables) => {
-          this.searchables.set(searchables);
-          this.loading.set(false);
+        this.searchService.search(this.query).subscribe({
+          next: (searchables) => {
+            this.searchables.set(searchables);
+            this.loading.set(false);
+          },
+          error: () => {
+            // Don't leave the spinner running or the results of an earlier query listed.
+            this.searchables.set([]);
+            this.loading.set(false);
+          },
         });
       } else {
         this.searchables.set([]);
