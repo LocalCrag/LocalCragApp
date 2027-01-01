@@ -130,6 +130,8 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
   });
 
   public createdBySuggestions = signal<User[]>([]);
+  /** Text of the created-by input: the typed query or the selected creator. */
+  public createdByQuery = signal('');
 
   private destroyRef = inject(DestroyRef);
   private dialogService = inject(HlmDialogService);
@@ -194,6 +196,12 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
   }
 
   public searchCreatedBy(query: string): void {
+    this.createdByQuery.set(query ?? '');
+    // The text no longer names the selected creator, so drop that filter.
+    const createdBy = this.filterForm.controls.createdBy;
+    if (createdBy.value) {
+      createdBy.setValue(null);
+    }
     query = query?.trim();
     if (!query) {
       this.createdBySuggestions.set([]);
@@ -206,6 +214,7 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
 
   public selectCreatedBy(user: User): void {
     this.filterForm.get('createdBy')?.setValue(user);
+    this.createdByQuery.set(user.fullname ?? '');
     this.createdBySuggestions.set([]);
   }
 
@@ -224,6 +233,7 @@ export class RockExplorerToolbarComponent implements OnInit, AfterViewInit {
 
   public clearFilters(): void {
     this.createdBySuggestions.set([]);
+    this.createdByQuery.set('');
     this.filterForm.reset({
       potential: null,
       rockQuality: null,

@@ -9,7 +9,7 @@ import {
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import {
   asapScheduler,
@@ -70,8 +70,11 @@ describe('LineListComponent', () => {
   let actions$: Subject<Action>;
   let dialogOpen: Mock;
   let navigate: Mock;
+  /** The store's auth user. Tests for visitors set it to null before render. */
+  let user: object | null;
 
   beforeEach(() => {
+    user = { id: 'user' };
     localStorage.removeItem(STORAGE_KEY);
     vi.stubGlobal(
       'ResizeObserver',
@@ -154,7 +157,7 @@ describe('LineListComponent', () => {
         provideRouter([]),
         provideMockStore({
           initialState: {
-            auth: { authResolved: true, user: null },
+            auth: { authResolved: true, user },
             device: initialDeviceState,
             instanceSettings: {
               ...initialInstanceSettingsState,
@@ -458,6 +461,85 @@ describe('LineListComponent', () => {
         Object.assign(line('w'), { videos: [{ url: 'x' }] }),
       );
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('climb filter and login state', () => {
+    const climbed = (): LineListFiltersPersisted => ({
+      advanced: { ...defaultLineListAdvancedFilters(), climbState: 'climbed' },
+      grade: { scale: null, range: [-2, -2] },
+    });
+
+    function setUser(next: object | null) {
+      user = next;
+      TestBed.inject(MockStore).setState({
+        auth: { authResolved: true, user },
+        device: initialDeviceState,
+        instanceSettings: initialInstanceSettingsState,
+      });
+    }
+
+    it('offers the climb filter to a logged-in user', async () => {
+      await render();
+      dialogOpen.mockReturnValue({ closed$: new Subject<unknown>() });
+      component.openAdvancedFiltersDialog();
+      expect(dialogOpen.mock.lastCall![1].context.offerClimbFilter).toBe(true);
+    });
+
+    it('neither applies nor offers a saved climb filter to a visitor', async () => {
+      persist(climbed());
+      user = null;
+      await render();
+      expect(lastParams()['climb_filter']).toBeUndefined();
+      expect(component.filtersMayHideLines()).toBe(false);
+
+      dialogOpen.mockReturnValue({ closed$: new Subject<unknown>() });
+      component.openAdvancedFiltersDialog();
+      expect(dialogOpen.mock.lastCall![1].context).toMatchObject({
+        offerClimbFilter: false,
+        initial: { climbState: 'any' },
+      });
+    });
+
+    it('does not reload a visitor list after an ascent action', async () => {
+      persist(climbed());
+      user = null;
+      await render();
+      const calls = linesService.getLines.mock.calls.length;
+      actions$.next(reloadAfterAscent({ ascendedLineId: 'x' }));
+      expect(linesService.getLines.mock.calls.length).toBe(calls);
+    });
+
+    it('applies the saved climb filter once the user is logged in', async () => {
+      persist(climbed());
+      user = null;
+      await render();
+      const calls = linesService.getLines.mock.calls.length;
+
+      setUser({ id: 'user' });
+
+      expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
+      expect(lastParams()['climb_filter']).toBe('climbed');
+    });
+
+    it('stops applying the climb filter after logout', async () => {
+      persist(climbed());
+      await render();
+      expect(lastParams()['climb_filter']).toBe('climbed');
+
+      setUser(null);
+
+      expect(lastParams()['climb_filter']).toBeUndefined();
+    });
+
+    it('does not reload on login when no climb filter is saved', async () => {
+      user = null;
+      await render();
+      const calls = linesService.getLines.mock.calls.length;
+
+      setUser({ id: 'user' });
+
+      expect(linesService.getLines.mock.calls.length).toBe(calls);
     });
   });
 
