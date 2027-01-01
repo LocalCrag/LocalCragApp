@@ -35,6 +35,8 @@ import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.direc
 
 export interface LineAdvancedFiltersDialogData {
   initial: LineListAdvancedFilters;
+  /** Whether to show the "climbed by me" filter. It needs a logged-in user. */
+  offerClimbFilter: boolean;
   availableScales: LineListScaleSelectItem[];
   scaleKey: LineListScaleSelectItem;
   gradeFilterRange: number[];
@@ -61,6 +63,7 @@ export interface LineAdvancedFiltersDialogData {
 })
 export class LineAdvancedFiltersDialogComponent implements OnInit {
   draft: LineListAdvancedFilters;
+  readonly offerClimbFilter: boolean;
   availableScales: LineListScaleSelectItem[] = [];
   dialogScaleKey: LineListScaleSelectItem;
   /** Min/max grade values for the range slider (only meaningful when `maxGrade` is set). */
@@ -132,6 +135,7 @@ export class LineAdvancedFiltersDialogComponent implements OnInit {
 
   constructor() {
     const data = this.dialogContext;
+    this.offerClimbFilter = data?.offerClimbFilter ?? false;
 
     // Advanced filters (rating, bools, FA year, etc.) — independent of header grade slider.
     this.draft = sanitizeLineListAdvancedFilters(

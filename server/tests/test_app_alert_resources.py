@@ -48,6 +48,37 @@ def test_create_app_alert_rejects_invalid_read_more_url(client, admin_token):
         assert rv.status_code == 400
 
 
+def test_create_app_alert_rejects_end_before_start(client, admin_token):
+    now = datetime.datetime.now(pytz.utc)
+    for ends_at in (now - datetime.timedelta(days=1), now):
+        rv = client.post(
+            "/api/app-alerts",
+            token=admin_token,
+            json=_alert_payload(starts_at=now, ends_at=ends_at),
+        )
+        assert rv.status_code == 400
+
+    rv = client.get("/api/app-alerts/manage", token=admin_token)
+    assert rv.json == []
+
+
+def test_edit_app_alert_rejects_end_before_start(client, admin_token):
+    rv = client.post("/api/app-alerts", token=admin_token, json=_alert_payload())
+    assert rv.status_code == 201
+    alert = rv.json
+
+    now = datetime.datetime.now(pytz.utc)
+    rv = client.put(
+        f"/api/app-alerts/{alert['id']}",
+        token=admin_token,
+        json=_alert_payload(starts_at=now, ends_at=now - datetime.timedelta(days=1)),
+    )
+    assert rv.status_code == 400
+
+    rv = client.get(f"/api/app-alerts/{alert['id']}", token=admin_token)
+    assert rv.json["endsAt"] == alert["endsAt"]
+
+
 def test_create_app_alert_forbidden_for_moderator(client, moderator_token):
     rv = client.post(
         "/api/app-alerts",

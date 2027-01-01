@@ -1,6 +1,6 @@
 import { Component, HostListener, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { from } from 'rxjs';
+import { from, switchMap } from 'rxjs';
 import { liveQuery } from 'dexie';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircle, lucideX } from '@ng-icons/lucide';
@@ -9,7 +9,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { TimeAgoPipe } from '../../shared/pipes/time-ago.pipe';
 import { RockExplorerUiService } from '../rock-explorer-ui.service';
-import { rockExplorerDraftDb } from '../offline/rock-explorer-draft.db';
+import {
+  rockExplorerDraftDb,
+  rockExplorerDraftDbUser$,
+} from '../offline/rock-explorer-draft.db';
 import type { RockExplorerDraftRecord } from '../offline/rock-explorer-draft.types';
 
 @Component({
@@ -23,9 +26,14 @@ export class RockExplorerSessionsComponent {
   readonly ui = inject(RockExplorerUiService);
 
   readonly drafts = toSignal(
-    from(
-      liveQuery(() =>
-        rockExplorerDraftDb.drafts.orderBy('updatedAt').reverse().toArray(),
+    // Query again when another user logs in: drafts are stored per user.
+    rockExplorerDraftDbUser$.pipe(
+      switchMap(() =>
+        from(
+          liveQuery(() =>
+            rockExplorerDraftDb.drafts.orderBy('updatedAt').reverse().toArray(),
+          ),
+        ),
       ),
     ),
     { initialValue: [] as RockExplorerDraftRecord[] },

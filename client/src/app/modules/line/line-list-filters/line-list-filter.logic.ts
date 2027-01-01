@@ -94,6 +94,16 @@ export function omitGymHiddenLineFilters(
   };
 }
 
+/**
+ * Drops the "climbed by me" filter. It needs a logged-in user: for a visitor
+ * the server has no ascents to compare with, so "climbed" matches no line.
+ */
+export function omitLoggedInOnlyLineFilters(
+  filters: LineListAdvancedFilters,
+): LineListAdvancedFilters {
+  return { ...filters, climbState: 'any' };
+}
+
 /** Advanced filter state with every option unset (no narrowing). */
 export function defaultLineListAdvancedFilters(): LineListAdvancedFilters {
   return {
