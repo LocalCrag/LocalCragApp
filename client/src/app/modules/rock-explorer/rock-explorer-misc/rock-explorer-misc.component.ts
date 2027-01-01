@@ -188,6 +188,8 @@ export class RockExplorerMiscComponent implements OnChanges {
       RockExplorerFeature.serialize(this.object),
     );
     payload.id = this.object.id;
+    // Serialized tags carry only ids; keep the loaded links so they can be sent again.
+    payload.topoLinks = this.object.topoLinks ?? [];
     payload.parkingSites = cloneParkingSites(this.parkingSites()).map(
       (site) => ({
         ...site,
