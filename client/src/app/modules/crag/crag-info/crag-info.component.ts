@@ -1,8 +1,9 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CragsService } from '../../../services/crud/crags.service';
 import { Crag } from '../../../models/crag';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { GradeDistribution } from '../../../models/scale';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
 import { MapMarkerType } from '../../../enums/map-marker-type';
@@ -46,6 +47,7 @@ export class CragInfoComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private cragsService = inject(CragsService);
 
   ngOnInit() {
@@ -56,18 +58,42 @@ export class CragInfoComponent implements OnInit {
         this.cragCoordinates.set(null);
         this.season.set(null);
         const cragSlug = params.get('crag-slug');
-        this.cragsService.getCrag(cragSlug).subscribe((crag) => {
-          this.crag.set(crag);
-          crag.mapMarkers.map((marker) => {
-            if (marker.type === MapMarkerType.CRAG) {
-              this.cragCoordinates.set(marker.coordinates);
-            }
+        this.cragsService
+          .getCrag(cragSlug)
+          .pipe(
+            // A deleted crag, a stale link or a hidden secret crag is an expected
+            // answer, so it opens the not-found page instead of an unhandled error.
+            catchError((e) => {
+              if (e.status === 404 || e.status === 401) {
+                this.router.navigate(['/not-found']);
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          )
+          .subscribe((crag) => {
+            this.crag.set(crag);
+            crag.mapMarkers.map((marker) => {
+              if (marker.type === MapMarkerType.CRAG) {
+                this.cragCoordinates.set(marker.coordinates);
+              }
+            });
           });
-        });
         this.fetchCragGrades = this.cragsService.getCragGrades(cragSlug);
-        this.cragsService.getSeason(cragSlug).subscribe((season) => {
-          this.season.set(season);
-        });
+        this.cragsService
+          .getSeason(cragSlug)
+          .pipe(
+            // The crag request above already opens the not-found page.
+            catchError((e) => {
+              if (e.status === 404 || e.status === 401) {
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          )
+          .subscribe((season) => {
+            this.season.set(season);
+          });
       });
   }
 }

@@ -71,9 +71,12 @@ export class RegionComponent implements OnInit {
         bgImage,
       );
       this.rulesAlertService.setContext({ region });
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(`${region.name} - ${instanceName}`);
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(`${region.name} - ${instanceName}`);
+        });
       this.buildItems(region, isModerator);
       this.languageService.renderedLanguage$
         .pipe(takeUntilDestroyed(this.destroyRef))

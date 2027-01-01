@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
+import { of, throwError } from 'rxjs';
+import { LoadingState } from '../../../enums/loading-state';
 import { HistoryItemType } from '../../../enums/history-item-type';
 import { HistoryItem } from '../../../models/history-item';
 import { ObjectType } from '../../../models/object';
@@ -85,5 +87,26 @@ describe('HistoryListComponent', () => {
     expect(component.isUpgrade(change)).toBe(false);
     expect(component.isDowngrade(change)).toBe(false);
     expect(component.getIcon(change)).toBe('lucideSettings');
+  });
+
+  it('leaves the loading state and loads the page again after a failed request', () => {
+    const historyService = TestBed.inject(HistoryService) as unknown as {
+      getHistory: ReturnType<typeof vi.fn>;
+    };
+    historyService.getHistory = vi.fn(() => throwError(() => new Error('500')));
+
+    component.loadFirstPage();
+
+    expect(component.loading).toBe(LoadingState.DEFAULT);
+
+    historyService.getHistory = vi.fn(() =>
+      of({ items: [gradeUpdate(10, 12)], hasNext: false }),
+    );
+    component.loadNextPage();
+
+    expect(historyService.getHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1 }),
+    );
+    expect(component.historyItems()).toHaveLength(1);
   });
 });

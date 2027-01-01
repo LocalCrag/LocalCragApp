@@ -116,6 +116,11 @@ export class GalleryFormComponent implements OnInit, AfterViewInit {
             this.galleryImageForm.get('searchables').enable();
             this.cdr.markForCheck();
           },
+          // Without this the tags stay locked when the preset can't be loaded.
+          error: () => {
+            this.galleryImageForm.get('searchables').enable();
+            this.cdr.markForCheck();
+          },
         });
     }
   }

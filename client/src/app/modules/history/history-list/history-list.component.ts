@@ -18,6 +18,7 @@ import { LoadingState } from '../../../enums/loading-state';
 import {
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
+  failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
@@ -133,9 +134,14 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
       page: this.currentPage,
       per_page: 10,
     };
-    this.historyService.getHistory(params).subscribe((historyItems) => {
-      this.historyItems.set([...this.historyItems(), ...historyItems.items]);
-      completePaginatedPageLoad(this, historyItems.hasNext);
+    this.historyService.getHistory(params).subscribe({
+      next: (historyItems) => {
+        this.historyItems.set([...this.historyItems(), ...historyItems.items]);
+        completePaginatedPageLoad(this, historyItems.hasNext);
+      },
+      // Without this the list stays on its loading state and never asks for
+      // the page again.
+      error: () => failPaginatedPageLoad(this),
     });
   }
 

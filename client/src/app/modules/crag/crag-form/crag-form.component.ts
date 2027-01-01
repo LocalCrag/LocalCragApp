@@ -177,11 +177,14 @@ export class CragFormComponent implements OnInit {
         });
     } else {
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('cragFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('cragFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.loadingState.set(LoadingState.DEFAULT);
     }
   }

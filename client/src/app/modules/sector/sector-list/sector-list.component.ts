@@ -1,13 +1,14 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
-import { forkJoin, Observable } from 'rxjs';
+import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { selectIsMobile } from '../../../ngrx/selectors/device.selectors';
 import { Sector } from '../../../models/sector';
 import { SectorsService } from '../../../services/crud/sectors.service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
 import {
   buildTopoListOrderDirectionOptions,
@@ -83,6 +84,7 @@ export class SectorListComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private dialogService = inject(HlmDialogService);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
@@ -110,13 +112,23 @@ export class SectorListComponent implements OnInit {
     if (!cragSlug) {
       return;
     }
-    forkJoin([this.sectorsService.getSectors(cragSlug)]).subscribe(
-      ([sectors]) => {
+    forkJoin([this.sectorsService.getSectors(cragSlug)])
+      .pipe(
+        // The parent crag is gone or a hidden secret spot: an expected answer, so
+        // it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404 || e.status === 401) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([sectors]) => {
         this.sectors.set(sectors);
         this.loading.set(LoadingState.DEFAULT);
         this.initSortControls();
-      },
-    );
+      });
   }
 
   onSortControlsChange() {

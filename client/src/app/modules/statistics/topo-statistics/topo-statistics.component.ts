@@ -1,8 +1,8 @@
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { combineLatest, Observable } from 'rxjs';
-import { switchMap, take } from 'rxjs/operators';
+import { combineLatest, EMPTY, Observable } from 'rxjs';
+import { catchError, switchMap, take } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Chart } from 'chart.js';
@@ -154,21 +154,21 @@ export class TopoStatisticsComponent implements OnInit {
       .pipe(
         switchMap((data) => {
           this.objectType.set(data['objectType'] ?? ObjectType.Region);
-          this.loading.set(true);
-          this.failed.set(false);
-          this.stats.set(null);
           if (this.objectType() === ObjectType.Region) {
+            this.startLoading();
             this.gradeDistribution$ = this.regionService.getRegionGrades();
-            return this.statisticsService.get('region');
+            return this.statisticsService
+              .get('region')
+              .pipe(catchError(() => this.loadFailed()));
           }
           return this.route.parent.parent.paramMap.pipe(
             switchMap((params) => {
+              this.startLoading();
               this.slug = this.readSlug(params);
               this.gradeDistribution$ = this.gradesForScope();
-              return this.statisticsService.get(
-                this.objectType().toLowerCase(),
-                this.slug,
-              );
+              return this.statisticsService
+                .get(this.objectType().toLowerCase(), this.slug)
+                .pipe(catchError(() => this.loadFailed()));
             }),
           );
         }),
@@ -186,6 +186,22 @@ export class TopoStatisticsComponent implements OnInit {
           this.failed.set(true);
         },
       });
+  }
+
+  private startLoading(): void {
+    this.loading.set(true);
+    this.failed.set(false);
+    this.stats.set(null);
+  }
+
+  /**
+   * Shows the error alert and ends only this request. The route stream stays
+   * alive, so opening the statistics of another spot loads them again.
+   */
+  private loadFailed(): Observable<never> {
+    this.loading.set(false);
+    this.failed.set(true);
+    return EMPTY;
   }
 
   get isLine(): boolean {

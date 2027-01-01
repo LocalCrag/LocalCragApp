@@ -8,6 +8,8 @@ import { Region } from '../../../models/region';
 import { RegionService } from '../../../services/crud/region.service';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 
+import { take } from 'rxjs/operators';
+
 @Component({
   selector: 'lc-region-ascents',
   imports: [AscentListComponent],
@@ -25,11 +27,14 @@ export class RegionAscentsComponent implements OnInit {
   ngOnInit() {
     this.regionService.getRegion().subscribe((region) => {
       this.region = region;
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${region.name} / ${this.translocoService.translate(marker('ascents'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(take(1))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${region.name} / ${this.translocoService.translate(marker('ascents'))} - ${instanceName}`,
+          );
+        });
     });
   }
 }

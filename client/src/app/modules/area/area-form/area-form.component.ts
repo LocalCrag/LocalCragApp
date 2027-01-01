@@ -22,7 +22,7 @@ import {
   TranslocoPipe,
   TranslocoService,
 } from '@jsverse/transloco';
-import { catchError, switchMap } from 'rxjs/operators';
+import { catchError, switchMap, take } from 'rxjs/operators';
 import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -200,11 +200,14 @@ export class AreaFormComponent implements OnInit {
           });
       } else {
         this.setPageTitle();
-        this.store.select(selectInstanceName).subscribe((instanceName) => {
-          this.title.setTitle(
-            `${this.translocoService.translate(marker('areaFormBrowserTitle'))} - ${instanceName}`,
-          );
-        });
+        this.store
+          .select(selectInstanceName)
+          .pipe(take(1))
+          .subscribe((instanceName) => {
+            this.title.setTitle(
+              `${this.translocoService.translate(marker('areaFormBrowserTitle'))} - ${instanceName}`,
+            );
+          });
         this.areaForm.get('secret').setValue(sector.secret);
         this.loadingState.set(LoadingState.DEFAULT);
       }

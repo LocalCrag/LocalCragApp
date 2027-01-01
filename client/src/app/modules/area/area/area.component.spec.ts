@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  Router,
+} from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { AreaComponent } from './area.component';
 import { CragsService } from '../../../services/crud/crags.service';
 import { SectorsService } from '../../../services/crud/sectors.service';
@@ -23,6 +28,10 @@ import {
 describe('AreaComponent', () => {
   let fixture: ComponentFixture<AreaComponent>;
   let store: MockStore;
+  let route: {
+    paramMap: BehaviorSubject<ParamMap>;
+    snapshot: { paramMap: ParamMap };
+  };
   let title: { setTitle: ReturnType<typeof vi.fn> };
   let pageTitleService: {
     setPortraitTitle: ReturnType<typeof vi.fn>;
@@ -53,13 +62,17 @@ describe('AreaComponent', () => {
       'sector-slug': 'sector-a',
       'area-slug': 'area-a',
     });
+    route = {
+      paramMap: new BehaviorSubject(params),
+      snapshot: { paramMap: params },
+    };
 
     TestBed.configureTestingModule({
       providers: [
         provideMockStore(),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(params), snapshot: { paramMap: params } },
+          useValue: route,
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: Title, useValue: title },
@@ -136,5 +149,27 @@ describe('AreaComponent', () => {
 
     expect(title.setTitle).not.toHaveBeenCalled();
     expect(pageTitleService.setBreadcrumbs).not.toHaveBeenCalled();
+  });
+
+  it('should update the title once after the route changed to another area', () => {
+    const other = convertToParamMap({
+      'crag-slug': 'crag-a',
+      'sector-slug': 'sector-a',
+      'area-slug': 'area-b',
+    });
+    route.snapshot.paramMap = other;
+    route.paramMap.next(other);
+    title.setTitle.mockClear();
+    pageTitleService.setBreadcrumbs.mockClear();
+
+    store.overrideSelector(
+      selectInstanceSettingsState,
+      instanceSettings('Renamed'),
+    );
+    store.refreshState();
+
+    // The updates of the area shown before must not run as well.
+    expect(title.setTitle).toHaveBeenCalledTimes(1);
+    expect(pageTitleService.setBreadcrumbs).toHaveBeenCalledTimes(1);
   });
 });

@@ -173,10 +173,14 @@ export class RegionFormComponent implements OnInit {
       this.uploadService
         .saveFileFocusIfChanged(region.image)
         .pipe(switchMap(() => this.regionsService.updateRegion(region)))
-        .subscribe(() => {
-          this.store.dispatch(toastNotification('REGION_UPDATED'));
-          this.router.navigate(['/topo']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        .subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('REGION_UPDATED'));
+            this.router.navigate(['/topo']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          // Without this the form stays disabled on its spinner after a failed save.
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
     } else {
       this.formDirective.markAsTouched();

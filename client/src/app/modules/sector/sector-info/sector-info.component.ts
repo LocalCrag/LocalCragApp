@@ -1,8 +1,9 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Sector } from '../../../models/sector';
 import { SectorsService } from '../../../services/crud/sectors.service';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { MapMarkerType } from '../../../enums/map-marker-type';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
 import { GradeDistribution } from '../../../models/scale';
@@ -37,6 +38,7 @@ export class SectorInfoComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private sectorsService = inject(SectorsService);
 
   ngOnInit() {
@@ -46,14 +48,27 @@ export class SectorInfoComponent implements OnInit {
         const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
         this.sector.set(null);
         this.sectorCoordinates.set(null);
-        this.sectorsService.getSector(sectorSlug).subscribe((sector) => {
-          this.sector.set(sector);
-          sector.mapMarkers.map((marker) => {
-            if (marker.type === MapMarkerType.SECTOR) {
-              this.sectorCoordinates.set(marker.coordinates);
-            }
+        this.sectorsService
+          .getSector(sectorSlug)
+          .pipe(
+            // A deleted sector, a stale link or a hidden secret sector is an expected
+            // answer, so it opens the not-found page instead of an unhandled error.
+            catchError((e) => {
+              if (e.status === 404 || e.status === 401) {
+                this.router.navigate(['/not-found']);
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          )
+          .subscribe((sector) => {
+            this.sector.set(sector);
+            sector.mapMarkers.map((marker) => {
+              if (marker.type === MapMarkerType.SECTOR) {
+                this.sectorCoordinates.set(marker.coordinates);
+              }
+            });
           });
-        });
         this.fetchSectorGrades =
           this.sectorsService.getSectorGrades(sectorSlug);
       });

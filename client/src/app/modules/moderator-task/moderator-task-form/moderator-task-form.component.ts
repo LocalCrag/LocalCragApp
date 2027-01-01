@@ -222,6 +222,9 @@ export class ModeratorTaskFormComponent implements OnInit {
             this.store.dispatch(toastNotification('MODERATOR_TASK_DELETED'));
             this.router.navigate([this.listLink]);
           },
+          error: () => {
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
         });
       },
     });

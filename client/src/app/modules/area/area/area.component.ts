@@ -15,7 +15,7 @@ import { TRANSLOCO_SCOPE, TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
-import { EMPTY, forkJoin, throwError } from 'rxjs';
+import { EMPTY, forkJoin, Subscription, throwError } from 'rxjs';
 import { catchError, map, take } from 'rxjs/operators';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { environment } from '../../../../environments/environment';
@@ -88,11 +88,20 @@ export class AreaComponent implements OnInit {
   private closureBannerService = inject(ClosureBannerService);
   private regionService = inject(RegionService);
 
+  /**
+   * Title and tab updates of the area that is shown. They are replaced when the
+   * route changes to another area, so they don't pile up on a reused page.
+   */
+  private entitySubscriptions = new Subscription();
+
   ngOnInit() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.closureBannerService.setReasons([]);
+        this.entitySubscriptions.unsubscribe();
+        const entitySubscriptions = new Subscription();
+        this.entitySubscriptions = entitySubscriptions;
         const cragSlug = this.route.snapshot.paramMap.get('crag-slug');
         const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
         const areaSlug = this.route.snapshot.paramMap.get('area-slug');
@@ -145,33 +154,37 @@ export class AreaComponent implements OnInit {
             );
             this.rulesAlertService.setContext({ sector, crag, region });
             this.closureBannerService.setReasons(area.closedReasons);
-            this.store
-              .select(selectInstanceSettingsState)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((instanceSettings) => {
-                const components = [area, sector, crag]
-                  .filter((e) => e.slug != environment.skippedSlug)
-                  .map((e) => e.name);
-                this.title.setTitle(
-                  `${components.join(' / ')} - ${instanceSettings.instanceName}`,
-                );
-                this.breadcrumbHome = {
-                  icon: 'pi pi-map',
-                  routerLink:
-                    '/topo' +
-                    `/${environment.skippedSlug}`.repeat(
-                      instanceSettings.skippedHierarchyLayers,
-                    ),
-                };
-                this.updateBreadcrumbs(crag, sector, area);
-              });
+            entitySubscriptions.add(
+              this.store
+                .select(selectInstanceSettingsState)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((instanceSettings) => {
+                  const components = [area, sector, crag]
+                    .filter((e) => e.slug != environment.skippedSlug)
+                    .map((e) => e.name);
+                  this.title.setTitle(
+                    `${components.join(' / ')} - ${instanceSettings.instanceName}`,
+                  );
+                  this.breadcrumbHome = {
+                    icon: 'pi pi-map',
+                    routerLink:
+                      '/topo' +
+                      `/${environment.skippedSlug}`.repeat(
+                        instanceSettings.skippedHierarchyLayers,
+                      ),
+                  };
+                  this.updateBreadcrumbs(crag, sector, area);
+                }),
+            );
             this.buildItems(isModerator, isGymMode);
-            this.languageService.renderedLanguage$
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((rendered) => {
-                if (!rendered) return;
-                this.buildItems(isModerator, isGymMode);
-              });
+            entitySubscriptions.add(
+              this.languageService.renderedLanguage$
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((rendered) => {
+                  if (!rendered) return;
+                  this.buildItems(isModerator, isGymMode);
+                }),
+            );
           },
         );
       });

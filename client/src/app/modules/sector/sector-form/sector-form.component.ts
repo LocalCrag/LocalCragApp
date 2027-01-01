@@ -21,7 +21,7 @@ import {
   TranslocoPipe,
   TranslocoService,
 } from '@jsverse/transloco';
-import { catchError, switchMap } from 'rxjs/operators';
+import { catchError, switchMap, take } from 'rxjs/operators';
 import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { environment } from '../../../../environments/environment';
@@ -199,11 +199,14 @@ export class SectorFormComponent implements OnInit {
           });
       } else {
         this.setPageTitle();
-        this.store.select(selectInstanceName).subscribe((instanceName) => {
-          this.title.setTitle(
-            `${this.translocoService.translate(marker('sectorFormBrowserTitle'))} - ${instanceName}`,
-          );
-        });
+        this.store
+          .select(selectInstanceName)
+          .pipe(take(1))
+          .subscribe((instanceName) => {
+            this.title.setTitle(
+              `${this.translocoService.translate(marker('sectorFormBrowserTitle'))} - ${instanceName}`,
+            );
+          });
         this.sectorForm.get('secret').setValue(crag.secret);
         this.loadingState.set(LoadingState.DEFAULT);
       }
