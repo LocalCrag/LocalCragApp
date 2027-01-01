@@ -24,6 +24,7 @@ from util.auth_session import SESSION_COOKIE_NAME
 from util.topo_quality_backfill import backfill_creator_points
 from util.topo_quality_score import (
     CREATE_ITEM,
+    EDIT_BONUS,
     LINE_DESCRIPTION,
     LINE_DRAWN,
     LINE_FA,
@@ -523,6 +524,40 @@ def test_creating_a_crag_awards_points_for_its_initial_properties(client, modera
     assert _points(user) == before + CREATE_ITEM + expected
 
 
+def test_saving_a_spot_with_an_unchanged_portrait_image_pays_nothing(client, moderator_token):
+    first_file, second_file = File.query.limit(2).all()
+    spot = {
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [],
+    }
+    for url, payload in (
+        ("/api/crags/brione", _crag_payload(name=Crag.find_by_slug("brione").name)),
+        (
+            "/api/sectors/pampelmousse",
+            {**spot, "name": Sector.find_by_slug("pampelmousse").name, "rules": None, "rulesTitle": None},
+        ),
+        ("/api/areas/shark-attack", {**spot, "name": Area.find_by_slug("shark-attack").name}),
+    ):
+        payload["portraitImage"] = str(first_file.id)
+        _clear_points_header()
+        assert client.put(url, token=moderator_token, json=payload).status_code == 200, url
+
+        _clear_points_header()
+        again = client.put(url, token=moderator_token, json=payload)
+        assert again.status_code == 200
+        assert _header_points(again) == 0, url
+
+        payload["portraitImage"] = str(second_file.id)
+        _clear_points_header()
+        replaced = client.put(url, token=moderator_token, json=payload)
+        assert replaced.status_code == 200
+        assert _header_points(replaced) == EDIT_BONUS, url
+
+
 def test_creating_a_topo_image_with_gps_awards_points(client, moderator_token):
     plain_file, pinned_file = File.query.limit(2).all()
     _clear_points_header()
@@ -1019,3 +1054,26 @@ def test_weekly_summary_and_trends(client, moderator_token, member_token):
     assert format_iso_date("2026-10-19", admin.account_settings.language) in items[0]["html"]
     assert should_show_notification_to_user(admin, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
     assert should_send_notification_mail(admin.account_settings, NotificationTypeEnum.TOPO_POINTS_WEEKLY) is True
+
+
+def test_points_history_runs_through_the_current_week(client, moderator_token):
+    from util.instance_timezone import instance_local_date
+    from util.topo_quality_history import points_history, week_start
+
+    admin = User.find_by_email("admin@localcrag.invalid.org")
+    settings = InstanceSettings.return_it()
+    settings.timezone = "UTC"
+    db.session.add(TopoPointEvent(user_id=admin.id, points=9, time_created=datetime(2026, 10, 20, 12, 0)))
+    db.session.commit()
+
+    history = points_history(today=datetime(2026, 11, 18).date())
+    assert history["weeks"] == ["2026-10-19", "2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16"]
+    assert history["series"][0]["points"] == [9, 0, 0, 0, 0]
+
+    # A day before the last award does not cut the chart short.
+    assert points_history(today=datetime(2026, 10, 1).date())["weeks"] == ["2026-10-19"]
+
+    response = client.get("/api/topo-quality/points-history", token=moderator_token)
+    assert response.status_code == 200
+    assert response.json["weeks"][0] == "2026-10-19"
+    assert response.json["weeks"][-1] == week_start(instance_local_date()).isoformat()

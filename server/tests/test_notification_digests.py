@@ -1,10 +1,11 @@
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.triggers.cron import CronTrigger
 
 
 def test_scheduler_schedules_notification_digests_daily(client):
-    """Digest job is registered with a 24-hour interval when the scheduler starts."""
+    """The digest job runs at a fixed time of day, so worker restarts cannot move or drop a run."""
     import schedulers as sched
     from app import app as flask_app
     from schedulers import init_schedulers
@@ -19,11 +20,29 @@ def test_scheduler_schedules_notification_digests_daily(client):
 
     job = sched._scheduler.get_job("send_notification_digests_daily")
     assert job is not None, "Notification digest job should be registered"
-    assert isinstance(job.trigger, IntervalTrigger)
-    assert job.trigger.interval.total_seconds() == 24 * 60 * 60
+    assert isinstance(job.trigger, CronTrigger)
+    assert str(job.trigger.timezone) == "UTC"
+    fields = {field.name: str(field) for field in job.trigger.fields}
+    assert fields["hour"] == "6"
+    assert fields["minute"] == "0"
+    assert fields["day_of_week"] == "*"
+    # Whenever the worker starts, the next runs are at 06:00 UTC on consecutive days.
+    started = datetime(2027, 1, 3, 17, 42, tzinfo=timezone.utc)
+    first = job.trigger.get_next_fire_time(None, started)
+    second = job.trigger.get_next_fire_time(first, first)
+    assert first == datetime(2027, 1, 4, 6, 0, tzinfo=timezone.utc)
+    assert second == datetime(2027, 1, 5, 6, 0, tzinfo=timezone.utc)
 
     sched._scheduler.shutdown(wait=False)
     sched._scheduler = None
+
+
+def _lock_connection(got_lock):
+    """Stand-in for the dedicated connection the job lock is taken on."""
+    connection = MagicMock()
+    connection.execution_options.return_value = connection
+    connection.execute.return_value.scalar.return_value = got_lock
+    return connection
 
 
 def test_digest_job_skips_when_advisory_lock_held(client):
@@ -31,11 +50,8 @@ def test_digest_job_skips_when_advisory_lock_held(client):
     from app import app as flask_app
     from scheduler_jobs import notification_digests
 
-    lock_result = MagicMock()
-    lock_result.scalar.return_value = False
-
     with patch("scheduler_jobs.notification_digests.send_notification_digests") as mock_send:
-        with patch("schedulers.db.session.execute", return_value=lock_result):
+        with patch("schedulers.db.engine.connect", return_value=_lock_connection(got_lock=False)):
             notification_digests._run_with_lock(flask_app)
 
     mock_send.assert_not_called()
@@ -46,16 +62,12 @@ def test_digest_job_sends_when_advisory_lock_acquired(client):
     from app import app as flask_app
     from scheduler_jobs import notification_digests
 
-    lock_result = MagicMock()
-    lock_result.scalar.return_value = True
-
     with patch(
         "scheduler_jobs.notification_digests.send_notification_digests",
         return_value={"usersMailed": 0, "notificationsMailed": 0},
     ) as mock_send:
-        with patch("schedulers.db.session.execute", return_value=lock_result):
-            with patch("schedulers.db.session.commit"):
-                notification_digests._run_with_lock(flask_app)
+        with patch("schedulers.db.engine.connect", return_value=_lock_connection(got_lock=True)):
+            notification_digests._run_with_lock(flask_app)
 
     mock_send.assert_called_once_with(flask_app)
 
