@@ -417,3 +417,56 @@ def test_validate_annual_partial_year_accepted():
             "endDay": 31,
         }
     )
+
+
+def _annual(start_month, start_day, end_month, end_day):
+    return _StubSchedule(
+        schedule_type=ClosureScheduleTypeEnum.ANNUAL,
+        start_month=start_month,
+        start_day=start_day,
+        end_month=end_month,
+        end_day=end_day,
+    )
+
+
+def test_annual_schedule_starting_on_feb_29_starts_on_mar_1_outside_leap_years():
+    schedule = _annual(2, 29, 6, 30)
+
+    assert not is_schedule_active(schedule, on_date=date(2027, 2, 28))
+    assert is_schedule_active(schedule, on_date=date(2027, 3, 1))
+    assert is_schedule_active(schedule, on_date=date(2027, 6, 30))
+    assert not is_schedule_active(schedule, on_date=date(2027, 7, 1))
+    # Leap year: the window starts on the day itself.
+    assert not is_schedule_active(schedule, on_date=date(2028, 2, 28))
+    assert is_schedule_active(schedule, on_date=date(2028, 2, 29))
+
+
+def test_annual_schedule_ending_on_feb_29_ends_on_feb_28_outside_leap_years():
+    schedule = _annual(11, 1, 2, 29)
+
+    assert is_schedule_active(schedule, on_date=date(2027, 1, 15))
+    assert is_schedule_active(schedule, on_date=date(2027, 2, 28))
+    assert not is_schedule_active(schedule, on_date=date(2027, 3, 1))
+    assert is_schedule_active(schedule, on_date=date(2027, 11, 1))
+    assert is_schedule_active(schedule, on_date=date(2028, 2, 29))
+    assert not is_schedule_active(schedule, on_date=date(2028, 3, 1))
+
+
+def test_next_activation_of_annual_schedule_starting_on_feb_29():
+    schedule = _annual(2, 29, 6, 30)
+
+    # Non-leap year: the window starts on Mar 1.
+    assert next_schedule_activation_date(schedule, date(2027, 2, 20)) == date(2027, 3, 1)
+    # After this year's window, the next start is in a leap year.
+    assert next_schedule_activation_date(schedule, date(2027, 7, 1)) == date(2028, 2, 29)
+    # After a leap year's window, the next start is in a non-leap year.
+    assert next_schedule_activation_date(schedule, date(2028, 7, 1)) == date(2029, 3, 1)
+
+
+def test_upcoming_warning_for_annual_schedule_starting_on_feb_29_in_non_leap_year():
+    entity = _StubClosable()
+    entity.closure_schedules = [_annual(2, 29, 6, 30)]
+
+    warnings = upcoming_closure_warnings(entity, on_date=date(2027, 2, 20))
+
+    assert [warning["startsOn"] for warning in warnings] == [date(2027, 3, 1)]
