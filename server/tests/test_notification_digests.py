@@ -1,10 +1,11 @@
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.triggers.cron import CronTrigger
 
 
 def test_scheduler_schedules_notification_digests_daily(client):
-    """Digest job is registered with a 24-hour interval when the scheduler starts."""
+    """The digest job runs at a fixed time of day, so worker restarts cannot move or drop a run."""
     import schedulers as sched
     from app import app as flask_app
     from schedulers import init_schedulers
@@ -19,8 +20,18 @@ def test_scheduler_schedules_notification_digests_daily(client):
 
     job = sched._scheduler.get_job("send_notification_digests_daily")
     assert job is not None, "Notification digest job should be registered"
-    assert isinstance(job.trigger, IntervalTrigger)
-    assert job.trigger.interval.total_seconds() == 24 * 60 * 60
+    assert isinstance(job.trigger, CronTrigger)
+    assert str(job.trigger.timezone) == "UTC"
+    fields = {field.name: str(field) for field in job.trigger.fields}
+    assert fields["hour"] == "6"
+    assert fields["minute"] == "0"
+    assert fields["day_of_week"] == "*"
+    # Whenever the worker starts, the next runs are at 06:00 UTC on consecutive days.
+    started = datetime(2027, 1, 3, 17, 42, tzinfo=timezone.utc)
+    first = job.trigger.get_next_fire_time(None, started)
+    second = job.trigger.get_next_fire_time(first, first)
+    assert first == datetime(2027, 1, 4, 6, 0, tzinfo=timezone.utc)
+    assert second == datetime(2027, 1, 5, 6, 0, tzinfo=timezone.utc)
 
     sched._scheduler.shutdown(wait=False)
     sched._scheduler = None

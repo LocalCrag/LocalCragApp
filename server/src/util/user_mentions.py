@@ -74,6 +74,10 @@ def notify_user_mentions_before_flush(session: Session, _flush_context, _instanc
     the text, and the mentions past the budget create no notification. The save is
     not rejected, because this runs inside the flush of every save that holds rich
     text, where a failure would discard what the author wrote.
+
+    A draft is hidden from most users, so their mentions in it create no notification
+    when it is saved. When a moderator publishes the draft, every mention in it counts
+    as new. The notifications then name the draft's author and use the author's budget.
     """
     if session.info.get("notifying_user_mentions"):
         return
@@ -93,26 +97,30 @@ def notify_user_mentions_before_flush(session: Session, _flush_context, _instanc
 
 
 def _create_mention_notifications(session: Session, actor) -> None:
-    actor_id = actor.id
-    pending: list[tuple[object, str, set[uuid.UUID]]] = []
+    pending: list[tuple[object, str, set[uuid.UUID], object]] = []
     for obj in list(session.new) + list(session.dirty):
         entity_type, fields = _mention_columns(obj)
         if entity_type is None:
             continue
         previous, current = _html_before_and_after(obj, fields)
+        author = actor
+        if _is_being_published(obj):
+            previous = []
+            with session.no_autoflush:
+                author = obj.created_by or actor
         added = added_user_mention_ids(previous, current)
-        added.discard(actor_id)
+        added.discard(author.id)
         if not added:
             continue
         if obj.id is None:
             obj.id = uuid.uuid4()
-        pending.append((obj, entity_type, added))
+        pending.append((obj, entity_type, added, author))
     if not pending:
         return
 
     from util.notification_visibility import user_can_see_entity
 
-    wanted = set().union(*(ids for _obj, _entity_type, ids in pending))
+    wanted = set().union(*(ids for _obj, _entity_type, ids, _author in pending))
     with session.no_autoflush:
         found = {user.id: user for user in session.query(User).filter(User.id.in_(wanted)).all()}
         # Skip recipients who may not see the mentioned text, e.g. a secret spot or a moderator task.
@@ -121,21 +129,32 @@ def _create_mention_notifications(session: Session, actor) -> None:
                 obj,
                 entity_type,
                 {user_id for user_id in ids if user_id in found and user_can_see_entity(found[user_id], obj)},
+                author,
             )
-            for obj, entity_type, ids in pending
+            for obj, entity_type, ids, author in pending
         ]
-    for obj, entity_type, ids in visible:
+    for obj, entity_type, ids, author in visible:
         ids = ids - _already_notified(session, entity_type, obj.id, ids)
-        for user_id in _within_mention_budget(actor, ids):
+        for user_id in _within_mention_budget(author, ids):
             session.add(
                 create_notification_for_user(
                     user_id,
                     NotificationTypeEnum.USER_MENTION,
-                    actor_id=actor_id,
+                    actor_id=author.id,
                     entity_type=entity_type,
                     entity_id=obj.id,
                 )
             )
+
+
+def _is_being_published(obj) -> bool:
+    """Whether this flush turns a draft line or topo image into a published one."""
+    if not hasattr(obj, "publication_status"):
+        return False
+    from models.enums.publication_status_enum import PublicationStatusEnum
+
+    history = get_history(obj, "publication_status")
+    return PublicationStatusEnum.PUBLISHED in history.added and PublicationStatusEnum.DRAFT in history.deleted
 
 
 def _within_mention_budget(actor, user_ids: set[uuid.UUID]) -> list[uuid.UUID]:
