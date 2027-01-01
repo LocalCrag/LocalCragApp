@@ -22,6 +22,7 @@ import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { catchError, switchMap } from 'rxjs/operators';
 import { EMPTY, of, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
+import { NOTIFICATIONS } from '../../../utility/notifications';
 import {
   InstanceSettings,
   type InstanceSettingsPatch,
@@ -316,7 +317,9 @@ export class InstanceSettingsFormComponent implements OnInit {
             this.store.dispatch(
               toastNotification('INSTANCE_SETTINGS_ERROR_MIGRATION_IMPOSSIBLE'),
             );
-          } else {
+          } else if (!(e.error?.message in NOTIFICATIONS)) {
+            // Errors with an own notification were already shown by the
+            // error handler service.
             this.store.dispatch(toastNotification('UNKNOWN_ERROR'));
           }
         },

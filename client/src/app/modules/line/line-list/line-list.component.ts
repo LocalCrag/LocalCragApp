@@ -31,6 +31,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
+import { keepSelectedOption } from '../../../utility/select-option';
 import { FormsModule } from '@angular/forms';
 import { GradeRangeSliderComponent } from '../../shared/components/grade-range-slider/grade-range-slider.component';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -547,7 +548,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
       },
     ];
     this.orderOptions.set(orderOptions);
-    this.orderKey = orderOptions[0];
+    this.orderKey = keepSelectedOption(orderOptions, this.orderKey);
     const orderDirectionOptions = [
       {
         label: this.translocoService.translate(marker('orderDescending')),
@@ -559,7 +560,10 @@ export class LineListComponent implements OnInit, PaginatedListView {
       },
     ];
     this.orderDirectionOptions.set(orderDirectionOptions);
-    this.orderDirectionKey = orderDirectionOptions[0];
+    this.orderDirectionKey = keepSelectedOption(
+      orderDirectionOptions,
+      this.orderDirectionKey,
+    );
   }
 
   private applyStoredAdvancedFilters(): void {

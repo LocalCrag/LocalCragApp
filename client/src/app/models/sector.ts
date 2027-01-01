@@ -13,6 +13,7 @@ import {
   HasOrderIndex,
 } from './mixins/has-order-index';
 import { deserializeSlugAttributes, HasSlug } from './mixins/has-slug';
+import { GradeDistribution } from './scale';
 import { topoSectorRouterLink } from './topo-router-link';
 import { parseServerUtcDate } from '../utility/parse-server-utc-date';
 
@@ -30,6 +31,8 @@ export class Sector extends IsClosable(HasOrderIndex(HasSlug(AbstractModel))) {
   areas: Area[];
   crag: Crag | null;
   lineCount: number;
+  /** Only set by the list endpoints. */
+  gradeDistribution: GradeDistribution | null = null;
   ascentCount: number;
   imageCount: number;
   commentCount: number;
@@ -70,6 +73,7 @@ export class Sector extends IsClosable(HasOrderIndex(HasSlug(AbstractModel))) {
     sector.areas = payload.areas ? payload.areas.map(Area.deserialize) : null;
     sector.crag = payload.crag ? Crag.deserialize(payload.crag) : null;
     sector.lineCount = payload.lineCount;
+    sector.gradeDistribution = payload.gradeDistribution ?? null;
     sector.ascentCount = payload.ascentCount;
     sector.imageCount = payload.imageCount;
     sector.commentCount = payload.commentCount;

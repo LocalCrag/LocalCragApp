@@ -48,6 +48,7 @@ from util.scheduled_closure import (
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
 from util.topo_entity_counts import attach_sector_counts
+from util.topo_grade_distributions import add_sector_grade_distributions
 from util.validators import validate_order_payload
 from webargs_schemas.move_args import move_sector_args
 from webargs_schemas.sector_args import sector_args
@@ -111,7 +112,9 @@ class GetSectors(MethodView):
         )
         attach_sector_counts(sectors)
         SecretService.attach_secret_flags(sectors)
-        return jsonify(sectors_schema.dump(sectors)), 200
+        dumped_sectors = sectors_schema.dump(sectors)
+        add_sector_grade_distributions(dumped_sectors)
+        return jsonify(dumped_sectors), 200
 
 
 class FindSectorsByName(MethodView):

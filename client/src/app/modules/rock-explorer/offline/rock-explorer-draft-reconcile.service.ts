@@ -120,8 +120,9 @@ export class RockExplorerDraftReconcileService {
     feature: RockExplorerFeature,
     updatedAt: number,
   ): Promise<void> {
-    const deviceId =
-      feature.recordingDeviceId?.trim() || getOrCreateRecordingDeviceId();
+    // Always this device's id, never the one that holds the server lock:
+    // otherwise every later request passes the lock as the other device.
+    const deviceId = getOrCreateRecordingDeviceId();
     const session = new RockExplorerRecordingSession(deviceId);
     session.feature = feature;
     session.activePathId = null;

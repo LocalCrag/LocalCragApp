@@ -582,11 +582,6 @@ function allowedHref(value: string | null): string | null {
   if (!trimmed || /\s/.test(trimmed)) {
     return null;
   }
-  if (/^mailto:/i.test(trimmed)) {
-    return /^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(trimmed)
-      ? trimmed
-      : null;
-  }
   if (!/^https?:\/\//i.test(trimmed)) {
     return null;
   }
