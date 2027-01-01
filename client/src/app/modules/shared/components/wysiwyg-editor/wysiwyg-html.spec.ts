@@ -81,6 +81,47 @@ describe('wysiwyg html', () => {
 
     root.remove();
   });
+
+  it('keeps the color of bold, italic and underlined text', () => {
+    const editor = createWysiwygEditor();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    registerWysiwygEditor(editor);
+    editor.setRootElement(root);
+    const red = /color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i;
+    // The first three are what the editor itself writes for colored text.
+    const cases: [string, string][] = [
+      [
+        '<b><strong class="lc-wysiwyg-bold" style="color: rgb(230, 0, 0)">x</strong></b>',
+        'lc-wysiwyg-bold',
+      ],
+      [
+        '<i><em class="lc-wysiwyg-italic" style="color: rgb(230, 0, 0)">x</em></i>',
+        'lc-wysiwyg-italic',
+      ],
+      [
+        '<i><b><strong class="lc-wysiwyg-bold lc-wysiwyg-italic" style="color: rgb(230, 0, 0)">x</strong></b></i>',
+        'lc-wysiwyg-bold lc-wysiwyg-italic',
+      ],
+      ['<b style="color: #e60000">x</b>', 'lc-wysiwyg-bold'],
+      ['<i style="color: #e60000">x</i>', 'lc-wysiwyg-italic'],
+      ['<u style="color: #e60000">x</u>', 'lc-wysiwyg-underline'],
+    ];
+
+    for (const [stored, classes] of cases) {
+      writeWysiwygHtml(editor, `<p>${stored}</p>`);
+      const html = readWysiwygHtml(editor);
+      expect(html).toMatch(red);
+      expect(html).toContain(`class="${classes}"`);
+    }
+
+    writeWysiwygHtml(editor, '<p><strong>plain</strong></p>');
+    const plain = readWysiwygHtml(editor);
+    expect(plain).toContain('lc-wysiwyg-bold');
+    expect(plain).not.toMatch(/color/i);
+
+    root.remove();
+  });
 });
 
 describe('wysiwyg stored html', () => {

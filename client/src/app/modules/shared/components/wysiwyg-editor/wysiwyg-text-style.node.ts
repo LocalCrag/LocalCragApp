@@ -1,8 +1,24 @@
-import { type DOMConversionOutput, ElementNode, $isTextNode } from 'lexical';
+import {
+  type DOMConversion,
+  type DOMConversionOutput,
+  ElementNode,
+  $isTextNode,
+} from 'lexical';
+
+/** The format tags the editor writes, which carry the color of formatted text. */
+const FORMAT_TAGS: Record<string, 'bold' | 'italic' | 'underline'> = {
+  B: 'bold',
+  EM: 'italic',
+  I: 'italic',
+  STRONG: 'bold',
+  U: 'underline',
+};
 
 /**
  * Registered only so pasted and stored `<span style="color: …">` keeps its
  * text color. Lexical's built-in span importer reads bold and italic, not color.
+ * The same holds for `<strong>`, `<em>` and the other format tags, which is
+ * where the editor writes the color of bold and italic text.
  */
 export class WysiwygTextStyleNode extends ElementNode {
   override $config() {
@@ -13,6 +29,11 @@ export class WysiwygTextStyleNode extends ElementNode {
           conversion: $convertColorSpan,
           priority: 1 as const,
         }),
+        b: $coloredFormatTag,
+        em: $coloredFormatTag,
+        i: $coloredFormatTag,
+        strong: $coloredFormatTag,
+        u: $coloredFormatTag,
       },
     });
   }
@@ -26,11 +47,21 @@ export class WysiwygTextStyleNode extends ElementNode {
   }
 }
 
+/** Leaves a format tag without a color to Lexical's own importer. */
+function $coloredFormatTag(domNode: HTMLElement): DOMConversion | null {
+  return domNode.style.color
+    ? { conversion: $convertColorSpan, priority: 1 as const }
+    : null;
+}
+
 function $convertColorSpan(domNode: HTMLElement): DOMConversionOutput {
   const color = domNode.style.color;
-  const weight = domNode.style.fontWeight;
-  const italic = domNode.style.fontStyle === 'italic';
-  const underline = domNode.style.textDecoration.includes('underline');
+  const format = FORMAT_TAGS[domNode.nodeName];
+  const weight = format === 'bold' ? 'bold' : domNode.style.fontWeight;
+  const italic = format === 'italic' || domNode.style.fontStyle === 'italic';
+  const underline =
+    format === 'underline' ||
+    domNode.style.textDecoration.includes('underline');
   return {
     forChild: (lexicalNode) => {
       if (!$isTextNode(lexicalNode)) {
