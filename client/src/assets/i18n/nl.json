@@ -88,6 +88,7 @@
   "todoButton.choosePriority": "Prioriteit kiezen",
   "singleImageUploader.browseFilesButtonLabel": "Zoeken",
   "singleImageUploader.dropImageHint": "Sleep een afbeelding hierheen",
+  "singleImageUploader.uploadInProgressHint": "Wacht tot het uploaden is voltooid.",
   "singleImageUploader.dropImagesHint": "Sleep afbeeldingen hierheen",
   "singleImageUploader.adjustCropDoneButtonLabel": "Klaar",
   "singleImageUploader.adjustCropResetButtonLabel": "Terug naar midden",

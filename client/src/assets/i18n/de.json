@@ -88,6 +88,7 @@
   "todoButton.choosePriority": "Priorität wählen",
   "singleImageUploader.browseFilesButtonLabel": "Durchsuchen",
   "singleImageUploader.dropImageHint": "Bild hier ablegen",
+  "singleImageUploader.uploadInProgressHint": "Bitte warten, bis der Upload abgeschlossen ist.",
   "singleImageUploader.dropImagesHint": "Bilder hier ablegen",
   "singleImageUploader.adjustCropDoneButtonLabel": "Fertig",
   "singleImageUploader.adjustCropResetButtonLabel": "Auf Mitte zurücksetzen",

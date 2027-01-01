@@ -35,6 +35,12 @@
     </div>
   }
 
+  @if (showUploadingHint()) {
+    <small class="lc-error" data-cy="image-upload-uploading-hint">{{
+      t("uploadInProgressHint")
+    }}</small>
+  }
+
   <div
     class="image-upload-preview"
     [class.image-upload-preview--full]="fullWidth"
