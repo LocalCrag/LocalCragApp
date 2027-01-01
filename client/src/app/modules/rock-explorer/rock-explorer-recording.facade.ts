@@ -36,8 +36,10 @@ import {
 import type { RockExplorerMockGpsService } from './rock-explorer-mock-gps.service';
 import { loadMockGps } from './rock-explorer-mock-gps.loader';
 import { mockGpsRecording } from '../../../environments/environment';
+import { selectCurrentUser } from '../../ngrx/selectors/auth.selectors';
 import type { RockExplorerDraftRecord } from './offline/rock-explorer-draft.types';
 import { RockExplorerDraftStoreService } from './offline/rock-explorer-draft-store.service';
+import { useRockExplorerDraftDbForUser } from './offline/rock-explorer-draft.db';
 import {
   DeviceLockConflictEvent,
   RockExplorerDraftSyncService,
@@ -182,11 +184,47 @@ export class RockExplorerRecordingFacade {
   private publishLocalId: string | null = null;
 
   constructor(private readonly host: RockExplorerRecordingFacadeHost) {
+    // Local drafts belong to the user who recorded them. Select that user's
+    // store before anything reads it; an expired session (no user) keeps it.
+    this.store
+      .select(selectCurrentUser)
+      .pipe(takeUntilDestroyed(host.destroyRef))
+      .subscribe((user) => {
+        if (user?.id) {
+          this.onDraftOwnerChanged(user.id);
+        }
+      });
     this.draftSync.deviceLockConflict$
       .pipe(takeUntilDestroyed(host.destroyRef))
       .subscribe((event) => {
         void this.handleDeviceLockConflict(event);
       });
+  }
+
+  private draftOwnerId: string | null = null;
+
+  private onDraftOwnerChanged(userId: string): void {
+    const previousOwnerId = this.draftOwnerId;
+    this.draftOwnerId = userId;
+    useRockExplorerDraftDbForUser(userId);
+    if (previousOwnerId === null || previousOwnerId === userId) {
+      return;
+    }
+    // Another user logged in on the open page: the session in memory stays
+    // in the previous user's store and must not be written to this one.
+    if (this.host.ui.recordModeActive()) {
+      this.stopGeoWatch();
+      this.host.ui.recordModeActive.set(false);
+    }
+    this.recordingSession = null;
+    this.activeLocalId = null;
+    this.host.ui.activeLocalDraftId.set(null);
+    this.host.ui.syncStatus.set(null);
+    this.host.ui.hasRecordingSession.set(false);
+    this.syncRecordUiSignals();
+    this.host.layers?.setPaths(emptyFeatureCollection());
+    void this.refreshLocalDraftPolygons();
+    void this.host.images.refreshDraftPins();
   }
 
   /** Grey local-draft polygons (unfinished, no paths) — for host `fitToFeatures`. */

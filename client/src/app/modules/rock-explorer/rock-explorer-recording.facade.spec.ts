@@ -9,6 +9,7 @@ import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
+import { selectCurrentUser } from '../../ngrx/selectors/auth.selectors';
 import { GalleryService } from '../../services/crud/gallery.service';
 import { RockExplorerService } from '../../services/crud/rock-explorer.service';
 import { UploadService } from '../../services/crud/upload.service';
@@ -20,6 +21,10 @@ import {
   deleteRockExplorerDraftDb,
 } from './offline/rock-explorer-draft-store.service';
 import { RockExplorerDraftSyncService } from './offline/rock-explorer-draft-sync.service';
+import {
+  rockExplorerDraftDb,
+  useRockExplorerDraftDbForUser,
+} from './offline/rock-explorer-draft.db';
 import { RockExplorerPendingImageService } from './offline/rock-explorer-pending-image.service';
 import { RockExplorerRecordingSession } from './rock-explorer-recording';
 import {
@@ -196,7 +201,10 @@ describe('RockExplorerRecordingFacade', () => {
       providers: [
         RockExplorerUiService,
         provideMockStore({
-          selectors: [{ selector: selectShowOfflineAlert, value: false }],
+          selectors: [
+            { selector: selectShowOfflineAlert, value: false },
+            { selector: selectCurrentUser, value: null },
+          ],
         }),
         { provide: RockExplorerService, useValue: api },
         { provide: RockExplorerPendingImageService, useValue: pendingImages },
@@ -891,6 +899,58 @@ describe('RockExplorerRecordingFacade', () => {
       ).toBe('Polygon');
       // Paths must survive the backfill write.
       expect(stored?.snapshot.feature['paths']).toHaveLength(1);
+    });
+  });
+
+  describe('drafts per user', () => {
+    function loginAs(userId: string): void {
+      mockStore.overrideSelector(selectCurrentUser, { id: userId } as never);
+      mockStore.refreshState();
+    }
+
+    afterEach(async () => {
+      for (const userId of ['user-a', 'user-b']) {
+        useRockExplorerDraftDbForUser(userId);
+        await rockExplorerDraftDb.delete();
+      }
+      useRockExplorerDraftDbForUser(null);
+    });
+
+    it('does not show or upload the unsynced recording of the previous user', async () => {
+      loginAs('user-a');
+      online = false;
+      const localId = await recordTriangle();
+      expect(await store.hasPendingOps(localId)).toBe(true);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      loginAs('user-b');
+      online = true;
+      await facade.flushDraftQueue();
+
+      expect(api.createFeature).not.toHaveBeenCalled();
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(ui.hasRecordingSession()).toBe(false);
+      expect(ui.recordModeActive()).toBe(false);
+      // A later GPS fix or forced persist must not write A's session for B.
+      geo.emit(8.002, 50.002);
+      await facade.persistAndSync(true);
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      // User A finds the recording again and it syncs under their session.
+      loginAs('user-a');
+      expect((await store.get(localId))?.serverId).toBeNull();
+      await facade.flushDraftQueue();
+      expect(api.createFeature).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the store of the user whose session expired', async () => {
+      loginAs('user-a');
+      const localId = await recordTriangle();
+      mockStore.overrideSelector(selectCurrentUser, null);
+      mockStore.refreshState();
+      expect(await store.get(localId)).toBeDefined();
+      expect(ui.recordModeActive()).toBe(true);
     });
   });
 });
