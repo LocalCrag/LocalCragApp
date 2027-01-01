@@ -264,11 +264,12 @@ export class InstanceSettingsMapsTabComponent implements OnInit {
     layers.updateValueAndValidity();
   }
 
-  onOverlayTypeChange(overlayIndex: number, type: MapOverlayType): void {
+  // The select emits its value untyped.
+  onOverlayTypeChange(overlayIndex: number, type: unknown): void {
     applyOverlayType(
       this.fb,
       this.mapOverlaysControls().at(overlayIndex),
-      type,
+      type as MapOverlayType,
     );
   }
 
