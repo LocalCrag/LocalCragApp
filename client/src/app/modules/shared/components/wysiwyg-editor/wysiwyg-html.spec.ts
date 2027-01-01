@@ -150,6 +150,40 @@ describe('wysiwyg stored html', () => {
 
     root.remove();
   });
+
+  it('keeps the spaces around mentions and inline media', () => {
+    const mention =
+      '<button type="button" class="lc-wysiwyg-link lc-mention" data-mention-type="line" data-mention-id="11111111-1111-4111-8111-111111111111">Vessel</button>';
+    const cases = [
+      [`<p>See ${mention} ok</p>`, 'See Vessel ok'],
+      [`<p><strong>See </strong>${mention}<em> ok</em></p>`, 'See Vessel ok'],
+      [`<p>${mention} ${mention}</p>`, 'Vessel Vessel'],
+      ['<p>See <img src="https://cdn.example.com/a.jpg"> ok</p>', 'See  ok'],
+      ['<p><img src="https://cdn.example.com/a.jpg"> ok</p>', ' ok'],
+      ['<p>See <img src="https://cdn.example.com/a.jpg"></p>', 'See '],
+      // The editor cannot show this image and drops it.
+      ['<p>See <img src="/relative.jpg"> ok</p>', 'See  ok'],
+      ['<p>See <br> ok</p>', 'See\nok'],
+      [
+        '<p>See <iframe src="https://player.vimeo.com/video/123456789"></iframe> ok</p>',
+        'See  ok',
+      ],
+      [
+        '<p>See <video src="https://cdn.example.com/a.mp4" controls></video> ok</p>',
+        'See  ok',
+      ],
+    ];
+
+    for (const [stored, text] of cases) {
+      const { editor, root } = mountEditor();
+      writeWysiwygHtml(editor, stored);
+      expect(editor.read(() => $getRoot().getTextContent())).toBe(text);
+      const html = readWysiwygHtml(editor);
+      expect(html).not.toContain('display');
+      expect(html).not.toContain('\uFFFC');
+      root.remove();
+    }
+  });
 });
 
 describe('wysiwyg video url', () => {
