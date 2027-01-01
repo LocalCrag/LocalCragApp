@@ -24,6 +24,7 @@ from util.rate_limit import limit_by_ip
 from util.search_result_serialization import (
     searchable_type_to_object_type,
     serialize_search_result,
+    serialize_search_results,
 )
 from util.search_result_visibility import search_result_visible
 from util.secret_service import SecretService
@@ -133,15 +134,8 @@ class Search(MethodView):
             .limit(10)
             .all()
         )
-        result = []
-        for searchable in searchables:
-            object_type_name = searchable_type_to_object_type(searchable.type.value)
-            if not object_type_name:
-                continue
-            serialized = serialize_search_result(object_type_name, searchable.id)
-            if serialized:
-                result.append(serialized)
-        return jsonify(result), 200
+        results = [(searchable_type_to_object_type(searchable.type.value), searchable.id) for searchable in searchables]
+        return jsonify(serialize_search_results(results)), 200
 
 
 class GetRecentSearches(MethodView):
