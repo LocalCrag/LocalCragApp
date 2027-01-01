@@ -9,6 +9,7 @@ import { Map as MaplibreMap } from 'maplibre-gl';
 import { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
+import { cloneParkingSites } from '../../models/rock-explorer-misc';
 import { GalleryImage } from '../../models/gallery-image';
 import { Tag } from '../../models/tag';
 import { ObjectType } from '../../models/object';
@@ -950,9 +951,26 @@ export class RockExplorerRecordingFacade {
     session.feature.gradeValueMin = feature.gradeValueMin;
     session.feature.gradeValueMax = feature.gradeValueMax;
     session.feature.accessIssues = [...(feature.accessIssues ?? [])];
+    session.feature.topoLinks = [...(feature.topoLinks ?? [])];
     if (feature.id) {
       session.feature.id = feature.id;
     }
+  }
+
+  /**
+   * Copy parking sites saved in the Misc tab onto the active recording
+   * session, so the next draft sync or publish does not send the old list.
+   */
+  syncRecordingSessionFromSavedMisc(feature: RockExplorerFeature): void {
+    const session = this.recordingSession;
+    if (!session || !this.activeLocalId) {
+      return;
+    }
+    if (!feature.id || feature.id !== session.feature.id) {
+      return;
+    }
+    session.feature.parkingSites = cloneParkingSites(feature.parkingSites);
+    void this.persistAndSync(true);
   }
 
   // ---------------------------------------------------------------------

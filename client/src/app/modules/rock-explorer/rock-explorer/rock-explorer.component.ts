@@ -462,6 +462,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
         break;
       case 'miscSaved':
         this.mapInteraction.onMiscSaved(cmd.feature);
+        this.recording.syncRecordingSessionFromSavedMisc(cmd.feature);
         break;
       case 'focusPathGeometry':
         this.mapInteraction.fitMapToPositions(cmd.positions);
