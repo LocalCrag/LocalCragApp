@@ -82,6 +82,8 @@ export class TopoQualityDetailComponent implements OnInit {
               catchError(() => {
                 this.loading = false;
                 this.failed.set(true);
+                // Don't keep the previous report next to the error alert.
+                this.detail.set(null);
                 return EMPTY;
               }),
             );
