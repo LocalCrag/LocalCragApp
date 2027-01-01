@@ -307,10 +307,14 @@ export class SectorFormComponent implements OnInit {
         this.uploadService
           .saveFileFocusIfChanged(sector.portraitImage)
           .pipe(switchMap(() => this.sectorsService.updateSector(sector)))
-          .subscribe((sector) => {
-            this.store.dispatch(toastNotification('SECTOR_UPDATED'));
-            this.router.navigate(['/topo', this.cragSlug, sector.slug]);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: (sector) => {
+              this.store.dispatch(toastNotification('SECTOR_UPDATED'));
+              this.router.navigate(['/topo', this.cragSlug, sector.slug]);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            // Without this the form stays disabled on its spinner after a failed save.
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       } else {
         this.uploadService
@@ -320,10 +324,13 @@ export class SectorFormComponent implements OnInit {
               this.sectorsService.createSector(sector, this.cragSlug),
             ),
           )
-          .subscribe(() => {
-            this.store.dispatch(toastNotification('SECTOR_CREATED'));
-            this.router.navigate(['/topo', this.cragSlug, 'sectors']);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: () => {
+              this.store.dispatch(toastNotification('SECTOR_CREATED'));
+              this.router.navigate(['/topo', this.cragSlug, 'sectors']);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       }
     } else {
