@@ -33,7 +33,7 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { ControlGroupDirective } from '../../shared/forms/control-group.directive';
 import { FormEntryRowComponent } from '../../shared/components/form-entry-row/form-entry-row.component';
-import { NgxColorsModule } from 'ngx-colors';
+import { ColorModel, LockValuesOptions, NgxColorsModule } from 'ngx-colors';
 import {
   DEFAULT_STACKED_CHART_BRACKET_COLORS,
   normalizeStackedChartBracket,
@@ -537,4 +537,14 @@ export class ScaleFormComponent implements OnInit {
     value ? this.translocoService.translate(`scale.scaleForm.${value}`) : '';
   protected readonly stackedChartBracketColors =
     DEFAULT_STACKED_CHART_BRACKET_COLORS;
+  /**
+   * The server accepts `#rrggbb` only. Without these two settings a click on
+   * the picker's format label stores `rgb()`, `hsl()`, `hsv()` or `cmyk()`,
+   * and the alpha slider adds two more hex digits.
+   */
+  protected readonly stackedChartBracketColorModels: ColorModel[] = ['HEXA'];
+  protected readonly stackedChartBracketColorLock: LockValuesOptions = {
+    alpha: 1,
+    clamp: true,
+  };
 }
