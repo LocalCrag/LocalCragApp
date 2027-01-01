@@ -39,11 +39,6 @@ class _ClosableLike(Protocol):
     closure_schedules: list
 
 
-def _day_of_year(month: int, day: int, year: int) -> int:
-    """Return the 1-based day-of-year for a calendar date in ``year``."""
-    return date(year, month, day).timetuple().tm_yday
-
-
 def _clear_annual_fields(schedule: ClosureSchedule) -> None:
     schedule.start_month = None
     schedule.start_day = None
@@ -63,14 +58,27 @@ def _annual_window_active(
     end_day: int,
     on_date: date,
 ) -> bool:
-    """Return whether an annual month/day window applies on ``on_date``."""
-    start_doy = _day_of_year(start_month, start_day, on_date.year)
-    end_doy = _day_of_year(end_month, end_day, on_date.year)
-    today_doy = on_date.timetuple().tm_yday
+    """Return whether an annual month/day window applies on ``on_date``.
 
-    if start_doy <= end_doy:
-        return start_doy <= today_doy <= end_doy
-    return today_doy >= start_doy or today_doy <= end_doy
+    Month/day pairs are compared directly, without building dates in the year of ``on_date``: Feb 29 does not
+    exist in most years. In those years a window that starts on Feb 29 starts on Mar 1, and one that ends on
+    Feb 29 ends on Feb 28.
+    """
+    start = (start_month, start_day)
+    end = (end_month, end_day)
+    today = (on_date.month, on_date.day)
+
+    if start <= end:
+        return start <= today <= end
+    return today >= start or today <= end
+
+
+def _annual_start_date(year: int, month: int, day: int) -> date:
+    """Return the first closed day of an annual window in ``year``; Feb 29 becomes Mar 1 outside leap years."""
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return date(year, 3, 1)
 
 
 def is_schedule_active(schedule: ClosureSchedule, on_date: Optional[date] = None) -> bool:
@@ -257,7 +265,7 @@ def ancestor_closure_alerts(entity, on_date: Optional[date] = None) -> list[dict
     """Return closure alerts inherited from the nearest closing ancestor."""
     if isinstance(entity, Line):
         area = Area.find_by_id(entity.area_id)
-        return _ancestor_closure_alerts_from_area(area, on_date, include_self=False)
+        return _ancestor_closure_alerts_from_area(area, on_date, include_self=True)
     if isinstance(entity, Area):
         return _ancestor_closure_alerts_from_area(entity, on_date, include_self=False)
     if isinstance(entity, Sector):
@@ -310,7 +318,7 @@ def effective_active_schedules(entity: _ClosableLike, on_date: Optional[date] = 
 
     if isinstance(entity, Line):
         area = Area.find_by_id(entity.area_id)
-        return _ancestor_active_schedules_from_area(area, on_date, include_self=False)
+        return _ancestor_active_schedules_from_area(area, on_date, include_self=True)
     if isinstance(entity, Area):
         return _ancestor_active_schedules_from_area(entity, on_date, include_self=False)
     if isinstance(entity, Sector):
@@ -361,10 +369,10 @@ def next_schedule_activation_date(schedule: ClosureSchedule, on_date: date) -> O
     if schedule.schedule_type == ClosureScheduleTypeEnum.ANNUAL:
         if None in (schedule.start_month, schedule.start_day):
             return None
-        start_this_year = date(on_date.year, schedule.start_month, schedule.start_day)
+        start_this_year = _annual_start_date(on_date.year, schedule.start_month, schedule.start_day)
         if start_this_year > on_date:
             return start_this_year
-        return date(on_date.year + 1, schedule.start_month, schedule.start_day)
+        return _annual_start_date(on_date.year + 1, schedule.start_month, schedule.start_day)
 
     return None
 

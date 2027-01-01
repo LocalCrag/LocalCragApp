@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
 
 from extensions import db
 from models.area import Area
@@ -551,6 +553,34 @@ def test_move_topo_image_into_closed_area_forces_connected_lines_closed(client, 
     assert moved_line.closed is True
 
 
+def test_line_inherits_reasons_and_permanent_flag_from_its_own_area(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    area = Area.find_by_id(line.area_id)
+    area_data = {
+        "name": area.name,
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "portraitImage": None,
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [{"scheduleType": "PERMANENT", "reason": "Birds"}],
+    }
+
+    rv = client.put(f"/api/areas/{area.slug}", token=moderator_token, json=area_data)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is True
+    assert rv.json["closureIsPermanent"] is True
+    assert rv.json["closedReasons"] == [{"reason": "Birds"}]
+
+    for url in ("/api/lines/the-vessel", "/api/lines/the-vessel/closure-state"):
+        rv = client.get(url)
+        assert rv.status_code == 200
+        assert rv.json["closed"] is True
+        assert rv.json["closureIsPermanent"] is True
+        assert rv.json["closedReasons"] == [{"reason": "Birds"}]
+
+
 def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_token, any_file):
     # The fixed closure must be active whenever the test runs.
     today = datetime.now(timezone.utc).date()
@@ -601,3 +631,47 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
             "endDate": end_date,
         },
     ]
+
+
+@pytest.mark.parametrize(
+    "today,expected_closed",
+    [
+        (date(2027, 2, 28), False),
+        (date(2027, 3, 1), True),
+        (date(2028, 2, 29), True),
+    ],
+)
+def test_annual_schedule_on_feb_29_can_be_saved_and_read_in_any_year(
+    client, moderator_token, monkeypatch, today, expected_closed
+):
+    monkeypatch.setattr("util.scheduled_closure.instance_local_date", lambda: today)
+    area_data = {
+        "name": "Shark Attack",
+        "description": None,
+        "shortDescription": None,
+        "mapMarkers": [],
+        "portraitImage": None,
+        "secret": False,
+        "condicasterCragId": None,
+        "closureSchedules": [
+            {
+                "scheduleType": "ANNUAL",
+                "reason": "Nesting season",
+                "startMonth": 2,
+                "startDay": 29,
+                "endMonth": 6,
+                "endDay": 30,
+            }
+        ],
+    }
+
+    rv = client.put("/api/areas/shark-attack", token=moderator_token, json=area_data)
+    assert rv.status_code == 200
+    assert rv.json["closed"] is expected_closed
+
+    rv = client.get("/api/areas/shark-attack")
+    assert rv.status_code == 200
+    assert rv.json["closed"] is expected_closed
+
+    apply_materialized_closures(today)
+    assert Area.find_by_slug("shark-attack").closed is expected_closed

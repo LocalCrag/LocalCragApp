@@ -735,3 +735,37 @@ def test_ascent_rating_must_be_one_to_five(client, user_token):
     edited = client.put(f"/api/ascents/{created.json['id']}", token=user_token, json={**ascent_data, "rating": 99})
     assert edited.status_code == 400
     assert Ascent.find_by_id(created.json["id"]).rating == 5
+
+
+def _ascent_without_date_payload():
+    return {
+        "flash": True,
+        "fa": False,
+        "soft": False,
+        "hard": False,
+        "withKneepad": False,
+        "rating": 2,
+        "comment": None,
+        "year": None,
+        "date": None,
+        "gradeValue": 11,
+        "line": str(Line.get_id_by_slug("the-vessel")),
+    }
+
+
+def test_create_ascent_needs_a_year_or_a_date(client, member_token):
+    rv = client.post("/api/ascents", token=member_token, json=_ascent_without_date_payload())
+    assert rv.status_code == 400
+    assert Ascent.query.filter_by(line_id=Line.get_id_by_slug("the-vessel")).count() == 0
+
+
+def test_update_ascent_needs_a_year_or_a_date(client, admin_token):
+    ascent = Ascent.query.first()
+    ascent_date = ascent.ascent_date
+    payload = _ascent_without_date_payload()
+    payload["line"] = str(ascent.line_id)
+
+    rv = client.put(f"/api/ascents/{ascent.id}", token=admin_token, json=payload)
+    assert rv.status_code == 400
+    db.session.expire_all()
+    assert Ascent.find_by_id(ascent.id).ascent_date == ascent_date

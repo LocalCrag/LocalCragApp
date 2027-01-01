@@ -68,6 +68,7 @@ from util.suggestions import (
 from util.topo_entity_counts import attach_line_ascent_counts
 from util.validators import cross_validate_grade
 from util.videos import VideoValidationError, normalize_line_videos
+from util.voting import update_grades_and_rating
 from webargs_schemas.line_args import cross_validate_line_args, line_args
 from webargs_schemas.move_args import move_line_args
 from webargs_schemas.video_args import VideosArgsSchema
@@ -618,6 +619,8 @@ class UpdateLine(MethodView):
         db.session.commit()
         if actor.moderator:
             finalize_closable_save(line)
+        # The community grade and rating follow the author values until ascents vote on them.
+        update_grades_and_rating(str(line.id))
         # The history item commits the session, so it is written only after every validation has passed.
         if line.publication_status == PublicationStatusEnum.PUBLISHED:
             HistoryItem.create_history_item(

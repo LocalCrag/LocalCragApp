@@ -12,6 +12,7 @@ from models.file import File
 from models.history_item import HistoryItem
 from models.line import Line
 from models.line_path import LinePath
+from models.scale import Scale
 from models.topo_image import TopoImage
 from models.user import User
 from util.propagating_boolean_attrs import (
@@ -1514,6 +1515,61 @@ def test_edit_line_change_grade_to_project_if_line_has_ascents(client, moderator
 
     rv = client.put("/api/lines/super-spreader", token=moderator_token, json=line_data)
     assert rv.status_code == 400
+
+
+def test_edit_line_without_ascents_updates_user_grade_and_rating(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    assert (line.author_grade_value, line.user_grade_value) == (20, 20)
+    assert (line.author_rating, line.user_rating) == (1, 1)
+
+    rv = client.put("/api/lines/the-vessel", token=moderator_token, json=_boulder_line_payload("The Vessel", 23))
+
+    assert rv.status_code == 200
+    assert (rv.json["authorGradeValue"], rv.json["userGradeValue"]) == (23, 23)
+    assert (rv.json["authorRating"], rv.json["userRating"]) == (5, 5)
+
+
+def test_edit_project_to_graded_line_updates_user_grade(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    line.author_grade_value = -1
+    line.user_grade_value = -1
+    db.session.add(line)
+    db.session.commit()
+
+    rv = client.put("/api/lines/the-vessel", token=moderator_token, json=_boulder_line_payload("The Vessel", 19))
+
+    assert rv.status_code == 200
+    assert (rv.json["authorGradeValue"], rv.json["userGradeValue"]) == (19, 19)
+
+
+def test_edit_line_with_ascents_keeps_the_voted_grade_and_rating(client, moderator_token):
+    # The sample ascent on this line votes grade 22 and rating 3.
+    rv = client.put(
+        "/api/lines/super-spreader", token=moderator_token, json=_boulder_line_payload("Super-Spreader", 15)
+    )
+
+    assert rv.status_code == 200
+    assert (rv.json["authorGradeValue"], rv.json["userGradeValue"]) == (15, 22)
+    assert (rv.json["authorRating"], rv.json["userRating"]) == (5, 3)
+
+
+def test_edit_line_with_ascents_to_a_scale_without_the_voted_grade(client, moderator_token):
+    fb_scale = Scale.query.filter_by(type=LineTypeEnum.BOULDER, name="FB").one()
+    scale = Scale()
+    scale.name = "Tiny"
+    scale.type = LineTypeEnum.BOULDER
+    scale.grades = [grade for grade in fb_scale.grades if grade["value"] <= 2]
+    scale.grade_brackets = fb_scale.grade_brackets
+    db.session.add(scale)
+    db.session.commit()
+
+    line_data = _boulder_line_payload("Super-Spreader", 2)
+    line_data["gradeScale"] = "Tiny"
+    rv = client.put("/api/lines/super-spreader", token=moderator_token, json=line_data)
+
+    # The sample ascent is a "hard" vote for grade 22, which the new scale does not have.
+    assert rv.status_code == 200
+    assert (rv.json["authorGradeValue"], rv.json["userGradeValue"]) == (2, 2)
 
 
 def test_rejected_line_update_commits_nothing(client, moderator_token, monkeypatch):

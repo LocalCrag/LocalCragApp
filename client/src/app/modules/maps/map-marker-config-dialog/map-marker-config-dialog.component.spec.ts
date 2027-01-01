@@ -59,6 +59,55 @@ describe('MapMarkerConfigDialogComponent', () => {
     component.newMarker.subscribe((marker) => emitted.push(marker));
   });
 
+  function fill(type: MapMarkerType, name: string | null = null) {
+    component.mapMarkerForm.patchValue({
+      type,
+      name,
+      coordinates: { lat: 50, lng: 8 },
+    });
+  }
+
+  it('emits a new marker once', () => {
+    component.open();
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe(MapMarkerType.PARKING);
+    expect(emitted[0].name).toBe('Lot');
+    expect(component.isOpen()).toBe(false);
+  });
+
+  it('does not emit a marker again when it is edited before the form is saved', () => {
+    component.open();
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+    const added = emitted[0];
+    expect(added.id).toBeFalsy();
+
+    // The parent list opens the unsaved marker for editing.
+    component.open(added);
+    fill(MapMarkerType.PARKING, 'Lower lot');
+    component.save();
+
+    expect(emitted).toEqual([added]);
+    expect(added.name).toBe('Lower lot');
+  });
+
+  it('does not emit a stored marker that is edited', () => {
+    const stored = Object.assign(new MapMarker(), {
+      id: 'marker-1',
+      type: MapMarkerType.PARKING,
+      coordinates: { lat: 50, lng: 8 },
+    });
+    component.open(stored);
+    fill(MapMarkerType.PARKING, 'Lot');
+    component.save();
+
+    expect(emitted).toEqual([]);
+    expect(stored.name).toBe('Lot');
+  });
+
   it('refuses to add a marker without coordinates', () => {
     component.open();
     component.mapMarkerForm.patchValue({ type: MapMarkerType.PARKING });
@@ -174,5 +223,111 @@ describe('MapMarkerConfigDialogComponent rendered', () => {
 
     expect(hint()).not.toBeNull();
     expect(fixture.componentInstance.isOpen()).toBe(true);
+  });
+});
+
+describe('MapMarkerConfigDialogComponent restricted types', () => {
+  let fixture: ComponentFixture<MapMarkerConfigDialogComponent>;
+  let component: MapMarkerConfigDialogComponent;
+  let emitted: MapMarker[];
+
+  beforeEach(async () => {
+    // The dialog logic is under test, not the portaled map and editor.
+    TestBed.overrideComponent(MapMarkerConfigDialogComponent, {
+      set: { template: '', imports: [] },
+    });
+    await TestBed.configureTestingModule({
+      imports: [
+        MapMarkerConfigDialogComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {}, 'maps/en': {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideMockStore({
+          initialState: { instanceSettings: initialInstanceSettingsState },
+        }),
+        {
+          provide: MapsService,
+          useValue: {
+            getMarkersGeoJSON: () =>
+              of({ type: 'FeatureCollection', features: [] }),
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(MapMarkerConfigDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('defaultMarkerType', MapMarkerType.CRAG);
+    fixture.componentRef.setInput('disabledMarkerTypes', [
+      MapMarkerType.TOPO_IMAGE,
+      MapMarkerType.AREA,
+      MapMarkerType.SECTOR,
+    ]);
+    fixture.detectChanges();
+    emitted = [];
+    component.newMarker.subscribe((marker) => emitted.push(marker));
+  });
+
+  function marker(type: MapMarkerType, id: string | null = null): MapMarker {
+    return Object.assign(new MapMarker(), {
+      id,
+      type,
+      coordinates: { lat: 50, lng: 8 },
+    });
+  }
+
+  function setExisting(markers: MapMarker[]) {
+    fixture.componentRef.setInput('existingMarkers', markers);
+    fixture.detectChanges();
+  }
+
+  it('offers the crag type with its default for the first marker', () => {
+    component.open();
+
+    expect(component.types()).toContain(MapMarkerType.CRAG);
+    expect(component.mapMarkerForm.get('type').value).toBe(MapMarkerType.CRAG);
+  });
+
+  it('does not offer a second crag marker', () => {
+    setExisting([marker(MapMarkerType.CRAG, 'crag-marker')]);
+    component.open();
+
+    expect(component.types()).toEqual([
+      MapMarkerType.PARKING,
+      MapMarkerType.ACCESS_POINT,
+      MapMarkerType.OTHER,
+    ]);
+    // The default type is taken, so the user has to pick one.
+    expect(component.mapMarkerForm.get('type').value).toBeNull();
+    component.mapMarkerForm.patchValue({ coordinates: { lat: 50, lng: 8 } });
+    component.save();
+    expect(emitted).toEqual([]);
+  });
+
+  it('does not offer a second crag marker when the first one is not saved yet', () => {
+    setExisting([marker(MapMarkerType.CRAG)]);
+    component.open();
+
+    expect(component.types()).not.toContain(MapMarkerType.CRAG);
+  });
+
+  it('keeps the crag type when the crag marker itself is edited', () => {
+    const cragMarker = marker(MapMarkerType.CRAG, 'crag-marker');
+    setExisting([cragMarker, marker(MapMarkerType.PARKING, 'parking')]);
+    component.open(cragMarker);
+
+    expect(component.types()).toContain(MapMarkerType.CRAG);
+    expect(component.mapMarkerForm.get('type').value).toBe(MapMarkerType.CRAG);
+  });
+
+  it('does not let another marker be changed to the crag type', () => {
+    const parking = marker(MapMarkerType.PARKING, 'parking');
+    setExisting([marker(MapMarkerType.CRAG, 'crag-marker'), parking]);
+    component.open(parking);
+
+    expect(component.types()).not.toContain(MapMarkerType.CRAG);
   });
 });

@@ -23,10 +23,11 @@ def update_grades_and_rating(line_id: str):
         hard_vals = {g: g + (g2 - g) * 0.4 for g, g2 in zip(all_grades, all_grades[1:] + [all_grades[-1] + 1])}
 
         def get_ascent_grade(a: Ascent):
+            # A grade from another scale (the line's scale was changed after the tick) has no neighbours.
             if a.soft:
-                return soft_vals[a.grade_value]
+                return soft_vals.get(a.grade_value, a.grade_value)
             if a.hard:
-                return hard_vals[a.grade_value]
+                return hard_vals.get(a.grade_value, a.grade_value)
             return a.grade_value
 
         # Ungraded ticks (grade value 0) must not pull the community grade.

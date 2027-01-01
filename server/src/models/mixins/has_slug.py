@@ -78,12 +78,14 @@ def update_slugs(session, _flush_context, _instances):
             for slug_target_column in item.slug_target_columns.split(", "):
                 title_parts.append(getattr(item, slug_target_column))
             title = " ".join(title_parts)
-            slug = str_to_slug(title)
+            # A name without any slug character, such as "???" or "王 伟", falls back to the entity type.
+            base_slug = str_to_slug(title) or str_to_slug(type(item).__name__)
+            slug = base_slug
             if not item_slug.startswith(slug):
                 i = 1
 
                 while slug in slugs_map[table]:
-                    slug = str_to_slug(title) + "-" + str(i)
+                    slug = base_slug + "-" + str(i)
                     i += 1
                 item.slug = slug
                 slugs_map[table].add(slug)
