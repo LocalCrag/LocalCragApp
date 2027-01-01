@@ -272,10 +272,15 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
   }
 
   /**
-   * Grade moves with a real grade (value >= 0). Project-status changes stay neutral.
+   * Grade moves with a real grade (value >= 0). Project-status changes stay neutral,
+   * and so does a project that gets its first grade: it was not graded lower before.
    */
   private gradeDirection(event: HistoryItem): 'up' | 'down' | null {
-    if (event.type !== HistoryItemType.UPDATED || Number(event.newValue) < 0) {
+    if (
+      event.type !== HistoryItemType.UPDATED ||
+      Number(event.newValue) < 0 ||
+      Number(event.oldValue) < 0
+    ) {
       return null;
     }
     const oldValue = Number(event.oldValue);
