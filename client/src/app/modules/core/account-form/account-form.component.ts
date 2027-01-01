@@ -276,9 +276,17 @@ export class AccountFormComponent implements OnInit {
     this.accountForm
       .get('emails.email')
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+      .subscribe((email) => {
+        const emailConfirm = this.accountForm.get('emails.emailConfirm');
+        if (email === this.currentUser()?.email) {
+          // Back at the account address the confirm field is hidden, so it
+          // must not stay empty and keep the form invalid.
+          emailConfirm.setValue(email);
+          this.emailChangedPreSave = false;
+          return;
+        }
         if (!this.emailChangedPreSave) {
-          this.accountForm.get('emails.emailConfirm').setValue('');
+          emailConfirm.setValue('');
         }
         this.emailChangedPreSave = true;
       });

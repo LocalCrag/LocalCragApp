@@ -15,7 +15,7 @@ import {
 import { Searchable } from '../../../models/searchable';
 import { RecentSearchHistoryService } from '../../../services/core/recent-search-history.service';
 
-import { debounceTime, Subject } from 'rxjs';
+import { debounceTime, of, Subject } from 'rxjs';
 import { NavigationEnd, Router } from '@angular/router';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -26,7 +26,7 @@ import { SearchableComponent } from '../searchable/searchable.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
-import { take } from 'rxjs/operators';
+import { catchError, switchMap, take } from 'rxjs/operators';
 
 @Component({
   selector: 'lc-search-dialog',
@@ -71,24 +71,24 @@ export class SearchDialogComponent {
             this.recentSearchables.set(recentSearchables);
           });
       });
-    this.queryUpdate.pipe(debounceTime(400)).subscribe(() => {
-      if (this.query) {
-        this.searchService.search(this.query).subscribe({
-          next: (searchables) => {
-            this.searchables.set(searchables);
-            this.loading.set(false);
-          },
-          error: () => {
+    this.queryUpdate
+      .pipe(
+        debounceTime(400),
+        // switchMap drops the request of an older query, so its late response can't replace newer results.
+        switchMap(() => {
+          if (!this.query) {
+            return of<Searchable[]>([]);
+          }
+          return this.searchService.search(this.query).pipe(
             // Don't leave the spinner running or the results of an earlier query listed.
-            this.searchables.set([]);
-            this.loading.set(false);
-          },
-        });
-      } else {
-        this.searchables.set([]);
+            catchError(() => of<Searchable[]>([])),
+          );
+        }),
+      )
+      .subscribe((searchables) => {
+        this.searchables.set(searchables);
         this.loading.set(false);
-      }
-    });
+      });
     this.router.events
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => {

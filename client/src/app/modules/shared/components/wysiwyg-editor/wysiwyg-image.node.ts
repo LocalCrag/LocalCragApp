@@ -135,9 +135,11 @@ export class WysiwygImageNode extends ElementNode {
 function $convertWysiwygImage(domNode: HTMLElement): DOMConversionOutput {
   const src = safeMediaUrl(domNode.getAttribute('src'));
   if (!src) {
-    return { node: null };
+    return { after: () => [], node: null };
   }
   return {
+    // An image has no content. Drop whatever the element holds.
+    after: () => [],
     node: $createWysiwygImageNode(
       src,
       domNode.getAttribute('alt') || '',

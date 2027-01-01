@@ -71,27 +71,31 @@ export class RockExplorerPendingImageService {
   /**
    * Upload all pending images for a local draft to the server feature id.
    * Best-effort: failed rows stay queued.
+   * @returns Number of images that are still queued afterwards.
    */
   async drainForLocalId(
     localId: string,
     serverFeatureId: string,
-  ): Promise<void> {
-    if (!serverFeatureId) {
-      return;
-    }
+  ): Promise<number> {
     const rows = await this.db.pendingImages
       .where('localId')
       .equals(localId)
       .sortBy('createdAt');
+    if (!serverFeatureId) {
+      return rows.length;
+    }
 
+    let stillQueued = 0;
     for (const row of rows) {
       try {
         await this.uploadOne(row, serverFeatureId);
         await this.db.pendingImages.delete(row.id);
       } catch {
         // Leave row queued for a later drain / Sync now.
+        stillQueued += 1;
       }
     }
+    return stillQueued;
   }
 
   private async uploadOne(

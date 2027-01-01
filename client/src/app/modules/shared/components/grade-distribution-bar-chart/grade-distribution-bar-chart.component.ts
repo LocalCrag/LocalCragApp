@@ -252,9 +252,13 @@ export class GradeDistributionBarChartComponent implements OnChanges, OnInit {
                   return null;
                 }
 
-                const usedScale = condensed
-                  ? [...scale.gradeBrackets.barChartBrackets]
-                  : [...scale.grades];
+                // Copy the grades: the scale object is shared through the
+                // ScalesService cache and must not be changed here.
+                const usedScale = (
+                  condensed
+                    ? scale.gradeBrackets.barChartBrackets
+                    : scale.grades
+                ).map((grade) => ({ ...grade }));
 
                 // Because of the way the condensed scale is built, we need to replace the last grade value
                 // with the maximum grade value of the full scale (if not condensed, this has no effect)

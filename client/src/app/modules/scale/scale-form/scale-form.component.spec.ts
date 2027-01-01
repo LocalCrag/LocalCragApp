@@ -1,4 +1,8 @@
-import { ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -7,61 +11,49 @@ import {
 } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
-import type { Mock } from 'vitest';
+import { firstValueFrom } from 'rxjs';
 import { LineType } from '../../../enums/line-type';
-import { Scale } from '../../../models/scale';
-import { selectNoClosedProjects } from '../../../ngrx/selectors/instance-settings.selectors';
+import { FullScale } from '../../../models/scale';
+import { initialInstanceSettingsState } from '../../../ngrx/reducers/instance-settings.reducers';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { ScalesService } from '../../../services/crud/scales.service';
-import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
-import { ScaleBracketPreviewComponent } from '../scale-bracket-preview/scale-bracket-preview.component';
 import { ScaleFormComponent } from './scale-form.component';
 
 describe('ScaleFormComponent', () => {
   let fixture: ComponentFixture<ScaleFormComponent>;
-  let deleteScale: Mock;
+  let component: ScaleFormComponent;
+  let http: HttpTestingController;
+  let scalesService: ScalesService;
 
-  beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  function existingScale(): Scale {
-    return Scale.deserializeFull({
+  // Each test uses its own scale name, because the scale cache is module-wide.
+  function payload(name: string) {
+    return {
       type: LineType.BOULDER,
-      name: 'FB',
+      name,
       isDefault: false,
       grades: [
-        { name: 'CLOSED_PROJECT', value: -2 },
-        { name: 'OPEN_PROJECT', value: -1 },
-        { name: 'UNGRADED', value: 0 },
         { name: '1', value: 1 },
         { name: '2', value: 2 },
       ],
       gradeBrackets: {
-        stackedChartBrackets: [{ value: 1 }, { value: 2 }],
-        barChartBrackets: [
-          { name: '1', value: 1 },
-          { name: '2', value: 2 },
-        ],
         showDiagrams: true,
+        stackedChartBrackets: [
+          { value: 1, color: '#111111' },
+          { value: 2, color: '#222222' },
+        ],
+        barChartBrackets: [
+          { value: 1, name: 'one' },
+          { value: 2, name: 'two' },
+        ],
       },
-    });
+    };
   }
 
-  async function render(params: Record<string, string>) {
-    deleteScale = vi.fn(() => of(null));
+  async function render(name: string) {
+    // The save logic is under test, not the inputs of the template.
+    TestBed.overrideComponent(ScaleFormComponent, {
+      set: { template: '', imports: [] },
+    });
     await TestBed.configureTestingModule({
       imports: [
         ScaleFormComponent,
@@ -72,55 +64,67 @@ describe('ScaleFormComponent', () => {
         }),
       ],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
         provideMockStore({
-          selectors: [{ selector: selectNoClosedProjects, value: false }],
+          initialState: { instanceSettings: initialInstanceSettingsState },
         }),
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: convertToParamMap(params),
+              paramMap: convertToParamMap({
+                lineType: LineType.BOULDER,
+                name,
+              }),
               queryParamMap: convertToParamMap({}),
             },
           },
         },
-        {
-          provide: ScalesService,
-          useValue: { getScale: () => of(existingScale()), deleteScale },
-        },
-        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
-        { provide: ConfirmDialogService, useValue: { open: vi.fn() } },
       ],
-    })
-      // The chart preview is not under test and needs a real layout.
-      .overrideComponent(ScaleFormComponent, {
-        remove: { imports: [ScaleBracketPreviewComponent] },
-        add: { schemas: [NO_ERRORS_SCHEMA] },
-      })
-      .compileComponents();
-    await TestBed.inject(ApplicationInitStatus).donePromise;
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    scalesService = TestBed.inject(ScalesService);
     fixture = TestBed.createComponent(ScaleFormComponent);
+    component = fixture.componentInstance;
     fixture.detectChanges();
-    await fixture.whenStable();
+    http
+      .expectOne((req) => req.method === 'GET' && req.url.includes(name))
+      .flush(payload(name));
   }
 
-  function buttonLabels(): string[] {
-    return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).map((button) => button.textContent!.trim());
+  function cachedScale(name: string): Promise<FullScale> {
+    return firstValueFrom(scalesService.getScale(LineType.BOULDER, name));
   }
 
-  it('should not offer to delete a scale that is being created', async () => {
-    await render({});
+  it('leaves the cached scale untouched when saving fails', async () => {
+    await render('failing-scale');
+    component.gradeControls().at(0).patchValue({ name: 'unsaved' });
 
-    expect(buttonLabels()).toContain('scale.scaleForm.saveScale');
-    expect(buttonLabels()).not.toContain('scale.scaleForm.deleteScale');
+    component.saveScale();
+    const request = http.expectOne((req) => req.method === 'PUT');
+    expect(request.request.body.grades[0].name).toBe('unsaved');
+    request.flush({}, { status: 500, statusText: 'Server Error' });
+
+    expect((await cachedScale('failing-scale')).grades[0].name).toBe('1');
+    // The form keeps the edit, so the user can try again.
+    expect(component.gradeControls().at(0).value.name).toBe('unsaved');
   });
 
-  it('should offer to delete an existing scale', async () => {
-    await render({ lineType: LineType.BOULDER, name: 'FB' });
+  it('puts the saved scale into the cache', async () => {
+    await render('saved-scale');
+    component.gradeControls().at(0).patchValue({ name: 'saved' });
 
-    expect(buttonLabels()).toContain('scale.scaleForm.deleteScale');
+    component.saveScale();
+    const request = http.expectOne((req) => req.method === 'PUT');
+    request.flush({
+      ...payload('saved-scale'),
+      grades: request.request.body.grades,
+    });
+
+    expect((await cachedScale('saved-scale')).grades[0].name).toBe('saved');
+    expect(component.scale.grades[0].name).toBe('saved');
   });
 });

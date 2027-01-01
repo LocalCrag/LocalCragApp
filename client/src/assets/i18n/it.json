@@ -1404,6 +1404,7 @@
   "rockExplorer.publishNoGeometry": "Aggiungi percorsi, parcheggi o immagini prima di pubblicare.",
   "rockExplorer.loadError": "Caricamento non riuscito",
   "rockExplorer.publishSuccess": "Feature pubblicata.",
+  "rockExplorer.publishImagesPending": "Non è stato possibile caricare le immagini in coda. La bozza non è stata pubblicata, riprova.",
   "rockExplorer.recordGeoDenied": "Autorizzazione posizione negata. Registrazione interrotta.",
   "rockExplorer.imageUploadSuccess": "Immagine aggiunta",
   "rockExplorer.imageQueuedOffline": "Immagine in coda — upload dopo la sync.",

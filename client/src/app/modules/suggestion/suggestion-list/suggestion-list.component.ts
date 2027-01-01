@@ -85,6 +85,8 @@ export class SuggestionListComponent implements OnInit {
   saving = signal(false);
   reviewActionChosen = signal(false);
   private pending: ReviewTarget | null = null;
+  /** The deep link opens its review dialog on the first load only. */
+  private deepLinkHandled = false;
 
   private cdr = inject(ChangeDetectorRef);
   private suggestionsService = inject(SuggestionsService);
@@ -138,6 +140,10 @@ export class SuggestionListComponent implements OnInit {
   }
 
   private openFromQuery() {
+    if (this.deepLinkHandled) {
+      return;
+    }
+    this.deepLinkHandled = true;
     const lineSlug = this.route.snapshot.queryParamMap.get('line');
     const imageId = this.route.snapshot.queryParamMap.get('topoImage');
     if (lineSlug) {

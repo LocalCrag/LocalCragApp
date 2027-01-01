@@ -225,6 +225,12 @@ export class WysiwygEditorComponent
   private mounted = false;
   private disabled = false;
   private lastHtml = '';
+  /**
+   * The editor's own serialization of its content. A value written from outside
+   * never equals it (the server drops `white-space: pre-wrap` and the editor
+   * classes), so changes are detected against this and not against `lastHtml`.
+   */
+  private editorHtml = '';
   private queuedHtml: string | null = null;
   private selectedMediaKey: string | null = null;
   private sizeTargetKey: string | null = null;
@@ -333,6 +339,7 @@ export class WysiwygEditorComponent
     this.mounted = true;
     this.syncEditable();
     writeWysiwygHtml(this.editor, this.queuedHtml ?? this.lastHtml);
+    this.editorHtml = readWysiwygHtml(this.editor);
     const removeUpdateListener = this.editor.registerUpdateListener(
       ({ tags }) => {
         this.refreshChrome();
@@ -340,7 +347,8 @@ export class WysiwygEditorComponent
           return;
         }
         const html = readWysiwygHtml(this.editor);
-        if (html !== this.lastHtml) {
+        if (html !== this.editorHtml) {
+          this.editorHtml = html;
           this.lastHtml = html;
           this.onChange(html);
         }
@@ -391,6 +399,7 @@ export class WysiwygEditorComponent
       return;
     }
     writeWysiwygHtml(this.editor, next);
+    this.editorHtml = readWysiwygHtml(this.editor);
     this.refreshChrome();
   }
 

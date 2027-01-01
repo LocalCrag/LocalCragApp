@@ -132,6 +132,7 @@ export class SectorComponent implements OnInit {
             this.closureBannerService.setReasons(sector.closedReasons);
             this.store
               .select(selectInstanceSettingsState)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe((instanceSettings) => {
                 this.title.setTitle(
                   cragSlug != environment.skippedSlug
