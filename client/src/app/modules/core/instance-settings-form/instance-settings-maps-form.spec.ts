@@ -1,6 +1,7 @@
 import { FormArray, FormBuilder } from '@angular/forms';
 import { MapOverlayVectorLayer } from '../../../models/map-overlay';
 import {
+  applyOverlayType,
   createBaseLayerGroup,
   createMapLayerGroup,
   createMapsFormGroup,
@@ -91,5 +92,31 @@ describe('maps form arrays', () => {
     expect(
       solid.get('categoricalStops')?.hasError('categoricalStopsRequired'),
     ).toBe(true);
+  });
+
+  it('keeps an overlay saveable after switching from vector back to raster', () => {
+    const overlay = createMapLayerGroup(fb, {
+      name: 'Overlay',
+      url: 'https://example.com/tiles.json',
+      type: 'raster',
+    });
+    expect(overlay.valid).toBe(true);
+
+    // The select emits before the form control holds the new type.
+    applyOverlayType(fb, overlay, 'vector');
+    const layers = overlay.get('layers') as FormArray;
+    expect(overlay.get('type')?.value).toBe('vector');
+    expect(layers.length).toBe(1);
+    expect(overlay.valid).toBe(false);
+
+    applyOverlayType(fb, overlay, 'raster');
+    expect(overlay.get('type')?.value).toBe('raster');
+    expect(overlay.valid).toBe(true);
+
+    applyOverlayType(fb, overlay, 'vector');
+    expect(layers.length).toBe(1);
+    expect(overlay.valid).toBe(false);
+    layers.at(0).patchValue({ name: 'Areas', sourceLayer: 'areas' });
+    expect(overlay.valid).toBe(true);
   });
 });

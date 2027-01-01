@@ -234,8 +234,6 @@ export class CompletionComponent implements OnInit {
         }
         this.cdr.markForCheck();
         this.selectScale();
-
-        this.selectScale();
       });
   }
 

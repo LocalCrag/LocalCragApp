@@ -321,3 +321,16 @@ def test_find_crags_by_name_empty_returns_empty_list(client, moderator_token):
     rv = client.get("/api/crags/find-by-name", token=moderator_token)
     assert rv.status_code == 200
     assert rv.json == []
+
+
+def test_get_crags_includes_the_grade_distribution_of_every_crag(client):
+    rv = client.get("/api/crags")
+    assert rv.status_code == 200
+    assert len(rv.json) > 0
+    non_empty = 0
+    for crag in rv.json:
+        single = client.get(f"/api/crags/{crag['slug']}/grades")
+        assert single.status_code == 200
+        assert crag["gradeDistribution"] == single.json
+        non_empty += 1 if single.json["BOULDER"] else 0
+    assert non_empty > 0

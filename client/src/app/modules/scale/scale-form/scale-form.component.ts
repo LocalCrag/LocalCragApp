@@ -452,10 +452,15 @@ export class ScaleFormComponent implements OnInit {
     this.scaleForm.disable();
 
     if (this.editMode) {
-      this.scale.grades = this.gradeControls().value;
-      this.scale.gradeBrackets = this.gradeBracketsFromForm();
-      this.scalesService.updateScale(this.scale).subscribe({
-        next: () => {
+      // this.scale is the object held by the scale cache: send a copy, so a
+      // failed save leaves the cached scale as the server has it.
+      const scale = Object.assign(new Scale(), this.scale, {
+        grades: this.gradeControls().value,
+        gradeBrackets: this.gradeBracketsFromForm(),
+      });
+      this.scalesService.updateScale(scale).subscribe({
+        next: (updatedScale) => {
+          this.scale = updatedScale;
           this.store.dispatch(toastNotification('SCALE_UPDATED'));
           this.loadingState.set(LoadingState.DEFAULT);
           this.scaleForm.enable();

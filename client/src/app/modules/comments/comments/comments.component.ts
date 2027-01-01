@@ -15,6 +15,7 @@ import { getObjectType, LCObject } from '../../../models/object';
 import { Comment } from '../../../models/comment';
 import { LoadingState } from '../../../enums/loading-state';
 import {
+  appendNewPaginatedItems,
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
   failPaginatedPageLoad,
@@ -159,11 +160,14 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (pageResult) => {
-          this.comments.update((comments) => [
-            ...comments,
-            ...pageResult.items,
-          ]);
-          this.commentsContextService.addComments(pageResult.items);
+          // A comment created here moved the later ones down by one, so the
+          // page can start with comments that are already loaded.
+          const loaded = this.comments();
+          const comments = appendNewPaginatedItems(loaded, pageResult.items);
+          this.comments.set(comments);
+          this.commentsContextService.addComments(
+            comments.slice(loaded.length),
+          );
           completePaginatedPageLoad(this, pageResult.hasNext);
           this.emitCount();
         },

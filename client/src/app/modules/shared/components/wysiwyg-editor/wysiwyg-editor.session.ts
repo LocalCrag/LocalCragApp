@@ -103,12 +103,36 @@ export function writeWysiwygHtml(editor: LexicalEditor, html: string): void {
         return;
       }
       const dom = new DOMParser().parseFromString(prepared, 'text/html');
+      markInlineForImport(dom);
       const nodes = $generateNodesFromDOM(editor, dom);
       const blocks = groupTopLevelNodes(nodes);
       root.append(...(blocks.length > 0 ? blocks : [$createParagraphNode()]));
     },
     { discrete: true, tag: 'external' },
   );
+}
+
+/**
+ * Lexical's text import trims a space that touches an element it does not know
+ * as inline, so "See @line ok" came back as "Seelineok". The stored markup has
+ * no `white-space: pre-wrap` any more, because the server drops it.
+ *
+ * The display value makes Lexical treat the element as part of the line. Media
+ * get a text child as well, because Lexical looks through an inline element
+ * without text. Both exist only in the parsed copy: the node importers read
+ * neither and drop the child.
+ */
+function markInlineForImport(dom: Document) {
+  dom.body
+    .querySelectorAll<HTMLElement>(
+      'button[data-mention-id], img, iframe, video',
+    )
+    .forEach((element) => {
+      element.style.display = 'inline-block';
+      if (element.tagName !== 'BUTTON') {
+        element.textContent = '\uFFFC';
+      }
+    });
 }
 
 function groupTopLevelNodes(nodes: ReturnType<typeof $generateNodesFromDOM>) {

@@ -13,6 +13,7 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import {
   asapScheduler,
+  BehaviorSubject,
   Observable,
   observeOn,
   of,
@@ -95,6 +96,7 @@ describe('LineListComponent', () => {
       ticks?: string[];
       todos?: string[];
       gymMode?: boolean;
+      renderedLanguage$?: Observable<string>;
     } = {},
   ) {
     const scope = options.scope ?? {
@@ -187,7 +189,10 @@ describe('LineListComponent', () => {
         },
         {
           provide: LanguageService,
-          useValue: { renderedLanguage$: of(true), calculatedLanguage: 'en' },
+          useValue: {
+            renderedLanguage$: options.renderedLanguage$ ?? of(true),
+            calculatedLanguage: 'en',
+          },
         },
         { provide: HlmDialogService, useValue: { open: dialogOpen } },
       ],
@@ -494,5 +499,39 @@ describe('LineListComponent', () => {
     const calls = linesService.getLines.mock.calls.length;
     component.toggleArchive();
     expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('keeps the sort order and the scale when the language changes', async () => {
+    const renderedLanguage$ = new BehaviorSubject('en');
+    await render({
+      renderedLanguage$,
+      distribution: { BOULDER: { FB: 5 }, SPORT: { French: 2 } },
+      pages: [
+        { items: [line('a')], hasNext: true },
+        { items: [line('b')], hasNext: true },
+        { items: [line('c')], hasNext: false },
+      ],
+    });
+    component.orderKey = component.orderOptions()[1];
+    component.orderDirectionKey = component.orderDirectionOptions()[1];
+    component.scaleKey = component.availableScales()[2];
+    component.loadFirstPage();
+    const loaded = { ...lastParams() };
+    expect(loaded).toMatchObject({
+      page: 1,
+      order_by: 'name',
+      order_direction: 'asc',
+      grade_scale: 'French',
+    });
+
+    renderedLanguage$.next('de');
+
+    expect(component.orderKey).toBe(component.orderOptions()[1]);
+    expect(component.orderDirectionKey).toBe(
+      component.orderDirectionOptions()[1],
+    );
+    expect(component.scaleKey).toBe(component.availableScales()[2]);
+    component.loadNextPage();
+    expect(lastParams()).toEqual({ ...loaded, page: 2 });
   });
 });
