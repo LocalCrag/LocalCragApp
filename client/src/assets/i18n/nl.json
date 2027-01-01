@@ -906,7 +906,7 @@
   "comments.editor.cancel": "Annuleren",
   "comments.editor.postComment": "Reactie toevoegen",
   "commentCount.ariaLabel": "{{count}} reacties",
-  "comments.viewReplies": "{count, plural, =1{1 Antwort} other{# Antworten}}",
+  "comments.viewReplies": "{count, plural, =1{1 antwoord} other{# antwoorden}}",
   "comments.loadMoreReplies": "Zie meer reacties",
   "comments.commentDeleted": "Deze opmerking is verwijderd",
   "comments.reply": "Reactie",
