@@ -210,7 +210,10 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
     this.isNewMarker = !marker;
     if (!marker) {
       marker = new MapMarker();
-      marker.type = this.defaultMarkerType;
+      // Leave the type open when the default one is already taken.
+      marker.type = this.typeTakenByOtherMarker(this.defaultMarkerType, marker)
+        ? null
+        : this.defaultMarkerType;
     }
     this.marker.set(marker);
     this.coordinatesMissing.set(false);
@@ -308,17 +311,27 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
    * There can only be one marker of types CRAG, SECTOR and AREA for a single parent entity.
    */
   public disabledToPreventTypeDuplicates(type: MapMarkerType): boolean {
+    return this.typeTakenByOtherMarker(type, this.marker());
+  }
+
+  /**
+   * The marker in the dialog keeps its own type. A new marker is not in the list yet,
+   * so every restricted type that is in use is taken for it.
+   */
+  private typeTakenByOtherMarker(
+    type: MapMarkerType,
+    editedMarker: MapMarker | undefined,
+  ): boolean {
     const restrictedTypes = [
       MapMarkerType.CRAG,
       MapMarkerType.SECTOR,
       MapMarkerType.AREA,
     ];
-    if (
-      !restrictedTypes.includes(type) ||
-      restrictedTypes.includes(this.marker()?.type)
-    ) {
+    if (!restrictedTypes.includes(type)) {
       return false;
     }
-    return this.existingMarkers.some((marker) => marker.type === type);
+    return this.existingMarkers.some(
+      (marker) => marker !== editedMarker && marker.type === type,
+    );
   }
 }
