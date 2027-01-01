@@ -516,16 +516,18 @@
         >
           {{ t("saveScale") }}
         </button>
-        <button
-          hlmBtn
-          type="button"
-          variant="destructive"
-          class="responsive-button"
-          (click)="confirmDeleteScale($event)"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideTrash2" /> {{ t("deleteScale") }}
-        </button>
+        @if (editMode) {
+          <button
+            hlmBtn
+            type="button"
+            variant="destructive"
+            class="responsive-button"
+            (click)="confirmDeleteScale($event)"
+            [disabled]="loadingState() === LoadingState.LOADING"
+          >
+            <ng-icon name="lucideTrash2" /> {{ t("deleteScale") }}
+          </button>
+        }
         <button
           hlmBtn
           type="button"
