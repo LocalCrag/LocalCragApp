@@ -111,6 +111,11 @@ export class CompletionComponent implements OnInit {
           this.gradeFilterRange = [0, this.maxGradeValue()];
           this.cdr.markForCheck();
         });
+    } else {
+      // "ALL" has no grade scale, so a grade range of the previous scale must
+      // not be applied.
+      this.maxGradeValue.set(null);
+      this.gradeFilterRange = [this.minGradeValue, null];
     }
     this.loadCompletion();
   }
