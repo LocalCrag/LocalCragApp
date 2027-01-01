@@ -721,6 +721,17 @@ export class RockExplorerMapLayers {
   /** Keep domain overlays above basemap/custom rasters after custom reorder. */
   bringOverlaysToFront(): void {
     for (const layerId of [
+      // Feature, draw-draft and selection layers first (same order as addAll
+      // adds them): a reordered custom overlay sits on top of the whole stack.
+      L.polygonsFill,
+      L.polygonsOutline,
+      L.points,
+      L.draftLine,
+      L.draftFill,
+      L.draftOutline,
+      L.draftPoints,
+      L.selectedPoints,
+      L.selectedPolygons,
       L.localDraftsFill,
       L.localDraftsOutline,
       L.localDraftLabels,
