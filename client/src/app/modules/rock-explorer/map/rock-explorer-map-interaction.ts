@@ -826,6 +826,13 @@ export class RockExplorerMapInteraction {
   private endMapDrag(): void {
     this.cancelDragListeners();
     this.dragOverlayCollection = null;
+    // The flag swallows the click that the browser sends right after this
+    // mouseup when the pointer did not move. A real drag produces no click,
+    // so drop the flag once that click had its chance; otherwise it would
+    // swallow the user's next, unrelated map click.
+    setTimeout(() => {
+      this.suppressNextMapClick = false;
+    });
 
     if (this.draggingParkingId) {
       this.draggingParkingId = null;
