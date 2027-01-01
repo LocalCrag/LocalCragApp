@@ -23,6 +23,7 @@ import {
 import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { NotificationsService } from '../../../services/crud/notifications.service';
 import { NotificationItem } from '../../../models/notification-item';
 import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
@@ -49,6 +50,7 @@ import { SuggestionReviewMessageDialogService } from '../suggestion-review-messa
     DatePipe,
     ListSkeletonComponent,
     LcInfiniteScrollDirective,
+    LoadErrorComponent,
   ],
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
@@ -76,6 +78,8 @@ export class NotificationListComponent implements OnInit {
   public currentPage = 0;
   public readonly hasNextPage = signal(true);
   public readonly loading = signal(false);
+  /** True after the first page could not be loaded, until it is asked for again. */
+  public readonly firstPageFailed = signal(false);
 
   private readonly perPage = 20;
   public notificationUi = inject(NotificationPresentationService);
@@ -157,6 +161,7 @@ export class NotificationListComponent implements OnInit {
       return;
     }
     this.loading.set(true);
+    this.firstPageFailed.set(false);
     const nextPage = this.currentPage + 1;
     this.notificationsService
       .getNotifications(nextPage, this.perPage, true)
@@ -173,6 +178,7 @@ export class NotificationListComponent implements OnInit {
         },
         error: () => {
           this.hasNextPage.set(false);
+          this.firstPageFailed.set(nextPage === 1);
         },
       });
   }

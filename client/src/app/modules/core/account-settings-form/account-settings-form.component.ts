@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, ViewChild, signal } from '@angular/core';
+import {
+  Component,
+  ErrorHandler,
+  inject,
+  OnInit,
+  ViewChild,
+  signal,
+} from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -19,6 +26,7 @@ import { updateAccountSettings } from '../../../ngrx/actions/auth.actions';
 import { selectCurrentUser } from '../../../ngrx/selectors/auth.selectors';
 import { take } from 'rxjs/operators';
 import { User } from '../../../models/user';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /** Fragment targeted by notification digest mail footer links. */
 export const NOTIFICATION_MAIL_SETTINGS_FRAGMENT = 'notification-mails';
@@ -36,6 +44,7 @@ export const NOTIFICATION_MAIL_SETTINGS_FRAGMENT = 'notification-mails';
     HlmInput,
     LanguageSelectComponent,
     HasPermissionDirective,
+    LoadErrorComponent,
   ],
   templateUrl: './account-settings-form.component.html',
   styleUrl: './account-settings-form.component.scss',
@@ -46,12 +55,15 @@ export class AccountSettingsFormComponent implements OnInit {
   public accountSettingsForm: FormGroup;
   public accountSettings: AccountSettings;
   public loadingState = signal(LoadingState.INITIAL_LOADING);
+  /** True after the settings could not be loaded, until they are asked for again. */
+  public readonly loadFailed = signal(false);
   protected readonly loadingStates = LoadingState;
 
   private accountService = inject(AccountService);
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private route = inject(ActivatedRoute);
+  private errorHandler = inject(ErrorHandler);
 
   private buildForm() {
     this.accountSettingsForm = this.fb.group({
@@ -72,11 +84,26 @@ export class AccountSettingsFormComponent implements OnInit {
   ngOnInit() {
     this.buildForm();
     this.accountSettingsForm.disable();
-    this.accountService.getAccountSettings().subscribe((accountSettings) => {
-      this.accountSettings = accountSettings;
-      this.setFormValue();
-      this.loadingState.set(LoadingState.DEFAULT);
-      this.scrollToNotificationMailSettings();
+    this.loadAccountSettings();
+  }
+
+  /** Loads the settings. Also called to try again after a failed load. */
+  public loadAccountSettings() {
+    this.loadFailed.set(false);
+    this.accountService.getAccountSettings().subscribe({
+      next: (accountSettings) => {
+        this.accountSettings = accountSettings;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+        this.scrollToNotificationMailSettings();
+      },
+      error: (e) => {
+        this.loadFailed.set(true);
+        // An ended session is dealt with by the auth state.
+        if (e?.status !== 401) {
+          this.errorHandler.handleError(e);
+        }
+      },
     });
   }
 
