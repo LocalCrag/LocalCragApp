@@ -52,6 +52,12 @@ export function canLoadNextPaginatedPage(
   return ctx.loading !== LoadingState.LOADING && ctx.hasNextPage;
 }
 
+/**
+ * Reloads that were asked for while a page request was in flight. They run
+ * when that request has finished.
+ */
+const pendingReloads = new WeakMap<object, () => void>();
+
 /** Resets pagination before a filter change or full reload. */
 export function resetPaginatedList(ctx: PaginatedListLoadingContext): void {
   ctx.currentPage = 0;
@@ -81,6 +87,11 @@ export function startNextPaginatedPageLoad(
  *
  * Use from `loadFirstPage()`. Optional `afterReset` runs after the reset and
  * before `loadNextPage`, e.g. to snapshot active filter values.
+ *
+ * While a page request is in flight the reload is not dropped: it runs as
+ * soon as that request has finished. Otherwise a filter or sort change made
+ * during the request would be lost, and later pages would be loaded with
+ * other filters than the items already shown.
  */
 export function loadFirstPaginatedPage(
   view: PaginatedListLoadingContext,
@@ -88,8 +99,12 @@ export function loadFirstPaginatedPage(
   afterReset?: () => void,
 ): void {
   if (view.loading === LoadingState.LOADING) {
+    pendingReloads.set(view, () =>
+      loadFirstPaginatedPage(view, loadNextPage, afterReset),
+    );
     return;
   }
+  pendingReloads.delete(view);
   resetPaginatedList(view);
   afterReset?.();
   loadNextPage();
@@ -119,10 +134,28 @@ export function completePaginatedPageLoad(
 ): void {
   ctx.hasNextPage = hasNext;
   ctx.loading = LoadingState.DEFAULT;
+  runPendingReload(ctx);
 }
 
 /** Call after a failed page fetch to undo the page increment. */
 export function failPaginatedPageLoad(ctx: PaginatedListLoadingContext): void {
   ctx.currentPage -= 1;
   ctx.loading = LoadingState.DEFAULT;
+  runPendingReload(ctx);
+}
+
+/**
+ * Starts a reload that was asked for during the request that just finished.
+ * It waits for the caller's response handler to end, so that what the handler
+ * still adds to the list is cleared by the reload and not added after it.
+ */
+function runPendingReload(ctx: PaginatedListLoadingContext): void {
+  if (!pendingReloads.has(ctx)) {
+    return;
+  }
+  queueMicrotask(() => {
+    const reload = pendingReloads.get(ctx);
+    pendingReloads.delete(ctx);
+    reload?.();
+  });
 }

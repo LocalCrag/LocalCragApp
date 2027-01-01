@@ -495,4 +495,25 @@ describe('LineListComponent', () => {
     component.toggleArchive();
     expect(linesService.getLines.mock.calls.length).toBe(calls + 1);
   });
+
+  it('applies a sort change made while the next page is loading', async () => {
+    await render({ pages: [{ items: [line('a')], hasNext: true }] });
+    const secondPage = new Subject<{ items: Line[]; hasNext: boolean }>();
+    linesService.getLines.mockReturnValueOnce(secondPage);
+    component.loadNextPage();
+    expect(lastParams()).toMatchObject({ page: 2, order_direction: 'desc' });
+
+    component.orderDirectionKey = component.orderDirectionOptions()[1];
+    component.loadFirstPage();
+    linesService.getLines.mockReturnValueOnce(
+      of({ items: [line('z')], hasNext: true }),
+    );
+    secondPage.next({ items: [line('b')], hasNext: true });
+    secondPage.complete();
+    await Promise.resolve();
+
+    // The list is loaded again in the new order instead of keeping the old one.
+    expect(lastParams()).toMatchObject({ page: 1, order_direction: 'asc' });
+    expect(component.lines().map((item) => item.id)).toEqual(['z']);
+  });
 });
