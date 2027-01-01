@@ -870,6 +870,77 @@ describe('RockExplorerRecordingFacade', () => {
     });
   });
 
+  describe('edit info that could not be sent', () => {
+    const unreachable = new HttpErrorResponse({ status: 0 });
+
+    function editedInfo(id: string | null): RockExplorerFeature {
+      const edited = new RockExplorerFeature();
+      edited.id = id as string;
+      edited.status = 'draft';
+      edited.title = 'Hidden wall';
+      edited.accessIssues = [];
+      return edited;
+    }
+
+    it('stores the info of an unsynced draft on the device and queues it', async () => {
+      online = false;
+      const localId = await recordTriangle();
+      const edited = editedInfo(null);
+      facade.syncRecordingSessionFromEditedFeature(edited);
+
+      expect(await facade.keepEditedInfoForLaterSync(edited, unreachable)).toBe(
+        true,
+      );
+
+      const draft = await store.get(localId);
+      expect(draft?.title).toBe('Hidden wall');
+      expect(draft?.syncStatus).toBe('pending');
+      expect(await store.hasPendingOps(localId)).toBe(true);
+      expect(api.createFeature).not.toHaveBeenCalled();
+    });
+
+    it('stores the info of a synced draft and sends it with the next sync', async () => {
+      const localId = await recordTriangle();
+      online = false;
+      const edited = editedInfo('srv-1');
+      facade.syncRecordingSessionFromEditedFeature(edited);
+
+      expect(await facade.keepEditedInfoForLaterSync(edited, unreachable)).toBe(
+        true,
+      );
+      expect((await store.get(localId))?.title).toBe('Hidden wall');
+      expect(await store.hasPendingOps(localId)).toBe(true);
+
+      online = true;
+      api.updateFeature.mockClear();
+      await facade.persistAndSync(true);
+      expect(api.updateFeature).toHaveBeenCalledTimes(1);
+      expect(api.updateFeature.mock.calls[0][0].title).toBe('Hidden wall');
+    });
+
+    it('does not take over other failures or other features', async () => {
+      await recordTriangle();
+      const edited = editedInfo('srv-1');
+      expect(
+        await facade.keepEditedInfoForLaterSync(
+          edited,
+          new HttpErrorResponse({ status: 400 }),
+        ),
+      ).toBe(false);
+      expect(
+        await facade.keepEditedInfoForLaterSync(
+          editedInfo('other'),
+          unreachable,
+        ),
+      ).toBe(false);
+      const published = editedInfo('srv-1');
+      published.status = 'published';
+      expect(
+        await facade.keepEditedInfoForLaterSync(published, unreachable),
+      ).toBe(false);
+    });
+  });
+
   describe('local draft polygons', () => {
     it('backfills a missing polygon from stored paths', async () => {
       const session = new RockExplorerRecordingSession('device-x');

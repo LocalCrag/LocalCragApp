@@ -1069,6 +1069,34 @@ export class RockExplorerRecordingFacade {
     this.host.applyFeatureToPanel(feature, true);
   }
 
+  /**
+   * Saving Edit info of the active recording draft failed because the server
+   * could not be reached. The values are already on the session
+   * (`syncRecordingSessionFromEditedFeature`): store them on the device and
+   * queue them for the next draft sync.
+   * @returns false if this is another failure or another feature.
+   */
+  async keepEditedInfoForLaterSync(
+    feature: RockExplorerFeature,
+    error: unknown,
+  ): Promise<boolean> {
+    const session = this.recordingSession;
+    if (!session || !this.activeLocalId || feature.status !== 'draft') {
+      return false;
+    }
+    if (feature.id && session.feature.id && feature.id !== session.feature.id) {
+      return false;
+    }
+    const unreachable =
+      !this.draftSync.isOnline() ||
+      (error instanceof HttpErrorResponse && error.status === 0);
+    if (!unreachable) {
+      return false;
+    }
+    await this.persistAndSync(true);
+    return true;
+  }
+
   // ---------------------------------------------------------------------
   // Delete draft
   // ---------------------------------------------------------------------
