@@ -64,4 +64,24 @@ describe('convex-hull publish helpers', () => {
       ])?.type,
     ).toBe('Polygon');
   });
+
+  it('geometryForPublishFromOverlays: 3+ collinear anchors → Point at centroid', () => {
+    // A straight north-south track: the hull has no area.
+    expect(
+      geometryForPublishFromOverlays([
+        [8, 50],
+        [8, 51],
+        [8, 52],
+      ]),
+    ).toEqual({ type: 'Point', coordinates: [8, 51] });
+    // Diagonal line with four fixes.
+    expect(
+      geometryForPublishFromOverlays([
+        [1, 1],
+        [2, 2],
+        [3, 3],
+        [4, 4],
+      ]),
+    ).toEqual({ type: 'Point', coordinates: [2.5, 2.5] });
+  });
 });
