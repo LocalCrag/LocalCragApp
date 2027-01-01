@@ -31,6 +31,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { openChangePasswordDialog } from '../change-password/change-password.component';
 import { SecondFactorCodeComponent } from '../second-factor-code/second-factor-code.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import {
   lucideCheck,
   lucideCloud,
@@ -65,6 +66,7 @@ type PasswordProof =
     DatePipe,
     PasswordInputComponent,
     SecondFactorCodeComponent,
+    LoadErrorComponent,
   ],
   providers: [
     provideIcons({
@@ -84,6 +86,8 @@ export class AccountPasskeysComponent implements OnInit {
   public passkeys = signal<PasskeyCredentialSummary[]>([]);
   public supported = isPasskeySupported();
   public loading = signal(false);
+  /** True after the passkeys could not be loaded and there are none to show. */
+  public loadFailed = signal(false);
   public adding = signal(false);
   public proving = signal<PasswordProof | null>(null);
   /** Banana-box target for the password that confirms the action in proving(). */
@@ -259,8 +263,10 @@ export class AccountPasskeysComponent implements OnInit {
     });
   }
 
-  private load(): void {
+  /** Loads the passkeys. Also called to try again after a failed load. */
+  public load(): void {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.passkeyService.list().subscribe({
       next: (passkeys) => {
         this.passkeys.set(passkeys);
@@ -268,7 +274,12 @@ export class AccountPasskeysComponent implements OnInit {
       },
       error: () => {
         this.loading.set(false);
-        this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+        if (this.passkeys().length === 0) {
+          this.loadFailed.set(true);
+        } else {
+          // A failed reload keeps the passkeys that are already shown.
+          this.store.dispatch(toastNotification('PASSKEY_ERROR'));
+        }
       },
     });
   }

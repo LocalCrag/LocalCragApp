@@ -17,6 +17,7 @@ import { AppState } from '../../../ngrx/reducers';
 import { AccountService } from '../../../services/crud/account.service';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { DatePipe } from '../../shared/pipes/date.pipe';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 const MOBILE_SYSTEMS = ['Android', 'iOS', 'iPadOS'];
 
@@ -30,6 +31,7 @@ const MOBILE_SYSTEMS = ['Android', 'iOS', 'iPadOS'];
     HlmTooltip,
     NgIcon,
     DatePipe,
+    LoadErrorComponent,
   ],
   providers: [provideIcons({ lucideLogOut, lucideMonitor, lucideSmartphone })],
   templateUrl: './account-sessions.component.html',
@@ -38,6 +40,8 @@ const MOBILE_SYSTEMS = ['Android', 'iOS', 'iPadOS'];
 export class AccountSessionsComponent implements OnInit {
   public readonly sessions = signal<AccountSession[]>([]);
   public readonly loading = signal(false);
+  /** True after the sessions could not be loaded and there are none to show. */
+  public readonly loadFailed = signal(false);
   public readonly ending = signal(false);
 
   private accountService = inject(AccountService);
@@ -107,14 +111,20 @@ export class AccountSessionsComponent implements OnInit {
     });
   }
 
-  private loadSessions(): void {
+  /** Loads the sessions. Also called to try again after a failed load. */
+  public loadSessions(): void {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.accountService.getSessions().subscribe({
       next: (sessions) => {
         this.sessions.set(sessions);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.loading.set(false);
+        // A failed reload keeps the sessions that are already shown.
+        this.loadFailed.set(this.sessions().length === 0);
+      },
     });
   }
 
