@@ -1,8 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { of, throwError } from 'rxjs';
+import type { Mock } from 'vitest';
+import { LoadingState } from '../../../enums/loading-state';
 import { MenuItemPosition } from '../../../enums/menu-item-position';
 import { MenuItemType } from '../../../enums/menu-item-type';
 import { MenuItem } from '../../../models/menu-item';
@@ -14,6 +18,7 @@ import { MenuItemsListComponent } from './menu-items-list.component';
 
 describe('MenuItemsListComponent', () => {
   let fixture: ComponentFixture<MenuItemsListComponent>;
+  let getMenuItems: Mock;
 
   function menuItem(values: Partial<MenuItem>): MenuItem {
     return Object.assign(new MenuItem(), values);
@@ -38,6 +43,7 @@ describe('MenuItemsListComponent', () => {
         orderIndex: 0,
       }),
     ];
+    getMenuItems = vi.fn(() => of(menuItems));
     await TestBed.configureTestingModule({
       imports: [
         MenuItemsListComponent,
@@ -57,7 +63,7 @@ describe('MenuItemsListComponent', () => {
         }),
         {
           provide: MenuItemsService,
-          useValue: { getMenuItems: vi.fn(() => of(menuItems)) },
+          useValue: { getMenuItems },
         },
         { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
       ],
@@ -71,5 +77,27 @@ describe('MenuItemsListComponent', () => {
 
     expect(text).toContain('(Header link)');
     expect(text).toContain('(Footer link)');
+  });
+
+  it('leaves the loading state when the menu items cannot be loaded', () => {
+    getMenuItems.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    const failed = TestBed.createComponent(MenuItemsListComponent);
+
+    failed.detectChanges();
+
+    expect(failed.componentInstance.loading()).toBe(LoadingState.DEFAULT);
+  });
+
+  it('stops setting the browser title once it is destroyed', () => {
+    const setTitle = vi.spyOn(TestBed.inject(Title), 'setTitle');
+    const store = TestBed.inject(MockStore);
+
+    fixture.destroy();
+    store.overrideSelector(selectInstanceName, 'Renamed');
+    store.refreshState();
+
+    expect(setTitle).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,11 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectorRef,
   Component,
   OnInit,
   inject,
   signal,
+  DestroyRef,
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -67,6 +69,7 @@ export class AdminMessagesListComponent implements OnInit {
 
   private cdr = inject(ChangeDetectorRef);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private pageTitleService = inject(PageTitleService);
@@ -84,30 +87,39 @@ export class AdminMessagesListComponent implements OnInit {
     );
     this.refreshData();
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('adminMessagesListBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('adminMessagesListBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   refreshData() {
-    this.adminMessagesService.getAllMessages().subscribe((messages) => {
-      const sortOptions = [
-        {
-          label: this.translocoService.translate(marker('sortNewToOld')),
-          value: 'timeCreated',
-        },
-        {
-          label: this.translocoService.translate(marker('sortOldToNew')),
-          value: '!timeCreated',
-        },
-      ];
-      this.messages.set(messages);
-      this.loading.set(LoadingState.DEFAULT);
-      this.sortOptions.set(sortOptions);
-      this.sortKey = sortOptions[0];
-      this.cdr.markForCheck();
+    this.adminMessagesService.getAllMessages().subscribe({
+      next: (messages) => {
+        const sortOptions = [
+          {
+            label: this.translocoService.translate(marker('sortNewToOld')),
+            value: 'timeCreated',
+          },
+          {
+            label: this.translocoService.translate(marker('sortOldToNew')),
+            value: '!timeCreated',
+          },
+        ];
+        this.messages.set(messages);
+        this.loading.set(LoadingState.DEFAULT);
+        this.sortOptions.set(sortOptions);
+        this.sortKey = sortOptions[0];
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Leave the loading state, so the page is not stuck on the skeleton.
+        this.loading.set(LoadingState.DEFAULT);
+      },
     });
   }
 

@@ -1,9 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
+import { LoadingState } from '../../../enums/loading-state';
 import { AppAlert } from '../../../models/app-alert';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { PageTitleService } from '../../../services/core/page-title.service';
@@ -14,6 +17,7 @@ describe('AppAlertsFormComponent', () => {
   let fixture: ComponentFixture<AppAlertsFormComponent>;
   let component: AppAlertsFormComponent;
   let createAlert: Mock;
+  let updateAlert: Mock;
 
   function errorTexts(): string[] {
     const errors = fixture.nativeElement.querySelectorAll(
@@ -24,6 +28,7 @@ describe('AppAlertsFormComponent', () => {
 
   beforeEach(async () => {
     createAlert = vi.fn(() => of(new AppAlert()));
+    updateAlert = vi.fn(() => of(new AppAlert()));
     await TestBed.configureTestingModule({
       imports: [
         AppAlertsFormComponent,
@@ -47,7 +52,7 @@ describe('AppAlertsFormComponent', () => {
           useValue: { snapshot: { paramMap: convertToParamMap({}) } },
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
-        { provide: AppAlertsService, useValue: { createAlert } },
+        { provide: AppAlertsService, useValue: { createAlert, updateAlert } },
         { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
       ],
     }).compileComponents();
@@ -94,5 +99,45 @@ describe('AppAlertsFormComponent', () => {
     expect(component.appAlertForm.get('endsTime').hasError('invalidTime')).toBe(
       true,
     );
+  });
+
+  it('leaves the loading state when creating fails, so saving can be retried', () => {
+    createAlert.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 400 })),
+    );
+
+    component.saveAppAlert();
+
+    expect(component.loadingState()).toBe(LoadingState.DEFAULT);
+
+    component.saveAppAlert();
+
+    expect(createAlert).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the loading state when updating fails, so saving can be retried', () => {
+    component.appAlert = Object.assign(new AppAlert(), { id: 'alert-id' });
+    updateAlert.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 400 })),
+    );
+
+    component.saveAppAlert();
+
+    expect(component.loadingState()).toBe(LoadingState.DEFAULT);
+
+    component.saveAppAlert();
+
+    expect(updateAlert).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops setting the browser title once it is destroyed', () => {
+    const setTitle = vi.spyOn(TestBed.inject(Title), 'setTitle');
+    const store = TestBed.inject(MockStore);
+
+    fixture.destroy();
+    store.overrideSelector(selectInstanceName, 'Renamed');
+    store.refreshState();
+
+    expect(setTitle).not.toHaveBeenCalled();
   });
 });

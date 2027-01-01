@@ -1,9 +1,11 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectorRef,
   Component,
   OnInit,
   inject,
   signal,
+  DestroyRef,
 } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -74,6 +76,7 @@ export class AppAlertsListComponent implements OnInit {
 
   private cdr = inject(ChangeDetectorRef);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private title = inject(Title);
   private translocoService = inject(TranslocoService);
   private pageTitleService = inject(PageTitleService);
@@ -91,30 +94,39 @@ export class AppAlertsListComponent implements OnInit {
     );
     this.refreshData();
     this.isMobile$ = this.store.pipe(select(selectIsMobile));
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('appAlertsListBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('appAlertsListBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   refreshData() {
-    forkJoin([this.appAlertsService.getAllAlerts()]).subscribe(([alerts]) => {
-      const sortOptions = [
-        {
-          label: this.translocoService.translate(marker('sortNewToOld')),
-          value: 'startsAt',
-        },
-        {
-          label: this.translocoService.translate(marker('sortOldToNew')),
-          value: '!startsAt',
-        },
-      ];
-      this.alerts.set(alerts);
-      this.loading.set(LoadingState.DEFAULT);
-      this.sortOptions.set(sortOptions);
-      this.sortKey = sortOptions[0];
-      this.cdr.markForCheck();
+    forkJoin([this.appAlertsService.getAllAlerts()]).subscribe({
+      next: ([alerts]) => {
+        const sortOptions = [
+          {
+            label: this.translocoService.translate(marker('sortNewToOld')),
+            value: 'startsAt',
+          },
+          {
+            label: this.translocoService.translate(marker('sortOldToNew')),
+            value: '!startsAt',
+          },
+        ];
+        this.alerts.set(alerts);
+        this.loading.set(LoadingState.DEFAULT);
+        this.sortOptions.set(sortOptions);
+        this.sortKey = sortOptions[0];
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Leave the loading state, so the page is not stuck on the skeleton.
+        this.loading.set(LoadingState.DEFAULT);
+      },
     });
   }
 

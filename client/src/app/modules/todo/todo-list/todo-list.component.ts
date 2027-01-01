@@ -179,22 +179,31 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       });
 
     // Only offer lineType/gradeScales for filtering that are indeed available
-    this.regionService.getRegionGrades().subscribe((gradeDistribution) => {
-      this.buildAvailableScales(gradeDistribution);
-      this.regionGradesLoaded = true;
-      this.tryBootstrapList();
-      this.cdr.markForCheck();
-      // Rebuild labels on language change
-      this.languageService.renderedLanguage$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((rendered) => {
-          if (!rendered) return;
-          this.buildAvailableScalesFromCurrent();
-          this.buildPriorityFilterOptions();
-          this.buildOrderOptions();
-          this.buildCragFilterOptions();
-          this.cdr.markForCheck();
-        });
+    this.regionService.getRegionGrades().subscribe({
+      next: (gradeDistribution) => {
+        this.buildAvailableScales(gradeDistribution);
+        this.regionGradesLoaded = true;
+        this.tryBootstrapList();
+        this.cdr.markForCheck();
+        // Rebuild labels on language change
+        this.languageService.renderedLanguage$
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((rendered) => {
+            if (!rendered) return;
+            this.buildAvailableScalesFromCurrent();
+            this.buildPriorityFilterOptions();
+            this.buildOrderOptions();
+            this.buildCragFilterOptions();
+            this.cdr.markForCheck();
+          });
+      },
+      error: () => {
+        // The grades only feed the scale filter: list the todos without it
+        // instead of staying on the skeleton.
+        this.regionGradesLoaded = true;
+        this.tryBootstrapList();
+        this.cdr.markForCheck();
+      },
     });
 
     this.buildOrderOptions();
@@ -452,13 +461,23 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     }
     this.scalesService
       .getScale(this.scaleKey.value.lineType, this.scaleKey.value.gradeScale)
-      .subscribe((scale) => {
-        this.maxGradeValue.set(
-          Math.max(...scale.grades.map((grade) => grade.value)),
-        );
-        this.gradeFilterRange = [-2, this.maxGradeValue()];
-        this.cdr.markForCheck();
-        onReady();
+      .subscribe({
+        next: (scale) => {
+          this.maxGradeValue.set(
+            Math.max(...scale.grades.map((grade) => grade.value)),
+          );
+          this.gradeFilterRange = [-2, this.maxGradeValue()];
+          this.cdr.markForCheck();
+          onReady();
+        },
+        error: () => {
+          // Without the scale there is no grade range to filter by; the list
+          // still loads for the selected scale.
+          this.maxGradeValue.set(null);
+          this.gradeFilterRange = [-2, null];
+          this.cdr.markForCheck();
+          onReady();
+        },
       });
   }
 

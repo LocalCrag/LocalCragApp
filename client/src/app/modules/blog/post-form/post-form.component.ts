@@ -1,4 +1,12 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -70,6 +78,7 @@ export class PostFormComponent implements OnInit {
   public editMode = false;
   private fb = inject(FormBuilder);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private postsService = inject(PostsService);
@@ -84,11 +93,14 @@ export class PostFormComponent implements OnInit {
     this.buildForm();
     const postSlug = this.route.snapshot.paramMap.get('post-slug');
     if (postSlug) {
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('editPostFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('editPostFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.editMode = true;
       this.setPageTitle();
       this.postForm.disable();
@@ -110,11 +122,14 @@ export class PostFormComponent implements OnInit {
         });
     } else {
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('postFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('postFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.loadingState.set(LoadingState.DEFAULT);
     }
   }
@@ -168,16 +183,22 @@ export class PostFormComponent implements OnInit {
       post.text = this.postForm.get('text').value;
       if (this.post) {
         post.slug = this.post.slug;
-        this.postsService.updatePost(post).subscribe(() => {
-          this.store.dispatch(toastNotification('POST_UPDATED'));
-          this.router.navigate(['/news']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.postsService.updatePost(post).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('POST_UPDATED'));
+            this.router.navigate(['/news']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
-        this.postsService.createPost(post).subscribe(() => {
-          this.store.dispatch(toastNotification('POST_CREATED'));
-          this.router.navigate(['/news']);
-          this.loadingState.set(LoadingState.DEFAULT);
+        this.postsService.createPost(post).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('POST_CREATED'));
+            this.router.navigate(['/news']);
+            this.loadingState.set(LoadingState.DEFAULT);
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {

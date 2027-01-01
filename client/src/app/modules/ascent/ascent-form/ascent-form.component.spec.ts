@@ -4,8 +4,9 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
+import { LoadingState } from '../../../enums/loading-state';
 import { Ascent } from '../../../models/ascent';
 import { Line } from '../../../models/line';
 import { Video } from '../../../models/video';
@@ -366,5 +367,58 @@ describe('AscentFormComponent', () => {
       );
       expect(dialogRef.close).toHaveBeenCalled();
     });
+
+    it('leaves the loading state when updating fails, so saving can be retried', async () => {
+      await render({ ascent: existingAscent() });
+      ascentsService.updateAscent.mockReturnValueOnce(
+        throwError(() => new Error('rejected')),
+      );
+
+      component.saveAscent();
+
+      expect(component.loadingState()).toBe(LoadingState.DEFAULT);
+      expect(dialogRef.close).not.toHaveBeenCalled();
+
+      component.saveAscent();
+
+      expect(ascentsService.updateAscent).toHaveBeenCalledTimes(2);
+      expect(dialogRef.close).toHaveBeenCalled();
+    });
+  });
+
+  it('leaves the loading state when creating fails, so saving can be retried', async () => {
+    await render({ line: line() });
+    form().patchValue({ rating: 3 });
+    ascentsService.createAscent.mockReturnValueOnce(
+      throwError(() => new Error('rejected')),
+    );
+
+    component.saveAscent();
+
+    expect(component.loadingState()).toBe(LoadingState.DEFAULT);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+
+    component.saveAscent();
+
+    expect(ascentsService.createAscent).toHaveBeenCalledTimes(2);
+    expect(dialogRef.close).toHaveBeenCalled();
+  });
+
+  it('stops following the instance settings once the dialog is closed', async () => {
+    await render({ line: line() });
+    const scales = TestBed.inject(ScalesService) as unknown as {
+      gradeNameByValue: Mock;
+    };
+    const store = TestBed.inject(MockStore);
+    scales.gradeNameByValue.mockClear();
+
+    fixture.destroy();
+    store.setState({
+      instanceSettings: { displayUserGrades: true, gymMode: false },
+    });
+
+    // Neither the default grade nor the grade warning is computed again.
+    expect(scales.gradeNameByValue).not.toHaveBeenCalled();
+    expect(form().get('grade')!.value).toEqual({ name: '6b', value: 12 });
   });
 });

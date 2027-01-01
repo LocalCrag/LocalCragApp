@@ -1,4 +1,12 @@
-import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { WysiwygEditorComponent } from '../../shared/components/wysiwyg-editor/wysiwyg-editor.component';
 import {
@@ -69,6 +77,7 @@ export class MenuPagesFormComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private menuPagesService = inject(MenuPagesService);
@@ -83,11 +92,14 @@ export class MenuPagesFormComponent implements OnInit {
     this.buildForm();
     const menuPageSlug = this.route.snapshot.paramMap.get('menu-page-slug');
     if (menuPageSlug) {
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('editMenuPageFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('editMenuPageFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.editMode = true;
       this.setPageTitle();
       this.menuPageForm.disable();
@@ -109,11 +121,14 @@ export class MenuPagesFormComponent implements OnInit {
         });
     } else {
       this.setPageTitle();
-      this.store.select(selectInstanceName).subscribe((instanceName) => {
-        this.title.setTitle(
-          `${this.translocoService.translate(marker('menuPageFormBrowserTitle'))} - ${instanceName}`,
-        );
-      });
+      this.store
+        .select(selectInstanceName)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((instanceName) => {
+          this.title.setTitle(
+            `${this.translocoService.translate(marker('menuPageFormBrowserTitle'))} - ${instanceName}`,
+          );
+        });
       this.loadingState.set(LoadingState.DEFAULT);
     }
   }
@@ -167,18 +182,24 @@ export class MenuPagesFormComponent implements OnInit {
       menuPage.text = this.menuPageForm.get('text').value;
       if (this.menuPage) {
         menuPage.slug = this.menuPage.slug;
-        this.menuPagesService.updateMenuPage(menuPage).subscribe(() => {
-          this.store.dispatch(toastNotification('MENU_PAGE_UPDATED'));
-          this.router.navigate(['/pages']);
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(reloadMenus());
+        this.menuPagesService.updateMenuPage(menuPage).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('MENU_PAGE_UPDATED'));
+            this.router.navigate(['/pages']);
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(reloadMenus());
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       } else {
-        this.menuPagesService.createMenuPage(menuPage).subscribe(() => {
-          this.store.dispatch(toastNotification('MENU_PAGE_CREATED'));
-          this.router.navigate(['/pages']);
-          this.loadingState.set(LoadingState.DEFAULT);
-          this.store.dispatch(reloadMenus());
+        this.menuPagesService.createMenuPage(menuPage).subscribe({
+          next: () => {
+            this.store.dispatch(toastNotification('MENU_PAGE_CREATED'));
+            this.router.navigate(['/pages']);
+            this.loadingState.set(LoadingState.DEFAULT);
+            this.store.dispatch(reloadMenus());
+          },
+          error: () => this.loadingState.set(LoadingState.DEFAULT),
         });
       }
     } else {
