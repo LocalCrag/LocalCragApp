@@ -17,8 +17,8 @@ import { TicksService } from '../../../services/crud/ticks.service';
 import { Actions, ofType } from '@ngrx/effects';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
 import { IsTodoService } from '../../../services/crud/is-todo.service';
-import { switchMap } from 'rxjs/operators';
-import { EMPTY, forkJoin } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
+import { EMPTY, forkJoin, of } from 'rxjs';
 import { todoAdded } from '../../../ngrx/actions/todo.actions';
 import { UpcomingClosureAlertComponent } from '../../shared/components/upcoming-closure-alert/upcoming-closure-alert.component';
 import { TopoImageDetailsComponent } from '../../topo-images/topo-image-details/topo-image-details.component';
@@ -165,9 +165,16 @@ export class LineInfoComponent implements OnInit {
             return EMPTY;
           }
           this.line.set(line);
+          // The line details must render even if the tick or todo state
+          // cannot be loaded, so a failing request falls back to the last
+          // known state (or an empty one) instead of ending the stream.
           return forkJoin({
-            ticks: this.ticksService.getTicks(null, null, null, [line.id]),
-            todos: this.isTodoService.getIsTodo(null, null, null, [line.id]),
+            ticks: this.ticksService
+              .getTicks(null, null, null, [line.id])
+              .pipe(catchError(() => of(this.ticks() ?? new Set<string>()))),
+            todos: this.isTodoService
+              .getIsTodo(null, null, null, [line.id])
+              .pipe(catchError(() => of(this.todos() ?? new Set<string>()))),
           });
         }),
       )

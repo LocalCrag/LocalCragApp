@@ -69,6 +69,8 @@ export class TopoQualityTreeComponent implements OnInit {
               catchError(() => {
                 this.loading.set(false);
                 this.failed.set(true);
+                // Don't keep the previous tree next to the error alert.
+                this.tree.set(null);
                 return EMPTY;
               }),
             );
