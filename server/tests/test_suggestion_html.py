@@ -34,7 +34,7 @@ def test_suggestion_html_keeps_a_known_video_and_drops_other_frames():
     assert kept == (
         '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" '
         'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" '
-        'allow="fullscreen" allowfullscreen>'
+        'allow="fullscreen" allowfullscreen></iframe>'
     )
     assert restrict_suggestion_html('<iframe src="https://evil.example/embed"></iframe>') == ""
     confused = "https://evil.com\\@www.youtube.com/embed/abcdefghijk"
@@ -42,7 +42,7 @@ def test_suggestion_html_keeps_a_known_video_and_drops_other_frames():
     assert (
         restrict_suggestion_html('<iframe src="https://www.youtube.com/watch?v=abcdefghijk&start=83"></iframe>')
         == '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk?start=83" '
-        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation">'
+        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe>'
     )
 
 
@@ -91,6 +91,43 @@ def test_suggestion_html_drops_media_sources_under_api():
     assert restrict_suggestion_html(kept) == kept
 
 
+_FRAME = (
+    '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" '
+    'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" '
+    'allow="fullscreen" allowfullscreen></iframe>'
+)
+_VIDEO = '<video src="https://cdn.example.com/a.mp4" controls></video>'
+
+
+def test_suggestion_html_closes_frames_and_videos_so_following_text_stays_visible():
+    html = (
+        "<p>Intro</p>"
+        '<p><iframe src="https://www.youtube.com/embed/abcdefghijk" allowfullscreen></iframe></p>'
+        f"<p>Text after the video {_VIDEO} and after the upload</p>"
+    )
+    cleaned = restrict_suggestion_html(html)
+    assert cleaned == f"<p>Intro</p><p>{_FRAME}</p><p>Text after the video {_VIDEO} and after the upload</p>"
+    assert restrict_suggestion_html(cleaned) == cleaned
+
+
+def test_suggestion_html_repairs_frames_and_videos_stored_without_an_end_tag():
+    stored = (
+        f"<p>Intro</p><p>{_FRAME.removesuffix('</iframe>')}</p>"
+        f"<p>Text after the video {_VIDEO.removesuffix('</video>')} and after the upload</p>"
+    )
+    assert restrict_suggestion_html(stored) == (
+        f"<p>Intro</p><p>{_FRAME}</p><p>Text after the video {_VIDEO} and after the upload</p>"
+    )
+
+
+def test_suggestion_html_sanitizes_markup_inside_a_frame():
+    cleaned = restrict_suggestion_html(
+        '<iframe src="https://www.youtube.com/embed/abcdefghijk" allowfullscreen>'
+        '<script>alert(1)</script><img src="https://cdn.example.com/a.png" onerror="alert(1)"></iframe>'
+    )
+    assert cleaned == f'{_FRAME}<img src="https://cdn.example.com/a.png">'
+
+
 _STORAGE = ("{{BUCKET_PLACEHOLDER}}/", "https://bucket.storage.example.com/")
 
 
@@ -106,9 +143,9 @@ def test_suggestion_html_with_storage_prefixes_keeps_only_storage_media():
     assert restrict_suggestion_html(html, _STORAGE) == (
         '<p><img src="https://bucket.storage.example.com/0c9a3b4e-1f2a-4c5d-9e8f-123456789abc_xl.jpg">'
         '<img src="{{BUCKET_PLACEHOLDER}}/0c9a3b4e.png">'
-        '<video src="https://bucket.storage.example.com/0c9a3b4e.mp4" controls>'
+        '<video src="https://bucket.storage.example.com/0c9a3b4e.mp4" controls></video>'
         '<iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk" '
-        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></p>'
+        'sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"></iframe></p>'
     )
 
 
