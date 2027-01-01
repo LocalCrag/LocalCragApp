@@ -1429,6 +1429,7 @@
   "rockExplorer.imageDeleteError": "Could not delete image",
   "rockExplorer.saveSuccess": "Feature saved",
   "rockExplorer.saveError": "Could not save feature",
+  "rockExplorer.saveQueuedOffline": "Saved on this device — will be sent when the draft syncs.",
   "rockExplorer.deleteSuccess": "Feature deleted",
   "rockExplorer.deleteError": "Could not delete feature",
   "rockExplorer.deleteConfirm": "Delete this feature?",

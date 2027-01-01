@@ -1429,6 +1429,7 @@
   "rockExplorer.imageDeleteError": "Impossible de supprimer l'image",
   "rockExplorer.saveSuccess": "Élément enregistré",
   "rockExplorer.saveError": "Enregistrement impossible",
+  "rockExplorer.saveQueuedOffline": "Enregistré sur cet appareil — envoi à la prochaine sync.",
   "rockExplorer.deleteSuccess": "Élément supprimé",
   "rockExplorer.deleteError": "Suppression impossible",
   "rockExplorer.deleteConfirm": "Supprimer cet élément ?",

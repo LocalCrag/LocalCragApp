@@ -1429,6 +1429,7 @@
   "rockExplorer.imageDeleteError": "Impossibile eliminare l'immagine",
   "rockExplorer.saveSuccess": "Feature salvata",
   "rockExplorer.saveError": "Salvataggio non riuscito",
+  "rockExplorer.saveQueuedOffline": "Salvato su questo dispositivo — invio alla prossima sync.",
   "rockExplorer.deleteSuccess": "Feature eliminata",
   "rockExplorer.deleteError": "Eliminazione non riuscita",
   "rockExplorer.deleteConfirm": "Eliminare questa feature?",

@@ -1429,6 +1429,7 @@
   "rockExplorer.imageDeleteError": "Afbeelding kon niet worden verwijderd",
   "rockExplorer.saveSuccess": "Object opgeslagen",
   "rockExplorer.saveError": "Opslaan mislukt",
+  "rockExplorer.saveQueuedOffline": "Op dit apparaat opgeslagen — wordt bij de volgende sync verzonden.",
   "rockExplorer.deleteSuccess": "Object verwijderd",
   "rockExplorer.deleteError": "Verwijderen mislukt",
   "rockExplorer.deleteConfirm": "Dit object verwijderen?",
