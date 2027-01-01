@@ -1,5 +1,6 @@
 """Scheduler plumbing (schedulers.py) and the lock-and-run wrappers in scheduler_jobs/."""
 
+import datetime
 import logging
 import zlib
 from contextlib import contextmanager
@@ -198,6 +199,60 @@ def test_condicaster_single_crag_refresh_skips_while_locked(client):
     refresh_one.assert_not_called()
 
 
+def test_condicaster_single_crag_refresh_is_retried_when_the_lock_is_taken(client):
+    """The running refresh may not know the crag yet, so the single refresh must not be dropped."""
+    with patch("util.condicaster.refresh_one") as refresh_one, _paused_scheduler() as scheduler:
+        before = datetime.datetime.now(datetime.timezone.utc)
+        with _lock_held_elsewhere("condicaster_refresh_job_lock"):
+            condicaster._refresh_one_with_lock(app, 42)
+
+        refresh_one.assert_not_called()
+        retry = scheduler.get_job("condicaster_refresh_42")
+        assert retry is not None
+        assert isinstance(retry.trigger, DateTrigger)
+        assert retry.trigger.run_date >= before + condicaster.REFRESH_ONE_RETRY_DELAY
+
+        # The lock is free again: the retry refreshes the crag and schedules nothing more.
+        scheduler.remove_job("condicaster_refresh_42")
+        retry.func()
+
+        refresh_one.assert_called_once_with(42)
+        assert scheduler.get_job("condicaster_refresh_42") is None
+
+
+def test_condicaster_single_crag_refresh_gives_up_after_the_last_attempt(client, caplog):
+    with patch("util.condicaster.refresh_one") as refresh_one, _paused_scheduler() as scheduler, _app_log(caplog):
+        with _lock_held_elsewhere("condicaster_refresh_job_lock"):
+            condicaster._refresh_one_with_lock(app, 42, attempt=condicaster.MAX_REFRESH_ONE_ATTEMPTS - 1)
+            assert scheduler.get_job("condicaster_refresh_42") is not None
+            scheduler.remove_job("condicaster_refresh_42")
+
+            condicaster._refresh_one_with_lock(app, 42, attempt=condicaster.MAX_REFRESH_ONE_ATTEMPTS)
+
+        assert scheduler.get_job("condicaster_refresh_42") is None
+
+    refresh_one.assert_not_called()
+    assert "given up" in caplog.text
+
+
+def test_condicaster_single_crag_refresh_is_not_retried_after_it_ran_or_failed(client):
+    with _paused_scheduler() as scheduler:
+        with patch("util.condicaster.refresh_one"):
+            condicaster._refresh_one_with_lock(app, 42)
+        with patch("util.condicaster.refresh_one", side_effect=RuntimeError("api down")):
+            with pytest.raises(RuntimeError, match="api down"):
+                condicaster._refresh_one_with_lock(app, 42)
+
+        assert scheduler.get_job("condicaster_refresh_42") is None
+
+
+def test_condicaster_single_crag_refresh_skips_without_a_running_scheduler(client, no_scheduler):
+    with patch("util.condicaster.refresh_one") as refresh_one, _lock_held_elsewhere("condicaster_refresh_job_lock"):
+        condicaster._refresh_one_with_lock(app, 42)
+
+    refresh_one.assert_not_called()
+
+
 # run_with_advisory_lock error handling
 
 
@@ -358,7 +413,7 @@ def test_daily_jobs_follow_the_instance_timezone(client, job, reschedule, job_id
 EXPECTED_JOBS = {
     "build_rankings_every_15m": (build_rankings, IntervalTrigger),
     "condicaster_refresh_hourly": (condicaster, IntervalTrigger),
-    "send_notification_digests_daily": (notification_digests, IntervalTrigger),
+    "send_notification_digests_daily": (notification_digests, CronTrigger),
     "apply_closure_schedules_daily": (closure_materialization, CronTrigger),
     "delete_unattached_files_daily": (delete_unattached_files, CronTrigger),
     "topo_quality_week_daily": (topo_quality_week, CronTrigger),
