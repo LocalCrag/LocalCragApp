@@ -147,6 +147,7 @@ export class AreaComponent implements OnInit {
             this.closureBannerService.setReasons(area.closedReasons);
             this.store
               .select(selectInstanceSettingsState)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe((instanceSettings) => {
                 const components = [area, sector, crag]
                   .filter((e) => e.slug != environment.skippedSlug)
