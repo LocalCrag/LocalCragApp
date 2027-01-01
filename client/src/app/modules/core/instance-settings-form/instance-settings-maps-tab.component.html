@@ -230,7 +230,7 @@
                 }}</label>
                 <hlm-select
                   formControlName="type"
-                  (valueChange)="onOverlayTypeChange(i)"
+                  (valueChange)="onOverlayTypeChange(i, $event)"
                   [itemToString]="selectItemLabel(overlayTypeOptions)"
                   class="block w-full"
                   lcFormControl
