@@ -782,6 +782,34 @@ describe('RockExplorerRecordingFacade', () => {
       ).toBeCloseTo(8.001);
     });
 
+    it('leaves image pins of other local drafts out of the published geometry', async () => {
+      const localId = await recordTriangle();
+      const pin = (lng: number, lat: number, pinLocalId?: string) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+        properties: { draftImage: true, localId: pinLocalId },
+      });
+      images.data = {
+        type: 'FeatureCollection',
+        features: [
+          pin(9, 51, 'other-draft'),
+          pin(8.002, 50.002, localId),
+          pin(8.003, 50.003),
+        ],
+      };
+      await facade.beginPublishDraft(localId);
+      facade.publishPotential = 'LOW';
+      await facade.confirmPublishDialog();
+
+      const [feature] = api.publishFeature.mock.lastCall! as [
+        RockExplorerFeature,
+      ];
+      const ring = (feature.geometry as Polygon).coordinates[0];
+      expect(ring.some(([lng, lat]) => lng === 9 && lat === 51)).toBe(false);
+      expect(ring).toContainEqual([8.002, 50.002]);
+      expect(ring).toContainEqual([8.003, 50.003]);
+    });
+
     it('refuses to publish a draft without any recorded point', async () => {
       const localId = await enterRecord();
       await facade.beginPublishDraft(localId);

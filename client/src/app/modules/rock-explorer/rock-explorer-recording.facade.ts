@@ -889,6 +889,11 @@ export class RockExplorerRecordingFacade {
     if (options?.includeMapImagePins !== false) {
       // Uploaded image pins currently on map for this feature (if any)
       for (const feature of this.host.images.data.features) {
+        // The map also shows pins of the other local drafts; leave them out.
+        const pinLocalId = feature.properties?.['localId'];
+        if (pinLocalId && pinLocalId !== localId) {
+          continue;
+        }
         if (feature.geometry?.type === 'Point') {
           points.push([
             feature.geometry.coordinates[0],
@@ -1026,7 +1031,7 @@ export class RockExplorerRecordingFacade {
     if (serverId && this.draftSync.isOnline()) {
       try {
         await this.uploadRecordImageNow(serverId, file, lat, lng);
-        this.host.images.appendLivePin(lat, lng);
+        this.host.images.appendLivePin(lat, lng, localId);
         toast.success(
           this.transloco.translate(marker('rockExplorer.imageUploadSuccess')),
         );
