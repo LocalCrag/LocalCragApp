@@ -14,6 +14,8 @@ import {
   writeLocalStorageItem,
 } from '../../utility/local-storage';
 import { scrubOneTimeTokensDeep } from '../../utility/one-time-token-url';
+import { shouldCreateSentryRequestSpan } from '../../utility/sentry-request-span';
+import { environment } from '../../../environments/environment';
 import {
   applyMatomoTrackerSettings,
   MatomoTrackerInitState,
@@ -109,7 +111,15 @@ export class TrackingConsentService {
     Sentry.init({
       dsn: settings.sentryDsn,
       integrations: [
-        Sentry.browserTracingIntegration(),
+        Sentry.browserTracingIntegration({
+          // No spans for map tile, glyph and sprite requests to other hosts.
+          shouldCreateSpanForRequest: (url) =>
+            shouldCreateSentryRequestSpan(
+              url,
+              window.location.href,
+              environment.apiHost,
+            ),
+        }),
         Sentry.replayIntegration({
           beforeAddRecordingEvent: scrubOneTimeTokensDeep,
         }),

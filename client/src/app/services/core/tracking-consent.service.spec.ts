@@ -121,6 +121,30 @@ describe('TrackingConsentService', () => {
     expect(initializeTracker).not.toHaveBeenCalled();
   });
 
+  it('creates request spans for the app but not for map tile hosts', () => {
+    consent(true, false);
+    service.rememberSettings(settings());
+    const tracingCalls = sentry.browserTracingIntegration.mock
+      .calls as unknown as Array<
+      [{ shouldCreateSpanForRequest: (url: string) => boolean }]
+    >;
+    const { shouldCreateSpanForRequest } = tracingCalls[0][0];
+    expect(shouldCreateSpanForRequest('/api/crags')).toBe(true);
+    expect(
+      shouldCreateSpanForRequest(`${window.location.origin}/api/crags`),
+    ).toBe(true);
+    expect(
+      shouldCreateSpanForRequest(
+        'https://tiles.mapterhorn.com/12/2148/1387.webp',
+      ),
+    ).toBe(false);
+    expect(
+      shouldCreateSpanForRequest(
+        'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf',
+      ),
+    ).toBe(false);
+  });
+
   it('drops local storage denial events in beforeSend', () => {
     consent(true, false);
     service.rememberSettings(settings());
