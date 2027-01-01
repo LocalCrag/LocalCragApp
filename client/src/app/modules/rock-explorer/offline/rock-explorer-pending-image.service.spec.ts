@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  provideHttpClient,
+  withXhr,
+} from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import {
   RockExplorerDraftStoreService,
@@ -8,6 +12,11 @@ import {
 import { RockExplorerPendingImageService } from './rock-explorer-pending-image.service';
 import { RockExplorerRecordingSession } from '../rock-explorer-recording';
 import { rockExplorerDraftDb } from './rock-explorer-draft.db';
+import { of, throwError } from 'rxjs';
+import { File } from '../../../models/file';
+import { GalleryImage } from '../../../models/gallery-image';
+import { GalleryService } from '../../../services/crud/gallery.service';
+import { UploadService } from '../../../services/crud/upload.service';
 
 describe('RockExplorerPendingImageService', () => {
   let pending: RockExplorerPendingImageService;
@@ -59,5 +68,26 @@ describe('RockExplorerPendingImageService', () => {
     await pending.deleteForLocalId('y');
     expect((await pending.listGpsPins('y')).length).toBe(0);
     expect(await store.get('y')).toBeTruthy();
+  });
+
+  it('drainForLocalId keeps images whose upload fails and reports them', async () => {
+    const upload = TestBed.inject(UploadService);
+    const gallery = TestBed.inject(GalleryService);
+    const created = new GalleryImage();
+    vi.spyOn(upload, 'uploadFile').mockReturnValue(of(new File()));
+    vi.spyOn(gallery, 'updateGalleryImage').mockReturnValue(of(created));
+    const createGalleryImage = vi
+      .spyOn(gallery, 'createGalleryImage')
+      .mockReturnValueOnce(of(created))
+      .mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 401 })),
+      );
+    await pending.enqueue('z', new Blob(['a']), 1, 2, 'a.jpg');
+    await pending.enqueue('z', new Blob(['b']), 3, 4, 'b.jpg');
+
+    expect(await pending.drainForLocalId('z', 'srv-1')).toBe(1);
+
+    expect(createGalleryImage).toHaveBeenCalledTimes(2);
+    expect((await pending.listGpsPins('z')).length).toBe(1);
   });
 });

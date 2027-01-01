@@ -325,6 +325,14 @@ describe('RockExplorerImageLocations', () => {
     expect(lastPublished()).toEqual([]);
   });
 
+  it('marks a live pin with the local draft it belongs to', () => {
+    locations.appendLivePin(52, 10, 'L1');
+    expect(lastPublished()[0].properties).toMatchObject({
+      localId: 'L1',
+      liveUpload: true,
+    });
+  });
+
   it('re-pushes the current collection after layers are rebuilt', () => {
     locations.appendLivePin(1, 2);
     setImageLocations.mockClear();

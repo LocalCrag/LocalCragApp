@@ -94,6 +94,18 @@ describe('Crag', () => {
     expect(crag.sectorCount).toBe(14);
   });
 
+  it('keeps the grade distribution of a list response', () => {
+    const gradeDistribution = {
+      BOULDER: { FB: { 20: 1 } },
+      SPORT: {},
+      TRAD: {},
+    };
+    expect(
+      Crag.deserialize({ ...payload, gradeDistribution }).gradeDistribution,
+    ).toEqual(gradeDistribution);
+    expect(Crag.deserialize(payload).gradeDistribution).toBeNull();
+  });
+
   it('defaults optional fields', () => {
     const crag = Crag.deserialize({ id: 'c1', slug: 'x', name: 'X' });
     expect(crag.publicationStatus).toBe('published');

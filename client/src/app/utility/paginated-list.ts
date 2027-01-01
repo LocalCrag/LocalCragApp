@@ -58,8 +58,16 @@ export function canLoadNextPaginatedPage(
  */
 const pendingReloads = new WeakMap<object, () => void>();
 
+/**
+ * Lists whose page counter was stepped back to zero by
+ * `rewindPaginatedListAfterRemoval`. Their next load fetches page 1 again to
+ * fill a gap, so the loaded items must stay.
+ */
+const keepItemsOnFirstPage = new WeakSet<object>();
+
 /** Resets pagination before a filter change or full reload. */
 export function resetPaginatedList(ctx: PaginatedListLoadingContext): void {
+  keepItemsOnFirstPage.delete(ctx);
   ctx.currentPage = 0;
   ctx.hasNextPage = true;
   ctx.loading = LoadingState.DEFAULT;
@@ -121,7 +129,11 @@ export function beginPaginatedPageLoad(
   clearOnFirstPage?: () => void,
 ): number | null {
   const page = startNextPaginatedPageLoad(view);
-  if (page === 1) {
+  if (page === null) {
+    return page;
+  }
+  const keepItems = keepItemsOnFirstPage.delete(view);
+  if (page === 1 && !keepItems) {
     clearOnFirstPage?.();
   }
   return page;
@@ -139,7 +151,7 @@ export function completePaginatedPageLoad(
 
 /** Call after a failed page fetch to undo the page increment. */
 export function failPaginatedPageLoad(ctx: PaginatedListLoadingContext): void {
-  ctx.currentPage -= 1;
+  ctx.currentPage = Math.max(0, ctx.currentPage - 1);
   ctx.loading = LoadingState.DEFAULT;
   runPendingReload(ctx);
 }
@@ -158,4 +170,45 @@ function runPendingReload(ctx: PaginatedListLoadingContext): void {
     pendingReloads.delete(ctx);
     reload?.();
   });
+}
+
+/**
+ * Call after items were removed from the loaded items without a reload, with
+ * the number of items that are left.
+ *
+ * The server pages by page number. Once items are gone, the items behind them
+ * move up, and the first of them now sit on a page the list has already
+ * counted as loaded. This steps the page counter back to the last page that
+ * is still complete, so the next load fetches the moved items. That page also
+ * holds items the list already shows: add it with `appendNewPaginatedItems`.
+ */
+export function rewindPaginatedListAfterRemoval(
+  ctx: Pick<PaginatedListLoadingContext, 'currentPage'>,
+  loadedCount: number,
+  pageSize: number,
+): void {
+  const completePages = Math.floor(loadedCount / pageSize);
+  if (completePages >= ctx.currentPage) {
+    return;
+  }
+  ctx.currentPage = completePages;
+  if (completePages === 0 && loadedCount > 0) {
+    keepItemsOnFirstPage.add(ctx);
+  }
+}
+
+/**
+ * Appends a fetched page to the loaded items and leaves out items that are
+ * already there.
+ *
+ * A page repeats loaded items after an item was added locally at the start of
+ * the list (every later item moved down by one), and after
+ * `rewindPaginatedListAfterRemoval` requested a page again.
+ */
+export function appendNewPaginatedItems<T extends { id: string }>(
+  loaded: T[],
+  page: T[],
+): T[] {
+  const loadedIds = new Set(loaded.map((item) => item.id));
+  return [...loaded, ...page.filter((item) => !loadedIds.has(item.id))];
 }

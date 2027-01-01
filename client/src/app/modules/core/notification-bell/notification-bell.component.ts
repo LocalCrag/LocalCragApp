@@ -35,6 +35,10 @@ import { AppNotificationsService } from '../../../services/core/app-notification
 import { loadUnreadNotificationCount } from '../../../ngrx/actions/notifications.actions';
 import { selectUnreadNotificationCount } from '../../../ngrx/selectors/account-notifications.selectors';
 import { ModerationMessageDialogService } from '../moderation-message-dialog/moderation-message-dialog.service';
+import {
+  appendNewPaginatedItems,
+  rewindPaginatedListAfterRemoval,
+} from '../../../utility/paginated-list';
 
 @Component({
   selector: 'lc-notification-bell',
@@ -124,7 +128,9 @@ export class NotificationBellComponent implements OnInit {
         next: (response) => {
           this.currentPage = nextPage;
           this.hasNextPage = response.hasNext;
-          this.notifications.update((items) => [...items, ...response.items]);
+          this.notifications.update((items) =>
+            appendNewPaginatedItems(items, response.items),
+          );
           this.loading.set(false);
         },
         error: () => {
@@ -204,6 +210,11 @@ export class NotificationBellComponent implements OnInit {
   private markItemDismissed(id: string): void {
     this.notifications.update((items) =>
       items.filter((item) => item.id !== id),
+    );
+    rewindPaginatedListAfterRemoval(
+      this,
+      this.notifications().length,
+      this.perPage,
     );
   }
 }

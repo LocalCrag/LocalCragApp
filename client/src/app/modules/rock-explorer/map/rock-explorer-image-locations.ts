@@ -209,7 +209,7 @@ export class RockExplorerImageLocations {
     this.publishCombinedImageLocations();
   }
 
-  appendLivePin(lat: number, lng: number): void {
+  appendLivePin(lat: number, lng: number, localId?: string): void {
     this.liveDraftImageLocationsData = {
       type: 'FeatureCollection',
       features: [
@@ -218,6 +218,7 @@ export class RockExplorerImageLocations {
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [lng, lat] },
           properties: {
+            localId,
             draftImage: true,
             liveUpload: true,
             thumbnailUrl: '',

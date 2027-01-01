@@ -118,6 +118,7 @@ export class CragComponent implements OnInit {
           this.closureBannerService.setReasons(crag.closedReasons);
           this.store
             .select(selectInstanceSettingsState)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((instanceSettings) => {
               this.title.setTitle(
                 `${crag.name} - ${instanceSettings.instanceName}`,

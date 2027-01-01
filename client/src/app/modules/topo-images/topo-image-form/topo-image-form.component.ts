@@ -358,9 +358,8 @@ export class TopoImageFormComponent implements OnInit {
           this.addImageGroup(progress.file);
         }
       },
-      error: () => {
-        this.showProgressBar.set(false);
-      },
+      // A failed file must not keep the files after it from being uploaded.
+      error: () => this.uploadSequentially(files, index + 1),
       complete: () => this.uploadSequentially(files, index + 1),
     });
   }
