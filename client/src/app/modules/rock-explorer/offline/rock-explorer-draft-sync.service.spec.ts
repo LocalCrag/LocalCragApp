@@ -17,11 +17,13 @@ describe('RockExplorerDraftSyncService', () => {
   let sync: RockExplorerDraftSyncService;
   let createFeature: Mock;
   let updateFeature: Mock;
+  let deleteFeature: Mock;
 
   beforeEach(async () => {
     await deleteRockExplorerDraftDb();
     createFeature = vi.fn().mockName('createFeature');
     updateFeature = vi.fn().mockName('updateFeature');
+    deleteFeature = vi.fn().mockName('deleteFeature');
 
     TestBed.configureTestingModule({
       providers: [
@@ -29,7 +31,7 @@ describe('RockExplorerDraftSyncService', () => {
         RockExplorerDraftSyncService,
         {
           provide: RockExplorerService,
-          useValue: { createFeature, updateFeature },
+          useValue: { createFeature, updateFeature, deleteFeature },
         },
       ],
     });
@@ -189,5 +191,43 @@ describe('RockExplorerDraftSyncService', () => {
     await sync.flush({ online: true, preferLocalId: 'L-b' });
     expect(createFeature).toHaveBeenCalledTimes(2);
     expect(await rockExplorerDraftDb.ops.count()).toBe(0);
+  });
+
+  describe('queued deletes', () => {
+    it('sends a queued delete with the draft device id and clears the op', async () => {
+      deleteFeature.mockReturnValue(of(null));
+      await sync.enqueueDelete('L-gone', 'srv-gone', 'device-1');
+      expect(await sync.hasPendingDelete('srv-gone')).toBe(true);
+
+      await sync.flush({ online: false });
+      expect(deleteFeature).not.toHaveBeenCalled();
+
+      await sync.flush({ online: true });
+      expect(deleteFeature).toHaveBeenCalledTimes(1);
+      const sent = deleteFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(sent.id).toBe('srv-gone');
+      expect(sent.status).toBe('draft');
+      expect(sent.recordingDeviceId).toBe('device-1');
+      expect(await sync.hasPendingDelete('srv-gone')).toBe(false);
+      expect(await rockExplorerDraftDb.ops.count()).toBe(0);
+    });
+
+    it('keeps a queued delete when the server cannot be reached', async () => {
+      deleteFeature.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 0 })),
+      );
+      await sync.enqueueDelete('L-gone', 'srv-gone', 'device-1');
+      await sync.flush({ online: true });
+      expect(await sync.hasPendingDelete('srv-gone')).toBe(true);
+    });
+
+    it('drops a queued delete the server refuses for good', async () => {
+      deleteFeature.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      await sync.enqueueDelete('L-gone', 'srv-gone', 'device-1');
+      await sync.flush({ online: true });
+      expect(await sync.hasPendingDelete('srv-gone')).toBe(false);
+    });
   });
 });

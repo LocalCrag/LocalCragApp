@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
+import { RockExplorerFeature } from '../../../models/rock-explorer-feature';
 import { RockExplorerService } from '../../../services/crud/rock-explorer.service';
 import { RockExplorerRecordingSession } from '../rock-explorer-recording';
 import { rockExplorerDraftDb } from './rock-explorer-draft.db';
@@ -70,6 +71,30 @@ export class RockExplorerDraftSyncService {
   }
 
   /**
+   * Queue the server delete of a draft whose local row is already gone
+   * (deleted while offline). Sent by the next flush.
+   */
+  async enqueueDelete(
+    localId: string,
+    serverId: string,
+    deviceId: string,
+  ): Promise<void> {
+    await this.db.ops.add({
+      localId,
+      kind: 'delete',
+      createdAt: Date.now(),
+      serverId,
+      deviceId,
+    });
+  }
+
+  /** True while a queued delete for this server draft has not been sent yet. */
+  async hasPendingDelete(serverId: string): Promise<boolean> {
+    const ops = await this.db.ops.toArray();
+    return ops.some((op) => op.kind === 'delete' && op.serverId === serverId);
+  }
+
+  /**
    * Drain ops FIFO; optional preferLocalId first (Sync now).
    */
   async flush(options: FlushOptions = {}): Promise<void> {
@@ -112,6 +137,9 @@ export class RockExplorerDraftSyncService {
   private async drainOp(
     op: RockExplorerOpRecord,
   ): Promise<'ok' | 'conflict' | 'failed'> {
+    if (op.kind === 'delete') {
+      return this.drainDeleteOp(op);
+    }
     const draft = await this.store.get(op.localId);
     if (!draft) {
       if (op.id != null) {
@@ -161,6 +189,31 @@ export class RockExplorerDraftSyncService {
 
     await this.store.patch(op.localId, { syncStatus: 'error' });
     return 'failed';
+  }
+
+  private async drainDeleteOp(
+    op: RockExplorerOpRecord,
+  ): Promise<'ok' | 'failed'> {
+    if (op.serverId) {
+      const feature = new RockExplorerFeature();
+      feature.id = op.serverId;
+      feature.status = 'draft';
+      feature.recordingDeviceId = op.deviceId ?? null;
+      try {
+        await firstValueFrom(this.api.deleteFeature(feature));
+      } catch (err) {
+        // Unreachable or server error: keep the op for the next flush.
+        // Any other answer (gone, locked, not allowed) will not change on retry.
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
+        if (status === 0 || status >= 500) {
+          return 'failed';
+        }
+      }
+    }
+    if (op.id != null) {
+      await this.db.ops.delete(op.id);
+    }
+    return 'ok';
   }
 
   private async pushDraft(localId: string): Promise<void> {

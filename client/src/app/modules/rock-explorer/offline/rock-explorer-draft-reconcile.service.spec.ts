@@ -170,4 +170,23 @@ describe('RockExplorerDraftReconcileService', () => {
     expect(result.inserted).toBe(0);
     expect(listDrafts).not.toHaveBeenCalled();
   });
+
+  it('does not bring back a draft whose delete is still queued', async () => {
+    const sync = TestBed.inject(RockExplorerDraftSyncService);
+    await sync.enqueueDelete('L-gone', 'srv-gone', 'device-1');
+    listDrafts.mockReturnValue(
+      of([
+        remoteDraft({
+          id: 'srv-gone',
+          title: 'Deleted offline',
+          recordingUpdatedAt: '2026-08-01T10:00:00',
+        }),
+      ]),
+    );
+
+    const result = await reconcile.pullAndMerge({ online: true });
+
+    expect(result.inserted).toBe(0);
+    expect(await store.getByServerId('srv-gone')).toBeUndefined();
+  });
 });

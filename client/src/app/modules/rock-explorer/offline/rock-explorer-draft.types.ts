@@ -39,12 +39,17 @@ export interface RockExplorerDraftRecord {
 /**
  * Outbound op queue row — read-at-drain (no heavy payload).
  * Coalesce to at most one upsert per localId.
+ * A delete op outlives its local draft row, so it carries what the request needs.
  */
 export interface RockExplorerOpRecord {
   id?: number;
   localId: string;
-  kind: 'upsert';
+  kind: 'upsert' | 'delete';
   createdAt: number;
+  /** Delete ops only: server feature to delete. */
+  serverId?: string;
+  /** Delete ops only: device id for the server's draft lock. */
+  deviceId?: string;
 }
 
 /** Queued geotagged image waiting for draft serverId. */
