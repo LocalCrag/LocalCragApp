@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from extensions import db
 from models.area import Area
 from models.closure_schedule import ClosureSchedule
@@ -8,6 +10,7 @@ from models.line import Line
 from models.line_path import LinePath
 from models.sector import Sector
 from models.topo_image import TopoImage
+from util.scheduled_closure import apply_materialized_closures
 
 
 def test_create_closed_line_in_open_area(client, moderator_token):
@@ -327,16 +330,133 @@ def test_secret_property_doesnt_change(client, moderator_token, any_file):
     assert res["closed"] is True
 
 
+def _close_permanently(**owner):
+    """Give a crag, sector, area or line a permanent closure schedule and materialize the closed flags."""
+    db.session.add(ClosureSchedule(schedule_type=ClosureScheduleTypeEnum.PERMANENT, reason="Rockfall", **owner))
+    db.session.commit()
+    apply_materialized_closures()
+
+
+def _ensure_line_path(line, topo_image):
+    if LinePath.query.filter_by(line_id=line.id, topo_image_id=topo_image.id).count() == 0:
+        LinePath.query.filter_by(line_id=line.id).delete(synchronize_session=False)
+        db.session.add(
+            LinePath(
+                line_id=line.id,
+                topo_image_id=topo_image.id,
+                created_by_id=topo_image.created_by_id,
+                order_index=0,
+                order_index_for_line=0,
+                path=[1.0, 1.0, 2.0, 2.0],
+            )
+        )
+        db.session.commit()
+
+
+def test_move_line_out_of_closed_area_reopens_line(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    target_area = Area.query.filter(Area.id != line.area_id).first()
+    _close_permanently(area_id=line.area_id)
+    assert Line.find_by_slug("the-vessel").closed is True
+    assert target_area.closed is False
+
+    rv = client.put(f"/api/lines/{line.slug}/move", token=moderator_token, json={"areaId": str(target_area.id)})
+    assert rv.status_code == 200
+
+    moved = Line.find_by_slug(line.slug)
+    assert moved.area_id == target_area.id
+    assert moved.closed is False
+    assert moved.closure_is_permanent is False
+
+
+def test_move_line_with_own_closure_out_of_closed_area_keeps_line_closed(client, moderator_token):
+    line = Line.find_by_slug("the-vessel")
+    target_area = Area.query.filter(Area.id != line.area_id).first()
+    _close_permanently(area_id=line.area_id)
+    _close_permanently(line_id=line.id)
+
+    rv = client.put(f"/api/lines/{line.slug}/move", token=moderator_token, json={"areaId": str(target_area.id)})
+    assert rv.status_code == 200
+
+    moved = Line.find_by_slug(line.slug)
+    assert moved.closed is True
+    assert moved.closure_is_permanent is True
+
+
+def test_move_area_out_of_closed_sector_reopens_area_and_lines(client, moderator_token):
+    area = Area.find_by_slug("shark-attack")
+    line_ids = [line.id for line in area.lines]
+    assert line_ids
+    target_sector = Sector.query.filter(Sector.id != area.sector_id).first()
+    _close_permanently(sector_id=area.sector_id)
+    assert Area.find_by_slug("shark-attack").closed is True
+    assert target_sector.closed is False
+
+    rv = client.put(f"/api/areas/{area.slug}/move", token=moderator_token, json={"sectorId": str(target_sector.id)})
+    assert rv.status_code == 200
+
+    moved = Area.find_by_slug(area.slug)
+    assert moved.sector_id == target_sector.id
+    assert moved.closed is False
+    assert [line.closed for line in Line.query.filter(Line.id.in_(line_ids))] == [False] * len(line_ids)
+
+
+def test_move_area_into_permanently_closed_sector_marks_closure_permanent(client, moderator_token):
+    area = Area.find_by_slug("shark-attack")
+    target_sector = Sector.query.filter(Sector.id != area.sector_id).first()
+    _close_permanently(sector_id=target_sector.id)
+
+    rv = client.put(f"/api/areas/{area.slug}/move", token=moderator_token, json={"sectorId": str(target_sector.id)})
+    assert rv.status_code == 200
+
+    moved = Area.find_by_slug(area.slug)
+    assert moved.closed is True
+    assert moved.closure_is_permanent is True
+
+
+def test_move_sector_out_of_closed_crag_reopens_sector(client, moderator_token):
+    sector = Sector.find_by_slug("pampelmousse")
+    target_crag = Crag.query.filter(Crag.id != sector.crag_id).first()
+    _close_permanently(crag_id=sector.crag_id)
+    assert Sector.find_by_slug("pampelmousse").closed is True
+    assert target_crag.closed is False
+
+    rv = client.put(f"/api/sectors/{sector.slug}/move", token=moderator_token, json={"cragId": str(target_crag.id)})
+    assert rv.status_code == 200
+
+    moved = Sector.find_by_slug(sector.slug)
+    assert moved.crag_id == target_crag.id
+    assert moved.closed is False
+    assert [area.closed for area in moved.areas] == [False] * len(moved.areas)
+
+
+def test_move_topo_image_out_of_closed_area_reopens_connected_lines(client, moderator_token):
+    source_area = Area.find_by_slug("shark-attack")
+    topo_image = TopoImage.query.filter_by(area_id=source_area.id).first()
+    line = Line.query.filter_by(area_id=source_area.id).first()
+    target_area = Area.query.filter(Area.id != source_area.id).first()
+    _ensure_line_path(line, topo_image)
+    _close_permanently(area_id=source_area.id)
+    assert Line.find_by_slug(line.slug).closed is True
+    assert target_area.closed is False
+
+    rv = client.put(
+        f"/api/topo-images/{topo_image.id}/move", token=moderator_token, json={"areaId": str(target_area.id)}
+    )
+    assert rv.status_code == 200
+
+    moved_line = Line.find_by_slug(line.slug)
+    assert moved_line.area_id == target_area.id
+    assert moved_line.closed is False
+
+
 def test_move_line_into_closed_area_forces_line_closed(client, moderator_token):
     line = Line.find_by_slug("the-vessel")
     assert line.closed is False
     target_area = Area.query.filter(Area.id != line.area_id).first()
     assert target_area is not None
 
-    # Make target area closed directly in DB
-    target_area.closed = True
-    db.session.add(target_area)
-    db.session.commit()
+    _close_permanently(area_id=target_area.id)
 
     rv = client.put(
         f"/api/lines/{line.slug}/move",
@@ -356,10 +476,7 @@ def test_move_area_into_closed_sector_forces_area_closed(client, moderator_token
     target_sector = Sector.query.filter(Sector.id != area.sector_id).first()
     assert target_sector is not None
 
-    # Make target sector closed directly in DB
-    target_sector.closed = True
-    db.session.add(target_sector)
-    db.session.commit()
+    _close_permanently(sector_id=target_sector.id)
 
     rv = client.put(
         f"/api/areas/{area.slug}/move",
@@ -379,10 +496,7 @@ def test_move_sector_into_closed_crag_forces_sector_closed(client, moderator_tok
     target_crag = Crag.query.filter(Crag.id != sector.crag_id).first()
     assert target_crag is not None
 
-    # Make target crag closed directly in DB
-    target_crag.closed = True
-    db.session.add(target_crag)
-    db.session.commit()
+    _close_permanently(crag_id=target_crag.id)
 
     rv = client.put(
         f"/api/sectors/{sector.slug}/move",
@@ -409,10 +523,7 @@ def test_move_topo_image_into_closed_area_forces_connected_lines_closed(client, 
     target_area = Area.query.filter(Area.id != source_area.id).first()
     assert target_area is not None
 
-    # make target area closed directly in DB
-    target_area.closed = True
-    db.session.add(target_area)
-    db.session.commit()
+    _close_permanently(area_id=target_area.id)
 
     if LinePath.query.filter_by(line_id=line.id, topo_image_id=topo_image.id).count() == 0:
         LinePath.query.filter_by(line_id=line.id).delete(synchronize_session=False)
@@ -441,6 +552,10 @@ def test_move_topo_image_into_closed_area_forces_connected_lines_closed(client, 
 
 
 def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_token, any_file):
+    # The fixed closure must be active whenever the test runs.
+    today = datetime.now(timezone.utc).date()
+    start_date = (today - timedelta(days=30)).isoformat()
+    end_date = (today + timedelta(days=30)).isoformat()
     crag_data = {
         "name": "brione",
         "description": "Fodere et scandere. 2",
@@ -466,8 +581,8 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
             },
             {
                 "scheduleType": "FIXED",
-                "startDate": "2026-01-01",
-                "endDate": "2026-12-31",
+                "startDate": start_date,
+                "endDate": end_date,
                 "reason": "Access path washed away (again)",
             },
         ],
@@ -482,7 +597,7 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
         {"reason": "Aggressive gamekeeper"},
         {
             "reason": "Access path washed away (again)",
-            "startDate": "2026-01-01",
-            "endDate": "2026-12-31",
+            "startDate": start_date,
+            "endDate": end_date,
         },
     ]

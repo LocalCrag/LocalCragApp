@@ -43,6 +43,18 @@ class SetArchived(MethodView):
         archive_data = parser.parse(archive_args, request)
         actor = get_current_user()
 
+        # Archiving and restoring is not new work. Without this, a restore would pay the
+        # creation points of every restored entry again.
+        db.session.info["skip_suggestion_publish_points"] = True
+        try:
+            self._set_archived(archive_data, actor)
+        finally:
+            db.session.info.pop("skip_suggestion_publish_points", None)
+
+        return jsonify({}), 204
+
+    @staticmethod
+    def _set_archived(archive_data, actor):
         if archive_data["type"] == ArchiveTypeEnum.LINE:
             line = Line.find_by_slug(archive_data["slug"])
             _set_line_or_image_archived(line, archive_data["value"], "lines")
@@ -69,5 +81,3 @@ class SetArchived(MethodView):
             crag = Crag.find_by_slug(archive_data["slug"])
             set_crag_archived(crag, actor, archive_data["value"])
             db.session.commit()
-
-        return jsonify({}), 204

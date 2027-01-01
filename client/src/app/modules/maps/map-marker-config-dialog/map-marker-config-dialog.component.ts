@@ -96,6 +96,8 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   public isOpen = signal(false);
   public marker = signal<MapMarker | undefined>(undefined);
   public nameAndDescriptionHidden = signal(false);
+  /** Set when saving was refused because no coordinates were entered. */
+  public coordinatesMissing = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private fb = inject(FormBuilder);
@@ -180,6 +182,14 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
           this.mapMarkerForm.get('description').reset();
         }
       });
+    this.mapMarkerForm
+      .get('coordinates')
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((coordinates) => {
+        if (coordinates) {
+          this.coordinatesMissing.set(false);
+        }
+      });
   }
 
   private setFormValue() {
@@ -203,6 +213,7 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
       marker.type = this.defaultMarkerType;
     }
     this.marker.set(marker);
+    this.coordinatesMissing.set(false);
     this.setFormValue();
     this.isOpen.set(true);
     this.setTypes();
@@ -216,7 +227,11 @@ export class MapMarkerConfigDialogComponent implements OnInit, OnChanges {
   }
 
   public save() {
-    if (this.mapMarkerForm.valid) {
+    // The coordinates control replaces the validators of its form control,
+    // so the required check cannot be a validator on the form.
+    const coordinates = this.mapMarkerForm.get('coordinates');
+    this.coordinatesMissing.set(coordinates.valid && !coordinates.value);
+    if (this.mapMarkerForm.valid && coordinates.value) {
       const marker = this.marker();
       marker.name = this.mapMarkerForm.get('name').value || null;
       marker.description = this.mapMarkerForm.get('description').value || null;

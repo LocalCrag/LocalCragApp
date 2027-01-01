@@ -1,4 +1,5 @@
 import datetime
+import uuid
 
 import pytz
 
@@ -181,3 +182,13 @@ def test_get_active_app_alerts_excludes_dismissed_for_user(client, member_token,
     rv = client.get("/api/app-alerts")
     assert rv.status_code == 200
     assert len(rv.json) == 1
+
+
+def test_dismissing_an_unknown_app_alert_returns_404(client, member_token):
+    rv = client.post(
+        "/api/account/app-alert-dismissals",
+        token=member_token,
+        json={"alertId": str(uuid.uuid4())},
+    )
+    assert rv.status_code == 404
+    assert AppAlertDismissal.query.count() == 0
