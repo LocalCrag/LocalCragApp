@@ -1,5 +1,8 @@
 import {
+  AfterViewInit,
   Component,
+  computed,
+  DestroyRef,
   ElementRef,
   forwardRef,
   Injector,
@@ -23,6 +26,7 @@ import {
   NG_VALIDATORS,
   NG_VALUE_ACCESSOR,
   NgControl,
+  TouchedChangeEvent,
   ValidationErrors,
   Validator,
 } from '@angular/forms';
@@ -32,6 +36,7 @@ import { Store } from '@ngrx/store';
 import { selectInstanceSettingsState } from '../../../../../ngrx/selectors/instance-settings.selectors';
 import { selectCurrentUser } from '../../../../../ngrx/selectors/auth.selectors';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -86,7 +91,7 @@ import {
   ],
 })
 export class SingleImageUploadComponent
-  implements OnInit, ControlValueAccessor, Validator
+  implements OnInit, AfterViewInit, ControlValueAccessor, Validator
 {
   @ViewChild('focusStage') focusStage?: ElementRef<HTMLElement>;
 
@@ -120,7 +125,18 @@ export class SingleImageUploadComponent
   private inj = inject(Injector);
   private store = inject(Store);
   private uploadService = inject(UploadService);
+  private destroyRef = inject(DestroyRef);
   private pendingUploads = 0;
+  private readonly uploading = signal(false);
+  private readonly touched = signal(false);
+
+  /**
+   * Saving is blocked while an upload runs. The forms mark their controls as
+   * touched on a rejected save, which is when the reason is shown.
+   */
+  public readonly showUploadingHint = computed(
+    () => this.uploading() && this.touched(),
+  );
   private persistedFocusY: ImageFocusY | null = null;
 
   /**
@@ -135,6 +151,25 @@ export class SingleImageUploadComponent
     this.store.select(selectCurrentUser).subscribe((user) => {
       this.currentUser.set(user);
     });
+  }
+
+  /**
+   * Follows the touched state of the bound control. It is only available once
+   * the form directive on the host element has been initialised.
+   */
+  ngAfterViewInit() {
+    const control = this.formControl?.control;
+    if (!control) {
+      return;
+    }
+    this.touched.set(control.touched);
+    control.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event instanceof TouchedChangeEvent) {
+          this.touched.set(event.touched);
+        }
+      });
   }
 
   /**
@@ -318,6 +353,7 @@ export class SingleImageUploadComponent
    */
   private setPendingUploads(count: number): void {
     this.pendingUploads = count;
+    this.uploading.set(count > 0);
     this.formControl?.control?.updateValueAndValidity({ emitEvent: false });
   }
 

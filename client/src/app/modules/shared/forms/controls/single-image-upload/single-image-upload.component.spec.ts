@@ -6,7 +6,9 @@ import {
 import { Component, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockStore } from '@ngrx/store/testing';
+import { initialDeviceState } from '../../../../../ngrx/reducers/device.reducers';
 import { initialInstanceSettingsState } from '../../../../../ngrx/reducers/instance-settings.reducers';
 import { ApiService } from '../../../../../services/core/api.service';
 import { UploadService } from '../../../../../services/crud/upload.service';
@@ -25,6 +27,23 @@ class HostComponent {
   upload = viewChild.required(SingleImageUploadComponent);
 }
 
+const testProviders = () => [
+  provideHttpClient(),
+  provideHttpClientTesting(),
+  provideMockStore({
+    initialState: {
+      auth: { user: null },
+      device: initialDeviceState,
+      instanceSettings: initialInstanceSettingsState,
+    },
+  }),
+  {
+    provide: ApiService,
+    useValue: { uploader: { uploadFile: () => UPLOAD_URL } },
+  },
+  { provide: UploadService, useValue: {} },
+];
+
 describe('SingleImageUploadComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
@@ -34,21 +53,7 @@ describe('SingleImageUploadComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideMockStore({
-          initialState: {
-            auth: { user: null },
-            instanceSettings: initialInstanceSettingsState,
-          },
-        }),
-        {
-          provide: ApiService,
-          useValue: { uploader: { uploadFile: () => UPLOAD_URL } },
-        },
-        { provide: UploadService, useValue: {} },
-      ],
+      providers: testProviders(),
     });
     // The pending state is under test, not the markup of the control.
     TestBed.overrideComponent(SingleImageUploadComponent, {
@@ -108,5 +113,79 @@ describe('SingleImageUploadComponent', () => {
 
     second.flush([{ id: 'file-2', filename: 'b.jpg' }]);
     expect(host.form.valid).toBe(true);
+  });
+});
+
+describe('SingleImageUploadComponent uploading hint', () => {
+  const HINT = 'Please wait until the upload has finished.';
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+  let http: HttpTestingController;
+  const photo = () => new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+  const hint = (): HTMLElement | null => {
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector(
+      '[data-cy="image-upload-uploading-hint"]',
+    );
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [
+        HostComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: { 'singleImageUploader.uploadInProgressHint': HINT } },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: testProviders(),
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('shows no hint without an upload, even after a rejected save', () => {
+    expect(hint()).toBeNull();
+
+    host.form.markAllAsTouched();
+
+    expect(hint()).toBeNull();
+  });
+
+  it('shows no hint during an upload before a save was tried', () => {
+    host.upload().uploadFiles([photo()]);
+
+    expect(hint()).toBeNull();
+
+    http.expectOne(UPLOAD_URL).flush([{ id: 'file-1', filename: 'a.jpg' }]);
+  });
+
+  it('shows the hint when a save is tried during an upload, until the upload has finished', () => {
+    host.upload().uploadFiles([photo()]);
+    // What the forms do when a save is rejected because the form is invalid.
+    host.form.markAllAsTouched();
+
+    expect(hint()?.textContent?.trim()).toBe(HINT);
+
+    http.expectOne(UPLOAD_URL).flush([{ id: 'file-1', filename: 'a.jpg' }]);
+
+    expect(hint()).toBeNull();
+  });
+
+  it('removes the hint when the upload fails', () => {
+    host.upload().uploadFiles([photo()]);
+    host.form.markAllAsTouched();
+    expect(hint()).not.toBeNull();
+
+    http
+      .expectOne(UPLOAD_URL)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(hint()).toBeNull();
   });
 });
