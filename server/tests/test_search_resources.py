@@ -376,6 +376,15 @@ def test_search_allows_non_ascii_names(client):
     assert rv.status_code == 200, rv.text
 
 
+def test_search_allows_slashes_in_query(client):
+    _enable_fuzzystrmatch()
+    # A slash arrives percent-encoded and is decoded before routing.
+    for query in ("6a%2F6b", "Hin%2FHer", "trailing%2F"):
+        rv = client.get(f"/api/search/{query}")
+        assert rv.status_code == 200, query
+        assert isinstance(rv.json, list)
+
+
 def test_search_is_rate_limited_per_client_address(client):
     from messages.messages import ResponseMessage
     from resources.search_resources import SEARCH_RATE_LIMIT_MAX
