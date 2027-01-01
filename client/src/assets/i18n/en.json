@@ -1404,6 +1404,7 @@
   "rockExplorer.publishNoGeometry": "Add paths, parking, or images before publishing.",
   "rockExplorer.loadError": "Could not load features",
   "rockExplorer.publishSuccess": "Feature published.",
+  "rockExplorer.publishImagesPending": "Queued images could not be uploaded. The draft was not published, please try again.",
   "rockExplorer.recordGeoDenied": "Location permission denied. Recording stopped.",
   "rockExplorer.imageUploadSuccess": "Image added",
   "rockExplorer.imageQueuedOffline": "Image queued — will upload when the draft syncs.",

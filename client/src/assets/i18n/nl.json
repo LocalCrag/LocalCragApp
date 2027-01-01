@@ -1404,6 +1404,7 @@
   "rockExplorer.publishNoGeometry": "Voeg paden, parkeerplaatsen of afbeeldingen toe vóór publiceren.",
   "rockExplorer.loadError": "Laden mislukt",
   "rockExplorer.publishSuccess": "Feature gepubliceerd.",
+  "rockExplorer.publishImagesPending": "De wachtende afbeeldingen konden niet worden geüpload. Het concept is niet gepubliceerd, probeer het opnieuw.",
   "rockExplorer.recordGeoDenied": "Locatietoegang geweigerd. Opname gestopt.",
   "rockExplorer.imageUploadSuccess": "Afbeelding toegevoegd",
   "rockExplorer.imageQueuedOffline": "Afbeelding in wachtrij — upload na sync.",

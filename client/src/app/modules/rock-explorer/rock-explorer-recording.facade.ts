@@ -806,6 +806,19 @@ export class RockExplorerRecordingFacade {
         return;
       }
 
+      // Queued photos must reach the draft first: after publish a member may
+      // no longer add images, and deleting the local draft drops the queue.
+      const queuedImages = await this.pendingImages.drainForLocalId(
+        localId,
+        draft.serverId,
+      );
+      if (queuedImages > 0) {
+        toast.error(
+          this.transloco.translate(marker('rockExplorer.publishImagesPending')),
+        );
+        return;
+      }
+
       session.feature.geometry = geometry;
       session.feature.status = 'published';
       session.feature.recordingDeviceId = null;
@@ -815,12 +828,6 @@ export class RockExplorerRecordingFacade {
       const published = await firstValueFrom(
         this.rockExplorerService.publishFeature(session.feature, deviceId),
       );
-
-      try {
-        await this.pendingImages.drainForLocalId(localId, published.id);
-      } catch {
-        // best-effort
-      }
 
       await this.draftStore.deleteLocal(localId);
 
