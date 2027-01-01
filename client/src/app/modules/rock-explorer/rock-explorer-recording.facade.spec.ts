@@ -8,6 +8,7 @@ import { FeatureCollection, Geometry, Polygon } from 'geojson';
 import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
+import { Tag } from '../../models/tag';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
 import { GalleryService } from '../../services/crud/gallery.service';
 import { RockExplorerService } from '../../services/crud/rock-explorer.service';
@@ -813,6 +814,67 @@ describe('RockExplorerRecordingFacade', () => {
       facade.syncRecordingSessionFromEditedFeature(other);
       await facade.persistAndSync(true);
       expect((await store.get(localId))?.title).toBeNull();
+    });
+
+    it('keeps topo links saved in the panel for the next sync and after a reload', async () => {
+      const localId = await recordTriangle();
+      const saved = serverFeature('srv-1');
+      saved.topoLinks = [
+        Tag.deserialize({
+          objectType: 'Crag',
+          object: { id: 'crag-1', name: 'Crag', slug: 'crag' },
+        }),
+      ];
+      facade.syncRecordingSessionFromEditedFeature(saved);
+      await facade.persistAndSync(true);
+
+      const sent = api.updateFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(RockExplorerFeature.serialize(sent).topoLinks).toEqual([
+        { objectType: 'Crag', objectId: 'crag-1' },
+      ]);
+      const restored = RockExplorerRecordingSession.hydrateFromSnapshot(
+        (await store.get(localId))!.snapshot,
+      );
+      expect(restored.feature.topoLinks).toEqual(saved.topoLinks);
+    });
+  });
+
+  describe('syncRecordingSessionFromSavedMisc', () => {
+    const parking = {
+      id: 'parking-1',
+      lat: 50.1,
+      lng: 8.1,
+      title: 'Lot',
+      description: null,
+    };
+
+    it('keeps parking sites saved in the Misc tab for the next sync', async () => {
+      const localId = await recordTriangle();
+      const saved = serverFeature('srv-1');
+      saved.parkingSites = [parking];
+      api.updateFeature.mockClear();
+
+      facade.syncRecordingSessionFromSavedMisc(saved);
+      await facade.persistAndSync(true);
+
+      const sent = api.updateFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(sent.parkingSites).toEqual([parking]);
+      expect(
+        (await store.get(localId))!.snapshot.feature['parkingSites'],
+      ).toEqual([parking]);
+    });
+
+    it('ignores the Misc tab of another feature', async () => {
+      const localId = await recordTriangle();
+      const other = serverFeature('other');
+      other.parkingSites = [parking];
+
+      facade.syncRecordingSessionFromSavedMisc(other);
+      await facade.persistAndSync(true);
+
+      expect(
+        (await store.get(localId))!.snapshot.feature['parkingSites'],
+      ).toEqual([]);
     });
   });
 
