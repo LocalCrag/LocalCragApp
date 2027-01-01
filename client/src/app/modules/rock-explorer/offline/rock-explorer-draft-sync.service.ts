@@ -149,7 +149,12 @@ export class RockExplorerDraftSyncService {
         }
         // Status 0 / unreachable: fail immediately so sync chrome turns red
         // (retries only help for transient 5xx / timeouts with a real response).
-        if (this.isNetworkFailure(err) || attempt >= MAX_TRANSIENT_ATTEMPTS) {
+        // A 4xx answer will not change on retry either: one request per flush.
+        if (
+          this.isNetworkFailure(err) ||
+          this.isPermanentFailure(err) ||
+          attempt >= MAX_TRANSIENT_ATTEMPTS
+        ) {
           await this.store.patch(op.localId, { syncStatus: 'error' });
           return 'failed';
         }
@@ -178,6 +183,21 @@ export class RockExplorerDraftSyncService {
     feature.status = 'draft';
     feature.recordingDeviceId = draft.deviceId;
 
+    if (draft.serverId) {
+      feature.id = draft.serverId;
+      try {
+        await firstValueFrom(this.api.updateFeature(feature));
+      } catch (err) {
+        if (!this.isGoneOnServer(err)) {
+          throw err;
+        }
+        // The server draft was deleted (feature panel, other device) while
+        // this one still has unsent changes: upload it again as a new draft
+        // instead of sending updates to a 404 forever.
+        draft.serverId = null;
+        await this.store.patch(localId, { serverId: null });
+      }
+    }
     if (!draft.serverId) {
       const created = await firstValueFrom(this.api.createFeature(feature));
       await this.store.patch(localId, {
@@ -186,9 +206,6 @@ export class RockExplorerDraftSyncService {
       });
       // Keep live feature id aligned for subsequent updates in same drain
       draft.serverId = created.id;
-    } else {
-      feature.id = draft.serverId;
-      await firstValueFrom(this.api.updateFeature(feature));
     }
 
     if (draft.serverId) {
@@ -202,6 +219,20 @@ export class RockExplorerDraftSyncService {
 
   private isDeviceLockConflict(err: unknown): boolean {
     return err instanceof HttpErrorResponse && err.status === 409;
+  }
+
+  private isGoneOnServer(err: unknown): boolean {
+    return err instanceof HttpErrorResponse && err.status === 404;
+  }
+
+  /** Client errors other than lock conflict, request timeout and rate limit. */
+  private isPermanentFailure(err: unknown): boolean {
+    return (
+      err instanceof HttpErrorResponse &&
+      err.status >= 400 &&
+      err.status < 500 &&
+      ![408, 409, 429].includes(err.status)
+    );
   }
 
   private isNetworkFailure(err: unknown): boolean {
