@@ -198,7 +198,12 @@ from resources.scale_resources import (
     SetDefaultScale,
     UpdateScale,
 )
-from resources.search_resources import CreateRecentSearch, GetRecentSearches, Search
+from resources.search_resources import (
+    CreateRecentSearch,
+    GetRecentSearches,
+    Search,
+    SearchQueryConverter,
+)
 from resources.sector_resources import (
     CreateSector,
     DeleteSector,
@@ -384,7 +389,9 @@ def configure_api(app):
 
     # Search API
     search_bp = Blueprint("search", __name__)
-    search_bp.add_url_rule("/<string:query>", view_func=Search.as_view("search"))
+    # Not "string": a query may contain slashes ("6a/6b"), which are decoded before routing.
+    app.url_map.converters["search_query"] = SearchQueryConverter
+    search_bp.add_url_rule("/<search_query:query>", view_func=Search.as_view("search"))
     app.register_blueprint(search_bp, url_prefix="/api/search")
 
     mentions_bp = Blueprint("mentions", __name__)

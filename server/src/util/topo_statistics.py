@@ -183,12 +183,9 @@ def _ascents_per_year(line_ids):
 
 
 def _first_ascents_per_year(line_query):
-    rows = (
-        line_query.filter(Line.fa_year.isnot(None))
-        .with_entities(Line.fa_year, func.count(Line.id))
-        .group_by(Line.fa_year)
-        .all()
-    )
+    # A line stores either a year or an exact date, so the year is taken from whichever is set.
+    year_col = func.coalesce(Line.fa_year, func.extract("year", Line.fa_date))
+    rows = line_query.filter(year_col.isnot(None)).with_entities(year_col, func.count(Line.id)).group_by(year_col).all()
     return {str(int(year)): int(count) for year, count in rows if year is not None}
 
 

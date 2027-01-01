@@ -49,6 +49,7 @@ from util.propagating_boolean_attrs import (
 from util.scheduled_closure import (
     apply_closable_configuration,
     finalize_closable_save,
+    request_closure_materialization,
 )
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
@@ -161,6 +162,8 @@ class MoveLine(MethodView):
 
         db.session.add(line)
         db.session.commit()
+        # The closed flags depend on the parent chain, which has just changed.
+        request_closure_materialization()
         return line_search_schema.dump(line), 200
 
 

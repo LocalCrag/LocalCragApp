@@ -1,4 +1,5 @@
 from flask import current_app, jsonify, request
+from psycopg import DataError as PsycopgDataError
 from psycopg.errors import InvalidTextRepresentation
 from sqlalchemy.exc import DataError
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -11,6 +12,15 @@ from error_handling.http_exceptions.not_found import NotFound
 from error_handling.http_exceptions.too_many_requests import TooManyRequests
 from error_handling.http_exceptions.unauthorized import Unauthorized
 from messages.messages import ResponseMessage
+
+
+def _is_nul_byte_error(error) -> bool:
+    """
+    Whether the driver refused a string parameter because it contains a NUL byte.
+
+    psycopg raises this itself before the statement is sent, as a plain DataError without an SQLSTATE.
+    """
+    return type(error) is PsycopgDataError and error.sqlstate is None and "NUL (0x00)" in str(error)
 
 
 def setup_http_error_handlers(app):
@@ -65,9 +75,10 @@ def setup_http_error_handlers(app):
     def handle_data_error(error):
         """
         A value from the request that the database cannot read as the column's type, for example an id that is
-        no UUID, is the caller's mistake and not a server error. Other data errors stay server errors.
+        no UUID, is the caller's mistake and not a server error. The same goes for a string with a NUL byte,
+        which PostgreSQL cannot store or compare in any text column. Other data errors stay server errors.
         """
-        if not isinstance(error.orig, InvalidTextRepresentation):
+        if not isinstance(error.orig, InvalidTextRepresentation) and not _is_nul_byte_error(error.orig):
             raise error
         response = jsonify(BadRequest("Invalid id or value").to_dict())
         response.status_code = BadRequest.status_code
