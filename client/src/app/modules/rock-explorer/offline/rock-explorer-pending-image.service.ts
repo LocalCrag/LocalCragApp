@@ -119,12 +119,11 @@ export class RockExplorerPendingImageService {
     tag.object = feature;
     tag.objectType = ObjectType.RockExplorerFeature;
     galleryImage.tags = [tag];
+    // Position goes with the create: a second request could fail after the
+    // image exists, and the next drain would then upload it again.
+    galleryImage.lat = row.lat;
+    galleryImage.lng = row.lng;
 
-    const created = await firstValueFrom(
-      this.galleryService.createGalleryImage(galleryImage),
-    );
-    created.lat = row.lat;
-    created.lng = row.lng;
-    await firstValueFrom(this.galleryService.updateGalleryImage(created));
+    await firstValueFrom(this.galleryService.createGalleryImage(galleryImage));
   }
 }
