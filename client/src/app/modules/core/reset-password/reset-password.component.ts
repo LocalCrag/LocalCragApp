@@ -1,11 +1,13 @@
 import { takeOneTimeToken } from '../../../utility/one-time-token-url';
 import {
   Component,
+  DestroyRef,
   HostBinding,
   OnInit,
   ViewChild,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, of } from 'rxjs';
@@ -67,6 +69,7 @@ export class ResetPasswordComponent implements OnInit {
   private store = inject<Store<AppState>>(Store);
   private router = inject(Router);
   private title = inject(Title);
+  private destroyRef = inject(DestroyRef);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
 
@@ -91,11 +94,14 @@ export class ResetPasswordComponent implements OnInit {
     this.loadingState$ = this.store.pipe(
       select(selectResetPasswordLoadingState),
     );
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('resetPasswordBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('resetPasswordBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   /**

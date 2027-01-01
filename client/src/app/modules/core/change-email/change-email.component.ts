@@ -1,4 +1,12 @@
-import { Component, HostBinding, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostBinding,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HlmAlert } from '@spartan-ng/helm/alert';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -30,13 +38,17 @@ export class ChangeEmailComponent implements OnInit {
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
   private title = inject(Title);
+  private destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('changeEmailTabTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('changeEmailTabTitle'))} - ${instanceName}`,
+        );
+      });
     const cancel = this.route.snapshot.data['cancelEmailChange'] === true;
     this.cancelMode.set(cancel);
     // main.ts takes the id out of the mail link before the app starts, so it is not in the route.

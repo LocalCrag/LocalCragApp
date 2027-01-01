@@ -1,4 +1,11 @@
-import { Component, HostBinding, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostBinding,
+  OnInit,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -21,16 +28,20 @@ export class NotFoundComponent implements OnInit {
   public previousUrl: string;
 
   private title = inject(Title);
+  private destroyRef = inject(DestroyRef);
   private navigationService = inject(NavigationService);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
 
   ngOnInit() {
     this.previousUrl = this.navigationService.getPreviousUrl();
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('notFoundPageBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('notFoundPageBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 }

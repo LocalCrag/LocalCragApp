@@ -1,4 +1,11 @@
-import { Component, HostBinding, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostBinding,
+  OnInit,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Title } from '@angular/platform-browser';
@@ -17,14 +24,18 @@ export class RegisterCheckMailboxComponent implements OnInit {
   @HostBinding('class.auth-view') authView: boolean = true;
 
   private title = inject(Title);
+  private destroyRef = inject(DestroyRef);
   private store = inject(Store);
   private translocoService = inject(TranslocoService);
 
   ngOnInit() {
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('registerCheckMailboxBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('registerCheckMailboxBrowserTitle'))} - ${instanceName}`,
+        );
+      });
   }
 }

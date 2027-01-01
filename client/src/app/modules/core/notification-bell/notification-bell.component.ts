@@ -169,8 +169,10 @@ export class NotificationBellComponent implements OnInit {
     }
     // Skip next refresh as markItemDismissed will trigger a refresh
     this.skipNextRefresh = true;
-    this.notificationsService.dismiss(item.id).subscribe(() => {
-      this.markItemDismissed(item.id);
+    this.notificationsService.dismiss(item.id).subscribe({
+      next: () => this.markItemDismissed(item.id),
+      // Nothing was dismissed, so no update follows that the flag could skip.
+      error: () => (this.skipNextRefresh = false),
     });
   }
 

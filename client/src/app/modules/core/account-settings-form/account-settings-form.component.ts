@@ -150,6 +150,7 @@ export class AccountSettingsFormComponent implements OnInit {
           this.store.dispatch(toastNotification('ACCOUNT_SETTINGS_UPDATED'));
           this.loadingState.set(LoadingState.DEFAULT);
         },
+        error: () => this.loadingState.set(LoadingState.DEFAULT),
       });
     } else {
       this.formDirective.markAsTouched();
