@@ -24,6 +24,7 @@ from util.auth_session import (
 )
 from util.html_inline_styles import sanitize_wysiwyg_html
 from util.propagating_boolean_attrs import update_line_propagating_boolean_attr
+from util.scheduled_closure import request_closure_materialization
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
 from util.suggestions import (
@@ -198,6 +199,8 @@ class MoveTopoImage(MethodView):
             )
 
         db.session.commit()
+        # The closed flags depend on the parent chain, which has just changed.
+        request_closure_materialization()
         return topo_image_search_schema.dump(topo_image), 200
 
 

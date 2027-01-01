@@ -9,7 +9,7 @@ import {
 } from '../../ngrx/selectors/instance-settings.selectors';
 import { Actions, ofType } from '@ngrx/effects';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { loginSuccess } from '../../ngrx/actions/auth.actions';
+import { newAuthCredentials } from '../../ngrx/actions/auth.actions';
 import {
   distinctUntilChanged,
   filter,
@@ -197,9 +197,14 @@ export class LanguageService {
             this.changeLanguage().subscribe();
           });
         this.actions$
-          .pipe(ofType(loginSuccess), takeUntilDestroyed(this.destroyRef))
+          // newAuthCredentials follows every way of getting a session: the login form,
+          // the login after a password reset and the restored session on page load.
+          .pipe(ofType(newAuthCredentials), takeUntilDestroyed(this.destroyRef))
           .subscribe((action) => {
-            this.setUserLanguage(action.loginResponse.user.accountLanguage);
+            const language = action.loginResponse.user?.accountLanguage;
+            if (language) {
+              this.setUserLanguage(language);
+            }
           });
       }),
     );

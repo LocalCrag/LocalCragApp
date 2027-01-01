@@ -4,9 +4,11 @@ from flask import current_app
 
 from extensions import db
 from models.enums.notification_type_enum import NotificationTypeEnum
+from models.file import File
 from models.line import Line
 from models.notification import Notification
 from models.user import User
+from tests.test_line_resources import _boulder_line_payload
 from util.rate_limit import reset_mail_rate_limits
 from util.user_mentions import (
     MENTION_NOTIFICATION_MAX,
@@ -257,6 +259,10 @@ def _mentions(users) -> str:
     return "".join(_mention_button("user", user.id, user.lastname) for user in users)
 
 
+def _mentions_by_id(user_ids) -> str:
+    return "".join(_mention_button("user", user_id) for user_id in user_ids)
+
+
 def _post_comment(client, token, message: str):
     return client.post(
         "/api/comments",
@@ -338,6 +344,99 @@ def test_moderators_are_exempt_from_the_mention_budget(client, moderator_token):
         for batch in (users[0:10], users[10:20], users[20:30], users[30:40]):
             assert _post_comment(client, moderator_token, _mentions(batch)).status_code == 201
         assert _mention_count(moderator) == MENTION_NOTIFICATION_MAX + 10
+    finally:
+        current_app.config["RATE_LIMIT_ENABLED"] = False
+        reset_mail_rate_limits()
+
+
+def _entity_mention_notes(user_id, entity_type, entity_id):
+    return Notification.query.filter_by(
+        user_id=user_id,
+        type=NotificationTypeEnum.USER_MENTION,
+        entity_type=entity_type,
+        entity_id=entity_id,
+    ).all()
+
+
+def _create_draft_line_with_mentions(client, token, description: str):
+    payload = _boulder_line_payload("Mentioning Draft", 10)
+    payload["description"] = description
+    created = client.post("/api/areas/shark-attack/lines", token=token, json=payload)
+    assert created.status_code == 201, created.text
+    assert created.json["publicationStatus"] == "draft"
+    return created.json
+
+
+def test_mentions_in_a_draft_line_notify_when_it_is_published(client, member_token, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    user = User.find_by_email("user@localcrag.invalid.org")
+    moderator = User.find_by_email("moderator@localcrag.invalid.org")
+    draft = _create_draft_line_with_mentions(client, member_token, _mentions_by_id([member.id, user.id, moderator.id]))
+
+    # The draft is hidden from the user. The moderator can open it and is notified right away.
+    assert _entity_mention_notes(user.id, "line", draft["id"]) == []
+    assert len(_entity_mention_notes(moderator.id, "line", draft["id"])) == 1
+
+    published = client.post(f"/api/lines/{draft['slug']}/publish", token=admin_token, json={"message": None})
+    assert published.status_code == 200, published.text
+
+    notes = _entity_mention_notes(user.id, "line", draft["id"])
+    assert len(notes) == 1
+    assert notes[0].actor_id == member.id
+    assert len(_entity_mention_notes(moderator.id, "line", draft["id"])) == 1
+    assert _entity_mention_notes(member.id, "line", draft["id"]) == []
+
+
+def test_mentions_in_a_rejected_draft_line_never_notify(client, member_token, admin_token):
+    user = User.find_by_email("user@localcrag.invalid.org")
+    draft = _create_draft_line_with_mentions(client, member_token, _mentions_by_id([user.id]))
+
+    rejected = client.post(f"/api/lines/{draft['slug']}/reject", token=admin_token, json={"message": None})
+    assert rejected.status_code == 204, rejected.text
+
+    assert _entity_mention_notes(user.id, "line", draft["id"]) == []
+
+
+def test_mentions_in_a_draft_topo_image_notify_when_it_is_published(client, member_token, admin_token):
+    member = User.find_by_email("member@localcrag.invalid.org")
+    user = User.find_by_email("user@localcrag.invalid.org")
+    created = client.post(
+        "/api/areas/shark-attack/topo-images",
+        token=member_token,
+        json={
+            "image": str(File.query.first().id),
+            "title": "Draft wall",
+            "description": _mentions_by_id([user.id]),
+            "mapMarkers": [],
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json["publicationStatus"] == "draft"
+    image_id = created.json["id"]
+    assert _entity_mention_notes(user.id, "topo_image", image_id) == []
+
+    published = client.post(f"/api/topo-images/{image_id}/publish", token=admin_token, json={"message": None})
+    assert published.status_code == 200, published.text
+
+    notes = _entity_mention_notes(user.id, "topo_image", image_id)
+    assert len(notes) == 1
+    assert notes[0].actor_id == member.id
+
+
+def test_mentions_of_a_published_draft_use_the_budget_of_its_author(client, member_token, admin_token):
+    current_app.config["RATE_LIMIT_ENABLED"] = True
+    reset_mail_rate_limits()
+    try:
+        member = User.find_by_email("member@localcrag.invalid.org")
+        users = _extra_users(MENTION_NOTIFICATION_MAX + 4)
+        draft = _create_draft_line_with_mentions(client, member_token, _mentions(users))
+        assert _mention_count(member) == 0
+
+        published = client.post(f"/api/lines/{draft['slug']}/publish", token=admin_token, json={"message": None})
+        assert published.status_code == 200, published.text
+
+        assert _mention_count(member) == MENTION_NOTIFICATION_MAX
+        assert _mention_count(User.find_by_email("admin@localcrag.invalid.org")) == 0
     finally:
         current_app.config["RATE_LIMIT_ENABLED"] = False
         reset_mail_rate_limits()
