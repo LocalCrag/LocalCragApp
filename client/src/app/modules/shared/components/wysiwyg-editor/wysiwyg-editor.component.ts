@@ -27,7 +27,12 @@ import {
 } from '@angular/forms';
 import { $insertGeneratedNodes } from '@lexical/clipboard';
 import { $generateNodesFromDOM } from '@lexical/html';
-import { $isLinkNode, $toggleLink, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import {
+  $createLinkNode,
+  $isLinkNode,
+  $toggleLink,
+  TOGGLE_LINK_COMMAND,
+} from '@lexical/link';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -543,6 +548,15 @@ export class WysiwygEditorComponent
     this.editor.update(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection) && selection.isCollapsed()) {
+        if (!linkFromSelection(selection)) {
+          // Inserted text merges into the text at the caret, and `$toggleLink`
+          // on a caret links that whole text. Insert the link as its own node.
+          const text = $createTextNode(label);
+          text.setFormat(selection.format);
+          text.setStyle(selection.style);
+          selection.insertNodes([$createLinkNode(url).append(text)]);
+          return;
+        }
         selection.insertText(label);
       }
       $toggleLink(url);
