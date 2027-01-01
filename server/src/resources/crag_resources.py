@@ -40,6 +40,7 @@ from util.scheduled_closure import (
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
 from util.topo_entity_counts import attach_crag_counts
+from util.topo_grade_distributions import add_crag_grade_distributions
 from util.validators import validate_order_payload
 from webargs_schemas.crag_args import crag_args
 
@@ -53,7 +54,9 @@ class GetCrags(MethodView):
         crags: Crag = Crag.return_all(order_by=lambda: Crag.order_index.asc())
         attach_crag_counts(crags)
         SecretService.attach_secret_flags(crags)
-        return jsonify(crags_schema.dump(crags)), 200
+        dumped_crags = crags_schema.dump(crags)
+        add_crag_grade_distributions(dumped_crags)
+        return jsonify(dumped_crags), 200
 
 
 class FindCragsByName(MethodView):

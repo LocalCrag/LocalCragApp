@@ -216,6 +216,9 @@
                   @if (menuItem.type === menuItemTypes.MENU_PAGE) {
                     <span>&nbsp;({{ menuItem.menuPage.title }})</span>
                   }
+                  @if (menuItem.type === menuItemTypes.URL) {
+                    <span>&nbsp;({{ menuItem.title }})</span>
+                  }
                 </div>
                 <div class="lc-button-group grow-0">
                   <a

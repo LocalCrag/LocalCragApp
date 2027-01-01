@@ -107,22 +107,24 @@
       >
     </div>
 
-    <div>
-      <div class="font-semibold mb-2">
-        {{ t("advancedFiltersClimbSection") }}
+    @if (offerClimbFilter) {
+      <div>
+        <div class="font-semibold mb-2">
+          {{ t("advancedFiltersClimbSection") }}
+        </div>
+        <hlm-select [itemToString]="selectLabel" [(ngModel)]="draft.climbState"
+          ><hlm-select-trigger class="w-full"
+            ><hlm-select-value /></hlm-select-trigger
+          ><hlm-select-content *hlmSelectPortal>
+            @for (option of climbOptions; track option.value) {
+              <hlm-select-item [value]="option.value">{{
+                option.label
+              }}</hlm-select-item>
+            }
+          </hlm-select-content></hlm-select
+        >
       </div>
-      <hlm-select [itemToString]="selectLabel" [(ngModel)]="draft.climbState"
-        ><hlm-select-trigger class="w-full"
-          ><hlm-select-value /></hlm-select-trigger
-        ><hlm-select-content *hlmSelectPortal>
-          @for (option of climbOptions; track option.value) {
-            <hlm-select-item [value]="option.value">{{
-              option.label
-            }}</hlm-select-item>
-          }
-        </hlm-select-content></hlm-select
-      >
-    </div>
+    }
 
     <div *isOutdoorMode="true">
       <div class="font-semibold mb-2">

@@ -89,9 +89,10 @@ export class ForgotPasswordComponent implements OnInit {
     if (this.forgotPasswordForm.valid) {
       this.store.dispatch(
         forgotPassword({
-          email: (
-            this.forgotPasswordForm.get('email').value as string
-          ).toLowerCase(),
+          // Autofill and copy-paste often add a space that matches no account.
+          email: (this.forgotPasswordForm.get('email').value as string)
+            .trim()
+            .toLowerCase(),
         }),
       );
     } else {

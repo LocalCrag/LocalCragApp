@@ -462,6 +462,7 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
         break;
       case 'miscSaved':
         this.mapInteraction.onMiscSaved(cmd.feature);
+        this.recording.syncRecordingSessionFromSavedMisc(cmd.feature);
         break;
       case 'focusPathGeometry':
         this.mapInteraction.fitMapToPositions(cmd.positions);
@@ -900,9 +901,27 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
           this.closePanel();
         }
       },
-      error: () => {
+      error: async (error: unknown) => {
+        // A recording draft keeps its info on the device while offline.
+        const kept = await this.recording.keepEditedInfoForLaterSync(
+          feature,
+          error,
+        );
         this.ui.saving.set(false);
-        toast.error(this.transloco.translate(marker('rockExplorer.saveError')));
+        if (!kept) {
+          toast.error(
+            this.transloco.translate(marker('rockExplorer.saveError')),
+          );
+          return;
+        }
+        toast.info(
+          this.transloco.translate(marker('rockExplorer.saveQueuedOffline')),
+        );
+        if (feature.id) {
+          this.applyFeatureToPanel(feature, false);
+        } else {
+          this.closePanel();
+        }
       },
     });
   }

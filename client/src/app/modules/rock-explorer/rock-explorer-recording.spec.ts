@@ -1,3 +1,5 @@
+import { RockExplorerFeature } from '../../models/rock-explorer-feature';
+import { Tag } from '../../models/tag';
 import {
   RockExplorerRecordingSession,
   distanceMeters,
@@ -157,6 +159,62 @@ describe('rock-explorer-recording', () => {
       expect(restored.activePath!.geometry.coordinates[0][1]).toBe(50.2);
       // API serialize would drop this path — snapshot must not
       expect(restored.pathsForSerialize().length).toBe(0);
+    });
+
+    it('toSnapshot / hydrateFromSnapshot keeps topo links', () => {
+      const file = {
+        id: 'file-1',
+        filename: 'a.jpg',
+        width: 3000,
+        height: 2000,
+        thumbnailXS: true,
+        thumbnailS: true,
+        thumbnailM: true,
+        thumbnailL: true,
+        thumbnailXL: true,
+      };
+      const crag = { id: 'c1', name: 'Crag', slug: 'crag' };
+      const sector = { id: 's1', name: 'Sector', slug: 'sector', crag };
+      const area = {
+        id: 'a1',
+        name: 'Area',
+        slug: 'area',
+        portraitImage: file,
+        sector,
+      };
+      const line = {
+        id: 'l1',
+        name: 'Line',
+        slug: 'line',
+        type: 'BOULDER',
+        gradeScale: 'FB',
+        authorGradeValue: 10,
+        userGradeValue: 11,
+        area,
+      };
+      session.feature.topoLinks = [
+        Tag.deserialize({ objectType: 'Crag', object: crag }),
+        Tag.deserialize({ objectType: 'Sector', object: sector }),
+        Tag.deserialize({ objectType: 'Area', object: area }),
+        Tag.deserialize({ objectType: 'Line', object: line }),
+      ];
+
+      // IndexedDB stores a structured clone; JSON is at least as strict.
+      const snapshot = JSON.parse(JSON.stringify(session.toSnapshot()));
+      const restored = RockExplorerRecordingSession.hydrateFromSnapshot(
+        snapshot,
+        'device-test',
+      );
+
+      expect(restored.feature.topoLinks).toEqual(session.feature.topoLinks);
+      expect(RockExplorerFeature.serialize(restored.feature).topoLinks).toEqual(
+        [
+          { objectType: 'Crag', objectId: 'c1' },
+          { objectType: 'Sector', objectId: 's1' },
+          { objectType: 'Area', objectId: 'a1' },
+          { objectType: 'Line', objectId: 'l1' },
+        ],
+      );
     });
   });
 });

@@ -124,15 +124,23 @@ export class AdvancedColorPickerComponent
       return;
     }
 
+    // A value written by the parent form is no user input. Emitting it would
+    // report it back through onChange and mark the parent control as dirty.
     if (color) {
-      this.colorForm.patchValue({
-        customColor: true,
-        color: color,
-      });
+      this.colorForm.patchValue(
+        {
+          customColor: true,
+          color: color,
+        },
+        { emitEvent: false },
+      );
     } else {
-      this.colorForm.patchValue({
-        customColor: false,
-      });
+      this.colorForm.patchValue(
+        {
+          customColor: false,
+        },
+        { emitEvent: false },
+      );
     }
   }
 
@@ -164,7 +172,7 @@ export class AdvancedColorPickerComponent
     }
 
     this.isDisabled = isDisabled;
-    if (this.isDisabled) this.colorForm.disable();
-    else this.colorForm.enable();
+    if (this.isDisabled) this.colorForm.disable({ emitEvent: false });
+    else this.colorForm.enable({ emitEvent: false });
   }
 }

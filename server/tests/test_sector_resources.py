@@ -252,3 +252,16 @@ def test_find_sectors_by_name_across_crags(client, moderator_token):
     res = rv.json
     assert len(res) == 1
     assert res[0]["crag"]["slug"] == "chironico"
+
+
+def test_get_sectors_includes_the_grade_distribution_of_every_sector(client):
+    rv = client.get("/api/crags/brione/sectors")
+    assert rv.status_code == 200
+    assert len(rv.json) > 0
+    non_empty = 0
+    for sector in rv.json:
+        single = client.get(f"/api/sectors/{sector['slug']}/grades")
+        assert single.status_code == 200
+        assert sector["gradeDistribution"] == single.json
+        non_empty += 1 if single.json["BOULDER"] else 0
+    assert non_empty > 0
