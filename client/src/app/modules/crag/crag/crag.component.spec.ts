@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  Router,
+} from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CragComponent } from './crag.component';
 import { CragsService } from '../../../services/crud/crags.service';
 import { RegionService } from '../../../services/crud/region.service';
@@ -21,6 +26,10 @@ import {
 describe('CragComponent', () => {
   let fixture: ComponentFixture<CragComponent>;
   let store: MockStore;
+  let route: {
+    paramMap: BehaviorSubject<ParamMap>;
+    snapshot: { paramMap: ParamMap };
+  };
   let title: { setTitle: ReturnType<typeof vi.fn> };
   let pageTitleService: {
     setPortraitTitle: ReturnType<typeof vi.fn>;
@@ -47,13 +56,17 @@ describe('CragComponent', () => {
       setTabs: vi.fn(),
     };
     const params = convertToParamMap({ 'crag-slug': 'crag-a' });
+    route = {
+      paramMap: new BehaviorSubject(params),
+      snapshot: { paramMap: params },
+    };
 
     TestBed.configureTestingModule({
       providers: [
         provideMockStore(),
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: of(params), snapshot: { paramMap: params } },
+          useValue: route,
         },
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: Title, useValue: title },
@@ -122,5 +135,23 @@ describe('CragComponent', () => {
 
     expect(title.setTitle).not.toHaveBeenCalled();
     expect(pageTitleService.setBreadcrumbs).not.toHaveBeenCalled();
+  });
+
+  it('should update the title once after the route changed to another crag', () => {
+    const other = convertToParamMap({ 'crag-slug': 'crag-b' });
+    route.snapshot.paramMap = other;
+    route.paramMap.next(other);
+    title.setTitle.mockClear();
+    pageTitleService.setBreadcrumbs.mockClear();
+
+    store.overrideSelector(
+      selectInstanceSettingsState,
+      instanceSettings('Renamed'),
+    );
+    store.refreshState();
+
+    // The updates of the crag shown before must not run as well.
+    expect(title.setTitle).toHaveBeenCalledTimes(1);
+    expect(pageTitleService.setBreadcrumbs).toHaveBeenCalledTimes(1);
   });
 });

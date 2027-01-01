@@ -146,26 +146,18 @@ export class RankingListComponent implements OnInit {
     }
 
     this.loading.set(LoadingState.LOADING);
-    if (this.crag) {
-      this.cragsService
-        .getCragGrades(this.crag.slug)
-        .subscribe((gradeDistribution) => {
-          this.interpretGradeDistribution(gradeDistribution);
-          this.loadRanking();
-        });
-    } else if (this.sector) {
-      this.sectorsService
-        .getSectorGrades(this.sector.slug)
-        .subscribe((gradeDistribution) => {
-          this.interpretGradeDistribution(gradeDistribution);
-          this.loadRanking();
-        });
-    } else {
-      this.regionService.getRegionGrades().subscribe((gradeDistribution) => {
+    const gradeDistribution$ = this.crag
+      ? this.cragsService.getCragGrades(this.crag.slug)
+      : this.sector
+        ? this.sectorsService.getSectorGrades(this.sector.slug)
+        : this.regionService.getRegionGrades();
+    gradeDistribution$.subscribe({
+      next: (gradeDistribution) => {
         this.interpretGradeDistribution(gradeDistribution);
         this.loadRanking();
-      });
-    }
+      },
+      error: () => this.showNoRanking(),
+    });
   }
 
   interpretGradeDistribution(gradeDistribution: GradeDistribution) {
@@ -244,11 +236,24 @@ export class RankingListComponent implements OnInit {
     if (this.secretRankings) {
       params.secret = '1';
     }
-    this.rankingService.getRanking(params).subscribe((rankings) => {
-      this.rankings.set(rankings);
-      this.applyRankingTypeSort();
-      this.loading.set(LoadingState.DEFAULT);
+    this.rankingService.getRanking(params).subscribe({
+      next: (rankings) => {
+        this.rankings.set(rankings);
+        this.applyRankingTypeSort();
+        this.loading.set(LoadingState.DEFAULT);
+      },
+      error: () => this.showNoRanking(),
     });
+  }
+
+  /**
+   * Leaves the loading state after a failed request. The filters are disabled
+   * while loading, so they would stay locked otherwise. The list is emptied
+   * because the old rows belong to the previous filters.
+   */
+  private showNoRanking() {
+    this.rankings.set([]);
+    this.loading.set(LoadingState.DEFAULT);
   }
 
   onRankingTypeChange() {

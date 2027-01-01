@@ -4,7 +4,7 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { ObjectType } from '../../../models/object';
 import { File as LcFile } from '../../../models/file';
@@ -82,7 +82,10 @@ describe('GalleryFormComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  async function render(context: Record<string, unknown>) {
+  async function render(
+    context: Record<string, unknown>,
+    target: Observable<unknown> = of(line()),
+  ) {
     galleryService = {
       createGalleryImage: vi.fn((image: GalleryImage) => of(image)),
       updateGalleryImage: vi.fn((image: GalleryImage) => of(image)),
@@ -111,7 +114,7 @@ describe('GalleryFormComponent', () => {
         { provide: SearchService, useValue: { search: () => of([]) } },
         {
           provide: ObjectUtilsService,
-          useValue: { getObject: vi.fn(() => of(line())) },
+          useValue: { getObject: vi.fn(() => target) },
         },
       ],
     }).compileComponents();
@@ -229,6 +232,21 @@ describe('GalleryFormComponent', () => {
       component.saveGalleryImage();
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
+    });
+  });
+
+  describe('create without a loadable preset', () => {
+    it('unlocks the tags when the object the gallery was opened from fails to load', async () => {
+      await render(
+        {
+          defaultSearchableType: ObjectType.Line,
+          defaultSearchableSlug: 'line-one',
+        },
+        throwError(() => new Error('500')),
+      );
+
+      expect(form().get('searchables')!.enabled).toBe(true);
+      expect(form().get('searchables')!.value).toEqual([]);
     });
   });
 

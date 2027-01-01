@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTransloco, TranslocoLoader } from '@jsverse/transloco';
 import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { LineType } from '../../../enums/line-type';
 import { Crag } from '../../../models/crag';
 import { Sector } from '../../../models/sector';
@@ -38,11 +38,16 @@ describe('RankingListComponent secret spot toggle', () => {
     vi.unstubAllGlobals();
   });
 
-  async function setup(spot: { crag?: Crag; sector?: Sector }) {
+  async function setup(
+    spot: { crag?: Crag; sector?: Sector },
+    gradesFail = false,
+  ) {
     getRanking = vi.fn().mockReturnValue(of([]));
     const grades = {
       [LineType.BOULDER]: { Font: { 10: 2 } },
     };
+    const gradesRequest = () =>
+      gradesFail ? throwError(() => new Error('500')) : of(grades);
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -74,15 +79,15 @@ describe('RankingListComponent secret spot toggle', () => {
         },
         {
           provide: CragsService,
-          useValue: { getCragGrades: () => of(grades) },
+          useValue: { getCragGrades: gradesRequest },
         },
         {
           provide: SectorsService,
-          useValue: { getSectorGrades: () => of(grades) },
+          useValue: { getSectorGrades: gradesRequest },
         },
         {
           provide: RegionService,
-          useValue: { getRegionGrades: () => of(grades) },
+          useValue: { getRegionGrades: gradesRequest },
         },
         {
           provide: ScalesService,
@@ -165,4 +170,38 @@ describe('RankingListComponent secret spot toggle', () => {
       expect.not.objectContaining({ secret: '1' }),
     );
   });
+
+  it('unlocks the filters and empties the list when a ranking request fails', async () => {
+    const crag = { id: 'crag-2', slug: 'public-crag', secret: false } as Crag;
+    const fixture = await setup({ crag });
+    const component = fixture.componentInstance;
+    component.rankings.set([{} as never]);
+    getRanking.mockReturnValue(throwError(() => new Error('500')));
+
+    component.loadRanking();
+
+    expect(component.loading()).toBe(component.loadingStates.DEFAULT);
+    expect(component.rankings()).toEqual([]);
+
+    getRanking.mockReturnValue(of([]));
+    component.loadRanking();
+
+    expect(component.loading()).toBe(component.loadingStates.DEFAULT);
+  });
+
+  it.each([
+    ['crag', { crag: { id: 'crag-2', slug: 'public-crag' } as Crag }],
+    ['sector', { sector: { id: 'sector-2', slug: 'a-sector' } as Sector }],
+    ['region', {}],
+  ])(
+    'leaves the loading state when the %s grades fail to load',
+    async (_label, spot) => {
+      const fixture = await setup(spot, true);
+
+      expect(fixture.componentInstance.loading()).toBe(
+        fixture.componentInstance.loadingStates.DEFAULT,
+      );
+      expect(getRanking).not.toHaveBeenCalled();
+    },
+  );
 });

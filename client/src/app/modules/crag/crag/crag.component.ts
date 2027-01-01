@@ -13,7 +13,7 @@ import { Crag } from '../../../models/crag';
 import { TRANSLOCO_SCOPE, TranslocoService } from '@jsverse/transloco';
 import { environment } from '../../../../environments/environment';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { EMPTY, forkJoin, throwError } from 'rxjs';
+import { EMPTY, forkJoin, Subscription, throwError } from 'rxjs';
 import { catchError, map, take } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
@@ -80,11 +80,20 @@ export class CragComponent implements OnInit {
   private closureBannerService = inject(ClosureBannerService);
   private regionService = inject(RegionService);
 
+  /**
+   * Title and tab updates of the crag that is shown. They are replaced when the
+   * route changes to another crag, so they don't pile up on a reused page.
+   */
+  private entitySubscriptions = new Subscription();
+
   ngOnInit() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
         this.closureBannerService.setReasons([]);
+        this.entitySubscriptions.unsubscribe();
+        const entitySubscriptions = new Subscription();
+        this.entitySubscriptions = entitySubscriptions;
         this.crag.set(null);
         const cragSlug = params.get('crag-slug');
 
@@ -116,30 +125,34 @@ export class CragComponent implements OnInit {
           );
           this.rulesAlertService.setContext({ crag, region });
           this.closureBannerService.setReasons(crag.closedReasons);
-          this.store
-            .select(selectInstanceSettingsState)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((instanceSettings) => {
-              this.title.setTitle(
-                `${crag.name} - ${instanceSettings.instanceName}`,
-              );
-              this.breadcrumbHome = {
-                icon: 'pi pi-map',
-                routerLink:
-                  '/topo' +
-                  `/${environment.skippedSlug}`.repeat(
-                    instanceSettings.skippedHierarchyLayers,
-                  ),
-              };
-              this.updateBreadcrumbs(crag);
-            });
+          entitySubscriptions.add(
+            this.store
+              .select(selectInstanceSettingsState)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe((instanceSettings) => {
+                this.title.setTitle(
+                  `${crag.name} - ${instanceSettings.instanceName}`,
+                );
+                this.breadcrumbHome = {
+                  icon: 'pi pi-map',
+                  routerLink:
+                    '/topo' +
+                    `/${environment.skippedSlug}`.repeat(
+                      instanceSettings.skippedHierarchyLayers,
+                    ),
+                };
+                this.updateBreadcrumbs(crag);
+              }),
+          );
           this.buildItems(crag, isModerator, isGymMode);
-          this.languageService.renderedLanguage$
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((rendered) => {
-              if (!rendered) return;
-              this.buildItems(crag, isModerator, isGymMode);
-            });
+          entitySubscriptions.add(
+            this.languageService.renderedLanguage$
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe((rendered) => {
+                if (!rendered) return;
+                this.buildItems(crag, isModerator, isGymMode);
+              }),
+          );
         });
       });
   }

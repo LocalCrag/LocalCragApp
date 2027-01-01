@@ -1,8 +1,9 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Area } from '../../../models/area';
 import { AreasService } from '../../../services/crud/areas.service';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { MapMarkerType } from '../../../enums/map-marker-type';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
 import { GradeDistribution } from '../../../models/scale';
@@ -35,18 +36,32 @@ export class AreaInfoComponent implements OnInit {
   public readonly areaCoordinates = signal<Coordinates | null>(null);
 
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private areasService = inject(AreasService);
 
   ngOnInit() {
     const areaSlug = this.route.snapshot.paramMap.get('area-slug');
-    this.areasService.getArea(areaSlug).subscribe((area) => {
-      this.area.set(area);
-      area.mapMarkers.map((marker) => {
-        if (marker.type === MapMarkerType.AREA) {
-          this.areaCoordinates.set(marker.coordinates);
-        }
+    this.areasService
+      .getArea(areaSlug)
+      .pipe(
+        // A deleted area, a stale link or a hidden secret area is an expected
+        // answer, so it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404 || e.status === 401) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((area) => {
+        this.area.set(area);
+        area.mapMarkers.map((marker) => {
+          if (marker.type === MapMarkerType.AREA) {
+            this.areaCoordinates.set(marker.coordinates);
+          }
+        });
       });
-    });
     this.fetchAreaGrades = this.areasService.getAreaGrades(areaSlug);
   }
 }

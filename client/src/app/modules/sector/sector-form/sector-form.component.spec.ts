@@ -1,3 +1,4 @@
+import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -139,5 +140,20 @@ describe('SectorFormComponent', () => {
     expect(service.createSector).toHaveBeenCalledTimes(2);
     expect(dispatch).toHaveBeenCalledWith(toastNotification('SECTOR_CREATED'));
     expect(navigate).toHaveBeenCalledWith(['/topo', 'crag', 'sectors']);
+  });
+
+  it('stops setting the browser title of a new sector after the form is closed', async () => {
+    await render();
+    const setTitle = vi.spyOn(TestBed.inject(Title), 'setTitle');
+    fixture.destroy();
+
+    TestBed.inject(MockStore).setState({
+      instanceSettings: {
+        ...initialInstanceSettingsState,
+        instanceName: 'Renamed',
+      },
+    });
+
+    expect(setTitle).not.toHaveBeenCalled();
   });
 });

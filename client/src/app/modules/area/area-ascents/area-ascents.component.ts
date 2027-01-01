@@ -39,7 +39,7 @@ export class AreaAscentsComponent implements OnInit {
           .getArea(areaSlug)
           .pipe(
             catchError((e) => {
-              if (e.status === 404) {
+              if (e.status === 404 || e.status === 401) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }

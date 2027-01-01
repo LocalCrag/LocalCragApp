@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { File } from '../../../models/file';
 import { Region } from '../../../models/region';
@@ -81,5 +81,14 @@ describe('RegionFormComponent', () => {
     component.saveRegion();
 
     expect(updateRegion.mock.calls[0][0].image).toBe(regionImage);
+  });
+
+  it('leaves the loading state when saving fails', async () => {
+    await render(null);
+    updateRegion.mockReturnValue(throwError(() => new Error('500')));
+
+    component.saveRegion();
+
+    expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
   });
 });

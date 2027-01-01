@@ -1,13 +1,14 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
-import { forkJoin, Observable } from 'rxjs';
+import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { selectIsMobile } from '../../../ngrx/selectors/device.selectors';
 import { Area } from '../../../models/area';
 import { AreasService } from '../../../services/crud/areas.service';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
 import {
   buildTopoListOrderDirectionOptions,
@@ -87,6 +88,7 @@ export class AreaListComponent implements OnInit {
   private store = inject(Store);
   private dialogService = inject(HlmDialogService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private translocoService = inject(TranslocoService);
 
   /**
@@ -115,11 +117,23 @@ export class AreaListComponent implements OnInit {
     if (!sectorSlug) {
       return;
     }
-    forkJoin([this.areasService.getAreas(sectorSlug)]).subscribe(([areas]) => {
-      this.areas.set(areas);
-      this.loading.set(LoadingState.DEFAULT);
-      this.initSortControls();
-    });
+    forkJoin([this.areasService.getAreas(sectorSlug)])
+      .pipe(
+        // The parent sector is gone or a hidden secret spot: an expected answer, so
+        // it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404 || e.status === 401) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([areas]) => {
+        this.areas.set(areas);
+        this.loading.set(LoadingState.DEFAULT);
+        this.initSortControls();
+      });
   }
 
   onSortControlsChange() {

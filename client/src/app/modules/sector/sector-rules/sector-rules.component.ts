@@ -5,6 +5,8 @@ import { SectorsService } from '../../../services/crud/sectors.service';
 import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 import { RulesViewMetaComponent } from '../../shared/components/rules-view-meta/rules-view-meta.component';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { EMPTY, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 /**
  * Component that displays sector rules.
@@ -25,11 +27,24 @@ export class SectorRulesComponent implements OnInit {
   ngOnInit() {
     const sectorSlug =
       this.route.parent.parent.snapshot.paramMap.get('sector-slug');
-    this.sectorsService.getSector(sectorSlug).subscribe((sector) => {
-      this.sector.set(sector);
-      if (!sector.rules) {
-        this.router.navigate(['../'], { relativeTo: this.route });
-      }
-    });
+    this.sectorsService
+      .getSector(sectorSlug)
+      .pipe(
+        // A deleted sector, a stale link or a hidden secret sector is an expected
+        // answer, so it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404 || e.status === 401) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((sector) => {
+        this.sector.set(sector);
+        if (!sector.rules) {
+          this.router.navigate(['../'], { relativeTo: this.route });
+        }
+      });
   }
 }
