@@ -241,7 +241,14 @@ export class GalleryComponent implements OnInit, PaginatedListView {
     this.ref.closed$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((galleryImage) => {
-        if (galleryImage) {
+        if (
+          galleryImage &&
+          galleryImageBelongsToObject(
+            galleryImage,
+            this.objectType,
+            this.objectSlug,
+          )
+        ) {
           if (this.images().every((i) => i.id !== galleryImage.id)) {
             this.images.update((items) => [galleryImage, ...items]);
             if (this.previewVisible()) {
