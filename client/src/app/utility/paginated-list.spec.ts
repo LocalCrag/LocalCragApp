@@ -222,4 +222,96 @@ describe('paginated-list', () => {
       expect(list.ids()).toEqual(['new', 'a', 'b', 'c', 'd', 'e']);
     });
   });
+
+  describe('reload while a page is loading', () => {
+    function createList() {
+      const ctx = createContext();
+      const list = {
+        ctx,
+        filter: 'old',
+        items: [] as string[],
+        requests: [] as { page: number; filter: string }[],
+        snapshots: [] as string[],
+        loadFirstPage() {
+          loadFirstPaginatedPage(
+            ctx,
+            () => list.loadNextPage(),
+            () => list.snapshots.push(list.filter),
+          );
+        },
+        loadNextPage() {
+          const page = beginPaginatedPageLoad(ctx, () => {
+            list.items = [];
+          });
+          if (page === null) {
+            return;
+          }
+          list.requests.push({ page, filter: list.filter });
+        },
+        /** The response handler of a component: it keeps working after the page load is completed. */
+        respond(hasNext = true) {
+          const request = list.requests.at(-1);
+          completePaginatedPageLoad(ctx, hasNext);
+          list.items = [...list.items, `${request.filter}-${request.page}`];
+        },
+      };
+      return list;
+    }
+
+    it('reloads with the new filter once the running request has finished', async () => {
+      const list = createList();
+      list.loadFirstPage();
+      list.respond();
+      list.loadNextPage();
+
+      list.filter = 'new';
+      list.loadFirstPage();
+      expect(list.requests).toHaveLength(2);
+
+      list.respond();
+      await Promise.resolve();
+
+      expect(list.requests.at(-1)).toEqual({ page: 1, filter: 'new' });
+      expect(list.snapshots.at(-1)).toBe('new');
+      expect(list.items).toEqual([]);
+      list.respond();
+      list.loadNextPage();
+      expect(list.requests.at(-1)).toEqual({ page: 2, filter: 'new' });
+      expect(list.items).toEqual(['new-1']);
+    });
+
+    it('reloads after the running request has failed', async () => {
+      const list = createList();
+      list.loadFirstPage();
+
+      list.filter = 'new';
+      list.loadFirstPage();
+      failPaginatedPageLoad(list.ctx);
+      await Promise.resolve();
+
+      expect(list.requests.at(-1)).toEqual({ page: 1, filter: 'new' });
+    });
+
+    it('reloads once when several reloads were asked for', async () => {
+      const list = createList();
+      list.loadFirstPage();
+
+      list.loadFirstPage();
+      list.loadFirstPage();
+      list.respond();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(list.requests).toHaveLength(2);
+    });
+
+    it('does not reload after a request when no reload was asked for', async () => {
+      const list = createList();
+      list.loadFirstPage();
+      list.respond();
+      await Promise.resolve();
+
+      expect(list.requests).toHaveLength(1);
+    });
+  });
 });
