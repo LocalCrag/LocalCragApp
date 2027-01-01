@@ -4,7 +4,7 @@ import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { Observable, of, Subject } from 'rxjs';
-import { loginSuccess } from '../../ngrx/actions/auth.actions';
+import { newAuthCredentials } from '../../ngrx/actions/auth.actions';
 import {
   selectGymMode,
   selectInstanceLanguage,
@@ -230,11 +230,47 @@ describe('LanguageService', () => {
       expect(transloco.setActiveLang).toHaveBeenLastCalledWith('it');
 
       actions$.next(
-        loginSuccess({
+        newAuthCredentials({
           loginResponse: { user: { accountLanguage: 'nl' } },
+          fromAutoLogin: false,
+          initialCredentials: true,
         } as never),
       );
       expect(transloco.setActiveLang).toHaveBeenLastCalledWith('nl');
+    });
+
+    it('applies the account language when a session is restored', () => {
+      localStorage.setItem(KEY, 'en');
+      const service = create('es-ES');
+      service.initApp('de').subscribe();
+      expect(transloco.setActiveLang).toHaveBeenLastCalledWith('en');
+
+      // Auto-login and the login after a password reset only dispatch newAuthCredentials.
+      actions$.next(
+        newAuthCredentials({
+          loginResponse: { user: { accountLanguage: 'nl' } },
+          fromAutoLogin: true,
+          initialCredentials: true,
+        } as never),
+      );
+      expect(transloco.setActiveLang).toHaveBeenLastCalledWith('nl');
+      expect(localStorage.getItem(KEY)).toBe('nl');
+    });
+
+    it('keeps the current language when the account has none', () => {
+      localStorage.setItem(KEY, 'it');
+      const service = create('es-ES');
+      service.initApp('de').subscribe();
+
+      actions$.next(
+        newAuthCredentials({
+          loginResponse: { user: {} },
+          fromAutoLogin: true,
+          initialCredentials: true,
+        } as never),
+      );
+      expect(transloco.setActiveLang).toHaveBeenLastCalledWith('it');
+      expect(localStorage.getItem(KEY)).toBe('it');
     });
 
     it('switches when the instance language changes and nothing else is set', () => {

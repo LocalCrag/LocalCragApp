@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy import func, text
 
 from extensions import db
@@ -21,12 +21,15 @@ from util.notifications import should_send_notification_mail
 
 JOB_ID = "send_notification_digests_daily"
 _LOCK_NAME = "send_notification_digests_job_lock"
+DIGEST_HOUR_UTC = 6
 
 
 def register(app, scheduler: BackgroundScheduler) -> str:
     scheduler.add_job(
         func=lambda: _run_with_lock(app),
-        trigger=IntervalTrigger(hours=24),
+        # A fixed time of day, not an interval: an interval restarts with every worker restart, so the run
+        # drifts across days and can miss the Monday of the weekly digests. UTC, like ``_is_monday_utc``.
+        trigger=CronTrigger(hour=DIGEST_HOUR_UTC, minute=0, timezone="UTC"),
         id=JOB_ID,
         max_instances=1,
         coalesce=True,
