@@ -608,6 +608,8 @@ export class WysiwygEditorComponent
           insertInline(node);
         }
       });
+      // The upload dialog has done its job, like the link dialog after insert.
+      this.closePanel('video');
     });
   }
 
