@@ -52,13 +52,15 @@ type GeoCallback = (pos: GeolocationPosition) => void;
 class FakeGeolocation {
   private nextId = 1;
   readonly watchers = new Map<number, GeoCallback>();
-  readonly denied = new Map<number, () => void>();
-  watchPosition = vi.fn((success: GeoCallback, error: () => void) => {
-    const id = this.nextId++;
-    this.watchers.set(id, success);
-    this.denied.set(id, error);
-    return id;
-  });
+  readonly denied = new Map<number, (error: { code: number }) => void>();
+  watchPosition = vi.fn(
+    (success: GeoCallback, error: (error: { code: number }) => void) => {
+      const id = this.nextId++;
+      this.watchers.set(id, success);
+      this.denied.set(id, error);
+      return id;
+    },
+  );
   clearWatch = vi.fn((id: number) => {
     this.watchers.delete(id);
     this.denied.delete(id);
@@ -73,10 +75,15 @@ class FakeGeolocation {
     }
   }
 
-  deny(): void {
+  /** GeolocationPositionError codes: 1 denied, 2 unavailable, 3 timeout. */
+  fail(code: number): void {
     for (const error of [...this.denied.values()]) {
-      error();
+      error({ code });
     }
+  }
+
+  deny(): void {
+    this.fail(1);
   }
 }
 
@@ -363,6 +370,27 @@ describe('RockExplorerRecordingFacade', () => {
       expect(toasts.error).toHaveBeenCalledWith('rockExplorer.recordGeoDenied');
       await vi.waitFor(() => expect(ui.recordModeActive()).toBe(false));
     });
+
+    it.each([
+      [2, 'position unavailable'],
+      [3, 'timeout'],
+    ])(
+      'keeps recording on a temporary GPS error (code %i, %s)',
+      async (code) => {
+        await enterRecord();
+        geo.emit(8, 50);
+
+        geo.fail(code);
+        await Promise.resolve();
+
+        expect(toasts.error).not.toHaveBeenCalled();
+        expect(ui.recordModeActive()).toBe(true);
+        expect(geo.clearWatch).not.toHaveBeenCalled();
+        // The watch is still alive: the next fix extends the track.
+        geo.emit(8.001, 50);
+        expect(ui.recordPathVertexCount()).toBe(2);
+      },
+    );
   });
 
   describe('pause and resume', () => {
