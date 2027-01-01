@@ -26,7 +26,6 @@ import {
   Subject,
   catchError,
   debounceTime,
-  distinctUntilChanged,
   map,
   of,
   switchMap,
@@ -96,8 +95,10 @@ export class CondicasterCragSearchComponent implements AfterViewInit {
   constructor() {
     this.queryUpdate
       .pipe(
+        // No distinctUntilChanged here: typing and returning to the searched
+        // query within the debounce must search again, because the input
+        // handler already switched the spinner on and cleared the message.
         debounceTime(350),
-        distinctUntilChanged(),
         tap((query) => {
           if (!query.trim() || parseCoordinatesInput(query)) {
             this.searchingPlaces.set(false);

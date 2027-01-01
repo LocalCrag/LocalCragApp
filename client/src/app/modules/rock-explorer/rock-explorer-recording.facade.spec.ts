@@ -10,6 +10,7 @@ import type { Mock } from 'vitest';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
 import { Tag } from '../../models/tag';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
+import { selectCurrentUser } from '../../ngrx/selectors/auth.selectors';
 import { GalleryService } from '../../services/crud/gallery.service';
 import { RockExplorerService } from '../../services/crud/rock-explorer.service';
 import { UploadService } from '../../services/crud/upload.service';
@@ -21,6 +22,10 @@ import {
   deleteRockExplorerDraftDb,
 } from './offline/rock-explorer-draft-store.service';
 import { RockExplorerDraftSyncService } from './offline/rock-explorer-draft-sync.service';
+import {
+  rockExplorerDraftDb,
+  useRockExplorerDraftDbForUser,
+} from './offline/rock-explorer-draft.db';
 import { RockExplorerPendingImageService } from './offline/rock-explorer-pending-image.service';
 import { RockExplorerRecordingSession } from './rock-explorer-recording';
 import {
@@ -47,13 +52,15 @@ type GeoCallback = (pos: GeolocationPosition) => void;
 class FakeGeolocation {
   private nextId = 1;
   readonly watchers = new Map<number, GeoCallback>();
-  readonly denied = new Map<number, () => void>();
-  watchPosition = vi.fn((success: GeoCallback, error: () => void) => {
-    const id = this.nextId++;
-    this.watchers.set(id, success);
-    this.denied.set(id, error);
-    return id;
-  });
+  readonly denied = new Map<number, (error: { code: number }) => void>();
+  watchPosition = vi.fn(
+    (success: GeoCallback, error: (error: { code: number }) => void) => {
+      const id = this.nextId++;
+      this.watchers.set(id, success);
+      this.denied.set(id, error);
+      return id;
+    },
+  );
   clearWatch = vi.fn((id: number) => {
     this.watchers.delete(id);
     this.denied.delete(id);
@@ -68,10 +75,15 @@ class FakeGeolocation {
     }
   }
 
-  deny(): void {
+  /** GeolocationPositionError codes: 1 denied, 2 unavailable, 3 timeout. */
+  fail(code: number): void {
     for (const error of [...this.denied.values()]) {
-      error();
+      error({ code });
     }
+  }
+
+  deny(): void {
+    this.fail(1);
   }
 }
 
@@ -197,7 +209,10 @@ describe('RockExplorerRecordingFacade', () => {
       providers: [
         RockExplorerUiService,
         provideMockStore({
-          selectors: [{ selector: selectShowOfflineAlert, value: false }],
+          selectors: [
+            { selector: selectShowOfflineAlert, value: false },
+            { selector: selectCurrentUser, value: null },
+          ],
         }),
         { provide: RockExplorerService, useValue: api },
         { provide: RockExplorerPendingImageService, useValue: pendingImages },
@@ -355,6 +370,27 @@ describe('RockExplorerRecordingFacade', () => {
       expect(toasts.error).toHaveBeenCalledWith('rockExplorer.recordGeoDenied');
       await vi.waitFor(() => expect(ui.recordModeActive()).toBe(false));
     });
+
+    it.each([
+      [2, 'position unavailable'],
+      [3, 'timeout'],
+    ])(
+      'keeps recording on a temporary GPS error (code %i, %s)',
+      async (code) => {
+        await enterRecord();
+        geo.emit(8, 50);
+
+        geo.fail(code);
+        await Promise.resolve();
+
+        expect(toasts.error).not.toHaveBeenCalled();
+        expect(ui.recordModeActive()).toBe(true);
+        expect(geo.clearWatch).not.toHaveBeenCalled();
+        // The watch is still alive: the next fix extends the track.
+        geo.emit(8.001, 50);
+        expect(ui.recordPathVertexCount()).toBe(2);
+      },
+    );
   });
 
   describe('pause and resume', () => {
@@ -873,6 +909,42 @@ describe('RockExplorerRecordingFacade', () => {
       expect(facade.deviceLockDialogVisible()).toBe(true);
       expect(await store.get(localId)).toBeDefined();
     });
+
+    it('keeps recording when the lock conflict is for another queued draft', async () => {
+      const other = new RockExplorerRecordingSession('device-x');
+      for (const [lng, lat] of TRIANGLE) {
+        other.tryAppendFix({ lng, lat });
+      }
+      await store.putSnapshot('L-other', other, {
+        serverId: 'srv-other',
+        syncStatus: 'pending',
+      });
+      const localId = await recordTriangle();
+      expect(ui.recordingState()).toBe('recording');
+      expect(ui.syncStatus()).toBe('synced');
+
+      // The real sync service: only the other draft's update answers 409.
+      api.updateFeature.mockImplementation((f: RockExplorerFeature) =>
+        f.id === 'srv-other'
+          ? throwError(() => new HttpErrorResponse({ status: 409 }))
+          : of(f),
+      );
+      await sync.enqueueUpsert('L-other');
+      await facade.flushDraftQueue();
+      await vi.waitFor(async () =>
+        expect((await store.get('L-other'))?.syncStatus).toBe('error'),
+      );
+
+      expect(ui.recordingState()).toBe('recording');
+      expect(ui.recordModeActive()).toBe(true);
+      expect(geo.watchers.size).toBe(1);
+      expect(ui.syncStatus()).toBe('synced');
+      expect(facade.deviceLockDialogVisible()).toBe(false);
+      expect((await store.get(localId))?.syncStatus).toBe('synced');
+      // Still tracking.
+      geo.emit(8.002, 50.002);
+      expect(ui.recordPathVertexCount()).toBe(TRIANGLE.length + 1);
+    });
   });
 
   describe('syncRecordingSessionFromEditedFeature', () => {
@@ -960,6 +1032,77 @@ describe('RockExplorerRecordingFacade', () => {
     });
   });
 
+  describe('edit info that could not be sent', () => {
+    const unreachable = new HttpErrorResponse({ status: 0 });
+
+    function editedInfo(id: string | null): RockExplorerFeature {
+      const edited = new RockExplorerFeature();
+      edited.id = id as string;
+      edited.status = 'draft';
+      edited.title = 'Hidden wall';
+      edited.accessIssues = [];
+      return edited;
+    }
+
+    it('stores the info of an unsynced draft on the device and queues it', async () => {
+      online = false;
+      const localId = await recordTriangle();
+      const edited = editedInfo(null);
+      facade.syncRecordingSessionFromEditedFeature(edited);
+
+      expect(await facade.keepEditedInfoForLaterSync(edited, unreachable)).toBe(
+        true,
+      );
+
+      const draft = await store.get(localId);
+      expect(draft?.title).toBe('Hidden wall');
+      expect(draft?.syncStatus).toBe('pending');
+      expect(await store.hasPendingOps(localId)).toBe(true);
+      expect(api.createFeature).not.toHaveBeenCalled();
+    });
+
+    it('stores the info of a synced draft and sends it with the next sync', async () => {
+      const localId = await recordTriangle();
+      online = false;
+      const edited = editedInfo('srv-1');
+      facade.syncRecordingSessionFromEditedFeature(edited);
+
+      expect(await facade.keepEditedInfoForLaterSync(edited, unreachable)).toBe(
+        true,
+      );
+      expect((await store.get(localId))?.title).toBe('Hidden wall');
+      expect(await store.hasPendingOps(localId)).toBe(true);
+
+      online = true;
+      api.updateFeature.mockClear();
+      await facade.persistAndSync(true);
+      expect(api.updateFeature).toHaveBeenCalledTimes(1);
+      expect(api.updateFeature.mock.calls[0][0].title).toBe('Hidden wall');
+    });
+
+    it('does not take over other failures or other features', async () => {
+      await recordTriangle();
+      const edited = editedInfo('srv-1');
+      expect(
+        await facade.keepEditedInfoForLaterSync(
+          edited,
+          new HttpErrorResponse({ status: 400 }),
+        ),
+      ).toBe(false);
+      expect(
+        await facade.keepEditedInfoForLaterSync(
+          editedInfo('other'),
+          unreachable,
+        ),
+      ).toBe(false);
+      const published = editedInfo('srv-1');
+      published.status = 'published';
+      expect(
+        await facade.keepEditedInfoForLaterSync(published, unreachable),
+      ).toBe(false);
+    });
+  });
+
   describe('local draft polygons', () => {
     it('backfills a missing polygon from stored paths', async () => {
       const session = new RockExplorerRecordingSession('device-x');
@@ -981,6 +1124,58 @@ describe('RockExplorerRecordingFacade', () => {
       ).toBe('Polygon');
       // Paths must survive the backfill write.
       expect(stored?.snapshot.feature['paths']).toHaveLength(1);
+    });
+  });
+
+  describe('drafts per user', () => {
+    function loginAs(userId: string): void {
+      mockStore.overrideSelector(selectCurrentUser, { id: userId } as never);
+      mockStore.refreshState();
+    }
+
+    afterEach(async () => {
+      for (const userId of ['user-a', 'user-b']) {
+        useRockExplorerDraftDbForUser(userId);
+        await rockExplorerDraftDb.delete();
+      }
+      useRockExplorerDraftDbForUser(null);
+    });
+
+    it('does not show or upload the unsynced recording of the previous user', async () => {
+      loginAs('user-a');
+      online = false;
+      const localId = await recordTriangle();
+      expect(await store.hasPendingOps(localId)).toBe(true);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      loginAs('user-b');
+      online = true;
+      await facade.flushDraftQueue();
+
+      expect(api.createFeature).not.toHaveBeenCalled();
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(ui.hasRecordingSession()).toBe(false);
+      expect(ui.recordModeActive()).toBe(false);
+      // A later GPS fix or forced persist must not write A's session for B.
+      geo.emit(8.002, 50.002);
+      await facade.persistAndSync(true);
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      // User A finds the recording again and it syncs under their session.
+      loginAs('user-a');
+      expect((await store.get(localId))?.serverId).toBeNull();
+      await facade.flushDraftQueue();
+      expect(api.createFeature).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the store of the user whose session expired', async () => {
+      loginAs('user-a');
+      const localId = await recordTriangle();
+      mockStore.overrideSelector(selectCurrentUser, null);
+      mockStore.refreshState();
+      expect(await store.get(localId)).toBeDefined();
+      expect(ui.recordModeActive()).toBe(true);
     });
   });
 });

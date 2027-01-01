@@ -1,8 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, map } from 'rxjs/operators';
+import { selectCurrentUser } from '../../../../ngrx/selectors/auth.selectors';
 import { Searchable } from '../../../../models/searchable';
 import { ApiService } from '../../../../services/core/api.service';
 import {
@@ -18,8 +21,10 @@ import {
  * Looks up a mention when its button is clicked, then opens the current path.
  * The response is a search hit. The address is built with the same router
  * links search uses. A failed lookup opens the not-found page.
- * The result is remembered for the browser session so a second click on the
- * same mention does not call the API again.
+ * The result is remembered so a second click on the same mention does not
+ * call the API again. What a mention resolves to depends on who is asking
+ * (secret spots, for example), so the memory is dropped when the logged-in
+ * user changes.
  */
 @Injectable({
   providedIn: 'root',
@@ -28,10 +33,14 @@ export class MentionResolver {
   private http = inject(HttpClient);
   private api = inject(ApiService);
   private router = inject(Router);
+  private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
 
   private started = false;
   private cache = new Map<string, string | null>();
   private inflight = new Set<string>();
+  /** Counts user changes, so an answer for the previous user is not stored. */
+  private userGeneration = 0;
 
   start(): void {
     if (this.started || typeof document === 'undefined') {
@@ -40,21 +49,38 @@ export class MentionResolver {
     this.started = true;
     document.addEventListener('click', this.onClick, true);
     document.addEventListener('auxclick', this.onClick, true);
+    this.destroyRef.onDestroy(() => {
+      document.removeEventListener('click', this.onClick, true);
+      document.removeEventListener('auxclick', this.onClick, true);
+    });
+    this.store
+      .select(selectCurrentUser)
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.userGeneration++;
+        this.cache.clear();
+      });
   }
 
   private load(mention: MentionRef): Observable<string | null> {
     const key = mentionKey(mention.type, mention.id);
+    const generation = this.userGeneration;
+    const remember = (path: string | null) => {
+      if (generation === this.userGeneration) {
+        this.cache.set(key, path);
+      }
+    };
     return this.http
       .get<unknown>(this.api.mentions.get(mention.type, mention.id))
       .pipe(
         map((body) => {
           const path = mentionPathFromSearchable(Searchable.deserialize(body));
-          this.cache.set(key, path);
+          remember(path);
           return path;
         }),
         catchError((error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 404) {
-            this.cache.set(key, null);
+            remember(null);
           }
           return of(null);
         }),
