@@ -1246,12 +1246,6 @@ function linkUrl(value: string): string | null {
   if (!trimmed || /\s/.test(trimmed)) {
     return null;
   }
-  if (trimmed.includes('@') || trimmed.toLowerCase().startsWith('mailto:')) {
-    const mailto = trimmed.toLowerCase().startsWith('mailto:')
-      ? trimmed
-      : `mailto:${trimmed}`;
-    return /^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mailto) ? mailto : null;
-  }
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;

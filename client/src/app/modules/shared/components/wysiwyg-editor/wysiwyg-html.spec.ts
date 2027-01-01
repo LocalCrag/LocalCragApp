@@ -240,4 +240,14 @@ describe('wysiwyg paste', () => {
     const html = '<p style="text-align: left"><strong>Hello</strong></p>';
     expect(stripFontSizeAndHeadings(html)).toBe(html);
   });
+
+  it('keeps the text of a pasted mail link and drops the link', () => {
+    const html = sanitizePastedHtml(
+      '<p>Write to <a href="mailto:jane@example.com">Jane</a> or <a href="https://example.com/">us</a></p>',
+      rich,
+    );
+    expect(html).toContain('Jane');
+    expect(html).not.toMatch(/mailto/i);
+    expect(html).toContain('<a href="https://example.com/">us</a>');
+  });
 });
