@@ -6,6 +6,7 @@ import pytest
 import pytz
 
 from error_handling.http_exceptions.not_found import NotFound
+from error_handling.http_exceptions.unauthorized import Unauthorized
 from extensions import db
 from messages.messages import ResponseMessage
 from models.ascent import Ascent
@@ -631,6 +632,34 @@ def test_update_user_different_email(client, mocker, member_token):
     assert mock_SMTP_SSL.return_value.__enter__.return_value.quit.call_count == 2
     stored = User.find_by_email("member@localcrag.invalid.org")
     assert stored.new_email == "horstpopelfritze@fengelmann.de"
+
+
+def test_update_user_saves_nothing_when_the_passkey_proof_for_a_new_email_fails(client, mocker, member_token):
+    user = User.find_by_email("member@localcrag.invalid.org")
+    user.password = None
+    db.session.add(user)
+    db.session.commit()
+    firstname, lastname = user.firstname, user.lastname
+
+    def failing_passkey(_credential):
+        # The real check consumes the challenge, which commits, before the signature is verified.
+        db.session.commit()
+        raise Unauthorized(ResponseMessage.WRONG_CREDENTIALS.value)
+
+    mocker.patch("resources.user_resources.authenticate_passkey", side_effect=failing_passkey)
+    data = {
+        "firstname": "Thorsten",
+        "lastname": "Changed",
+        "email": "horstpopelfritze@fengelmann.de",
+        "avatar": None,
+        "passkey": {"id": "invalid"},
+    }
+    rv = client.put("/api/account", token=member_token, json=data)
+    assert rv.status_code == 401
+    db.session.expire_all()
+    stored = User.find_by_email("member@localcrag.invalid.org")
+    assert (stored.firstname, stored.lastname) == (firstname, lastname)
+    assert stored.new_email is None
 
 
 def test_change_email_drops_the_password_reset_link(client):
