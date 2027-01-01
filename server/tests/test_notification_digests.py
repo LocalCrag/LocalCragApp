@@ -254,3 +254,108 @@ def test_digest_job_isolates_a_failing_user(client):
     assert mailed_user_ids == [recipient_ids[1]]
     db.session.expire_all()
     assert db.session.get(Notification, note_ids[1]).delivered_at is not None
+
+
+def _digest_member():
+    """Loaded per use: a digest run ends the session that an earlier instance belongs to."""
+    from models.user import User
+
+    return User.find_by_email("member@localcrag.invalid.org")
+
+
+def _run_digests(**kwargs):
+    """Run the digest job with the mail patched out. Returns the counts and the mailed notification ids."""
+    from app import app as flask_app
+    from scheduler_jobs.notification_digests import send_notification_digests
+
+    mailed_ids = []
+
+    def send(_recipient, notifications):
+        mailed_ids.extend(notification.id for notification in notifications)
+
+    with patch("scheduler_jobs.notification_digests.send_notification_digest_email", side_effect=send):
+        counts = send_notification_digests(flask_app, **kwargs)
+    return counts, mailed_ids
+
+
+def _set_mail_settings(**values):
+    from extensions import db
+
+    user = _digest_member()
+    for name, value in values.items():
+        setattr(user.account_settings, name, value)
+    db.session.add(user.account_settings)
+    db.session.commit()
+
+
+def test_digest_job_marks_notifications_skipped_by_mail_settings_as_delivered(client):
+    """A type that is switched off is not mailed, and its notifications do not stay pending."""
+    from extensions import db
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+
+    _set_mail_settings(mention_mails_enabled=False, reaction_notifications_enabled=False)
+    skipped_ids = [
+        _pending_notification(_digest_member(), notification_type).id
+        for notification_type in (
+            NotificationTypeEnum.USER_MENTION,
+            NotificationTypeEnum.REACTION,
+            # Release notes are in-app only for everyone.
+            NotificationTypeEnum.RELEASE_NOTES,
+        )
+    ]
+    mailed_id = _pending_notification(_digest_member(), NotificationTypeEnum.SUGGESTION_PUBLISHED).id
+
+    counts, mailed_ids = _run_digests(respect_digest_schedule=False)
+
+    assert counts == {"usersMailed": 1, "notificationsMailed": 1}
+    assert mailed_ids == [mailed_id]
+    for note_id in skipped_ids + [mailed_id]:
+        note = db.session.get(Notification, note_id)
+        assert note.delivered_at is not None
+        # Only the mail is left out: the notification stays in the in-app list.
+        assert note.dismissed_at is None
+
+
+def test_digest_job_does_not_mail_the_backlog_after_a_type_is_switched_back_on(client):
+    from extensions import db
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+
+    _set_mail_settings(mention_mails_enabled=False)
+    old_ids = [_pending_notification(_digest_member(), NotificationTypeEnum.USER_MENTION).id for _ in range(3)]
+
+    assert _run_digests(respect_digest_schedule=False) == ({"usersMailed": 0, "notificationsMailed": 0}, [])
+
+    _set_mail_settings(mention_mails_enabled=True)
+    new_id = _pending_notification(_digest_member(), NotificationTypeEnum.USER_MENTION).id
+
+    # Only the notification created after switching the type back on is mailed.
+    assert _run_digests(respect_digest_schedule=False) == ({"usersMailed": 1, "notificationsMailed": 1}, [new_id])
+    assert all(db.session.get(Notification, note_id).delivered_at is not None for note_id in old_ids + [new_id])
+
+    # Nothing is pending any more, so a further run mails nobody.
+    assert _run_digests(respect_digest_schedule=False) == ({"usersMailed": 0, "notificationsMailed": 0}, [])
+
+
+def test_digest_job_keeps_notifications_of_a_weekly_user_pending_until_monday(client):
+    """Outside the weekly digest day nothing is evaluated, so nothing is marked as delivered early."""
+    from extensions import db
+    from models.enums.notification_digest_frequency_enum import (
+        NotificationDigestFrequencyEnum,
+    )
+    from models.enums.notification_type_enum import NotificationTypeEnum
+    from models.notification import Notification
+
+    _set_mail_settings(
+        notification_digest_frequency=NotificationDigestFrequencyEnum.WEEKLY, mention_mails_enabled=False
+    )
+    note_id = _pending_notification(_digest_member(), NotificationTypeEnum.USER_MENTION).id
+
+    with patch("scheduler_jobs.notification_digests._is_monday_utc", return_value=False):
+        _run_digests()
+    assert db.session.get(Notification, note_id).delivered_at is None
+
+    with patch("scheduler_jobs.notification_digests._is_monday_utc", return_value=True):
+        _run_digests()
+    assert db.session.get(Notification, note_id).delivered_at is not None
