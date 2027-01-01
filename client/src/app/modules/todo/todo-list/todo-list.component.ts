@@ -16,6 +16,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
+import { keepSelectedOption } from '../../../utility/select-option';
 import { Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -242,7 +243,10 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         return { label: crag.name, value: crag.id };
       }),
     ]);
-    this.cragFilterKey = this.cragFilterOptions()[0];
+    this.cragFilterKey = keepSelectedOption(
+      this.cragFilterOptions(),
+      this.cragFilterKey,
+    );
   }
 
   private buildAvailableScales(gradeDistribution: any) {
@@ -309,7 +313,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         value: 'time_created',
       },
     ]);
-    this.orderKey = this.orderOptions()[0];
+    this.orderKey = keepSelectedOption(this.orderOptions(), this.orderKey);
     this.orderDirectionOptions.set([
       {
         label: this.translocoService.translate(marker('orderDescending')),
@@ -320,7 +324,10 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         value: 'asc',
       },
     ]);
-    this.orderDirectionKey = this.orderDirectionOptions()[0];
+    this.orderDirectionKey = keepSelectedOption(
+      this.orderDirectionOptions(),
+      this.orderDirectionKey,
+    );
   }
 
   private buildPriorityFilterOptions() {
@@ -342,7 +349,10 @@ export class TodoListComponent implements OnInit, PaginatedListView {
         value: 'LOW',
       },
     ]);
-    this.priorityFilterKey = this.priorityFilterOptions()[0];
+    this.priorityFilterKey = keepSelectedOption(
+      this.priorityFilterOptions(),
+      this.priorityFilterKey,
+    );
   }
 
   buildSectorFilterOptions() {
@@ -358,7 +368,12 @@ export class TodoListComponent implements OnInit, PaginatedListView {
             return { label: sector.name, value: sector.id };
           }),
       ]);
-      this.sectorFilterKey = this.sectorFilterOptions()[0];
+      // A sector of another crag is not among the options and falls back to
+      // "all sectors".
+      this.sectorFilterKey = keepSelectedOption(
+        this.sectorFilterOptions(),
+        this.sectorFilterKey,
+      );
     } else {
       this.sectorFilterOptions.set(null);
       this.sectorFilterKey = null;
@@ -379,7 +394,10 @@ export class TodoListComponent implements OnInit, PaginatedListView {
             return { label: area.name, value: area.id };
           }),
       ]);
-      this.areaFilterKey = this.areaFilterOptions()[0];
+      this.areaFilterKey = keepSelectedOption(
+        this.areaFilterOptions(),
+        this.areaFilterKey,
+      );
     } else {
       this.areaFilterOptions.set(null);
       this.areaFilterKey = null;
