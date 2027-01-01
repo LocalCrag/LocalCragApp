@@ -184,7 +184,7 @@ describe('RockExplorerRecordingFacade', () => {
       listGpsPins: vi.fn().mockResolvedValue([]),
       listAllGpsPins: vi.fn().mockResolvedValue([]),
       enqueue: vi.fn().mockResolvedValue('pending-1'),
-      drainForLocalId: vi.fn().mockResolvedValue(undefined),
+      drainForLocalId: vi.fn().mockResolvedValue(0),
     };
     reconcile = {
       pullAndMerge: vi
@@ -708,6 +708,47 @@ describe('RockExplorerRecordingFacade', () => {
       expect(toasts.success).toHaveBeenCalledWith(
         'rockExplorer.publishSuccess',
       );
+    });
+
+    it('uploads queued images to the draft before publishing', async () => {
+      const localId = await recordTriangle();
+      await facade.beginPublishDraft(localId);
+      facade.publishPotential = 'LOW';
+      pendingImages.drainForLocalId.mockClear();
+      const order: string[] = [];
+      pendingImages.drainForLocalId.mockImplementation(async () => {
+        order.push('images');
+        return 0;
+      });
+      api.publishFeature.mockImplementation((f: RockExplorerFeature) => {
+        order.push('publish');
+        return of(serverFeature(f.id));
+      });
+
+      await facade.confirmPublishDialog();
+
+      expect(order).toEqual(['images', 'publish']);
+      expect(pendingImages.drainForLocalId).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not publish or drop the draft while queued images fail to upload', async () => {
+      const localId = await recordTriangle();
+      await facade.beginPublishDraft(localId);
+      facade.publishPotential = 'LOW';
+      pendingImages.drainForLocalId.mockResolvedValue(1);
+
+      await facade.confirmPublishDialog();
+
+      expect(api.publishFeature).not.toHaveBeenCalled();
+      expect(toasts.error).toHaveBeenCalledWith(
+        'rockExplorer.publishImagesPending',
+      );
+      expect(toasts.success).not.toHaveBeenCalledWith(
+        'rockExplorer.publishSuccess',
+      );
+      expect(await store.get(localId)).toBeDefined();
+      expect(facade.publishDialogVisible()).toBe(true);
+      expect(facade.publishInFlight()).toBe(false);
     });
 
     it('reports a device lock conflict and keeps the draft', async () => {

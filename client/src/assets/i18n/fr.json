@@ -1404,6 +1404,7 @@
   "rockExplorer.publishNoGeometry": "Ajoutez des chemins, parkings ou images avant de publier.",
   "rockExplorer.loadError": "Chargement impossible",
   "rockExplorer.publishSuccess": "Feature publiée.",
+  "rockExplorer.publishImagesPending": "Les images en attente n'ont pas pu être téléversées. Le brouillon n'a pas été publié, veuillez réessayer.",
   "rockExplorer.recordGeoDenied": "Autorisation de localisation refusée. Enregistrement arrêté.",
   "rockExplorer.imageUploadSuccess": "Image ajoutée",
   "rockExplorer.imageQueuedOffline": "Image en file — upload après sync.",
