@@ -1,10 +1,12 @@
 import {
   Component,
+  DestroyRef,
   HostBinding,
   OnInit,
   ViewChild,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
   FormBuilder,
@@ -63,6 +65,7 @@ export class ForgotPasswordComponent implements OnInit {
   public loadingStates = LoadingState;
 
   private title = inject(Title);
+  private destroyRef = inject(DestroyRef);
   private store = inject<Store<AppState>>(Store);
   private translocoService = inject(TranslocoService);
   private fb = inject(FormBuilder);
@@ -71,11 +74,14 @@ export class ForgotPasswordComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('forgotPasswordBrowserTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('forgotPasswordBrowserTitle'))} - ${instanceName}`,
+        );
+      });
     this.buildForm();
     this.loadingState$ = this.store.pipe(
       select(selectForgotPasswordLoadingState),

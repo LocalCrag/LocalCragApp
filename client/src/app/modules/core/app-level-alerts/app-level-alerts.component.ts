@@ -1,7 +1,9 @@
 import { Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import {
+  catchError,
   combineLatest,
   distinctUntilChanged,
+  EMPTY,
   merge,
   Observable,
   of,
@@ -40,7 +42,13 @@ export class AppLevelAlertsComponent implements OnInit {
       merge(of(undefined), this.appAlertsService.alertsChanged$),
       this.store.pipe(select(selectIsLoggedIn), distinctUntilChanged()),
     ]).pipe(
-      switchMap(() => this.appAlertsService.getActiveAlerts()),
+      switchMap(() =>
+        this.appAlertsService.getActiveAlerts().pipe(
+          // A failed request must not end the stream: the alerts are loaded
+          // again on the next login, logout or alert change.
+          catchError(() => EMPTY),
+        ),
+      ),
       switchMap((alerts) =>
         this.appAlertDismissalService.filterVisibleAlerts(alerts),
       ),

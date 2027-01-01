@@ -103,11 +103,14 @@ export class RegisterComponent implements OnInit {
       .subscribe(() =>
         this.passwordUserInputs.set(this.currentPasswordUserInputs()),
       );
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('registerFormTabTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('registerFormTabTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   public register() {

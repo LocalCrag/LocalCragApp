@@ -1,4 +1,5 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { forgotPassword } from '../../../ngrx/actions/auth.actions';
@@ -10,6 +11,7 @@ import { ForgotPasswordComponent } from './forgot-password.component';
 describe('ForgotPasswordComponent', () => {
   let component: ForgotPasswordComponent;
   let store: MockStore;
+  let fixture: ComponentFixture<ForgotPasswordComponent>;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -39,7 +41,7 @@ describe('ForgotPasswordComponent', () => {
     });
     store = TestBed.inject(MockStore);
     vi.spyOn(store, 'dispatch');
-    const fixture = TestBed.createComponent(ForgotPasswordComponent);
+    fixture = TestBed.createComponent(ForgotPasswordComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
@@ -52,5 +54,16 @@ describe('ForgotPasswordComponent', () => {
     expect(store.dispatch).toHaveBeenCalledWith(
       forgotPassword({ email: 'jane@example.com' }),
     );
+  });
+
+  it('stops setting the tab title once the page was left', () => {
+    const title = TestBed.inject(Title);
+    fixture.destroy();
+    title.setTitle('Next page');
+
+    store.overrideSelector(selectInstanceName, 'Renamed');
+    store.refreshState();
+
+    expect(title.getTitle()).toBe('Next page');
   });
 });

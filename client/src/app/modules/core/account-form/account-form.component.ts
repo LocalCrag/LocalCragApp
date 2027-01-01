@@ -126,11 +126,14 @@ export class AccountFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.buildForm();
-    this.store.select(selectInstanceName).subscribe((instanceName) => {
-      this.title.setTitle(
-        `${this.translocoService.translate(marker('accountFormTabTitle'))} - ${instanceName}`,
-      );
-    });
+    this.store
+      .select(selectInstanceName)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((instanceName) => {
+        this.title.setTitle(
+          `${this.translocoService.translate(marker('accountFormTabTitle'))} - ${instanceName}`,
+        );
+      });
   }
 
   public async save() {
