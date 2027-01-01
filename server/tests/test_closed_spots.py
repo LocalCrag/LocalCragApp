@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from extensions import db
 from models.area import Area
 from models.closure_schedule import ClosureSchedule
@@ -550,6 +552,10 @@ def test_move_topo_image_into_closed_area_forces_connected_lines_closed(client, 
 
 
 def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_token, any_file):
+    # The fixed closure must be active whenever the test runs.
+    today = datetime.now(timezone.utc).date()
+    start_date = (today - timedelta(days=30)).isoformat()
+    end_date = (today + timedelta(days=30)).isoformat()
     crag_data = {
         "name": "brione",
         "description": "Fodere et scandere. 2",
@@ -575,8 +581,8 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
             },
             {
                 "scheduleType": "FIXED",
-                "startDate": "2026-01-01",
-                "endDate": "2026-12-31",
+                "startDate": start_date,
+                "endDate": end_date,
                 "reason": "Access path washed away (again)",
             },
         ],
@@ -591,7 +597,7 @@ def test_multiple_active_closure_schedules_return_all_reasons(client, moderator_
         {"reason": "Aggressive gamekeeper"},
         {
             "reason": "Access path washed away (again)",
-            "startDate": "2026-01-01",
-            "endDate": "2026-12-31",
+            "startDate": start_date,
+            "endDate": end_date,
         },
     ]
