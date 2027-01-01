@@ -96,8 +96,8 @@ export function pointAtCentroid(points: Position[]): Geometry | null {
 }
 
 /**
- * Geometry for publish: Polygon if ≥3 distinct anchors,
- * Point at centroid if 1–2, null if empty.
+ * Geometry for publish: Polygon if ≥3 distinct anchors that span an area,
+ * Point at centroid if 1–2 or if all anchors lie on one line, null if empty.
  */
 export function geometryForPublishFromOverlays(
   points: Position[],
@@ -107,7 +107,8 @@ export function geometryForPublishFromOverlays(
     return null;
   }
   if (unique.length >= 3) {
-    return geometryFromOverlayPoints(unique);
+    // Collinear anchors (a straight track) have no hull area to publish.
+    return geometryFromOverlayPoints(unique) ?? pointAtCentroid(unique);
   }
   return pointAtCentroid(unique);
 }
