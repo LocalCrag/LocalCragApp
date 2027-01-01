@@ -37,7 +37,7 @@ def test_moderator_keeps_external_media_but_not_api_sources(client, moderator_to
     line = _create_line(client, moderator_token, "Moderator Media")
     assert line.description == (
         '<p><img src="{{BUCKET_PLACEHOLDER}}/0c9a3b4e-1f2a-4c5d-9e8f-123456789abc_xl.jpg">'
-        f'<img src="{_EXTERNAL_IMAGE}"><video src="{_EXTERNAL_VIDEO}" controls></p>'
+        f'<img src="{_EXTERNAL_IMAGE}"><video src="{_EXTERNAL_VIDEO}" controls></video></p>'
     )
 
 

@@ -125,6 +125,10 @@ def open_uploaded_image(source) -> Image.Image:
     if img.width * img.height > MAX_IMAGE_PIXELS:
         img.close()
         raise FilesizeLimitExceeded(get_max_image_size())
+    if img.format == "MPO":
+        # A Multi-Picture JPEG (phone HDR and depth photos) is a JPEG with further pictures appended.
+        # Pillow's JPEG decoder reports it as MPO. Only the first picture is kept, stored as a JPEG.
+        img.format = "JPEG"
     return img
 
 

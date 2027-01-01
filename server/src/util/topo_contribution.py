@@ -913,7 +913,9 @@ def _spot_delta(session: Session, level: str, spot_id, gym: bool) -> int:
         before_image = before_image_id is not None and before_image_id is not _MISSING
         after_image = spot.portrait_image_id is not None
         description_changed = _changed(spot, "description", "short_description")
-        image_changed = _changed(spot, "portrait_image_id")
+        # The resources assign the id as a string. SQLAlchemy records that as a write
+        # even when it names the same image, so the values are compared instead.
+        image_changed = str(before_image_id) != str(spot.portrait_image_id)
 
     fk = _SPOT_FK[level]
     gps_type = _GPS_TYPE[level]

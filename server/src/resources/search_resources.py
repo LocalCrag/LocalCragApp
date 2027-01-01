@@ -6,6 +6,7 @@ from flask import jsonify, request
 from flask.views import MethodView
 from sqlalchemy import func
 from webargs.flaskparser import parser
+from werkzeug.routing import PathConverter
 
 from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
@@ -23,6 +24,7 @@ from util.rate_limit import limit_by_ip
 from util.search_result_serialization import (
     searchable_type_to_object_type,
     serialize_search_result,
+    serialize_search_results,
 )
 from util.search_result_visibility import search_result_visible
 from util.secret_service import SecretService
@@ -92,6 +94,15 @@ def _has_control_characters(value: str) -> bool:
     return any(unicodedata.category(char) == "Cc" for char in value)
 
 
+class SearchQueryConverter(PathConverter):
+    """
+    URL converter for the search query. Like "path" it accepts slashes, which "string" does not.
+    Unlike "path" it also matches line breaks, so the view answers them with a 400 like other control characters.
+    """
+
+    regex = r"[^/][\s\S]*?"
+
+
 class Search(MethodView):
     @limit_by_ip("search", SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW)
     def get(self, query):
@@ -123,15 +134,8 @@ class Search(MethodView):
             .limit(10)
             .all()
         )
-        result = []
-        for searchable in searchables:
-            object_type_name = searchable_type_to_object_type(searchable.type.value)
-            if not object_type_name:
-                continue
-            serialized = serialize_search_result(object_type_name, searchable.id)
-            if serialized:
-                result.append(serialized)
-        return jsonify(result), 200
+        results = [(searchable_type_to_object_type(searchable.type.value), searchable.id) for searchable in searchables]
+        return jsonify(serialize_search_results(results)), 200
 
 
 class GetRecentSearches(MethodView):
