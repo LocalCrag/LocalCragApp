@@ -363,10 +363,13 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       this.sectorFilterOptions.set(null);
       this.sectorFilterKey = null;
     }
+    // The sector selection was reset, so the area filter of the old sector
+    // must go too.
+    this.buildAreaFilterOptions();
   }
 
   buildAreaFilterOptions() {
-    if (this.sectorFilterKey.value) {
+    if (this.sectorFilterKey?.value) {
       this.areaFilterOptions.set([
         {
           label: this.translocoService.translate(marker('allAreas')),
