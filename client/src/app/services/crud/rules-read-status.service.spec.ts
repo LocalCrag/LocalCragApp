@@ -294,6 +294,37 @@ describe('RulesReadStatusService', () => {
       httpMock.expectOne(api.account.getRulesReadStatus()).flush([]);
     });
 
+    it('loads the account rows after logging in once the first load resolved as logged out', () => {
+      const service = setup(false);
+      const results: (RulesReadStatusEntry | null)[] = [];
+      service.getStatus('Crag', 'c1').subscribe((s) => results.push(s));
+      actions$.next(autoLoginFailed());
+      expect(results).toEqual([null]);
+      httpMock.expectNone(api.account.getRulesReadStatus());
+
+      // The visitor logs in within the app, without a page reload.
+      store.overrideSelector(selectIsLoggedIn, true);
+      store.refreshState();
+      service.getStatus('Crag', 'c1').subscribe((s) => results.push(s));
+      httpMock.expectOne(api.account.getRulesReadStatus()).flush([
+        {
+          entityType: 'Crag',
+          entityId: 'c1',
+          readAt: '2026-02-01T12:00:00',
+          acknowledgedRulesUpdatedAt: '2026-01-15T08:00:00',
+        },
+      ]);
+      expect(results[1]).toEqual({
+        readAt: new Date('2026-02-01T12:00:00Z'),
+        acknowledgedUpdatedAt: new Date('2026-01-15T08:00:00Z'),
+      });
+
+      // The account rows are then loaded only once.
+      service.getStatus('Crag', 'c1').subscribe((s) => results.push(s));
+      httpMock.expectNone(api.account.getRulesReadStatus());
+      expect(results[2]).toEqual(results[1]);
+    });
+
     it('loads the account rows when newAuthCredentials arrives', () => {
       const service = setup(false);
       service.getStatus('Crag', 'c1').subscribe();

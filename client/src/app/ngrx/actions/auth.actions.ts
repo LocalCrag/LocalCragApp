@@ -99,3 +99,11 @@ export const cleanupCredentials = createAction(
 export const openRefreshLoginModal = createAction(
   '[Auth] Open refresh login modal',
 );
+
+/**
+ * A request was answered with 401 UNAUTHORIZED. The server uses that status for missing permissions too, so this only
+ * triggers a check whether the session still exists.
+ */
+export const unauthorizedResponse = createAction(
+  '[Auth] Unauthorized response',
+);

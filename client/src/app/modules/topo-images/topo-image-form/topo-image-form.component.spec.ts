@@ -358,6 +358,23 @@ describe('TopoImageFormComponent', () => {
       );
     });
 
+    it('leaves the loading state when the update fails', async () => {
+      await render({ imageId: 'topo-1' });
+      topoImagesService.updateTopoImage.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 400 })),
+      );
+      component.saveTopoImage();
+      expect(topoImagesService.updateTopoImage).toHaveBeenCalledTimes(1);
+      expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
+      expect(navigate).not.toHaveBeenCalled();
+
+      // The form can be saved again.
+      component.saveTopoImage();
+      expect(dispatch).toHaveBeenCalledWith(
+        toastNotification('TOPO_IMAGE_UPDATED'),
+      );
+    });
+
     it('removes the marker when the coordinates are cleared', async () => {
       await render({ imageId: 'topo-1' });
       component.topoImageForm.patchValue({ coordinates: null });
