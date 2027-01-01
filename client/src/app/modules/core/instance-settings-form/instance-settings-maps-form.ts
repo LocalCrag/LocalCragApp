@@ -12,6 +12,7 @@ import {
   MapOverlay,
   MapOverlayCategoricalStop,
   MapOverlayPaintMode,
+  MapOverlayType,
   MapOverlayVectorLayer,
 } from '../../../models/map-overlay';
 import { httpUrlValidator } from '../../../utility/validators/http-url.validator';
@@ -202,6 +203,34 @@ function createMapLayerGroup(
   return group;
 }
 
+/**
+ * Applies a newly selected overlay type to its form group. The select emits
+ * its change before the form control is updated, so the type is passed in.
+ * Raster overlays have no vector layers: their hidden rows are disabled so
+ * they cannot make the form invalid, and come back when switching to vector.
+ */
+function applyOverlayType(
+  fb: FormBuilder,
+  overlay: AbstractControl,
+  type: MapOverlayType,
+): void {
+  const typeControl = overlay.get('type');
+  if (typeControl?.value !== type) {
+    typeControl?.setValue(type);
+  }
+  const layers = overlay.get('layers') as FormArray;
+  if (type === 'vector') {
+    layers.enable();
+    if (layers.length === 0) {
+      layers.push(createVectorLayerGroup(fb));
+    }
+  } else {
+    layers.disable();
+  }
+  layers.updateValueAndValidity();
+  overlay.updateValueAndValidity();
+}
+
 function createBaseLayerGroup(
   fb: FormBuilder,
   layer?: Partial<MapBaseLayer>,
@@ -302,6 +331,7 @@ export function serializeMapsFormGroup(group: FormGroup): {
 }
 
 export {
+  applyOverlayType,
   createBaseLayerGroup,
   createCategoricalStopGroup,
   createMapLayerGroup,

@@ -175,9 +175,13 @@ function $convertWysiwygVideo(
 ): DOMConversionOutput {
   const src = safeMediaUrl(domNode.getAttribute('src'));
   if (!src || (kind === 'iframe' && !isAllowedEmbedSrc(src))) {
-    return { node: null };
+    return { after: () => [], node: null };
   }
-  return { node: $createWysiwygVideoNode(src, kind, imageWidth(domNode)) };
+  return {
+    // A video has no content. Drop whatever the element holds.
+    after: () => [],
+    node: $createWysiwygVideoNode(src, kind, imageWidth(domNode)),
+  };
 }
 
 export function $createWysiwygVideoNode(

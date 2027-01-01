@@ -329,6 +329,7 @@ export class LineVideoFormComponent
     this.uploading.set(true);
     this.uploadProgress.set(0);
     this.uploadIndeterminate.set(false);
+    const previousFileLabel = this.form.get('fileLabel').value;
     this.form.patchValue({ fileLabel: file.name });
     this.uploadService
       .uploadFileWithProgress(file)
@@ -357,6 +358,9 @@ export class LineVideoFormComponent
           );
         },
         error: () => {
+          // The form still holds the previous file (or none), so the label
+          // must name that one again and not the file that failed.
+          this.form.patchValue({ fileLabel: previousFileLabel });
           this.clearUploadProgress();
           this.store.dispatch(toastNotification('UNKNOWN_ERROR'));
         },

@@ -9,6 +9,7 @@ import { Map as MaplibreMap } from 'maplibre-gl';
 import { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
+import { cloneParkingSites } from '../../models/rock-explorer-misc';
 import { GalleryImage } from '../../models/gallery-image';
 import { Tag } from '../../models/tag';
 import { ObjectType } from '../../models/object';
@@ -36,8 +37,10 @@ import {
 import type { RockExplorerMockGpsService } from './rock-explorer-mock-gps.service';
 import { loadMockGps } from './rock-explorer-mock-gps.loader';
 import { mockGpsRecording } from '../../../environments/environment';
+import { selectCurrentUser } from '../../ngrx/selectors/auth.selectors';
 import type { RockExplorerDraftRecord } from './offline/rock-explorer-draft.types';
 import { RockExplorerDraftStoreService } from './offline/rock-explorer-draft-store.service';
+import { useRockExplorerDraftDbForUser } from './offline/rock-explorer-draft.db';
 import {
   DeviceLockConflictEvent,
   RockExplorerDraftSyncService,
@@ -182,11 +185,47 @@ export class RockExplorerRecordingFacade {
   private publishLocalId: string | null = null;
 
   constructor(private readonly host: RockExplorerRecordingFacadeHost) {
+    // Local drafts belong to the user who recorded them. Select that user's
+    // store before anything reads it; an expired session (no user) keeps it.
+    this.store
+      .select(selectCurrentUser)
+      .pipe(takeUntilDestroyed(host.destroyRef))
+      .subscribe((user) => {
+        if (user?.id) {
+          this.onDraftOwnerChanged(user.id);
+        }
+      });
     this.draftSync.deviceLockConflict$
       .pipe(takeUntilDestroyed(host.destroyRef))
       .subscribe((event) => {
         void this.handleDeviceLockConflict(event);
       });
+  }
+
+  private draftOwnerId: string | null = null;
+
+  private onDraftOwnerChanged(userId: string): void {
+    const previousOwnerId = this.draftOwnerId;
+    this.draftOwnerId = userId;
+    useRockExplorerDraftDbForUser(userId);
+    if (previousOwnerId === null || previousOwnerId === userId) {
+      return;
+    }
+    // Another user logged in on the open page: the session in memory stays
+    // in the previous user's store and must not be written to this one.
+    if (this.host.ui.recordModeActive()) {
+      this.stopGeoWatch();
+      this.host.ui.recordModeActive.set(false);
+    }
+    this.recordingSession = null;
+    this.activeLocalId = null;
+    this.host.ui.activeLocalDraftId.set(null);
+    this.host.ui.syncStatus.set(null);
+    this.host.ui.hasRecordingSession.set(false);
+    this.syncRecordUiSignals();
+    this.host.layers?.setPaths(emptyFeatureCollection());
+    void this.refreshLocalDraftPolygons();
+    void this.host.images.refreshDraftPins();
   }
 
   /** Grey local-draft polygons (unfinished, no paths) — for host `fitToFeatures`. */
@@ -888,6 +927,11 @@ export class RockExplorerRecordingFacade {
     if (options?.includeMapImagePins !== false) {
       // Uploaded image pins currently on map for this feature (if any)
       for (const feature of this.host.images.data.features) {
+        // The map also shows pins of the other local drafts; leave them out.
+        const pinLocalId = feature.properties?.['localId'];
+        if (pinLocalId && pinLocalId !== localId) {
+          continue;
+        }
         if (feature.geometry?.type === 'Point') {
           points.push([
             feature.geometry.coordinates[0],
@@ -950,9 +994,26 @@ export class RockExplorerRecordingFacade {
     session.feature.gradeValueMin = feature.gradeValueMin;
     session.feature.gradeValueMax = feature.gradeValueMax;
     session.feature.accessIssues = [...(feature.accessIssues ?? [])];
+    session.feature.topoLinks = [...(feature.topoLinks ?? [])];
     if (feature.id) {
       session.feature.id = feature.id;
     }
+  }
+
+  /**
+   * Copy parking sites saved in the Misc tab onto the active recording
+   * session, so the next draft sync or publish does not send the old list.
+   */
+  syncRecordingSessionFromSavedMisc(feature: RockExplorerFeature): void {
+    const session = this.recordingSession;
+    if (!session || !this.activeLocalId) {
+      return;
+    }
+    if (!feature.id || feature.id !== session.feature.id) {
+      return;
+    }
+    session.feature.parkingSites = cloneParkingSites(feature.parkingSites);
+    void this.persistAndSync(true);
   }
 
   // ---------------------------------------------------------------------
@@ -1008,7 +1069,7 @@ export class RockExplorerRecordingFacade {
     if (serverId && this.draftSync.isOnline()) {
       try {
         await this.uploadRecordImageNow(serverId, file, lat, lng);
-        this.host.images.appendLivePin(lat, lng);
+        this.host.images.appendLivePin(lat, lng, localId);
         toast.success(
           this.transloco.translate(marker('rockExplorer.imageUploadSuccess')),
         );

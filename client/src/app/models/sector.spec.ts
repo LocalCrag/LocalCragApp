@@ -76,6 +76,18 @@ describe('Sector', () => {
     expect(sector.closureSchedules[0].startDate).toBe('2026-05-01');
   });
 
+  it('keeps the grade distribution of a list response', () => {
+    const gradeDistribution = {
+      BOULDER: { FB: { 20: 1 } },
+      SPORT: {},
+      TRAD: {},
+    };
+    expect(
+      Sector.deserialize({ ...payload, gradeDistribution }).gradeDistribution,
+    ).toEqual(gradeDistribution);
+    expect(Sector.deserialize(payload).gradeDistribution).toBeNull();
+  });
+
   it('has no router link without a crag', () => {
     const sector = Sector.deserialize({ ...payload, crag: null });
     expect(sector.crag).toBeNull();

@@ -24,6 +24,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListView,
 } from '../../../utility/paginated-list';
+import { keepSelectedOption } from '../../../utility/select-option';
 import { FormsModule } from '@angular/forms';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
@@ -739,7 +740,7 @@ export class AscentListComponent
       });
     }
     this.orderOptions.set(orderOptions);
-    this.orderKey = orderOptions[0];
+    this.orderKey = keepSelectedOption(orderOptions, this.orderKey);
   }
 
   private buildDirectionOptions() {
@@ -753,7 +754,10 @@ export class AscentListComponent
         value: 'asc',
       },
     ]);
-    this.orderDirectionKey = this.orderDirectionOptions()[0];
+    this.orderDirectionKey = keepSelectedOption(
+      this.orderDirectionOptions(),
+      this.orderDirectionKey,
+    );
   }
 
   private buildAvailableScales(gradeDistribution: any) {

@@ -8,7 +8,9 @@ import { FeatureCollection, Geometry, Polygon } from 'geojson';
 import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { RockExplorerFeature } from '../../models/rock-explorer-feature';
+import { Tag } from '../../models/tag';
 import { selectShowOfflineAlert } from '../../ngrx/selectors/app-level-alerts.selectors';
+import { selectCurrentUser } from '../../ngrx/selectors/auth.selectors';
 import { GalleryService } from '../../services/crud/gallery.service';
 import { RockExplorerService } from '../../services/crud/rock-explorer.service';
 import { UploadService } from '../../services/crud/upload.service';
@@ -20,6 +22,10 @@ import {
   deleteRockExplorerDraftDb,
 } from './offline/rock-explorer-draft-store.service';
 import { RockExplorerDraftSyncService } from './offline/rock-explorer-draft-sync.service';
+import {
+  rockExplorerDraftDb,
+  useRockExplorerDraftDbForUser,
+} from './offline/rock-explorer-draft.db';
 import { RockExplorerPendingImageService } from './offline/rock-explorer-pending-image.service';
 import { RockExplorerRecordingSession } from './rock-explorer-recording';
 import {
@@ -196,7 +202,10 @@ describe('RockExplorerRecordingFacade', () => {
       providers: [
         RockExplorerUiService,
         provideMockStore({
-          selectors: [{ selector: selectShowOfflineAlert, value: false }],
+          selectors: [
+            { selector: selectShowOfflineAlert, value: false },
+            { selector: selectCurrentUser, value: null },
+          ],
         }),
         { provide: RockExplorerService, useValue: api },
         { provide: RockExplorerPendingImageService, useValue: pendingImages },
@@ -781,6 +790,34 @@ describe('RockExplorerRecordingFacade', () => {
       ).toBeCloseTo(8.001);
     });
 
+    it('leaves image pins of other local drafts out of the published geometry', async () => {
+      const localId = await recordTriangle();
+      const pin = (lng: number, lat: number, pinLocalId?: string) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+        properties: { draftImage: true, localId: pinLocalId },
+      });
+      images.data = {
+        type: 'FeatureCollection',
+        features: [
+          pin(9, 51, 'other-draft'),
+          pin(8.002, 50.002, localId),
+          pin(8.003, 50.003),
+        ],
+      };
+      await facade.beginPublishDraft(localId);
+      facade.publishPotential = 'LOW';
+      await facade.confirmPublishDialog();
+
+      const [feature] = api.publishFeature.mock.lastCall! as [
+        RockExplorerFeature,
+      ];
+      const ring = (feature.geometry as Polygon).coordinates[0];
+      expect(ring.some(([lng, lat]) => lng === 9 && lat === 51)).toBe(false);
+      expect(ring).toContainEqual([8.002, 50.002]);
+      expect(ring).toContainEqual([8.003, 50.003]);
+    });
+
     it('refuses to publish a draft without any recorded point', async () => {
       const localId = await enterRecord();
       await facade.beginPublishDraft(localId);
@@ -854,6 +891,67 @@ describe('RockExplorerRecordingFacade', () => {
       facade.syncRecordingSessionFromEditedFeature(other);
       await facade.persistAndSync(true);
       expect((await store.get(localId))?.title).toBeNull();
+    });
+
+    it('keeps topo links saved in the panel for the next sync and after a reload', async () => {
+      const localId = await recordTriangle();
+      const saved = serverFeature('srv-1');
+      saved.topoLinks = [
+        Tag.deserialize({
+          objectType: 'Crag',
+          object: { id: 'crag-1', name: 'Crag', slug: 'crag' },
+        }),
+      ];
+      facade.syncRecordingSessionFromEditedFeature(saved);
+      await facade.persistAndSync(true);
+
+      const sent = api.updateFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(RockExplorerFeature.serialize(sent).topoLinks).toEqual([
+        { objectType: 'Crag', objectId: 'crag-1' },
+      ]);
+      const restored = RockExplorerRecordingSession.hydrateFromSnapshot(
+        (await store.get(localId))!.snapshot,
+      );
+      expect(restored.feature.topoLinks).toEqual(saved.topoLinks);
+    });
+  });
+
+  describe('syncRecordingSessionFromSavedMisc', () => {
+    const parking = {
+      id: 'parking-1',
+      lat: 50.1,
+      lng: 8.1,
+      title: 'Lot',
+      description: null,
+    };
+
+    it('keeps parking sites saved in the Misc tab for the next sync', async () => {
+      const localId = await recordTriangle();
+      const saved = serverFeature('srv-1');
+      saved.parkingSites = [parking];
+      api.updateFeature.mockClear();
+
+      facade.syncRecordingSessionFromSavedMisc(saved);
+      await facade.persistAndSync(true);
+
+      const sent = api.updateFeature.mock.lastCall![0] as RockExplorerFeature;
+      expect(sent.parkingSites).toEqual([parking]);
+      expect(
+        (await store.get(localId))!.snapshot.feature['parkingSites'],
+      ).toEqual([parking]);
+    });
+
+    it('ignores the Misc tab of another feature', async () => {
+      const localId = await recordTriangle();
+      const other = serverFeature('other');
+      other.parkingSites = [parking];
+
+      facade.syncRecordingSessionFromSavedMisc(other);
+      await facade.persistAndSync(true);
+
+      expect(
+        (await store.get(localId))!.snapshot.feature['parkingSites'],
+      ).toEqual([]);
     });
   });
 
@@ -931,6 +1029,58 @@ describe('RockExplorerRecordingFacade', () => {
       expect(sent.lng).toBe(8);
       expect(gallery.updateGalleryImage).not.toHaveBeenCalled();
       expect(pendingImages.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('drafts per user', () => {
+    function loginAs(userId: string): void {
+      mockStore.overrideSelector(selectCurrentUser, { id: userId } as never);
+      mockStore.refreshState();
+    }
+
+    afterEach(async () => {
+      for (const userId of ['user-a', 'user-b']) {
+        useRockExplorerDraftDbForUser(userId);
+        await rockExplorerDraftDb.delete();
+      }
+      useRockExplorerDraftDbForUser(null);
+    });
+
+    it('does not show or upload the unsynced recording of the previous user', async () => {
+      loginAs('user-a');
+      online = false;
+      const localId = await recordTriangle();
+      expect(await store.hasPendingOps(localId)).toBe(true);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      loginAs('user-b');
+      online = true;
+      await facade.flushDraftQueue();
+
+      expect(api.createFeature).not.toHaveBeenCalled();
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(ui.hasRecordingSession()).toBe(false);
+      expect(ui.recordModeActive()).toBe(false);
+      // A later GPS fix or forced persist must not write A's session for B.
+      geo.emit(8.002, 50.002);
+      await facade.persistAndSync(true);
+      expect(await store.listByUpdatedAtDesc()).toEqual([]);
+      expect(api.createFeature).not.toHaveBeenCalled();
+
+      // User A finds the recording again and it syncs under their session.
+      loginAs('user-a');
+      expect((await store.get(localId))?.serverId).toBeNull();
+      await facade.flushDraftQueue();
+      expect(api.createFeature).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the store of the user whose session expired', async () => {
+      loginAs('user-a');
+      const localId = await recordTriangle();
+      mockStore.overrideSelector(selectCurrentUser, null);
+      mockStore.refreshState();
+      expect(await store.get(localId)).toBeDefined();
+      expect(ui.recordModeActive()).toBe(true);
     });
   });
 });

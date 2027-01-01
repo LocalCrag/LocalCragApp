@@ -120,6 +120,31 @@ describe('RockExplorerMapLayers', () => {
     );
   });
 
+  it('lifts feature, draft and selection layers above a custom overlay that was moved to the top', () => {
+    const before = [...map.order];
+    // What RockExplorerCustomMapLayers.reorder does: moveLayer without beforeId.
+    map.addLayer({ id: 'custom-raster' });
+
+    layers.bringOverlaysToFront();
+
+    expect(map.order[0]).toBe('custom-raster');
+    for (const layerId of [
+      L.polygonsFill,
+      L.polygonsOutline,
+      L.points,
+      L.draftLine,
+      L.draftFill,
+      L.draftOutline,
+      L.draftPoints,
+      L.selectedPoints,
+      L.selectedPolygons,
+    ]) {
+      expect(map.order.indexOf(layerId)).toBeGreaterThan(0);
+    }
+    // The stacking among the domain layers is the one addAll produced.
+    expect(map.order.slice(1)).toEqual(before);
+  });
+
   describe('setFeatures', () => {
     it('adds polygon area for sort keys and leaves points untouched', () => {
       layers.setFeatures({

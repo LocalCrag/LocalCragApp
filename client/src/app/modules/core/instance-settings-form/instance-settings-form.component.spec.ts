@@ -2,9 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormArray } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
-import { of } from 'rxjs';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
+import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { InstanceSettings } from '../../../models/instance-settings';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { InstanceSettingsService } from '../../../services/crud/instance-settings.service';
@@ -110,5 +111,33 @@ describe('InstanceSettingsFormComponent', () => {
     expect(overlays.length).toBe(1);
     expect(overlays.at(0).get('name').value).toBe('Saved overlay');
     expect(form.get('general.instanceName').value).toBe('Edited name');
+  });
+
+  it.each(['CONDICASTER_API_KEY_INVALID', 'CONDICASTER_API_KEY_UNAVAILABLE'])(
+    'shows no unknown error toast when saving fails with %s',
+    (message) => {
+      // The error handler service already shows the toast of these errors.
+      service.patchInstanceSettings.mockReturnValue(
+        throwError(() => ({ error: { message } })),
+      );
+      const dispatch = vi.spyOn(TestBed.inject(MockStore), 'dispatch');
+
+      component.saveTab('general');
+
+      expect(dispatch).not.toHaveBeenCalledWith(
+        toastNotification('UNKNOWN_ERROR'),
+      );
+    },
+  );
+
+  it('shows the unknown error toast when saving fails without a known error', () => {
+    service.patchInstanceSettings.mockReturnValue(
+      throwError(() => ({ error: { message: 'SOMETHING_ELSE' } })),
+    );
+    const dispatch = vi.spyOn(TestBed.inject(MockStore), 'dispatch');
+
+    component.saveTab('general');
+
+    expect(dispatch).toHaveBeenCalledWith(toastNotification('UNKNOWN_ERROR'));
   });
 });

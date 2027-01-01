@@ -12,6 +12,7 @@ import {
   HasOrderIndex,
 } from './mixins/has-order-index';
 import { deserializeSlugAttributes, HasSlug } from './mixins/has-slug';
+import { GradeDistribution } from './scale';
 import { topoAreaRouterLink } from './topo-router-link';
 
 /**
@@ -23,6 +24,8 @@ export class Area extends IsClosable(HasOrderIndex(HasSlug(AbstractModel))) {
   shortDescription: string;
   portraitImage: File;
   lineCount: number;
+  /** Only set by the list endpoints. */
+  gradeDistribution: GradeDistribution | null = null;
   ascentCount: number;
   imageCount: number;
   commentCount: number;
@@ -59,6 +62,7 @@ export class Area extends IsClosable(HasOrderIndex(HasSlug(AbstractModel))) {
       : null;
     area.sector = payload.sector ? Sector.deserialize(payload.sector) : null;
     area.lineCount = payload.lineCount;
+    area.gradeDistribution = payload.gradeDistribution ?? null;
     area.ascentCount = payload.ascentCount;
     area.imageCount = payload.imageCount;
     area.commentCount = payload.commentCount;

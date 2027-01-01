@@ -56,12 +56,15 @@ type StackChartData = {
   imports: [HlmBadge, HlmSkeleton, TranslocoDirective],
 })
 export class LeveledGradeDistributionComponent implements OnInit {
-  @Input() fetchingObservable: Observable<GradeDistribution>;
+  /**
+   * Comes with the list response of the parent, so a list does not need one
+   * request per row.
+   */
+  @Input() gradeDistribution: GradeDistribution | null;
   /** When set, tags navigate here after persisting matching line-list grade filters. */
   @Input() linesListUrl: string;
 
   public readonly stackChartData = signal<StackChartData[] | null>(null);
-  public gradeDistribution: GradeDistribution;
   public readonly gradeDistributionEmpty = signal(true);
   public value = [];
 
@@ -70,10 +73,7 @@ export class LeveledGradeDistributionComponent implements OnInit {
   private router = inject(Router);
 
   ngOnInit() {
-    this.fetchingObservable.subscribe((gradeDistributions) => {
-      this.gradeDistribution = gradeDistributions;
-      this.buildGradeDistribution();
-    });
+    this.buildGradeDistribution();
   }
 
   /**

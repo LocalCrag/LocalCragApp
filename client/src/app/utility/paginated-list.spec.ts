@@ -1,5 +1,6 @@
 import { LoadingState } from '../enums/loading-state';
 import {
+  appendNewPaginatedItems,
   beginPaginatedPageLoad,
   canLoadNextPaginatedPage,
   completePaginatedPageLoad,
@@ -10,6 +11,7 @@ import {
   loadFirstPaginatedPage,
   PaginatedListLoadingContext,
   resetPaginatedList,
+  rewindPaginatedListAfterRemoval,
   startNextPaginatedPageLoad,
 } from './paginated-list';
 
@@ -97,5 +99,127 @@ describe('paginated-list', () => {
     clearItems.mockClear();
     beginPaginatedPageLoad(ctx, clearItems);
     expect(clearItems).not.toHaveBeenCalled();
+  });
+
+  it('does not go below page zero when a load fails after a rewind', () => {
+    const ctx = createContext({ currentPage: 0 });
+
+    failPaginatedPageLoad(ctx);
+
+    expect(ctx.currentPage).toBe(0);
+  });
+
+  describe('local changes between page loads', () => {
+    const pageSize = 3;
+    type Item = { id: string };
+
+    /** A list view over a server that pages by page number. */
+    function createList(serverIds: string[]) {
+      const ctx = createContext();
+      const list = {
+        ctx,
+        server: serverIds.map((id) => ({ id })),
+        items: [] as Item[],
+        clearCount: 0,
+        loadNextPage() {
+          const page = beginPaginatedPageLoad(ctx, () => {
+            list.items = [];
+            list.clearCount += 1;
+          });
+          if (page === null) {
+            return;
+          }
+          const start = (page - 1) * pageSize;
+          const pageItems = list.server.slice(start, start + pageSize);
+          list.items = appendNewPaginatedItems(list.items, pageItems);
+          completePaginatedPageLoad(ctx, start + pageSize < list.server.length);
+        },
+        remove(id: string) {
+          list.server = list.server.filter((item) => item.id !== id);
+          list.items = list.items.filter((item) => item.id !== id);
+          rewindPaginatedListAfterRemoval(ctx, list.items.length, pageSize);
+        },
+        prepend(id: string) {
+          list.server = [{ id }, ...list.server];
+          list.items = [{ id }, ...list.items];
+        },
+        ids: () => list.items.map((item) => item.id),
+      };
+      return list;
+    }
+
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+
+    it('loads the item that moved up after a removal', () => {
+      const list = createList(ids);
+      list.loadNextPage();
+      list.loadNextPage();
+
+      list.remove('b');
+      expect(list.ctx.currentPage).toBe(1);
+      list.loadNextPage();
+      expect(list.ids()).toEqual(['a', 'c', 'd', 'e', 'f', 'g']);
+      list.loadNextPage();
+
+      expect(list.ids()).toEqual(['a', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']);
+      expect(list.ctx.hasNextPage).toBe(false);
+    });
+
+    it('keeps the loaded items when page one is fetched again after a removal', () => {
+      const list = createList(ids);
+      list.loadNextPage();
+      expect(list.clearCount).toBe(1);
+
+      list.remove('a');
+      expect(list.ctx.currentPage).toBe(0);
+      list.loadNextPage();
+
+      expect(list.clearCount).toBe(1);
+      expect(list.ctx.currentPage).toBe(1);
+      expect(list.ids()).toEqual(['b', 'c', 'd']);
+    });
+
+    it('steps back far enough when more than a page of items was removed', () => {
+      const list = createList(ids);
+      list.loadNextPage();
+      list.loadNextPage();
+      list.loadNextPage();
+
+      ['a', 'b', 'c', 'd'].forEach((id) => list.remove(id));
+      expect(list.ctx.currentPage).toBe(1);
+      list.loadNextPage();
+      list.loadNextPage();
+
+      expect(list.ids()).toEqual(['e', 'f', 'g', 'h', 'i', 'j']);
+    });
+
+    it('clears the items again on a reload after a rewind to page zero', () => {
+      const list = createList(ids);
+      list.loadNextPage();
+      list.remove('a');
+
+      loadFirstPaginatedPage(list.ctx, () => list.loadNextPage());
+
+      expect(list.clearCount).toBe(2);
+      expect(list.ids()).toEqual(['b', 'c', 'd']);
+    });
+
+    it('does not step back when nothing is missing', () => {
+      const ctx = createContext({ currentPage: 2 });
+
+      rewindPaginatedListAfterRemoval(ctx, 2 * pageSize, pageSize);
+
+      expect(ctx.currentPage).toBe(2);
+    });
+
+    it('does not repeat an item after one was added at the start', () => {
+      const list = createList(ids);
+      list.loadNextPage();
+
+      list.prepend('new');
+      list.loadNextPage();
+
+      expect(list.ids()).toEqual(['new', 'a', 'b', 'c', 'd', 'e']);
+    });
   });
 });
