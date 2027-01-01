@@ -655,3 +655,40 @@ def test_failed_thumbnail_removes_the_original(client, clean_test_uploads, s3_mo
     assert rv.status_code == 500
     assert len(calls) == 2
     assert _stored_keys(s3_mock) == []
+
+
+def _multi_picture_jpeg(size=(1200, 800)) -> BytesIO:
+    """A JPEG in the Multi-Picture (MPO) container, as phones write it for HDR and depth photos."""
+    from PIL import Image
+
+    data = BytesIO()
+    Image.new("RGB", size, "red").save(
+        data, format="MPO", save_all=True, append_images=[Image.new("RGB", (100, 80), "blue")]
+    )
+    data.seek(0)
+    return data
+
+
+def test_multi_picture_jpeg_is_stored_as_jpeg(client, clean_test_uploads, s3_mock, moderator_token):
+    from PIL import Image
+
+    data = _multi_picture_jpeg()
+    assert Image.open(data).format == "MPO"
+    data.seek(0)
+
+    upload_file = (FileStorage(stream=data, filename="hdr.jpg", content_type="image/jpeg"),)
+    rv = client.post(
+        "/api/upload", token=moderator_token, data={"upload": upload_file}, content_type="multipart/form-data"
+    )
+    assert rv.status_code == 201, rv.text
+    file_info = rv.json[0]
+    assert file_info["filename"].endswith(".jpeg")
+    assert file_info["width"] == 1200
+    assert file_info["height"] == 800
+    assert file_info["thumbnailL"] is True
+
+    stem = file_info["filename"].rsplit(".", 1)[0]
+    for key in (file_info["filename"], f"{stem}_l.jpeg"):
+        stored = s3_mock.get_object(Bucket=current_app.config["S3_BUCKET"], Key=key)
+        assert stored["ContentType"] == "image/jpeg"
+        assert Image.open(BytesIO(stored["Body"].read())).format == "JPEG"
