@@ -246,6 +246,14 @@ export class RockExplorerListComponent implements OnChanges {
         potentialColor: this.ui.potentialColor(row.potential),
       })),
     );
+
+    // The list can shrink without a list filter changing (toolbar filters,
+    // reload): step back to the last page that still has rows.
+    if (this.first() >= filtered.length) {
+      this.first.set(
+        Math.max(0, Math.floor((filtered.length - 1) / this.rows) * this.rows),
+      );
+    }
   }
 
   private updateSortIcons(): void {
