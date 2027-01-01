@@ -306,15 +306,19 @@ export class AreaFormComponent implements OnInit {
         this.uploadService
           .saveFileFocusIfChanged(area.portraitImage)
           .pipe(switchMap(() => this.areasService.updateArea(area)))
-          .subscribe((area) => {
-            this.store.dispatch(toastNotification('AREA_UPDATED'));
-            this.router.navigate([
-              '/topo',
-              this.cragSlug,
-              this.sectorSlug,
-              area.slug,
-            ]);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: (area) => {
+              this.store.dispatch(toastNotification('AREA_UPDATED'));
+              this.router.navigate([
+                '/topo',
+                this.cragSlug,
+                this.sectorSlug,
+                area.slug,
+              ]);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            // Without this the form stays disabled on its spinner after a failed save.
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       } else {
         this.uploadService
@@ -324,15 +328,18 @@ export class AreaFormComponent implements OnInit {
               this.areasService.createArea(area, this.sectorSlug),
             ),
           )
-          .subscribe(() => {
-            this.store.dispatch(toastNotification('AREA_CREATED'));
-            this.router.navigate([
-              '/topo',
-              this.cragSlug,
-              this.sectorSlug,
-              'areas',
-            ]);
-            this.loadingState.set(LoadingState.DEFAULT);
+          .subscribe({
+            next: () => {
+              this.store.dispatch(toastNotification('AREA_CREATED'));
+              this.router.navigate([
+                '/topo',
+                this.cragSlug,
+                this.sectorSlug,
+                'areas',
+              ]);
+              this.loadingState.set(LoadingState.DEFAULT);
+            },
+            error: () => this.loadingState.set(LoadingState.DEFAULT),
           });
       }
     } else {

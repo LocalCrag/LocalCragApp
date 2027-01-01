@@ -33,7 +33,8 @@ export class Tag {
       searchable.area ||
       searchable.sector ||
       searchable.crag ||
-      searchable.user;
+      searchable.user ||
+      searchable.rockExplorerFeature;
     tag.objectType = getObjectType(tag.object);
     return tag;
   }
