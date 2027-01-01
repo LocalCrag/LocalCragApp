@@ -30,6 +30,7 @@ import {
 } from '../../../ngrx/selectors/instance-settings.selectors';
 import { resolveBarChartColor } from '../../../utility/chart-theme';
 import { ThemeService } from '../../../services/core/theme.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-user-charts',
@@ -43,6 +44,7 @@ import { ThemeService } from '../../../services/core/theme.service';
     TranslocoDirective,
     HlmSkeleton,
     CompletionComponent,
+    LoadErrorComponent,
   ],
   templateUrl: './user-charts.component.html',
   styleUrl: './user-charts.component.scss',
@@ -52,6 +54,8 @@ export class UserChartsComponent implements OnInit {
   public fetchUserGrades: Observable<GradeDistribution>;
   public fetchUserFlashGrades: Observable<GradeDistribution>;
   public readonly stats = signal<UserStatistics | null>(null);
+  /** The statistics request failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public hardestAscentLabel$: Observable<string> = of('');
   public hardestFlashLabel$: Observable<string> = of('');
   public hardestFaLabel$: Observable<string> = of('');
@@ -67,41 +71,16 @@ export class UserChartsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   // toObservable needs an injection context, so it cannot run in ngOnInit.
   private isDarkMode$ = toObservable(this.themeService.isDarkMode);
+  private userSlug: string;
 
   ngOnInit() {
-    const userSlug =
-      this.route.snapshot.parent.parent.paramMap.get('user-slug');
+    this.userSlug = this.route.snapshot.parent.parent.paramMap.get('user-slug');
     const grades$ = this.usersService
-      .getUserGrades(userSlug)
+      .getUserGrades(this.userSlug)
       .pipe(shareReplay(1));
     this.fetchUserGrades = grades$.pipe(map((g) => g.distribution));
     this.fetchUserFlashGrades = grades$.pipe(map((g) => g.flashDistribution));
-
-    forkJoin({
-      stats: this.usersService.getUserStatistics(userSlug),
-      barChartColor: this.store.select(selectBarChartColor).pipe(take(1)),
-      darkBarChartColor: this.store
-        .select(selectDarkBarChartColor)
-        .pipe(take(1)),
-    }).subscribe(({ stats, barChartColor, darkBarChartColor }) => {
-      this.stats.set(stats);
-      this.hardestAscentLabel$ = this.formatHardestLine(
-        stats.ascentTotals.hardestAscentGrades,
-      );
-      this.hardestFlashLabel$ = this.formatHardestLine(
-        stats.ascentTotals.hardestFlashGrades,
-      );
-      this.hardestFaLabel$ = this.formatHardestLine(
-        stats.ascentTotals.hardestFaGrades,
-      );
-      this.barChartColor.set(
-        resolveBarChartColor(
-          barChartColor,
-          darkBarChartColor,
-          this.themeService.isDarkMode(),
-        ),
-      );
-    });
+    this.loadStatistics();
 
     combineLatest([
       this.store.select(selectBarChartColor),
@@ -113,6 +92,42 @@ export class UserChartsComponent implements OnInit {
         this.barChartColor.set(
           resolveBarChartColor(barChartColor, darkBarChartColor, isDarkMode),
         );
+      });
+  }
+
+  /** Loads the statistics. Also called to try again after a failed load. */
+  loadStatistics(): void {
+    this.loadFailed.set(false);
+
+    forkJoin({
+      stats: this.usersService.getUserStatistics(this.userSlug),
+      barChartColor: this.store.select(selectBarChartColor).pipe(take(1)),
+      darkBarChartColor: this.store
+        .select(selectDarkBarChartColor)
+        .pipe(take(1)),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ stats, barChartColor, darkBarChartColor }) => {
+          this.stats.set(stats);
+          this.hardestAscentLabel$ = this.formatHardestLine(
+            stats.ascentTotals.hardestAscentGrades,
+          );
+          this.hardestFlashLabel$ = this.formatHardestLine(
+            stats.ascentTotals.hardestFlashGrades,
+          );
+          this.hardestFaLabel$ = this.formatHardestLine(
+            stats.ascentTotals.hardestFaGrades,
+          );
+          this.barChartColor.set(
+            resolveBarChartColor(
+              barChartColor,
+              darkBarChartColor,
+              this.themeService.isDarkMode(),
+            ),
+          );
+        },
+        error: () => this.loadFailed.set(true),
       });
   }
 

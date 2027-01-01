@@ -140,6 +140,8 @@
   "unsavedChangesAreLost": "Ungespeicherte Änderungen gehen beim Verscheieben verloren.",
   "moveObjectDialog.cancel": "Abbrechen",
   "moveObjectDialog.submit": "Verschieben",
+  "loadError.message": "Die Inhalte konnten nicht geladen werden.",
+  "loadError.retry": "Erneut versuchen",
   "lines": "Linien",
   "leveledGradeDistributionUngraded": "nicht bewertet",
   "leveledGradeDistributionProjects": "Projekte",

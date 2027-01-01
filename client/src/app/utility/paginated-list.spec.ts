@@ -109,6 +109,77 @@ describe('paginated-list', () => {
     expect(ctx.currentPage).toBe(0);
   });
 
+  describe('failed first page', () => {
+    it('leaves lists alone that do not declare the flag', () => {
+      const ctx = createContext();
+
+      beginPaginatedPageLoad(ctx);
+      failPaginatedPageLoad(ctx);
+      resetPaginatedList(ctx);
+
+      expect('firstPageFailed' in ctx).toBe(false);
+    });
+
+    it('flags a failed first page until the next load starts', () => {
+      const ctx = createContext({ firstPageFailed: false });
+
+      beginPaginatedPageLoad(ctx);
+      expect(ctx.firstPageFailed).toBe(false);
+      failPaginatedPageLoad(ctx);
+      expect(ctx.firstPageFailed).toBe(true);
+      expect(ctx.loading).toBe(LoadingState.DEFAULT);
+
+      loadFirstPaginatedPage(ctx, () => beginPaginatedPageLoad(ctx));
+      expect(ctx.firstPageFailed).toBe(false);
+      expect(isLoadingFirstPage(ctx)).toBe(true);
+
+      completePaginatedPageLoad(ctx, false);
+      expect(ctx.firstPageFailed).toBe(false);
+    });
+
+    it('clears the flag on a reset', () => {
+      const ctx = createContext({ firstPageFailed: false });
+
+      beginPaginatedPageLoad(ctx);
+      failPaginatedPageLoad(ctx);
+      resetPaginatedList(ctx);
+
+      expect(ctx.firstPageFailed).toBe(false);
+    });
+
+    it('does not flag a failed later page', () => {
+      const ctx = createContext({ firstPageFailed: false });
+
+      beginPaginatedPageLoad(ctx);
+      completePaginatedPageLoad(ctx, true);
+      beginPaginatedPageLoad(ctx);
+      failPaginatedPageLoad(ctx);
+
+      expect(ctx.firstPageFailed).toBe(false);
+      expect(ctx.currentPage).toBe(1);
+    });
+
+    it('does not flag a failed refill of page one that kept its items', () => {
+      const ctx = createContext({ firstPageFailed: false });
+      const clearItems = vi.fn();
+
+      beginPaginatedPageLoad(ctx, clearItems);
+      completePaginatedPageLoad(ctx, true);
+      clearItems.mockClear();
+      rewindPaginatedListAfterRemoval(ctx, 3, 10);
+      beginPaginatedPageLoad(ctx, clearItems);
+      failPaginatedPageLoad(ctx);
+
+      expect(clearItems).not.toHaveBeenCalled();
+      expect(ctx.firstPageFailed).toBe(false);
+
+      // The kept items are gone once the list is loaded from scratch.
+      loadFirstPaginatedPage(ctx, () => beginPaginatedPageLoad(ctx));
+      failPaginatedPageLoad(ctx);
+      expect(ctx.firstPageFailed).toBe(true);
+    });
+  });
+
   describe('local changes between page loads', () => {
     const pageSize = 3;
     type Item = { id: string };

@@ -140,6 +140,8 @@
   "unsavedChangesAreLost": "Le modifiche non salvate andranno perse durante lo spostamento.",
   "moveObjectDialog.cancel": "Annulla",
   "moveObjectDialog.submit": "Sposta",
+  "loadError.message": "Non è stato possibile caricare i contenuti.",
+  "loadError.retry": "Riprova",
   "lines": "Problemi",
   "leveledGradeDistributionUngraded": "non gradato",
   "leveledGradeDistributionProjects": "Progetti",
