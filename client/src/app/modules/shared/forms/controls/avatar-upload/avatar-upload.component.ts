@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   forwardRef,
   Injector,
   OnInit,
@@ -7,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil } from '@ng-icons/lucide';
@@ -55,6 +57,7 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
   private http = inject(HttpClient);
   private inj = inject(Injector);
   private store = inject(Store);
+  private destroyRef = inject(DestroyRef);
 
   /**
    * Initializes the uploader component.
@@ -62,9 +65,12 @@ export class AvatarUploadComponent implements OnInit, ControlValueAccessor {
   ngOnInit() {
     this.uploadUrl = this.api.uploader.uploadFile();
     this.formControl = this.inj.get(NgControl);
-    this.store.select(selectInstanceSettingsState).subscribe((settings) => {
-      this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
-    });
+    this.store
+      .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => {
+        this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
+      });
   }
 
   /**

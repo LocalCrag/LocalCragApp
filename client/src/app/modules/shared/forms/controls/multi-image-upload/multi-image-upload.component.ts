@@ -122,12 +122,18 @@ export class MultiImageUploadComponent
   ngOnInit() {
     this.uploadUrl = this.api.uploader.uploadFile();
     this.formControl = this.inj.get(NgControl);
-    this.store.select(selectInstanceSettingsState).subscribe((settings) => {
-      this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
-    });
-    this.store.select(selectCurrentUser).subscribe((user) => {
-      this.currentUser.set(user);
-    });
+    this.store
+      .select(selectInstanceSettingsState)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((settings) => {
+        this.maxImageSize = settings?.maxImageSize * 1048576; // Convert to bytes
+      });
+    this.store
+      .select(selectCurrentUser)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((user) => {
+        this.currentUser.set(user);
+      });
   }
 
   /**

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { selectInstanceSettingsState } from '../../../../../ngrx/selectors/instance-settings.selectors';
 import { AdvancedColorPickerComponent } from './advanced-color-picker.component';
 
@@ -85,5 +85,21 @@ describe('AdvancedColorPickerComponent', () => {
 
     expect(host.control.value).toBe('#ffd811');
     expect(host.control.dirty).toBe(true);
+  });
+
+  it('stops following the instance settings once it is destroyed', () => {
+    fixture.detectChanges();
+    const component = picker();
+    const form = component.colorForm;
+    const store = TestBed.inject(MockStore);
+
+    fixture.destroy();
+    store.overrideSelector(selectInstanceSettingsState, {
+      gymMode: false,
+      arrowColor: '#000000',
+    } as never);
+    store.refreshState();
+
+    expect(component.colorForm).toBe(form);
   });
 });

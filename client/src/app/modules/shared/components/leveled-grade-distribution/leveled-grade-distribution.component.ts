@@ -227,11 +227,17 @@ export class LeveledGradeDistributionComponent implements OnInit {
     if (observables.length == 0) {
       this.gradeDistributionEmpty.set(false);
     } else {
-      forkJoin(observables).subscribe(() => {
-        this.stackChartData.set(
-          stackChartData.sort((a, b) => a.total - b.total),
-        );
-        this.gradeDistributionEmpty.set(false);
+      forkJoin(observables).subscribe({
+        next: () => {
+          this.stackChartData.set(
+            stackChartData.sort((a, b) => a.total - b.total),
+          );
+          this.gradeDistributionEmpty.set(false);
+        },
+        error: () => {
+          // Without the scale there is nothing to draw. Drop the skeleton.
+          this.gradeDistributionEmpty.set(false);
+        },
       });
     }
   }

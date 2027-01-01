@@ -7,7 +7,7 @@ import { Component, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { initialDeviceState } from '../../../../../ngrx/reducers/device.reducers';
 import { initialInstanceSettingsState } from '../../../../../ngrx/reducers/instance-settings.reducers';
 import { ApiService } from '../../../../../services/core/api.service';
@@ -187,5 +187,24 @@ describe('MultiImageUploadComponent uploading hint', () => {
       .flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(hint()).toBeNull();
+  });
+
+  it('stops following the store once it is destroyed', () => {
+    const upload = host.upload();
+    const store = TestBed.inject(MockStore);
+    const state = (maxImageSize: number, user: unknown) => ({
+      auth: { user },
+      device: initialDeviceState,
+      instanceSettings: { ...initialInstanceSettingsState, maxImageSize },
+    });
+    store.setState(state(5, { id: 'user-1' }));
+    expect(upload.maxImageSize).toBe(5 * 1048576);
+    expect(upload.currentUser()).toEqual({ id: 'user-1' });
+
+    fixture.destroy();
+    store.setState(state(9, { id: 'user-2' }));
+
+    expect(upload.maxImageSize).toBe(5 * 1048576);
+    expect(upload.currentUser()).toEqual({ id: 'user-1' });
   });
 });
