@@ -893,4 +893,44 @@ describe('RockExplorerRecordingFacade', () => {
       expect(stored?.snapshot.feature['paths']).toHaveLength(1);
     });
   });
+
+  describe('record photo', () => {
+    it('uploads a photo with its position in a single request', async () => {
+      const localId = await recordTriangle();
+      expect((await store.get(localId))?.serverId).toBe('srv-1');
+      const upload = TestBed.inject(UploadService) as unknown as {
+        uploadFile: Mock;
+      };
+      const gallery = TestBed.inject(GalleryService) as unknown as {
+        createGalleryImage: Mock;
+        updateGalleryImage: Mock;
+      };
+      upload.uploadFile = vi.fn(() => of({ id: 'file-1' }));
+      gallery.createGalleryImage = vi.fn(() => of({}));
+      gallery.updateGalleryImage = vi.fn(() =>
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      const input = document.createElement('input');
+      Object.defineProperty(input, 'files', {
+        value: [new File(['img'], 'a.jpg', { type: 'image/jpeg' })],
+      });
+
+      facade.onRecordImageSelected({ target: input } as unknown as Event);
+      await vi.waitFor(() =>
+        expect(toasts.success).toHaveBeenCalledWith(
+          'rockExplorer.imageUploadSuccess',
+        ),
+      );
+
+      expect(gallery.createGalleryImage).toHaveBeenCalledTimes(1);
+      const sent = gallery.createGalleryImage.mock.calls[0][0] as {
+        lat: number;
+        lng: number;
+      };
+      expect(sent.lat).toBe(50);
+      expect(sent.lng).toBe(8);
+      expect(gallery.updateGalleryImage).not.toHaveBeenCalled();
+      expect(pendingImages.enqueue).not.toHaveBeenCalled();
+    });
+  });
 });
