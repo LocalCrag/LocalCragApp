@@ -81,6 +81,47 @@ describe('wysiwyg html', () => {
 
     root.remove();
   });
+
+  it('keeps the color of bold, italic and underlined text', () => {
+    const editor = createWysiwygEditor();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    registerWysiwygEditor(editor);
+    editor.setRootElement(root);
+    const red = /color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i;
+    // The first three are what the editor itself writes for colored text.
+    const cases: [string, string][] = [
+      [
+        '<b><strong class="lc-wysiwyg-bold" style="color: rgb(230, 0, 0)">x</strong></b>',
+        'lc-wysiwyg-bold',
+      ],
+      [
+        '<i><em class="lc-wysiwyg-italic" style="color: rgb(230, 0, 0)">x</em></i>',
+        'lc-wysiwyg-italic',
+      ],
+      [
+        '<i><b><strong class="lc-wysiwyg-bold lc-wysiwyg-italic" style="color: rgb(230, 0, 0)">x</strong></b></i>',
+        'lc-wysiwyg-bold lc-wysiwyg-italic',
+      ],
+      ['<b style="color: #e60000">x</b>', 'lc-wysiwyg-bold'],
+      ['<i style="color: #e60000">x</i>', 'lc-wysiwyg-italic'],
+      ['<u style="color: #e60000">x</u>', 'lc-wysiwyg-underline'],
+    ];
+
+    for (const [stored, classes] of cases) {
+      writeWysiwygHtml(editor, `<p>${stored}</p>`);
+      const html = readWysiwygHtml(editor);
+      expect(html).toMatch(red);
+      expect(html).toContain(`class="${classes}"`);
+    }
+
+    writeWysiwygHtml(editor, '<p><strong>plain</strong></p>');
+    const plain = readWysiwygHtml(editor);
+    expect(plain).toContain('lc-wysiwyg-bold');
+    expect(plain).not.toMatch(/color/i);
+
+    root.remove();
+  });
 });
 
 describe('wysiwyg stored html', () => {
@@ -149,6 +190,40 @@ describe('wysiwyg stored html', () => {
     expect(html).toMatch(/color:\s*(#e60000|rgb\(230,\s*0,\s*0\))/i);
 
     root.remove();
+  });
+
+  it('keeps the spaces around mentions and inline media', () => {
+    const mention =
+      '<button type="button" class="lc-wysiwyg-link lc-mention" data-mention-type="line" data-mention-id="11111111-1111-4111-8111-111111111111">Vessel</button>';
+    const cases = [
+      [`<p>See ${mention} ok</p>`, 'See Vessel ok'],
+      [`<p><strong>See </strong>${mention}<em> ok</em></p>`, 'See Vessel ok'],
+      [`<p>${mention} ${mention}</p>`, 'Vessel Vessel'],
+      ['<p>See <img src="https://cdn.example.com/a.jpg"> ok</p>', 'See  ok'],
+      ['<p><img src="https://cdn.example.com/a.jpg"> ok</p>', ' ok'],
+      ['<p>See <img src="https://cdn.example.com/a.jpg"></p>', 'See '],
+      // The editor cannot show this image and drops it.
+      ['<p>See <img src="/relative.jpg"> ok</p>', 'See  ok'],
+      ['<p>See <br> ok</p>', 'See\nok'],
+      [
+        '<p>See <iframe src="https://player.vimeo.com/video/123456789"></iframe> ok</p>',
+        'See  ok',
+      ],
+      [
+        '<p>See <video src="https://cdn.example.com/a.mp4" controls></video> ok</p>',
+        'See  ok',
+      ],
+    ];
+
+    for (const [stored, text] of cases) {
+      const { editor, root } = mountEditor();
+      writeWysiwygHtml(editor, stored);
+      expect(editor.read(() => $getRoot().getTextContent())).toBe(text);
+      const html = readWysiwygHtml(editor);
+      expect(html).not.toContain('display');
+      expect(html).not.toContain('\uFFFC');
+      root.remove();
+    }
   });
 });
 
@@ -239,5 +314,15 @@ describe('wysiwyg paste', () => {
   it('leaves stored html unchanged when it has no heading or font size', () => {
     const html = '<p style="text-align: left"><strong>Hello</strong></p>';
     expect(stripFontSizeAndHeadings(html)).toBe(html);
+  });
+
+  it('keeps the text of a pasted mail link and drops the link', () => {
+    const html = sanitizePastedHtml(
+      '<p>Write to <a href="mailto:jane@example.com">Jane</a> or <a href="https://example.com/">us</a></p>',
+      rich,
+    );
+    expect(html).toContain('Jane');
+    expect(html).not.toMatch(/mailto/i);
+    expect(html).toContain('<a href="https://example.com/">us</a>');
   });
 });

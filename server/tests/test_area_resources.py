@@ -285,3 +285,16 @@ def test_find_areas_by_name(client, moderator_token):
     )
     assert rv.status_code == 200
     assert all(item["id"] != str(area.id) for item in rv.json)
+
+
+def test_get_areas_includes_the_grade_distribution_of_every_area(client):
+    rv = client.get("/api/sectors/pampelmousse/areas")
+    assert rv.status_code == 200
+    assert len(rv.json) > 0
+    non_empty = 0
+    for area in rv.json:
+        single = client.get(f"/api/areas/{area['slug']}/grades")
+        assert single.status_code == 200
+        assert area["gradeDistribution"] == single.json
+        non_empty += 1 if single.json["BOULDER"] else 0
+    assert non_empty > 0

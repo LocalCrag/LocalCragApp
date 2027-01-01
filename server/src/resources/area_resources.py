@@ -43,6 +43,7 @@ from util.scheduled_closure import (
 from util.secret_service import SecretService
 from util.security_util import check_secret_spot_permission
 from util.topo_entity_counts import attach_area_counts
+from util.topo_grade_distributions import add_area_grade_distributions
 from util.validators import validate_order_payload
 from webargs_schemas.area_args import area_args
 from webargs_schemas.move_args import move_area_args
@@ -106,7 +107,9 @@ class GetAreas(MethodView):
         )
         attach_area_counts(areas)
         SecretService.attach_secret_flags(areas)
-        return jsonify(areas_schema.dump(areas)), 200
+        dumped_areas = areas_schema.dump(areas)
+        add_area_grade_distributions(dumped_areas)
+        return jsonify(dumped_areas), 200
 
 
 class FindAreasByName(MethodView):

@@ -16,6 +16,7 @@ import {
   failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
+  rewindPaginatedListAfterRemoval,
 } from '../../../utility/paginated-list';
 import { ModeratorTask } from '../../../models/moderator-task';
 import { Region } from '../../../models/region';
@@ -123,6 +124,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  private readonly pageSize = 10;
   public filterAssigneeId: string | null = null;
   public filterCreatorId: string | null = null;
   public filterFinisherId: string | null = null;
@@ -278,6 +280,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
       .getTasks({
         scope: this.scope,
         page: this.currentPage,
+        perPage: this.pageSize,
         ...this.buildAssigneeListQuery(),
         createdById: this.isSpecificFilter(this.filterCreatorId)
           ? this.filterCreatorId
@@ -394,7 +397,7 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private deleteTask(task: ModeratorTask): void {
     this.moderatorTasksService.deleteTask(task.id).subscribe({
       next: () => {
-        this.tasks.set(this.tasks().filter((item) => item.id !== task.id));
+        this.removeLoadedTask(task);
         this.store.dispatch(toastNotification('MODERATOR_TASK_DELETED'));
       },
     });
@@ -403,10 +406,15 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   private applyToggledTask(task: ModeratorTask, updated: ModeratorTask): void {
     Object.assign(task, updated);
     if (!this.taskMatchesFilters(task)) {
-      this.tasks.set(this.tasks().filter((item) => item.id !== task.id));
+      this.removeLoadedTask(task);
       return;
     }
     this.sortTasks();
+  }
+
+  private removeLoadedTask(task: ModeratorTask): void {
+    this.tasks.set(this.tasks().filter((item) => item.id !== task.id));
+    rewindPaginatedListAfterRemoval(this, this.tasks().length, this.pageSize);
   }
 
   private appendUniqueTasks(incoming: ModeratorTask[]): void {

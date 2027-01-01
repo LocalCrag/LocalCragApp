@@ -28,14 +28,18 @@ export class ThemeService {
   readonly isDarkMode = computed(() => {
     const scheme = this.colorScheme();
     return (
-      scheme === 'dark' || (scheme === 'system' && this.mediaQuery.matches)
+      scheme === 'dark' || (scheme === 'system' && this.systemPrefersDark())
     );
   });
 
   private actions$ = inject(Actions);
   private destroyRef = inject(DestroyRef);
   private mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  // `mediaQuery.matches` is not reactive. Mirroring it in a signal lets
+  // `isDarkMode` and everything derived from it follow an OS theme switch.
+  private systemPrefersDark = signal(this.mediaQuery.matches);
   private mediaListener = () => {
+    this.systemPrefersDark.set(this.mediaQuery.matches);
     if (this.colorScheme() === 'system') {
       this.applyDarkClass();
     }
