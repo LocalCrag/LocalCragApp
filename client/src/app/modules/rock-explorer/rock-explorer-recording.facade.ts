@@ -1414,6 +1414,17 @@ export class RockExplorerRecordingFacade {
     }
   }
 
+  /**
+   * Paint the recorded track again after the host cleared the path overlay
+   * (closing the feature panel) or recreated the layers (base style switch).
+   * Without this the track stays hidden until the next kept GPS fix.
+   */
+  restoreRecordingPathsOnMap(): void {
+    if (this.host.ui.recordModeActive()) {
+      this.refreshRecordingPathsOnMap();
+    }
+  }
+
   private refreshRecordingPathsOnMap(): void {
     if (!this.host.layers || !this.recordingSession) {
       return;

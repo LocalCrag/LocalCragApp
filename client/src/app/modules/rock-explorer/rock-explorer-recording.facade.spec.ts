@@ -414,6 +414,37 @@ describe('RockExplorerRecordingFacade', () => {
       const draft = await store.get(ui.activeLocalDraftId()!);
       expect(draft?.snapshot.feature['paths']).toHaveLength(2);
     });
+
+    it('paints the recorded track again after the host cleared the path overlay', async () => {
+      await enterRecord();
+      geo.emit(8, 50);
+      geo.emit(8.001, 50);
+      // Closing the feature panel or a base style switch empties the layer;
+      // the user stands still, so no further GPS fix repaints it.
+      layers.setPaths.mockClear();
+
+      facade.restoreRecordingPathsOnMap();
+
+      expect(layers.setPaths).toHaveBeenCalledTimes(1);
+      const painted = layers.setPaths.mock.lastCall![0].features;
+      expect(painted).toHaveLength(1);
+      expect(painted[0].geometry.coordinates).toEqual([
+        [8, 50],
+        [8.001, 50],
+      ]);
+    });
+
+    it('leaves the path overlay alone outside Record mode', async () => {
+      await enterRecord();
+      geo.emit(8, 50);
+      geo.emit(8.001, 50);
+      await facade.exitRecordModeAsync();
+      layers.setPaths.mockClear();
+
+      facade.restoreRecordingPathsOnMap();
+
+      expect(layers.setPaths).not.toHaveBeenCalled();
+    });
   });
 
   describe('finish (exit Record)', () => {
