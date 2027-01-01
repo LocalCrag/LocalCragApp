@@ -672,6 +672,27 @@ describe('RockExplorerRecordingFacade', () => {
       expect(api.deleteFeature).not.toHaveBeenCalled();
     });
 
+    it('deletes the server copy of a draft deleted offline once back online', async () => {
+      const localId = await recordTriangle();
+      online = false;
+      facade.confirmDeleteDraft(localId);
+      acceptConfirm();
+      await vi.waitFor(async () =>
+        expect(await sync.hasPendingDelete('srv-1')).toBe(true),
+      );
+      expect(api.deleteFeature).not.toHaveBeenCalled();
+
+      online = true;
+      await facade.flushDraftQueue();
+
+      expect(api.deleteFeature).toHaveBeenCalledTimes(1);
+      const deleted = api.deleteFeature.mock
+        .lastCall![0] as RockExplorerFeature;
+      expect(deleted.id).toBe('srv-1');
+      expect(deleted.recordingDeviceId).toBeTruthy();
+      expect(await sync.hasPendingDelete('srv-1')).toBe(false);
+    });
+
     it('tells the user when the server copy could not be deleted', async () => {
       const localId = await recordTriangle();
       api.deleteFeature.mockReturnValue(throwError(() => new Error('500')));

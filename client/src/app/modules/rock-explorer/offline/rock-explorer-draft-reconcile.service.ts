@@ -66,6 +66,10 @@ export class RockExplorerDraftReconcileService {
           continue;
         }
         seenServerIds.add(feature.id);
+        if (await this.sync.hasPendingDelete(feature.id)) {
+          // Deleted here while offline; the server delete is still queued.
+          continue;
+        }
         const local = await this.store.getByServerId(feature.id);
         const hasPendingOps = local
           ? await this.store.hasPendingOps(local.localId)

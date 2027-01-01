@@ -1232,6 +1232,13 @@ export class RockExplorerRecordingFacade {
           this.transloco.translate(marker('rockExplorer.deleteServerRemains')),
         );
       }
+    } else if (draft?.serverId) {
+      // Offline: without a queued delete the next pull would bring it back.
+      await this.draftSync.enqueueDelete(
+        localId,
+        draft.serverId,
+        draft.deviceId || getOrCreateRecordingDeviceId(),
+      );
     }
 
     await this.refreshLocalDraftPolygons();
