@@ -900,9 +900,27 @@ export class RockExplorerComponent implements AfterViewInit, OnDestroy {
           this.closePanel();
         }
       },
-      error: () => {
+      error: async (error: unknown) => {
+        // A recording draft keeps its info on the device while offline.
+        const kept = await this.recording.keepEditedInfoForLaterSync(
+          feature,
+          error,
+        );
         this.ui.saving.set(false);
-        toast.error(this.transloco.translate(marker('rockExplorer.saveError')));
+        if (!kept) {
+          toast.error(
+            this.transloco.translate(marker('rockExplorer.saveError')),
+          );
+          return;
+        }
+        toast.info(
+          this.transloco.translate(marker('rockExplorer.saveQueuedOffline')),
+        );
+        if (feature.id) {
+          this.applyFeatureToPanel(feature, false);
+        } else {
+          this.closePanel();
+        }
       },
     });
   }

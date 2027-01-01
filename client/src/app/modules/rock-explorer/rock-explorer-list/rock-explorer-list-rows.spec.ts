@@ -151,4 +151,36 @@ describe('compareRockExplorerListRows', () => {
       compareRockExplorerListRows(unknown, row({ areaSqM: 0 }), 'areaSqM', 1),
     ).toBeLessThan(0);
   });
+
+  it('sorts potential and rock quality by rank instead of by enum key', () => {
+    const sorted = (
+      field: 'potential' | 'rockQuality',
+      values: (string | null)[],
+      order: 1 | -1,
+    ) =>
+      values
+        .map((value) => row({ [field]: value }))
+        .sort((a, b) => compareRockExplorerListRows(a, b, field, order))
+        .map((r) => r[field]);
+
+    expect(
+      sorted(
+        'potential',
+        ['LOW', 'UNEXPLORED_HIGH', 'HIGH', null, 'NONE', 'MEDIUM'],
+        1,
+      ),
+    ).toEqual([null, 'HIGH', 'MEDIUM', 'LOW', 'NONE', 'UNEXPLORED_HIGH']);
+    expect(sorted('potential', ['LOW', 'HIGH', null, 'MEDIUM'], -1)).toEqual([
+      'LOW',
+      'MEDIUM',
+      'HIGH',
+      null,
+    ]);
+    expect(sorted('rockQuality', ['CHOSS', 'OK', null, 'PRIME'], 1)).toEqual([
+      null,
+      'PRIME',
+      'OK',
+      'CHOSS',
+    ]);
+  });
 });
