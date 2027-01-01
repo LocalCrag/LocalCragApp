@@ -1137,7 +1137,7 @@
   "notifications.INVALID_IMAGE_TRANSFORM_TITLE": "Impossible de modifier l'image",
   "notifications.INVALID_IMAGE_TRANSFORM_MESSAGE": "La rotation ou le recadrage n'est pas possible pour ce fichier.",
   "notifications.FORBIDDEN_TITLE": "Non autorisé",
-  "notifications.FORBIDDEN_MESSAGE": "Vous ne pouvez pivoter et recadrer que les images que vous avez envoyées.",
+  "notifications.FORBIDDEN_MESSAGE": "Vous n'avez pas l'autorisation d'effectuer cette action.",
   "notifications.LOG_OUT_TO_USE_THIS_FUNCTION_TITLE": "Déconnexion requise",
   "notifications.LOG_OUT_TO_USE_THIS_FUNCTION_MESSAGE": "Cette fonction n'est disponible que pour les utilisateurs déconnectés.",
   "notifications.CRAG_CREATED_TITLE": "Falaise créée",
