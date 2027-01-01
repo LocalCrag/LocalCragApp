@@ -10,7 +10,7 @@ import {
 } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { config, Observable, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { MapMarkerType } from '../../../enums/map-marker-type';
 import { Area } from '../../../models/area';
@@ -508,4 +508,83 @@ describe('TopoImageFormComponent', () => {
       expect(component.maxImageSize).toBe(maxImageSize);
     },
   );
+
+  describe('when the topo image to edit cannot be loaded', () => {
+    let onUnhandledError: Mock;
+
+    beforeEach(() => {
+      // What RxJS reports here is what reaches the global error handler.
+      onUnhandledError = vi.fn();
+      config.onUnhandledError = onUnhandledError;
+    });
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+    });
+
+    function element(): HTMLElement {
+      return fixture.nativeElement;
+    }
+
+    async function reported(): Promise<unknown[]> {
+      await new Promise((resolve) => setTimeout(resolve));
+      return onUnhandledError.mock.calls.map(([error]) => error.status);
+    }
+
+    async function tryAgain() {
+      element()
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      await fixture.whenStable();
+    }
+
+    function shown() {
+      const form = element().querySelector('form');
+      return {
+        error: !!element().querySelector('[data-cy="load-error"]'),
+        form: !!form && !form.hidden,
+      };
+    }
+
+    it('offers to try again in place of the disabled form', async () => {
+      await render({
+        imageId: 'topo-1',
+        topoImageError: new HttpErrorResponse({ status: 500 }),
+      });
+
+      expect(shown()).toEqual({ error: true, form: false });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(await reported()).toEqual([500]);
+
+      await tryAgain();
+
+      expect(shown()).toEqual({ error: true, form: false });
+      expect(await reported()).toEqual([500, 500]);
+
+      topoImagesService.getTopoImage.mockReturnValue(of(topoImage()));
+      await tryAgain();
+
+      expect(topoImagesService.getTopoImage).toHaveBeenCalledTimes(3);
+      expect(shown()).toEqual({ error: false, form: true });
+      expect(component.topoImageForm.enabled).toBe(true);
+      expect(component.topoImage.id).toBe(topoImage().id);
+    });
+
+    it('treats an ended session like any failed load, without reporting it', async () => {
+      await render({
+        imageId: 'topo-1',
+        topoImageError: new HttpErrorResponse({ status: 401 }),
+      });
+
+      expect(shown()).toEqual({ error: true, form: false });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(await reported()).toEqual([]);
+    });
+
+    it('shows the form of a new topo image right away', async () => {
+      await render();
+
+      expect(shown()).toEqual({ error: false, form: true });
+    });
+  });
 });

@@ -56,6 +56,7 @@ function line(id: string): Line {
     authorGradeValue: 10,
     userGradeValue: 10,
     videos: [],
+    topoImages: [],
   });
 }
 
@@ -65,7 +66,7 @@ describe('LineListComponent', () => {
   let linesService: { getLines: Mock };
   let ticksService: { getTicks: Mock };
   let isTodoService: { getIsTodo: Mock };
-  let scalesService: { getScale: Mock };
+  let scalesService: { getScale: Mock; gradeNameByValue: Mock };
   let grades: Record<string, Mock>;
   let actions$: Subject<Action>;
   let dialogOpen: Mock;
@@ -102,6 +103,8 @@ describe('LineListComponent', () => {
       renderedLanguage$?: Observable<string>;
       distributionFails?: boolean;
       scaleFails?: boolean;
+      /** Renders the real template. Most tests only need the class. */
+      realTemplate?: boolean;
     } = {},
   ) {
     const scope = options.scope ?? {
@@ -121,6 +124,7 @@ describe('LineListComponent', () => {
       getIsTodo: vi.fn(() => of(new Set(options.todos ?? []))),
     };
     scalesService = {
+      gradeNameByValue: vi.fn(() => of('6A')),
       getScale: vi.fn(() =>
         options.scaleFails
           ? throwError(() => new Error('500'))
@@ -152,7 +156,7 @@ describe('LineListComponent', () => {
       ...(scope.sector ? { 'sector-slug': scope.sector } : {}),
       ...(scope.area ? { 'area-slug': scope.area } : {}),
     });
-    await TestBed.configureTestingModule({
+    const testBed = TestBed.configureTestingModule({
       imports: [
         LineListComponent,
         TranslocoTestingModule.forRoot({
@@ -207,11 +211,13 @@ describe('LineListComponent', () => {
         },
         { provide: HlmDialogService, useValue: { open: dialogOpen } },
       ],
-    })
+    });
+    if (!options.realTemplate) {
       // The list rows pull in topo viewers, grade pipes and many buttons; the
       // decisions under test live in the component class.
-      .overrideTemplate(LineListComponent, '')
-      .compileComponents();
+      testBed.overrideTemplate(LineListComponent, '');
+    }
+    await testBed.compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
     navigate = vi
       .spyOn(TestBed.inject(Router), 'navigate')
@@ -681,5 +687,67 @@ describe('LineListComponent', () => {
     expect(component.loading).toBe(component.loadingStates.DEFAULT);
     // The saved filter is kept for the next visit.
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(saved);
+  });
+
+  describe('when the first page cannot be loaded', () => {
+    function shown() {
+      const element: HTMLElement = fixture.nativeElement;
+      return {
+        error: !!element.querySelector('[data-cy="load-error"]'),
+        skeleton: !!element.querySelector('lc-line-list-skeleton'),
+        emptyMessage: !!element.querySelector(
+          '[hlmAlert]:not(lc-load-error *)',
+        ),
+        loadMore: !!element.querySelector('button[lcInfiniteScroll]'),
+        lines: element.querySelectorAll('[data-cy="line-list-item"]').length,
+      };
+    }
+
+    it('offers to try again instead of saying that there are no lines', async () => {
+      const requests: Subject<{ items: Line[]; hasNext: boolean }>[] = [];
+      await render({ realTemplate: true, distributionFails: true });
+      linesService.getLines.mockImplementation(() => {
+        const request = new Subject<{ items: Line[]; hasNext: boolean }>();
+        requests.push(request);
+        return request;
+      });
+
+      component.loadFirstPage();
+      await fixture.whenStable();
+      expect(shown()).toMatchObject({ error: false, skeleton: true });
+
+      requests[0].error(new Error('500'));
+      await fixture.whenStable();
+      expect(shown()).toEqual({
+        error: true,
+        skeleton: false,
+        emptyMessage: false,
+        loadMore: false,
+        lines: 0,
+      });
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      await fixture.whenStable();
+      expect(requests.length).toBe(2);
+      expect(shown()).toMatchObject({ error: false, skeleton: true });
+
+      requests[1].next({ items: [line('a')], hasNext: false });
+      requests[1].complete();
+      await fixture.whenStable();
+      expect(shown()).toMatchObject({
+        error: false,
+        skeleton: false,
+        emptyMessage: false,
+        lines: 1,
+      });
+    });
+
+    it('says that there are no lines after an empty first page', async () => {
+      await render({ realTemplate: true });
+
+      expect(shown()).toMatchObject({ error: false, emptyMessage: true });
+    });
   });
 });

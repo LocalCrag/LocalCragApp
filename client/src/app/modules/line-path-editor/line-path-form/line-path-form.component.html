@@ -1,5 +1,7 @@
 <ng-container *transloco="let t; read: 'linePath.linePathForm'">
-  @if (noSelectableLines()) {
+  @if (loadFailed()) {
+    <lc-load-error (retry)="refreshData()" />
+  } @else if (noSelectableLines()) {
     <div hlmAlert class="mt-4 w-full">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>

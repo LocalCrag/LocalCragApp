@@ -47,7 +47,12 @@ function topoImage(id: string, linePaths: LinePath[] = []): TopoImage {
 describe('TopoImageListComponent', () => {
   let fixture: ComponentFixture<TopoImageListComponent>;
   let component: TopoImageListComponent;
-  let topoImagesService: { getTopoImages: Mock; deleteTopoImage: Mock };
+  let topoImagesService: {
+    getTopoImages: Mock;
+    getTopoImagesPaginated: Mock;
+    deleteTopoImage: Mock;
+  };
+  let getArea: Mock;
   let linePathsService: { deleteLinePath: Mock };
 
   function state(gymMode = false) {
@@ -59,11 +64,17 @@ describe('TopoImageListComponent', () => {
   }
 
   async function render(
-    options: { topoImages?: TopoImage[]; areaFails?: boolean } = {},
+    options: {
+      topoImages?: TopoImage[];
+      areaFails?: boolean;
+      /** Renders the real template. Most tests only need the class. */
+      realTemplate?: boolean;
+    } = {},
   ) {
     const area = Object.assign(new Area(), { id: 'area-id', slug: 'area' });
     topoImagesService = {
       getTopoImages: vi.fn(() => of(options.topoImages ?? [])),
+      getTopoImagesPaginated: vi.fn(() => of({ items: [], hasNext: false })),
       deleteTopoImage: vi.fn(() => of(null)),
     };
     linePathsService = { deleteLinePath: vi.fn(() => of(null)) };
@@ -72,7 +83,10 @@ describe('TopoImageListComponent', () => {
       'sector-slug': 'sector',
       'area-slug': 'area',
     });
-    await TestBed.configureTestingModule({
+    getArea = vi.fn(() =>
+      options.areaFails ? throwError(() => new Error('500')) : of(area),
+    );
+    const testBed = TestBed.configureTestingModule({
       imports: [
         TopoImageListComponent,
         TranslocoTestingModule.forRoot({
@@ -96,14 +110,7 @@ describe('TopoImageListComponent', () => {
         },
         { provide: TopoImagesService, useValue: topoImagesService },
         { provide: LinePathsService, useValue: linePathsService },
-        {
-          provide: AreasService,
-          useValue: {
-            getArea: vi.fn(() =>
-              options.areaFails ? throwError(() => new Error('500')) : of(area),
-            ),
-          },
-        },
+        { provide: AreasService, useValue: { getArea } },
         {
           provide: TicksService,
           useValue: { getTicks: () => of(new Set<string>()) },
@@ -117,11 +124,13 @@ describe('TopoImageListComponent', () => {
         { provide: ScalesService, useValue: {} },
         { provide: HlmDialogService, useValue: { open: vi.fn() } },
       ],
-    })
+    });
+    if (!options.realTemplate) {
       // The rows draw topo images on a canvas; the decisions under test live
       // in the component class.
-      .overrideTemplate(TopoImageListComponent, '')
-      .compileComponents();
+      testBed.overrideTemplate(TopoImageListComponent, '');
+    }
+    await testBed.compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
     fixture = TestBed.createComponent(TopoImageListComponent);
     component = fixture.componentInstance;
@@ -195,5 +204,92 @@ describe('TopoImageListComponent', () => {
 
     expect(restore).toHaveBeenCalledTimes(1);
     expect(component.gymMode).toBe(true);
+  });
+
+  describe('when the topo images cannot be loaded', () => {
+    function element(): HTMLElement {
+      return fixture.nativeElement;
+    }
+
+    function shown() {
+      return {
+        error: !!element().querySelector('[data-cy="load-error"]'),
+        skeleton: !!element().querySelector('lc-topo-image-list-skeleton'),
+        emptyMessage: !!element().querySelector(
+          '[hlmAlert]:not(lc-load-error *)',
+        ),
+        loadMore: !!element().querySelector('button[lcInfiniteScroll]'),
+      };
+    }
+
+    async function tryAgain() {
+      element()
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      await fixture.whenStable();
+    }
+
+    const failed = {
+      error: true,
+      skeleton: false,
+      emptyMessage: false,
+      loadMore: false,
+    };
+
+    it('offers to try again instead of saying that there are no topo images', async () => {
+      await render({ areaFails: true, realTemplate: true });
+
+      expect(shown()).toEqual(failed);
+
+      const area = new Subject<Area>();
+      getArea.mockReturnValue(area);
+      await tryAgain();
+
+      expect(getArea).toHaveBeenCalledTimes(2);
+      expect(shown()).toEqual({ ...failed, error: false, skeleton: true });
+
+      area.error(new Error('500'));
+      await fixture.whenStable();
+
+      expect(shown()).toEqual(failed);
+
+      getArea.mockReturnValue(
+        of(Object.assign(new Area(), { id: 'area-id', slug: 'area' })),
+      );
+      await tryAgain();
+
+      expect(topoImagesService.getTopoImages).toHaveBeenCalledTimes(1);
+      expect(shown()).toEqual({ ...failed, error: false, emptyMessage: true });
+    });
+
+    it('offers to try again when the first page of the archive cannot be loaded', async () => {
+      await render({ realTemplate: true });
+      topoImagesService.getTopoImagesPaginated.mockReturnValue(
+        throwError(() => new Error('500')),
+      );
+
+      component.toggleArchive();
+      await fixture.whenStable();
+
+      expect(shown()).toEqual(failed);
+
+      topoImagesService.getTopoImagesPaginated.mockReturnValue(
+        of({ items: [], hasNext: false }),
+      );
+      await tryAgain();
+
+      expect(topoImagesService.getTopoImagesPaginated).toHaveBeenCalledTimes(2);
+      expect(shown()).toEqual({ ...failed, error: false, emptyMessage: true });
+    });
+
+    it('keeps the topo images on screen when a later reload fails', async () => {
+      await render({ topoImages: [topoImage('a')] });
+      getArea.mockReturnValue(throwError(() => new Error('500')));
+
+      component.refreshData();
+
+      expect(component.firstPageFailed).toBe(false);
+      expect(component.topoImages().length).toBe(1);
+    });
   });
 });

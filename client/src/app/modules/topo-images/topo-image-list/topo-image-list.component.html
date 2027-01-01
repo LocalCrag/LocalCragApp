@@ -82,7 +82,9 @@
     </div>
   </div>
 
-  @if (loading === loadingStates.DEFAULT && !topoImages()?.length) {
+  @if (firstPageFailed) {
+    <lc-load-error class="px-4" (retry)="refreshData()" />
+  } @else if (loading === loadingStates.DEFAULT && !topoImages()?.length) {
     <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noTopoImagesFoundEmptyMessage") }}</p>
@@ -400,7 +402,7 @@
     </div>
   }
 
-  @if (hasNextPage) {
+  @if (hasNextPage && !firstPageFailed) {
     <div class="flex justify-center mt-20">
       <button
         lcLoadingButton

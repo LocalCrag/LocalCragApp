@@ -60,6 +60,7 @@ import { GymModeDirective } from '../../shared/directives/gym-mode.directive';
 import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
 import { LineVideoFormComponent } from '../line-video-form/line-video-form.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { FormSkeletonComponent } from '../../shared/components/form-skeleton/form-skeleton.component';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
@@ -161,6 +162,7 @@ function assumedGradeBoundsValidator(control: AbstractControl) {
     TranslocoPipe,
     LineVideoFormComponent,
     FormSkeletonComponent,
+    LoadErrorComponent,
     AsyncPipe,
     FormsModule,
     MoveObjectDialogComponent,
@@ -186,6 +188,8 @@ export class LineFormComponent implements OnInit {
 
   public lineForm: FormGroup;
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
+  /** The form data or the line to edit could not be loaded. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
 
   public crag: Crag;
@@ -280,13 +284,23 @@ export class LineFormComponent implements OnInit {
     this.areaSlug = this.route.snapshot.paramMap.get('area-slug');
     this.drawOnTopoImageId =
       this.route.snapshot.queryParamMap.get('drawOnTopoImage');
-    const lineSlug = this.route.snapshot.paramMap.get('line-slug');
+    this.loadFormData();
+  }
 
-    forkJoin([
+  /**
+   * Loads what the form is built from, and in edit mode the line. Also the
+   * retry of the load-error state.
+   */
+  loadFormData() {
+    const lineSlug = this.route.snapshot.paramMap.get('line-slug');
+    this.loadFailed.set(false);
+
+    const formData$ = forkJoin([
       this.areasService.getArea(this.areaSlug),
       this.closureStateService.getAreaClosureState(this.areaSlug),
       this.scalesService.getScales(),
-    ]).subscribe(([area, parentClosureState, scales]) => {
+    ]).pipe(catchError((e) => this.failLoad(e)));
+    formData$.subscribe(([area, parentClosureState, scales]) => {
       this.parentArea.set(area);
       this.parentClosureState.set(parentClosureState);
 
@@ -404,7 +418,7 @@ export class LineFormComponent implements OnInit {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              return this.failLoad(e);
             }),
           ),
           waitForAuthState(this.store),
@@ -519,6 +533,15 @@ export class LineFormComponent implements OnInit {
         this.loadingState.set(LoadingState.DEFAULT);
       }
     });
+  }
+
+  /**
+   * Shows the load-error state. An ended session (401) is left to the auth
+   * flow; any other error is passed on, so it is still reported.
+   */
+  private failLoad(e: { status?: number }): Observable<never> {
+    this.loadFailed.set(true);
+    return e.status === 401 ? EMPTY : throwError(() => e);
   }
 
   /** t(line.lineForm.editLineTitle, line.lineForm.createLineTitle, line.lineForm.suggestProjectClimbedTitle) */

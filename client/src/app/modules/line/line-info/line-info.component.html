@@ -282,7 +282,9 @@
       }
     }
 
-    @if (!line() && !ticks()) {
+    @if (!line() && loadFailed()) {
+      <lc-load-error (retry)="refreshData()" />
+    } @else if (!line() && !ticks()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

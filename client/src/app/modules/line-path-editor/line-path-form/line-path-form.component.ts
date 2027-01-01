@@ -26,7 +26,8 @@ import { LinePathsService } from '../../../services/crud/line-paths.service';
 import { LinesService } from '../../../services/crud/lines.service';
 import { Line } from '../../../models/line';
 import { TopoImagesService } from '../../../services/crud/topo-images.service';
-import { forkJoin, Observable } from 'rxjs';
+import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { LinePathEditorComponent } from '../line-path-editor/line-path-editor.component';
 import { Title } from '@angular/platform-browser';
@@ -80,6 +81,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { NgIcon, provideIcons } from '@ng-icons/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 import {
   lucideBan,
@@ -131,6 +133,7 @@ interface LinePathDraft {
     ...HlmSelectImports,
     HlmBadge,
     NgIcon,
+    LoadErrorComponent,
   ],
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'linePath' },
@@ -155,6 +158,8 @@ export class LinePathFormComponent implements OnInit, OnChanges {
 
   public linePathForm: FormGroup;
   public readonly loadingState = signal(LoadingState.DEFAULT);
+  /** The lines or the topo image could not be loaded. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public readonly lines = signal<Line[]>([]);
   public readonly noSelectableLines = signal(false);
@@ -245,6 +250,7 @@ export class LinePathFormComponent implements OnInit, OnChanges {
   }
 
   refreshData() {
+    this.loadFailed.set(false);
     this.buildForm();
     this.loadingState.set(LoadingState.INITIAL_LOADING);
     this.draftPaths = {};
@@ -259,11 +265,12 @@ export class LinePathFormComponent implements OnInit, OnChanges {
     this.allTabuAreas.set([]);
     this.editorDrawMode = 'line';
     this.editorTabuInProgress.set([]);
-    forkJoin([
+    const editorData$ = forkJoin([
       this.linesService.getLinesForLineEditor(this.areaSlug),
       this.topoImagesService.getTopoImage(this.topoImageId),
       waitForAuthState(this.store),
-    ]).subscribe(([lines, topoImage, auth]) => {
+    ]).pipe(catchError((e) => this.failLoad(e)));
+    editorData$.subscribe(([lines, topoImage, auth]) => {
       const user = auth.user;
       const isModerator = !!user?.moderator;
       const ownsDraft =
@@ -362,6 +369,16 @@ export class LinePathFormComponent implements OnInit, OnChanges {
       this.editorTabuInProgress.set([]);
       this.loadingState.set(LoadingState.DEFAULT);
     });
+  }
+
+  /**
+   * Shows the load-error state. An ended session (401) is left to the auth
+   * flow; any other error is passed on, so it is still reported.
+   */
+  private failLoad(e: { status?: number }): Observable<never> {
+    this.loadFailed.set(true);
+    this.loadingState.set(LoadingState.DEFAULT);
+    return e.status === 401 ? EMPTY : throwError(() => e);
   }
 
   private buildForm() {

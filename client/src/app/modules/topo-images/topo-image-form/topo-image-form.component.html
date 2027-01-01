@@ -14,7 +14,10 @@
       </p>
     }
 
-    <form [formGroup]="topoImageForm" lcForm>
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadTopoImage()" />
+    }
+    <form [formGroup]="topoImageForm" lcForm [hidden]="loadFailed()">
       @if (editMode) {
         <div class="topo-image-entry__columns">
           <div

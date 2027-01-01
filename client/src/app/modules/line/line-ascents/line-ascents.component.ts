@@ -1,12 +1,13 @@
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AscentListComponent } from '../../ascent/ascent-list/ascent-list.component';
 import { TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
 import { catchError, switchMap, take } from 'rxjs/operators';
-import { EMPTY, forkJoin, throwError } from 'rxjs';
+import { EMPTY, forkJoin, merge, Subject, throwError } from 'rxjs';
 import {
   selectInstanceName,
   selectInstanceSettingsState,
@@ -20,12 +21,14 @@ import { TranslateSpecialGradesService } from '../../../services/core/translate-
 
 @Component({
   selector: 'lc-line-ascents',
-  imports: [AscentListComponent],
+  imports: [AscentListComponent, LoadErrorComponent],
   templateUrl: './line-ascents.component.html',
   styleUrl: './line-ascents.component.scss',
 })
 export class LineAscentsComponent implements OnInit {
   public readonly line = signal<Line | null>(null);
+  /** The line could not be loaded, so there are no ascents to list. */
+  public readonly loadFailed = signal(false);
 
   private linesService = inject(LinesService);
   private translocoService = inject(TranslocoService);
@@ -36,22 +39,27 @@ export class LineAscentsComponent implements OnInit {
   private scalesService = inject(ScalesService);
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
   private destroyRef = inject(DestroyRef);
+  private retryRequested = new Subject<void>();
 
   ngOnInit() {
-    this.route.parent.parent.paramMap
+    merge(this.route.parent.parent.paramMap, this.retryRequested)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.loadFailed.set(false);
         this.line.set(null);
         const lineSlug =
           this.route.parent.parent.snapshot.paramMap.get('line-slug');
         forkJoin([
           this.linesService.getLine(lineSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              // An ended session (401) is left to the auth flow; any other
+              // error is passed on, so it is still reported.
+              this.loadFailed.set(true);
+              return e.status === 401 ? EMPTY : throwError(() => e);
             }),
           ),
           this.store.pipe(select(selectInstanceSettingsState), take(1)),
@@ -81,5 +89,10 @@ export class LineAscentsComponent implements OnInit {
           });
         });
       });
+  }
+
+  /** Loads the line again after a failed load. */
+  retryLoad() {
+    this.retryRequested.next();
   }
 }

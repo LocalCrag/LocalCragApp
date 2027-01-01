@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CLOSED_PROJECT_GRADE_VALUE, Line } from '../../../models/line';
 import { LinesService } from '../../../services/crud/lines.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -81,6 +82,7 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
     LineConsensusComponent,
     HlmButton,
     HlmSkeleton,
+    LoadErrorComponent,
     ...HlmDialogImports,
     NgIcon,
   ],
@@ -88,6 +90,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 export class LineInfoComponent implements OnInit {
   protected readonly closedProjectGrade = CLOSED_PROJECT_GRADE_VALUE;
   public readonly line = signal<Line | null>(null);
+  /** The line request failed. Only shown while there is no line to show. */
+  public readonly loadFailed = signal(false);
   public ref: BrnDialogRef | undefined;
   public readonly ticks = signal<Set<string> | null>(null);
   public readonly todos = signal<Set<string> | null>(null);
@@ -138,17 +142,21 @@ export class LineInfoComponent implements OnInit {
    * Loads the line data.
    */
   refreshData() {
+    this.loadFailed.set(false);
     this.linesService
       .getLine(this.lineSlug)
       .pipe(
         // A deleted line, a stale link or a hidden secret line is an expected
         // answer, so it opens the not-found page instead of an unhandled error.
         catchError((e) => {
-          if (e.status === 404 || e.status === 401) {
+          if (e.status === 404) {
             this.router.navigate(['/not-found']);
             return EMPTY;
           }
-          return throwError(() => e);
+          // An ended session (401) is left to the auth flow; any other error
+          // is passed on, so it is still reported.
+          this.loadFailed.set(true);
+          return e.status === 401 ? EMPTY : throwError(() => e);
         }),
         switchMap((line) => {
           // Suggestor and moderators who open the project slug directly (bookmark,

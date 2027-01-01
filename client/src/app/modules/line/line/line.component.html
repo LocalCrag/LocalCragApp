@@ -19,5 +19,9 @@
 </ng-template>
 
 <div class="content">
-  <router-outlet name="lineContent"></router-outlet>
+  @if (loadFailed()) {
+    <lc-load-error (retry)="retryLoad()" />
+  } @else {
+    <router-outlet name="lineContent"></router-outlet>
+  }
 </div>

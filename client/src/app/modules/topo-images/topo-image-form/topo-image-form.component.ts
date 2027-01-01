@@ -27,7 +27,7 @@ import {
   TranslocoService,
 } from '@jsverse/transloco';
 import { catchError, concatMap, switchMap, tap, toArray } from 'rxjs/operators';
-import { EMPTY, forkJoin, from, throwError } from 'rxjs';
+import { EMPTY, forkJoin, from, Observable, throwError } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { MapMarkerType } from '../../../enums/map-marker-type';
@@ -66,6 +66,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmProgress, HlmProgressIndicator } from '@spartan-ng/helm/progress';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
 import { NgIcon, provideIcons } from '@ng-icons/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 import {
   lucideArrowLeftRight,
@@ -102,6 +103,7 @@ import {
     HlmProgressIndicator,
     HlmSeparator,
     NgIcon,
+    LoadErrorComponent,
   ],
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'topoImage' },
@@ -121,6 +123,8 @@ export class TopoImageFormComponent implements OnInit {
 
   public topoImageForm: FormGroup;
   public loadingState = signal(LoadingState.DEFAULT);
+  /** The topo image to edit could not be loaded. */
+  public loadFailed = signal(false);
   public loadingStates = LoadingState;
   public topoImage: TopoImage;
   public editMode = false;
@@ -172,46 +176,7 @@ export class TopoImageFormComponent implements OnInit {
       this.buildEditForm();
       this.setPageTitle();
       this.topoImageForm.disable();
-      forkJoin([
-        this.topoImagesService.getTopoImage(imageId).pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        ),
-        this.areasService.getArea(this.areaSlug),
-        waitForAuthState(this.store),
-      ]).subscribe(([topoImage, area, auth]) => {
-        this.viewerIsModerator.set(!!auth.user?.moderator);
-        const ownsDraft =
-          topoImage.publicationStatus === 'draft' &&
-          topoImage.createdById === auth.user?.id;
-        if (topoImage.publicationStatus === 'draft' && !ownsDraft) {
-          if (this.viewerIsModerator()) {
-            this.router.navigate(['/suggestions'], {
-              queryParams: { topoImage: topoImage.id },
-            });
-            return;
-          }
-          this.router.navigate(['']);
-          return;
-        }
-        if (
-          !this.viewerIsModerator() &&
-          topoImage.publicationStatus !== 'draft'
-        ) {
-          this.router.navigate(['']);
-          return;
-        }
-        this.topoImage = topoImage;
-        this.parentArea = area;
-        this.publishReferenceMarkers();
-        this.setFormValue();
-        this.loadingState.set(LoadingState.DEFAULT);
-      });
+      this.loadTopoImage();
       this.store
         .select(selectInstanceName)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -240,6 +205,66 @@ export class TopoImageFormComponent implements OnInit {
         });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /**
+   * Loads the topo image to edit. Also the retry of the load-error state.
+   */
+  loadTopoImage() {
+    this.loadFailed.set(false);
+    forkJoin([
+      this.topoImagesService
+        .getTopoImage(this.route.snapshot.paramMap.get('image-id'))
+        .pipe(
+          catchError((e) => {
+            if (e.status === 404) {
+              this.router.navigate(['/not-found']);
+              return EMPTY;
+            }
+            return this.failLoad(e);
+          }),
+        ),
+      this.areasService
+        .getArea(this.areaSlug)
+        .pipe(catchError((e) => this.failLoad(e))),
+      waitForAuthState(this.store),
+    ]).subscribe(([topoImage, area, auth]) => {
+      this.viewerIsModerator.set(!!auth.user?.moderator);
+      const ownsDraft =
+        topoImage.publicationStatus === 'draft' &&
+        topoImage.createdById === auth.user?.id;
+      if (topoImage.publicationStatus === 'draft' && !ownsDraft) {
+        if (this.viewerIsModerator()) {
+          this.router.navigate(['/suggestions'], {
+            queryParams: { topoImage: topoImage.id },
+          });
+          return;
+        }
+        this.router.navigate(['']);
+        return;
+      }
+      if (
+        !this.viewerIsModerator() &&
+        topoImage.publicationStatus !== 'draft'
+      ) {
+        this.router.navigate(['']);
+        return;
+      }
+      this.topoImage = topoImage;
+      this.parentArea = area;
+      this.publishReferenceMarkers();
+      this.setFormValue();
+      this.loadingState.set(LoadingState.DEFAULT);
+    });
+  }
+
+  /**
+   * Shows the load-error state. An ended session (401) is left to the auth
+   * flow; any other error is passed on, so it is still reported.
+   */
+  private failLoad(e: { status?: number }): Observable<never> {
+    this.loadFailed.set(true);
+    return e.status === 401 ? EMPTY : throwError(() => e);
   }
 
   /**

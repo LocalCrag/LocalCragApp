@@ -177,5 +177,7 @@
         </button>
       }
     </div>
+  } @else if (loadFailed()) {
+    <lc-load-error (retry)="retryLoad()" />
   }
 </ng-container>

@@ -27,7 +27,9 @@
       </p>
     }
 
-    @if (lineForm && !pendingSuggestionLink() && !faSuggestionTaken()) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadFormData()" />
+    } @else if (lineForm && !pendingSuggestionLink() && !faSuggestionTaken()) {
       <form [formGroup]="lineForm" lcForm>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="name">{{ t("lineNameLabel") }}</label>
@@ -1032,7 +1034,10 @@
       ></lc-move-object-dialog>
     }
 
-    @if (loadingState() === loadingStates.INITIAL_LOADING || !lineForm) {
+    @if (
+      !loadFailed() &&
+      (loadingState() === loadingStates.INITIAL_LOADING || !lineForm)
+    ) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

@@ -105,12 +105,14 @@ import {
 } from '@ng-icons/lucide';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 
 @Component({
   selector: 'lc-line-list',
   imports: [
     LoadingButtonComponent,
+    LoadErrorComponent,
     AscentCountComponent,
     CommentCountComponent,
     HasPermissionDirective,
@@ -162,6 +164,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  private readonly firstPageError = signal(false);
   public readonly lines = signal<Line[] | undefined>(undefined);
   public isMobile$: Observable<boolean>;
   public cragSlug: string;
@@ -218,6 +221,14 @@ export class LineListComponent implements OnInit, PaginatedListView {
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  /** The first page could not be loaded. Kept by the paginated-list helpers. */
+  get firstPageFailed(): boolean {
+    return this.firstPageError();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageError.set(value);
   }
 
   private loadedGradeFilterRange: (number | null)[] | null = null;
