@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ActivatedRoute,
   convertToParamMap,
   provideRouter,
+  Router,
 } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { provideMockStore } from '@ngrx/store/testing';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { config, Observable, of, Subject, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { Line } from '../../../models/line';
 import { initialInstanceSettingsState } from '../../../ngrx/reducers/instance-settings.reducers';
@@ -22,10 +24,12 @@ describe('LineInfoComponent', () => {
   let component: LineInfoComponent;
   let ticksService: { getTicks: Mock };
   let isTodoService: { getIsTodo: Mock };
+  let navigate: Mock;
 
   function render(
     ticks: Observable<Set<string>>,
     todos: Observable<Set<string>>,
+    lineRequest?: Observable<Line>,
   ) {
     const line = Object.assign(new Line(), {
       id: 'line-1',
@@ -55,7 +59,10 @@ describe('LineInfoComponent', () => {
           provide: ActivatedRoute,
           useValue: { paramMap: of(paramMap), snapshot: { paramMap } },
         },
-        { provide: LinesService, useValue: { getLine: () => of(line) } },
+        {
+          provide: LinesService,
+          useValue: { getLine: () => lineRequest ?? of(line) },
+        },
         { provide: TicksService, useValue: ticksService },
         { provide: IsTodoService, useValue: isTodoService },
         { provide: LinePathsService, useValue: {} },
@@ -67,7 +74,38 @@ describe('LineInfoComponent', () => {
     });
     fixture = TestBed.createComponent(LineInfoComponent);
     component = fixture.componentInstance;
+    navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
     fixture.detectChanges();
+  }
+
+  /**
+   * Renders the page with a failing line request and returns what RxJS would
+   * report as unhandled, which is what reaches the global error handler.
+   */
+  function renderWithFailingLine(status: number): Mock {
+    const onUnhandledError = vi.fn();
+    vi.useFakeTimers();
+    config.onUnhandledError = onUnhandledError;
+    try {
+      render(
+        of(new Set<string>()),
+        of(new Set<string>()),
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status,
+              url: '/api/lines/line-1',
+            }),
+        ),
+      );
+      vi.runAllTimers();
+    } finally {
+      config.onUnhandledError = null;
+      vi.useRealTimers();
+    }
+    return onUnhandledError;
   }
 
   it('sets ticks and todos when both requests succeed', () => {
@@ -106,5 +144,24 @@ describe('LineInfoComponent', () => {
     component.refreshData();
 
     expect(component.ticks()).toEqual(new Set(['line-1']));
+  });
+
+  it.each([404, 401])(
+    'opens the not-found page without an unhandled error when the line request answers %i',
+    (status) => {
+      const onUnhandledError = renderWithFailingLine(status);
+
+      expect(navigate).toHaveBeenCalledWith(['/not-found']);
+      expect(onUnhandledError).not.toHaveBeenCalled();
+      expect(component.line()).toBeNull();
+    },
+  );
+
+  it('still reports other failures of the line request', () => {
+    const onUnhandledError = renderWithFailingLine(500);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(onUnhandledError).toHaveBeenCalledTimes(1);
+    expect(onUnhandledError.mock.calls[0][0].status).toBe(500);
   });
 });
