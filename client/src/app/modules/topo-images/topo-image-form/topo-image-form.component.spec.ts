@@ -323,6 +323,25 @@ describe('TopoImageFormComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
       expect(component.loadingState()).toBe(component.loadingStates.DEFAULT);
     });
+
+    it('uploads the remaining images when one upload fails', async () => {
+      await render();
+      const succeed =
+        uploadService.uploadFileWithProgress.getMockImplementation()!;
+      uploadService.uploadFileWithProgress
+        .mockImplementationOnce(succeed)
+        .mockImplementationOnce(() => throwError(() => new Error('500')));
+      component.addTopoFiles([
+        upload('a.jpg'),
+        upload('b.jpg'),
+        upload('c.jpg'),
+        upload('d.jpg'),
+        upload('e.jpg'),
+      ]);
+      expect(uploadService.uploadFileWithProgress).toHaveBeenCalledTimes(5);
+      expect(component.images.length).toBe(4);
+      expect(component.showProgressBar()).toBe(false);
+    });
   });
 
   describe('edit', () => {
