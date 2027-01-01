@@ -20,8 +20,11 @@ import {
 } from '../../../../../utility/image-edit';
 import {
   ControlValueAccessor,
+  NG_VALIDATORS,
   NG_VALUE_ACCESSOR,
   NgControl,
+  ValidationErrors,
+  Validator,
 } from '@angular/forms';
 import { File } from '../../../../../models/file';
 import { User } from '../../../../../models/user';
@@ -62,6 +65,11 @@ import {
       useExisting: forwardRef(() => SingleImageUploadComponent),
       multi: true,
     },
+    {
+      provide: NG_VALIDATORS,
+      useExisting: forwardRef(() => SingleImageUploadComponent),
+      multi: true,
+    },
     provideIcons(sharedLucideIcons),
   ],
   encapsulation: ViewEncapsulation.None,
@@ -78,7 +86,7 @@ import {
   ],
 })
 export class SingleImageUploadComponent
-  implements OnInit, ControlValueAccessor
+  implements OnInit, ControlValueAccessor, Validator
 {
   @ViewChild('focusStage') focusStage?: ElementRef<HTMLElement>;
 
@@ -112,6 +120,7 @@ export class SingleImageUploadComponent
   private inj = inject(Injector);
   private store = inject(Store);
   private uploadService = inject(UploadService);
+  private pendingUploads = 0;
   private persistedFocusY: ImageFocusY | null = null;
 
   /**
@@ -169,10 +178,11 @@ export class SingleImageUploadComponent
   }
 
   /**
-   * Validates whether there is an image uploaded.
+   * The control is invalid while an upload is running. The value only changes
+   * when the upload has ended, so a form saved before that would miss the image.
    */
-  validate() {
-    return this.file() !== null;
+  validate(): ValidationErrors | null {
+    return this.pendingUploads > 0 ? { uploading: true } : null;
   }
 
   /**
@@ -288,13 +298,27 @@ export class SingleImageUploadComponent
       return;
     }
     this.startProgress();
+    this.setPendingUploads(this.pendingUploads + 1);
     uploadFormFiles(this.http, this.uploadUrl, accepted, {
       onProgress: (progress) => this.setProgress({ progress }),
-      onBody: (body) => this.setMedia({ originalEvent: { body } }),
+      onBody: (body) => {
+        this.setPendingUploads(this.pendingUploads - 1);
+        this.setMedia({ originalEvent: { body } });
+      },
       onError: () => {
+        this.setPendingUploads(this.pendingUploads - 1);
         this.showProgressBar.set(false);
       },
     });
+  }
+
+  /**
+   * Re-runs the validators so the parent form is invalid while an upload runs.
+   * The value has not changed, so no value or status event is emitted.
+   */
+  private setPendingUploads(count: number): void {
+    this.pendingUploads = count;
+    this.formControl?.control?.updateValueAndValidity({ emitEvent: false });
   }
 
   /**
