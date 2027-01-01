@@ -1,7 +1,9 @@
+import pytz
 from flask import jsonify, request
 from flask.views import MethodView
 from webargs.flaskparser import parser
 
+from error_handling.http_exceptions.bad_request import BadRequest
 from extensions import db
 from marshmallow_schemas.app_alert_schema import app_alert_schema, app_alerts_schema
 from models.app_alert import AppAlert
@@ -12,6 +14,17 @@ from util.auth_session import (
     verify_session_in_request,
 )
 from webargs_schemas.app_alert_args import app_alert_args
+
+
+def _validate_period(data):
+    """
+    An alert is shown from its start to its end. One that ends before it starts would never be shown.
+    """
+    starts_at, ends_at = (
+        value if value.tzinfo else value.replace(tzinfo=pytz.utc) for value in (data["startsAt"], data["endsAt"])
+    )
+    if ends_at <= starts_at:
+        raise BadRequest("The end of an app alert must be after its start.")
 
 
 class GetAppAlerts(MethodView):
@@ -56,6 +69,7 @@ class CreateAppAlert(MethodView):
         Create an app alert.
         """
         data = parser.parse(app_alert_args, request)
+        _validate_period(data)
 
         alert = AppAlert()
         alert.message = data["message"].strip()
@@ -77,6 +91,7 @@ class UpdateAppAlert(MethodView):
         Update an app alert.
         """
         data = parser.parse(app_alert_args, request)
+        _validate_period(data)
         alert = AppAlert.find_by_id(alert_id)
 
         alert.message = data["message"].strip()
