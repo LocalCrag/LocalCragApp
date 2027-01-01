@@ -29,7 +29,7 @@ describe('InstanceSettingsMapsTabComponent', () => {
       sourceKind: 'tilejson',
       url,
     });
-    component.onOverlayTypeChange(index);
+    component.onOverlayTypeChange(index, 'vector');
     component
       .vectorLayersControls(index)
       .at(0)
