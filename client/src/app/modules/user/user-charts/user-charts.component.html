@@ -230,6 +230,8 @@
       <div class="charts-section-box charts-section-box--blue">
         <lc-completion></lc-completion>
       </div>
+    } @else if (loadFailed()) {
+      <lc-load-error (retry)="loadStatistics()" />
     } @else {
       <h3 class="charts-section-title charts-section-title--achievements">
         <div hlmSkeleton style="width: 12rem; height: 1.25rem"></div>
