@@ -73,4 +73,17 @@ describe('HistoryListComponent', () => {
     expect(component.isDowngrade(toProject)).toBe(false);
     expect(component.getIcon(toProject)).toBe('lucideSettings');
   });
+
+  it.each([
+    ['an ungraded line getting its first grade', 0, 12],
+    ['a graded line becoming ungraded', 12, 0],
+    ['a project becoming ungraded', -1, 0],
+    ['an ungraded line becoming a project', 0, -2],
+  ])('shows %s as neutral', (_label, oldValue, newValue) => {
+    const change = gradeUpdate(oldValue, newValue);
+
+    expect(component.isUpgrade(change)).toBe(false);
+    expect(component.isDowngrade(change)).toBe(false);
+    expect(component.getIcon(change)).toBe('lucideSettings');
+  });
 });
