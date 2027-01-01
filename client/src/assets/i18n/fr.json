@@ -988,6 +988,7 @@
   "appAlerts.appAlertForm.invalidTime": "Saisissez une heure au format HH:MM.",
   "appAlerts.appAlertForm.startsAtLabel": "Visible à partir de",
   "appAlerts.appAlertForm.endsAtLabel": "Visible jusqu'à",
+  "appAlerts.appAlertForm.endBeforeStart": "La fin doit être postérieure au début.",
   "appAlerts.appAlertForm.createAppAlertButtonLabel": "Créer l'alerte",
   "appAlerts.appAlertForm.editAppAlertButtonLabel": "Enregistrer",
   "appAlerts.appAlertForm.cancelButtonLabel": "Annuler",

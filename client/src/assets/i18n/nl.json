@@ -988,6 +988,7 @@
   "appAlerts.appAlertForm.invalidTime": "Voer een tijd in als HH:MM.",
   "appAlerts.appAlertForm.startsAtLabel": "Zichtbaar vanaf",
   "appAlerts.appAlertForm.endsAtLabel": "Zichtbaar tot",
+  "appAlerts.appAlertForm.endBeforeStart": "Het einde moet na het begin liggen.",
   "appAlerts.appAlertForm.createAppAlertButtonLabel": "Melding aanmaken",
   "appAlerts.appAlertForm.editAppAlertButtonLabel": "Opslaan",
   "appAlerts.appAlertForm.cancelButtonLabel": "Annuleren",
