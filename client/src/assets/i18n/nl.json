@@ -140,6 +140,8 @@
   "unsavedChangesAreLost": "Niet-opgeslagen wijzigingen gaan verloren bij een verplaatsing van de topoafbeelding.",
   "moveObjectDialog.cancel": "Annuleren",
   "moveObjectDialog.submit": "Verplaatsen",
+  "loadError.message": "De inhoud kon niet worden geladen.",
+  "loadError.retry": "Opnieuw proberen",
   "lines": "Routes",
   "leveledGradeDistributionUngraded": "niet geëvalueerd",
   "leveledGradeDistributionProjects": "Projecten",
