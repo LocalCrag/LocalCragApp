@@ -61,6 +61,8 @@ import {
   selectGymMode,
   selectInstanceSettingsState,
 } from '../../../ngrx/selectors/instance-settings.selectors';
+import { selectIsLoggedIn } from '../../../ngrx/selectors/auth.selectors';
+import { distinctUntilChanged, skip } from 'rxjs/operators';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import {
@@ -73,6 +75,7 @@ import {
   defaultLineListScaleKey,
   lineListSliderScale,
   omitGymHiddenLineFilters,
+  omitLoggedInOnlyLineFilters,
   LineListAdvancedFilters,
   LineListFiltersDialogResult,
   LineListFiltersPersisted,
@@ -166,6 +169,10 @@ export class LineListComponent implements OnInit, PaginatedListView {
   public readonly ticks = signal<Set<string>>(new Set());
   public readonly isTodo = signal<Set<string>>(new Set());
   public readonly gymMode = toSignal(inject(Store).select(selectGymMode), {
+    initialValue: false,
+  });
+  /** The "climbed by me" filter is only offered and applied when logged in. */
+  public readonly loggedIn = toSignal(inject(Store).select(selectIsLoggedIn), {
     initialValue: false,
   });
   public readonly displayUserRating = toSignal(
@@ -283,7 +290,24 @@ export class LineListComponent implements OnInit, PaginatedListView {
           next.add(action.ascendedLineId);
           return next;
         });
-        if (this.advancedFilters().climbState !== 'any') {
+        if (this.effectiveAdvancedFilters().climbState !== 'any') {
+          this.loadFirstPage();
+        }
+      });
+    // A saved climb filter starts or stops applying when the user logs in or
+    // out (or when the session is restored after the first page was requested).
+    this.store
+      .select(selectIsLoggedIn)
+      .pipe(
+        distinctUntilChanged(),
+        skip(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        if (
+          this.lines() !== undefined &&
+          this.advancedFilters().climbState !== 'any'
+        ) {
           this.loadFirstPage();
         }
       });
@@ -336,6 +360,7 @@ export class LineListComponent implements OnInit, PaginatedListView {
   openAdvancedFiltersDialog() {
     const data: LineAdvancedFiltersDialogData = {
       initial: this.effectiveAdvancedFilters(),
+      offerClimbFilter: this.loggedIn(),
       availableScales: this.availableScales(),
       scaleKey: this.scaleKey,
       gradeFilterRange: [...this.gradeFilterRange],
@@ -669,7 +694,10 @@ export class LineListComponent implements OnInit, PaginatedListView {
   }
 
   private effectiveAdvancedFilters(): LineListAdvancedFilters {
-    const filters = this.advancedFilters();
+    let filters = this.advancedFilters();
+    if (!this.loggedIn()) {
+      filters = omitLoggedInOnlyLineFilters(filters);
+    }
     return this.gymMode() ? omitGymHiddenLineFilters(filters) : filters;
   }
 
