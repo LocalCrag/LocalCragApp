@@ -10,11 +10,13 @@ import {
 } from '@angular/core';
 import { LoadingState } from '../../../enums/loading-state';
 import {
+  appendNewPaginatedItems,
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
   failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
+  rewindPaginatedListAfterRemoval,
 } from '../../../utility/paginated-list';
 import { Store } from '@ngrx/store';
 import { Actions, ofType } from '@ngrx/effects';
@@ -149,6 +151,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     this.morePages.set(value);
   }
 
+  private readonly pageSize = 10;
   private loadedGradeFilterRange: number[] = null;
   private regionGradesLoaded = false;
   private initialLoadStarted = false;
@@ -395,6 +398,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       this.todos.update((todos) =>
         (todos ?? []).filter((t) => t.id !== todo.id),
       );
+      rewindPaginatedListAfterRemoval(this, this.todos().length, this.pageSize);
     });
   }
 
@@ -472,7 +476,7 @@ export class TodoListComponent implements OnInit, PaginatedListView {
       page: this.currentPage,
       order_by: this.orderKey.value,
       order_direction: this.orderDirectionKey.value,
-      per_page: 10,
+      per_page: this.pageSize,
     };
     if (this.gradeFilterRange[1] !== null) {
       params.min_grade = this.gradeFilterRange[0];
@@ -499,7 +503,9 @@ export class TodoListComponent implements OnInit, PaginatedListView {
     }
     this.todosService.getTodos(params).subscribe({
       next: (todos) => {
-        this.todos.update((items) => [...(items ?? []), ...todos.items]);
+        this.todos.update((items) =>
+          appendNewPaginatedItems(items ?? [], todos.items),
+        );
         completePaginatedPageLoad(this, todos.hasNext);
       },
       error: (err) => {

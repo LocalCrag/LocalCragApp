@@ -22,11 +22,13 @@ import { GalleryImageSkeletonComponent } from '../gallery-image-skeleton/gallery
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { LoadingState } from '../../../enums/loading-state';
 import {
+  appendNewPaginatedItems,
   beginPaginatedPageLoad,
   completePaginatedPageLoad,
   failPaginatedPageLoad,
   loadFirstPaginatedPage,
   PaginatedListView,
+  rewindPaginatedListAfterRemoval,
 } from '../../../utility/paginated-list';
 import { LcInfiniteScrollDirective } from '../../shared/directives/infinite-scroll.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -109,6 +111,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  private readonly pageSize = 10;
 
   /** Index of the first image from the page requested by the open preview. */
   private previewAdvanceTo: number | null = null;
@@ -205,6 +208,7 @@ export class GalleryComponent implements OnInit, PaginatedListView {
     this.syncColumns();
     const params: ApiQueryParams = {
       page: this.currentPage,
+      per_page: this.pageSize,
     };
     if (this.objectType) {
       params['tag-object-type'] = this.objectType;
@@ -215,7 +219,9 @@ export class GalleryComponent implements OnInit, PaginatedListView {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (images) => {
-          this.images.update((items) => [...items, ...images.items]);
+          this.images.update((items) =>
+            appendNewPaginatedItems(items, images.items),
+          );
           completePaginatedPageLoad(this, images.hasNext);
           this.finishPreviewAdvance();
           this.syncColumns();
@@ -453,6 +459,13 @@ export class GalleryComponent implements OnInit, PaginatedListView {
   private dropLoadedImage(imageId: string): void {
     const removedIndex = this.images().findIndex((i) => i.id === imageId);
     this.images.update((items) => items.filter((i) => i.id !== imageId));
+    if (removedIndex >= 0) {
+      rewindPaginatedListAfterRemoval(
+        this,
+        this.images().length,
+        this.pageSize,
+      );
+    }
     const nextIndex = galleryPreviewIndexAfterRemoval(
       this.previewIndex(),
       removedIndex,
