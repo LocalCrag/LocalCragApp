@@ -12,7 +12,7 @@
 
 <div class="content">
   @if (loadFailed()) {
-    <lc-load-error (retry)="loadUser()" />
+    <lc-load-error class="px-4" (retry)="loadUser()" />
   } @else {
     <router-outlet name="userContent"></router-outlet>
   }

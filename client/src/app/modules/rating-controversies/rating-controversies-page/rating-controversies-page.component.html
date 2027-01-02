@@ -281,7 +281,12 @@
         </section>
       }
     }
-    @if (hasNextPage && !unavailable && !loadingFirstPage) {
+    @if (
+      hasNextPage &&
+      !unavailable &&
+      !loadingFirstPage &&
+      !(failed() && rows().length === 0)
+    ) {
       <div class="flex justify-center">
         <button
           lcLoadingButton

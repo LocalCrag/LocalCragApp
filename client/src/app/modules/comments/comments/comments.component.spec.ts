@@ -154,6 +154,15 @@ describe('CommentsComponent rendered', () => {
     requests[0].error(new HttpErrorResponse({ status: 500 }));
     await fixture.whenStable();
 
+    // The "load more" trigger asks for the next page whenever it is on
+    // screen: it must be gone, or the failed page is requested in a loop.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[lcInfiniteScroll]',
+      ),
+    ).toBeNull();
+    expect(requests.length).toBe(1);
+
     expect(shown()).toEqual({
       skeleton: false,
       error: true,

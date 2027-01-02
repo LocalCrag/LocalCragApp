@@ -120,7 +120,7 @@
     }
   </div>
   @if (firstPageFailed) {
-    <lc-load-error (retry)="loadFirstPage()" />
+    <lc-load-error class="px-4" (retry)="loadFirstPage()" />
   } @else if (loading === loadingStates.DEFAULT && ascents()?.length === 0) {
     <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />

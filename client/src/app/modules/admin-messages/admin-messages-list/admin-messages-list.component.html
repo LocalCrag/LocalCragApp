@@ -29,7 +29,7 @@
       </div>
     </div>
     @if (loadFailed()) {
-      <lc-load-error (retry)="refreshData()" />
+      <lc-load-error class="px-4" (retry)="refreshData()" />
     } @else if (!messages()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
