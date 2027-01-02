@@ -1,7 +1,7 @@
 module.exports = {
     branches: [
         {name: "main"},
-        {name: "next", prerelease: true}
+        {name: "next", prerelease: "rc"}
     ],
     tagFormat: "v${version}",
     plugins: [

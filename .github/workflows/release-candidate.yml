@@ -1,0 +1,86 @@
+name: Release Candidate
+run-name: Release candidate 🧪
+
+# Releases the current state of next as a release candidate, for example 2.0.0-rc.1, with
+# its own git tag, GitHub prerelease and Docker images. main and "latest" stay untouched.
+# The final version is released with the Release workflow on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  release-candidate:
+    runs-on: ubuntu-latest
+    # The bot key lives in this environment, which only main and next may use.
+    environment: release-bot
+    steps:
+      - name: Validate branch
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" != "next" ]]; then
+            echo "This action can only be run on the next branch (got: ${GITHUB_REF_NAME})"
+            exit 1
+          fi
+
+      # Only the permissions the release needs. The bot may push to the protected next
+      # branch because the branch ruleset lists the app as a bypass actor, so the token
+      # needs no administration permission. Issues and pull requests let semantic-release
+      # comment on and label what a release contains.
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: next
+          fetch-depth: 0
+          token: ${{ steps.generate_token.outputs.token }}
+          # Don't leave the bot token in .git/config, where the dependency install below
+          # could read it. The push and semantic-release get the token explicitly.
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 26
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # semantic-release builds an authenticated remote URL from GITHUB_TOKEN for its
+      # own pushes (release commit and tag), so it doesn't need persisted credentials.
+
+      - name: Run Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+        run: npx semantic-release
+
+  # The images are published by a run of the Publish Docker Images workflow on next,
+  # started here once semantic-release is done. That run builds from the release
+  # candidate's tag and skips every version tag that is already in the registry, so a run
+  # without a new version publishes nothing.
+  publish-images:
+    needs: release-candidate
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start Publish Docker Images on next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-docker.yml --repo "${GITHUB_REPOSITORY}" --ref next
