@@ -13,7 +13,7 @@ services:
   # and once upgraded it does nothing. A release pins the image to its own version
   # (semantic-release updates it); LOCALCRAG_VERSION does not change it.
   database_upgrade:
-    image: ghcr.io/localcrag/localcrag-postgres-upgrade:1.80.0
+    image: ghcr.io/localcrag/localcrag-postgres-upgrade:2.0.0-rc.1
     container_name: ${COMPOSE_PROJECT_NAME}_database_upgrade
     <<: *hardening
     # Runs as the image's postgres user and talks to its temporary servers over a
@@ -140,7 +140,7 @@ services:
   server:
     # A release pins its own version here (semantic-release updates it). Set
     # LOCALCRAG_VERSION in .env to run another one, e.g. `latest` with Watchtower.
-    image: ghcr.io/localcrag/localcrag-server:${LOCALCRAG_VERSION:-1.80.0}
+    image: ghcr.io/localcrag/localcrag-server:${LOCALCRAG_VERSION:-2.0.0-rc.1}
     depends_on:
       database_app_role:
         condition: service_completed_successfully
@@ -204,7 +204,7 @@ services:
 
 
   client:
-    image: ghcr.io/localcrag/localcrag-client:${LOCALCRAG_VERSION:-1.80.0}
+    image: ghcr.io/localcrag/localcrag-client:${LOCALCRAG_VERSION:-2.0.0-rc.1}
     container_name: ${COMPOSE_PROJECT_NAME}_client
     <<: *hardening
     # nginx writes its rendered config, pid file and request buffers to /tmp. Request

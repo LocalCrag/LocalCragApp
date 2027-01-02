@@ -13,7 +13,7 @@ postgres:
   # here, so the tag never changes what it points at.
   initContainers:
     - name: postgres-upgrade
-      image: ghcr.io/localcrag/localcrag-postgres-upgrade:1.80.0
+      image: ghcr.io/localcrag/localcrag-postgres-upgrade:2.0.0-rc.1
       imagePullPolicy: IfNotPresent
       env:
         - name: OLD_PGDATA
@@ -65,7 +65,7 @@ existingSecret:
 server:
   image:
     repository: ghcr.io/localcrag/localcrag-server
-    tag: 1.80.0
+    tag: 2.0.0-rc.1
     # Release tags are pushed once and never move, so a cached copy is the right image. Use
     # Always if you point this at a moving tag such as latest or next.
     pullPolicy: IfNotPresent
@@ -164,7 +164,7 @@ systemEmail: ""
 client:
   image:
     repository: ghcr.io/localcrag/localcrag-client
-    tag: 1.80.0
+    tag: 2.0.0-rc.1
     # Release tags are pushed once and never move, so a cached copy is the right image. Use
     # Always if you point this at a moving tag such as latest or next.
     pullPolicy: IfNotPresent
@@ -230,7 +230,7 @@ backups:
   # Postgres version. Do not set this tag to the Postgres version itself.
   image:
     repository: ghcr.io/localcrag/localcrag-backup
-    tag: 1.80.0
+    tag: 2.0.0-rc.1
     pullPolicy: IfNotPresent
 
   # Combined backup schedule (single CronJob / single Pod).

@@ -1,6 +1,6 @@
 {
   "name": "localcrag",
-  "version": "1.80.0",
+  "version": "2.0.0-rc.1",
   "devDependencies": {
     "@semantic-release/changelog": "^8.0.0",
     "@semantic-release/exec": "^8.0.1",
