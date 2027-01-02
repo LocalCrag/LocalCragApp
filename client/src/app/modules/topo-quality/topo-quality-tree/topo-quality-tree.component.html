@@ -31,10 +31,7 @@
   }
 
   @if (failed()) {
-    <div hlmAlert variant="destructive">
-      <ng-icon name="lucideCircleX" />
-      <p hlmAlertDescription>{{ t("loadFailed") }}</p>
-    </div>
+    <lc-load-error [message]="t('loadFailed')" (retry)="retryLoad()" />
   }
 
   @if (!loading() && tree(); as tree) {

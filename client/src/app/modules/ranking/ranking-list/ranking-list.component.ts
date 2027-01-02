@@ -49,11 +49,13 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [provideIcons({ lucideInfo })],
   selector: 'lc-ranking-list',
   imports: [
+    LoadErrorComponent,
     HlmButton,
     ...HlmSelectImports,
     HlmSwitch,
@@ -82,6 +84,11 @@ export class RankingListComponent implements OnInit {
   public loadingStates = LoadingState;
   public readonly rankings = signal<Ranking[] | undefined>(undefined);
   public readonly loading = signal(LoadingState.LOADING);
+  /**
+   * The ranking could not be loaded. The template then offers to try again
+   * and does not claim that there are no rankings.
+   */
+  public readonly loadFailed = signal(false);
   public sortField: string;
   public rankField: 'rankTop10' | 'rankTop50' | 'rankTotalCount' = 'rankTop10';
   public sortOrder = -1;
@@ -145,6 +152,15 @@ export class RankingListComponent implements OnInit {
       this.secretRankings = true;
     }
 
+    this.loadGradeDistribution();
+  }
+
+  /**
+   * Loads the line types and scales to choose from, then the ranking. Also
+   * the retry when this first request failed.
+   */
+  private loadGradeDistribution() {
+    this.loadFailed.set(false);
     this.loading.set(LoadingState.LOADING);
     const gradeDistribution$ = this.crag
       ? this.cragsService.getCragGrades(this.crag.slug)
@@ -222,6 +238,7 @@ export class RankingListComponent implements OnInit {
       return;
     }
     this.refreshRankingExample();
+    this.loadFailed.set(false);
     this.loading.set(LoadingState.LOADING);
     const params: ApiQueryParams = {
       line_type: this.lineType.value.toString(),
@@ -252,8 +269,18 @@ export class RankingListComponent implements OnInit {
    * because the old rows belong to the previous filters.
    */
   private showNoRanking() {
+    this.loadFailed.set(true);
     this.rankings.set([]);
     this.loading.set(LoadingState.DEFAULT);
+  }
+
+  /** Repeats the request that failed. */
+  retryLoad() {
+    if (this.lineTypes() === null) {
+      this.loadGradeDistribution();
+    } else {
+      this.loadRanking();
+    }
   }
 
   onRankingTypeChange() {

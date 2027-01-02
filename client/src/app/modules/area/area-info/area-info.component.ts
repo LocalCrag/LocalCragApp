@@ -14,6 +14,7 @@ import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 import { CoordinatesButtonComponent } from '../../shared/components/coordinates-button/coordinates-button.component';
 import { MapComponent } from '../../maps/map/map.component';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-area-info',
@@ -27,11 +28,14 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
     CoordinatesButtonComponent,
     MapComponent,
     HlmSkeleton,
+    LoadErrorComponent,
   ],
 })
 export class AreaInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
   public readonly area = signal<Area | null>(null);
+  /** The area request failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public fetchAreaGrades: Observable<GradeDistribution>;
   public readonly areaCoordinates = signal<Coordinates | null>(null);
 
@@ -41,14 +45,28 @@ export class AreaInfoComponent implements OnInit {
 
   ngOnInit() {
     const areaSlug = this.route.snapshot.paramMap.get('area-slug');
+    this.loadArea();
+    this.fetchAreaGrades = this.areasService.getAreaGrades(areaSlug);
+  }
+
+  /** Loads the area of the route. Also the retry after a failed load. */
+  loadArea() {
+    const areaSlug = this.route.snapshot.paramMap.get('area-slug');
+    this.loadFailed.set(false);
     this.areasService
       .getArea(areaSlug)
       .pipe(
         // A deleted area, a stale link or a hidden secret area is an expected
         // answer, so it opens the not-found page instead of an unhandled error.
         catchError((e) => {
-          if (e.status === 404 || e.status === 401) {
+          if (e.status === 404) {
             this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
             return EMPTY;
           }
           return throwError(() => e);
@@ -62,6 +80,5 @@ export class AreaInfoComponent implements OnInit {
           }
         });
       });
-    this.fetchAreaGrades = this.areasService.getAreaGrades(areaSlug);
   }
 }

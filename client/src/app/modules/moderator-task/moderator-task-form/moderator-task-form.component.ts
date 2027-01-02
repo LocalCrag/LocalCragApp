@@ -38,10 +38,12 @@ import { provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { lucideBan, lucideSave, lucideTrash2 } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-moderator-task-form',
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     WysiwygEditorComponent,
     ReactiveFormsModule,
@@ -71,6 +73,8 @@ export class ModeratorTaskFormComponent implements OnInit {
   public listLink: string;
   public assigneeUsers = signal<User[]>([]);
   public usersLoading = signal(true);
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public loadFailed = signal(false);
 
   private taskId: string;
   private objectType: ObjectType;
@@ -100,7 +104,17 @@ export class ModeratorTaskFormComponent implements OnInit {
     this.taskId = this.route.snapshot.paramMap.get('task-id');
     this.editMode = !!this.taskId;
     this.setPageTitle();
+    this.loadFormData();
+  }
 
+  /**
+   * Loads what the form needs: the moderators and, in edit mode, the task, or
+   * the object a new task belongs to. Also the retry after a failed load.
+   */
+  loadFormData(): void {
+    this.loadFailed.set(false);
+    this.usersLoading.set(true);
+    this.loadingState.set(LoadingState.LOADING);
     if (this.editMode) {
       forkJoin([
         this.moderatorTasksService.getTask(this.taskId).pipe(
@@ -133,6 +147,7 @@ export class ModeratorTaskFormComponent implements OnInit {
         error: () => {
           this.usersLoading.set(false);
           this.loadingState.set(LoadingState.DEFAULT);
+          this.loadFailed.set(true);
         },
       });
       return;
@@ -151,6 +166,7 @@ export class ModeratorTaskFormComponent implements OnInit {
       error: () => {
         this.usersLoading.set(false);
         this.loadingState.set(LoadingState.DEFAULT);
+        this.loadFailed.set(true);
       },
     });
   }

@@ -50,6 +50,7 @@ import {
 
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [
@@ -63,6 +64,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
   ],
   selector: 'lc-history-list',
   imports: [
+    LoadErrorComponent,
     ListSkeletonComponent,
     LoadingButtonComponent,
     ...HlmTableImports,
@@ -91,6 +93,7 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  private readonly firstPageError = signal(false);
 
   private historyService = inject(HistoryService);
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
@@ -117,6 +120,14 @@ export class HistoryListComponent implements OnInit, PaginatedListView {
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  /** The first page could not be loaded, so there is nothing to show yet. */
+  get firstPageFailed(): boolean {
+    return this.firstPageError();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageError.set(value);
   }
 
   loadFirstPage() {

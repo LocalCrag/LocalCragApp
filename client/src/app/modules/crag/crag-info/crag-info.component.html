@@ -46,6 +46,8 @@
         <div hlmSkeleton class="h-16 w-full mb-6"></div>
         <div hlmSkeleton class="h-16 w-[40%]"></div>
       }
+    } @else if (loadFailed()) {
+      <lc-load-error (retry)="loadCrag()" />
     }
   </div>
 </ng-container>

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, DestroyRef, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { select, Store } from '@ngrx/store';
@@ -13,6 +13,7 @@ import { RulesAlertService } from '../../../services/core/rules-alert.service';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { Region } from '../../../models/region';
 import { RegionService } from '../../../services/crud/region.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import {
   selectInstanceName,
   selectBgImage,
@@ -31,7 +32,7 @@ interface PageMenuItem {
 
 @Component({
   selector: 'lc-region',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, LoadErrorComponent],
   templateUrl: './region.component.html',
   styleUrl: './region.component.scss',
 })
@@ -49,8 +50,17 @@ export class RegionComponent implements OnInit {
   private pageTitleService = inject(PageTitleService);
   private rulesAlertService = inject(RulesAlertService);
 
+  /** A request of the page failed, so the page cannot be shown yet. */
+  public readonly loadFailed = signal(false);
+
   ngOnInit() {
+    this.loadRegion();
+  }
+
+  /** Loads the region. Also the retry after a failed load. */
+  loadRegion() {
     this.region = null;
+    this.loadFailed.set(false);
     forkJoin([
       this.regionsService.getRegion().pipe(
         catchError((e) => {
@@ -63,28 +73,40 @@ export class RegionComponent implements OnInit {
       ),
       waitForAuthState(this.store).pipe(map((auth) => !!auth.user?.moderator)),
       this.store.pipe(select(selectBgImage), take(1)),
-    ]).subscribe(([region, isModerator, bgImage]) => {
-      this.region = region;
-      this.pageTitleService.setPortraitTitle(
-        region.name,
-        region.image,
-        bgImage,
-      );
-      this.rulesAlertService.setContext({ region });
-      this.store
-        .select(selectInstanceName)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((instanceName) => {
-          this.title.setTitle(`${region.name} - ${instanceName}`);
-        });
-      this.buildItems(region, isModerator);
-      this.languageService.renderedLanguage$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((rendered) => {
-          if (!rendered) return;
-          this.buildItems(region, isModerator);
-        });
-    });
+    ])
+      .pipe(
+        catchError((e) => {
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([region, isModerator, bgImage]) => {
+        this.region = region;
+        this.pageTitleService.setPortraitTitle(
+          region.name,
+          region.image,
+          bgImage,
+        );
+        this.rulesAlertService.setContext({ region });
+        this.store
+          .select(selectInstanceName)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((instanceName) => {
+            this.title.setTitle(`${region.name} - ${instanceName}`);
+          });
+        this.buildItems(region, isModerator);
+        this.languageService.renderedLanguage$
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((rendered) => {
+            if (!rendered) return;
+            this.buildItems(region, isModerator);
+          });
+      });
   }
 
   private buildItems(region: Region, isModerator: boolean) {

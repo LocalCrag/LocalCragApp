@@ -6,7 +6,9 @@
       </p>
     }
 
-    @if (sectorForm) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadForm()" />
+    } @else if (sectorForm) {
       <form [formGroup]="sectorForm" lcForm>
         <div class="flex flex-col gap-2" lcControlGroup>
           <label class="form-label" for="name">{{
@@ -261,7 +263,10 @@
       ></lc-move-object-dialog>
     }
 
-    @if (loadingState() === loadingStates.INITIAL_LOADING || !sectorForm) {
+    @if (
+      !loadFailed() &&
+      (loadingState() === loadingStates.INITIAL_LOADING || !sectorForm)
+    ) {
       <lc-form-skeleton></lc-form-skeleton>
     }
   </div>

@@ -1,4 +1,8 @@
-<lc-ascent-list
-  [sectorId]="$safeNavigationMigration(sector()?.id)"
-  [parentLoading]="!sector()"
-></lc-ascent-list>
+@if (loadFailed()) {
+  <lc-load-error class="px-4" (retry)="loadSector()" />
+} @else {
+  <lc-ascent-list
+    [sectorId]="$safeNavigationMigration(sector()?.id)"
+    [parentLoading]="!sector()"
+  ></lc-ascent-list>
+}

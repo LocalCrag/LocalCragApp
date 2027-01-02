@@ -8,6 +8,8 @@
 
     @if (loading === loadingStates.INITIAL_LOADING) {
       <lc-list-skeleton></lc-list-skeleton>
+    } @else if (firstPageFailed && images().length === 0) {
+      <lc-load-error (retry)="loadFirstPage()" />
     }
 
     <div class="gallery-masonry">
@@ -32,6 +34,7 @@
     </div>
     @if (
       hasNextPage &&
+      !firstPageFailed &&
       (loading === loadingStates.DEFAULT ||
         (loading === loadingStates.LOADING && currentPage > 1))
     ) {
@@ -48,7 +51,11 @@
         </button>
       </div>
     }
-    @if (loading === loadingStates.DEFAULT && images().length === 0) {
+    @if (
+      !firstPageFailed &&
+      loading === loadingStates.DEFAULT &&
+      images().length === 0
+    ) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("thisGalleryIsEmpty") }}</p>

@@ -30,12 +30,13 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { NgIcon } from '@ng-icons/core';
 import { ChartJsDirective } from '../../shared/directives/chart-js.directive';
 import { provideIcons } from '@ng-icons/core';
-import { lucideCircleX, lucideInfo } from '@ng-icons/lucide';
+import { lucideInfo } from '@ng-icons/lucide';
 import { appIntlLocale } from '../../../utility/app-locale';
 import {
   getChartThemeColors,
   resolveCssColorVar,
 } from '../../../utility/chart-theme';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 type TrendRange = '3m' | '1y' | '5y' | 'all';
 
@@ -55,9 +56,10 @@ const SERIES_COLORS = [
 ];
 
 @Component({
-  providers: [provideIcons({ lucideCircleX, lucideInfo })],
+  providers: [provideIcons({ lucideInfo })],
   selector: 'lc-topo-quality-trends',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     FormsModule,
     HlmAlert,
@@ -128,7 +130,10 @@ export class TopoQualityTrendsComponent implements OnInit {
       .subscribe(() => this.paint());
   }
 
-  private load() {
+  /** Loads the history. Also the retry after a failed load. */
+  load() {
+    this.loading.set(true);
+    this.failed.set(false);
     forkJoin({
       quality: this.topoQualityService.history(),
       points: this.gameEnabled()

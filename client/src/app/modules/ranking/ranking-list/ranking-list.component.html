@@ -104,7 +104,9 @@
       }
     </hlm-dialog-content>
   </hlm-dialog>
-  @if (!rankings()?.length && loading() === loadingStates.DEFAULT) {
+  @if (loadFailed()) {
+    <lc-load-error class="px-4" (retry)="retryLoad()" />
+  } @else if (!rankings()?.length && loading() === loadingStates.DEFAULT) {
     <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noRankingsFoundMessage") }}</p>

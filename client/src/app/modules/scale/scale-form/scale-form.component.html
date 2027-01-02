@@ -1,182 +1,128 @@
 <ng-container *transloco="let t; read: 'scale.scaleForm'">
   <div class="content p-6">
-    <form [formGroup]="scaleForm" lcForm>
-      <ng-template #title>
-        @if (editMode) {
-          {{ $safeNavigationMigration(scale?.lineType) | transloco }}
-          {{ scale?.name }}
-        }
-      </ng-template>
-      <div class="grid grid-cols-12 gap-4 grid-cols-12 gap-6">
-        <h4 class="col-span-12 mb-2">{{ t("scaleDefinitionLabel") }}</h4>
-        @if (noClosedProjects$ | async) {
-          <div class="col-span-12 mb-2">
-            <div hlmAlert class="w-full">
-              <ng-icon name="lucideInfo" />
-              <p hlmAlertDescription>{{ t("noClosedProjectsInfo") }}</p>
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadScale()" />
+    } @else {
+      <form [formGroup]="scaleForm" lcForm>
+        <ng-template #title>
+          @if (editMode) {
+            {{ $safeNavigationMigration(scale?.lineType) | transloco }}
+            {{ scale?.name }}
+          }
+        </ng-template>
+        <div class="grid grid-cols-12 gap-4 grid-cols-12 gap-6">
+          <h4 class="col-span-12 mb-2">{{ t("scaleDefinitionLabel") }}</h4>
+          @if (noClosedProjects$ | async) {
+            <div class="col-span-12 mb-2">
+              <div hlmAlert class="w-full">
+                <ng-icon name="lucideInfo" />
+                <p hlmAlertDescription>{{ t("noClosedProjectsInfo") }}</p>
+              </div>
             </div>
-          </div>
-        }
-        @if (!editMode) {
-          <div class="col-span-12 scale-form-header-field mb-2" lcControlGroup>
-            <label for="linetype">
-              {{ t("lineTypeLabel") }}
-            </label>
-            <hlm-select
-              formControlName="lineType"
-              [itemToString]="lineTypeLabel"
-              lcFormControl
-              ><hlm-select-trigger class="w-full"
-                ><hlm-select-value
-                  [placeholder]="t('lineTypeLabel')" /></hlm-select-trigger
-              ><hlm-select-content *hlmSelectPortal>
-                @for (
-                  option of [
-                    { name: t("BOULDER"), value: LineType.BOULDER },
-                    { name: t("SPORT"), value: LineType.SPORT },
-                    { name: t("TRAD"), value: LineType.TRAD },
-                  ];
-                  track $index
-                ) {
-                  <hlm-select-item [value]="option.value">{{
-                    option.name
-                  }}</hlm-select-item>
-                }
-              </hlm-select-content></hlm-select
+          }
+          @if (!editMode) {
+            <div
+              class="col-span-12 scale-form-header-field mb-2"
+              lcControlGroup
             >
-            <div class="lc-error-slot">
-              <small class="lc-error" *lcIfError="'required'">
-                {{ "validation.required" | transloco }}
-              </small>
+              <label for="linetype">
+                {{ t("lineTypeLabel") }}
+              </label>
+              <hlm-select
+                formControlName="lineType"
+                [itemToString]="lineTypeLabel"
+                lcFormControl
+                ><hlm-select-trigger class="w-full"
+                  ><hlm-select-value
+                    [placeholder]="t('lineTypeLabel')" /></hlm-select-trigger
+                ><hlm-select-content *hlmSelectPortal>
+                  @for (
+                    option of [
+                      { name: t("BOULDER"), value: LineType.BOULDER },
+                      { name: t("SPORT"), value: LineType.SPORT },
+                      { name: t("TRAD"), value: LineType.TRAD },
+                    ];
+                    track $index
+                  ) {
+                    <hlm-select-item [value]="option.value">{{
+                      option.name
+                    }}</hlm-select-item>
+                  }
+                </hlm-select-content></hlm-select
+              >
+              <div class="lc-error-slot">
+                <small class="lc-error" *lcIfError="'required'">
+                  {{ "validation.required" | transloco }}
+                </small>
+              </div>
             </div>
-          </div>
-          <div class="col-span-12 scale-form-header-field mb-12" lcControlGroup>
-            <label for="name">
-              {{ t("nameInputLabel") }}
-            </label>
-            <input
-              type="text"
-              hlmInput
-              id="name"
-              formControlName="name"
-              lcFormControl
-            />
-            <div class="lc-error-slot">
-              <small class="lc-error" *lcIfError="'required'">
-                {{ "validation.required" | transloco }}
-              </small>
-              <small class="lc-error" *lcIfError="'maxlength'">
-                {{ "validation.maxLength" | transloco: { max: 32 } }}
-              </small>
+            <div
+              class="col-span-12 scale-form-header-field mb-12"
+              lcControlGroup
+            >
+              <label for="name">
+                {{ t("nameInputLabel") }}
+              </label>
+              <input
+                type="text"
+                hlmInput
+                id="name"
+                formControlName="name"
+                lcFormControl
+              />
+              <div class="lc-error-slot">
+                <small class="lc-error" *lcIfError="'required'">
+                  {{ "validation.required" | transloco }}
+                </small>
+                <small class="lc-error" *lcIfError="'maxlength'">
+                  {{ "validation.maxLength" | transloco: { max: 32 } }}
+                </small>
+              </div>
             </div>
-          </div>
-        }
-        @for (grade of gradeControls().controls; track grade; let i = $index) {
-          <div class="col-span-12" formArrayName="grades">
-            <div [formGroupName]="i" class="mb-2">
-              <lc-form-entry-row>
-                @if (
-                  grade.get("value").value <= 0 &&
-                  ["CLOSED_PROJECT", "OPEN_PROJECT", "UNGRADED"].includes(
-                    grade.get("name").value
-                  )
-                ) {
-                  <div>
-                    <label>
-                      {{ t("gradeNameLabel") }}
-                      <input
-                        type="text"
-                        class="ml-2"
-                        hlmInput
-                        disabled
-                        value="{{
-                          grade.get('name').value
-                            | translateSpecialGrades: false
-                        }}"
-                      />
-                    </label>
-                  </div>
-                  <div>
-                    <label>
-                      {{ t("gradeValueLabel") }}
-                      <input
-                        type="text"
-                        class="ml-2"
-                        hlmInput
-                        disabled
-                        value="{{
-                          grade.get('value').value | translateSpecialGrades
-                        }}"
-                      />
-                    </label>
-                  </div>
-                }
-                @if (
-                  grade.get("value").value > 0 ||
-                  !["CLOSED_PROJECT", "OPEN_PROJECT", "UNGRADED"].includes(
-                    grade.get("name").value
-                  )
-                ) {
-                  <div lcControlGroup>
-                    <label>
-                      {{ t("gradeNameLabel") }}
-                      <input
-                        type="text"
-                        class="ml-2"
-                        hlmInput
-                        formControlName="name"
-                        lcFormControl
-                      />
-                    </label>
-                    <div class="lc-error-slot">
-                      <small
-                        class="lc-error"
-                        *lcIfError="'required'"
-                        lcIfErrorControlName="name"
-                      >
-                        {{ "validation.required" | transloco }}
-                      </small>
-                    </div>
-                  </div>
-                  <div lcControlGroup>
-                    <label>
-                      {{ t("gradeValueLabel") }}
-                      <input
-                        type="number"
-                        hlmInput
-                        class="ml-2"
-                        formControlName="value"
-                        [min]="1"
-                        lcFormControl
-                      />
-                    </label>
-                    <div class="lc-error-slot">
-                      <small
-                        class="lc-error"
-                        *lcIfError="'required'"
-                        lcIfErrorControlName="value"
-                      >
-                        {{ "validation.required" | transloco }}
-                      </small>
-                    </div>
-                  </div>
-                }
-                <div actions>
+          }
+          @for (
+            grade of gradeControls().controls;
+            track grade;
+            let i = $index
+          ) {
+            <div class="col-span-12" formArrayName="grades">
+              <div [formGroupName]="i" class="mb-2">
+                <lc-form-entry-row>
                   @if (
                     grade.get("value").value <= 0 &&
                     ["CLOSED_PROJECT", "OPEN_PROJECT", "UNGRADED"].includes(
                       grade.get("name").value
                     )
                   ) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      disabled
-                    >
-                      <ng-icon name="lucideTrash2" />
-                    </button>
+                    <div>
+                      <label>
+                        {{ t("gradeNameLabel") }}
+                        <input
+                          type="text"
+                          class="ml-2"
+                          hlmInput
+                          disabled
+                          value="{{
+                            grade.get('name').value
+                              | translateSpecialGrades: false
+                          }}"
+                        />
+                      </label>
+                    </div>
+                    <div>
+                      <label>
+                        {{ t("gradeValueLabel") }}
+                        <input
+                          type="text"
+                          class="ml-2"
+                          hlmInput
+                          disabled
+                          value="{{
+                            grade.get('value').value | translateSpecialGrades
+                          }}"
+                        />
+                      </label>
+                    </div>
                   }
                   @if (
                     grade.get("value").value > 0 ||
@@ -184,361 +130,433 @@
                       grade.get("name").value
                     )
                   ) {
-                    <button
-                      hlmBtn
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      [disabled]="loadingState() === LoadingState.LOADING"
-                      (click)="deleteGrade(i)"
-                    >
-                      <ng-icon name="lucideTrash2" />
-                    </button>
+                    <div lcControlGroup>
+                      <label>
+                        {{ t("gradeNameLabel") }}
+                        <input
+                          type="text"
+                          class="ml-2"
+                          hlmInput
+                          formControlName="name"
+                          lcFormControl
+                        />
+                      </label>
+                      <div class="lc-error-slot">
+                        <small
+                          class="lc-error"
+                          *lcIfError="'required'"
+                          lcIfErrorControlName="name"
+                        >
+                          {{ "validation.required" | transloco }}
+                        </small>
+                      </div>
+                    </div>
+                    <div lcControlGroup>
+                      <label>
+                        {{ t("gradeValueLabel") }}
+                        <input
+                          type="number"
+                          hlmInput
+                          class="ml-2"
+                          formControlName="value"
+                          [min]="1"
+                          lcFormControl
+                        />
+                      </label>
+                      <div class="lc-error-slot">
+                        <small
+                          class="lc-error"
+                          *lcIfError="'required'"
+                          lcIfErrorControlName="value"
+                        >
+                          {{ "validation.required" | transloco }}
+                        </small>
+                      </div>
+                    </div>
                   }
+                  <div actions>
+                    @if (
+                      grade.get("value").value <= 0 &&
+                      ["CLOSED_PROJECT", "OPEN_PROJECT", "UNGRADED"].includes(
+                        grade.get("name").value
+                      )
+                    ) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        disabled
+                      >
+                        <ng-icon name="lucideTrash2" />
+                      </button>
+                    }
+                    @if (
+                      grade.get("value").value > 0 ||
+                      !["CLOSED_PROJECT", "OPEN_PROJECT", "UNGRADED"].includes(
+                        grade.get("name").value
+                      )
+                    ) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        [disabled]="loadingState() === LoadingState.LOADING"
+                        (click)="deleteGrade(i)"
+                      >
+                        <ng-icon name="lucideTrash2" />
+                      </button>
+                    }
+                  </div>
+                </lc-form-entry-row>
+              </div>
+            </div>
+          }
+          <div class="col-span-12 mt-2" lcControlGroup>
+            <ng-container formArrayName="grades" lcFormArray>
+              <ng-container *lcIfError="'not_unique'">
+                <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                  <ng-icon name="lucideCircleX" />
+                  <p hlmAlertDescription>{{ t("valuesNotUnique") }}</p>
+                </div>
+              </ng-container>
+            </ng-container>
+          </div>
+          <div class="lc-button-group col-span-12 mt-2">
+            <button
+              hlmBtn
+              type="button"
+              class="responsive-button"
+              (click)="addGrade()"
+              [disabled]="loadingState() === LoadingState.LOADING"
+            >
+              <ng-icon name="lucideCirclePlus" /> {{ t("addGrade") }}
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              class="responsive-button"
+              (click)="reorderGradesByValue()"
+              [disabled]="loadingState() === LoadingState.LOADING"
+            >
+              <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
+            </button>
+          </div>
+        </div>
+
+        <div hlmSeparator class="mt-12"></div>
+
+        <div class="mb-6">
+          <div class="flex">
+            <hlm-checkbox
+              inputId="showDiagrams"
+              formControlName="showDiagrams"
+              lcFormControl
+            ></hlm-checkbox>
+            <label for="showDiagrams" class="ml-2">{{
+              t("showDiagramsLabel")
+            }}</label>
+          </div>
+          <div class="mt-2">
+            <em>{{ t("showDiagramsDescription") }}</em>
+          </div>
+        </div>
+
+        <h4>{{ t("gradeBracketsLabel") }} - {{ t("stackedChartBrackets") }}</h4>
+        <div class="mb-2">
+          <em>{{ t("gradeBracketsDescriptionStackedChart") }}</em>
+        </div>
+        @if (loadingState() !== LoadingState.INITIAL_LOADING) {
+          <lc-scale-bracket-preview
+            mode="stacked"
+            [grades]="gradeControls()"
+            [brackets]="stackedChartBracketsControls()"
+          />
+        }
+        @for (
+          _ of stackedChartBracketsControls().controls;
+          track _;
+          let i = $index
+        ) {
+          <div class="col-span-12" formArrayName="stackedChartBrackets">
+            <div [formGroupName]="i" class="mb-2">
+              <lc-form-entry-row>
+                <div lcControlGroup>
+                  <label>
+                    {{ t("gradeBracketsInputLabel") }}
+                    <input
+                      type="number"
+                      hlmInput
+                      formControlName="value"
+                      [min]="1"
+                      class="ml-2"
+                      lcFormControl
+                    />
+                  </label>
+                  <div class="lc-error-slot">
+                    <small
+                      class="lc-error"
+                      *lcIfError="'required'"
+                      lcIfErrorControlName="value"
+                    >
+                      {{ "validation.required" | transloco }}
+                    </small>
+                  </div>
+                </div>
+                <div lcControlGroup>
+                  <label>
+                    {{ t("stackedChartBracketColorLabel") }}
+                    <ngx-colors
+                      ngx-colors-trigger
+                      class="stacked-bracket-color-picker"
+                      formControlName="color"
+                      outputModel="HEXA"
+                      [allowedModels]="stackedChartBracketColorModels"
+                      [lockValues]="stackedChartBracketColorLock"
+                      [palette]="stackedChartBracketColors"
+                      lcFormControl
+                    />
+                  </label>
+                  <div class="lc-error-slot">
+                    <small
+                      class="lc-error"
+                      *lcIfError="'required'"
+                      lcIfErrorControlName="color"
+                    >
+                      {{ "validation.required" | transloco }}
+                    </small>
+                  </div>
+                </div>
+                <div actions>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    [disabled]="loadingState() === LoadingState.LOADING"
+                    (click)="deleteStackedChartBracket(i)"
+                  >
+                    <ng-icon name="lucideTrash2" />
+                  </button>
                 </div>
               </lc-form-entry-row>
             </div>
           </div>
         }
-        <div class="col-span-12 mt-2" lcControlGroup>
-          <ng-container formArrayName="grades" lcFormArray>
+
+        <div lcControlGroup>
+          <ng-container formArrayName="stackedChartBrackets" lcFormArray>
             <ng-container *lcIfError="'not_unique'">
               <div hlmAlert variant="destructive" class="min-w-full mb-6">
                 <ng-icon name="lucideCircleX" />
                 <p hlmAlertDescription>{{ t("valuesNotUnique") }}</p>
               </div>
             </ng-container>
+            <ng-container *lcIfError="'semantic_error'">
+              <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                <ng-icon name="lucideCircleX" />
+                <p hlmAlertDescription>{{ t("gradeBracketsErrorMsg") }}</p>
+              </div>
+            </ng-container>
+            <ng-container *lcIfError="'invalid_length'">
+              <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                <ng-icon name="lucideCircleX" />
+                <p hlmAlertDescription>
+                  {{ t("gradeBracketsInvalidLength", { min: 2 }) }}
+                </p>
+              </div>
+            </ng-container>
           </ng-container>
         </div>
-        <div class="lc-button-group col-span-12 mt-2">
+
+        <div class="lc-button-group mt-2">
           <button
             hlmBtn
             type="button"
             class="responsive-button"
-            (click)="addGrade()"
+            (click)="addStackedChartBracket()"
             [disabled]="loadingState() === LoadingState.LOADING"
           >
-            <ng-icon name="lucideCirclePlus" /> {{ t("addGrade") }}
+            <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
           </button>
           <button
             hlmBtn
             type="button"
             class="responsive-button"
-            (click)="reorderGradesByValue()"
+            (click)="reorderStackedChartBracketsByValue()"
             [disabled]="loadingState() === LoadingState.LOADING"
           >
             <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
           </button>
         </div>
-      </div>
 
-      <div hlmSeparator class="mt-12"></div>
+        <div hlmSeparator class="mt-12"></div>
 
-      <div class="mb-6">
-        <div class="flex">
-          <hlm-checkbox
-            inputId="showDiagrams"
-            formControlName="showDiagrams"
-            lcFormControl
-          ></hlm-checkbox>
-          <label for="showDiagrams" class="ml-2">{{
-            t("showDiagramsLabel")
-          }}</label>
+        <h4>{{ t("gradeBracketsLabel") }} - {{ t("barChartBrackets") }}</h4>
+        <div class="mb-2">
+          <em>{{ t("gradeBracketsDescriptionBarChart") }}</em>
         </div>
-        <div class="mt-2">
-          <em>{{ t("showDiagramsDescription") }}</em>
-        </div>
-      </div>
+        @if (loadingState() !== LoadingState.INITIAL_LOADING) {
+          <lc-scale-bracket-preview
+            mode="bar"
+            [grades]="gradeControls()"
+            [brackets]="barChartBracketsControls()"
+          />
+        }
 
-      <h4>{{ t("gradeBracketsLabel") }} - {{ t("stackedChartBrackets") }}</h4>
-      <div class="mb-2">
-        <em>{{ t("gradeBracketsDescriptionStackedChart") }}</em>
-      </div>
-      @if (loadingState() !== LoadingState.INITIAL_LOADING) {
-        <lc-scale-bracket-preview
-          mode="stacked"
-          [grades]="gradeControls()"
-          [brackets]="stackedChartBracketsControls()"
-        />
-      }
-      @for (
-        _ of stackedChartBracketsControls().controls;
-        track _;
-        let i = $index
-      ) {
-        <div class="col-span-12" formArrayName="stackedChartBrackets">
-          <div [formGroupName]="i" class="mb-2">
-            <lc-form-entry-row>
-              <div lcControlGroup>
-                <label>
-                  {{ t("gradeBracketsInputLabel") }}
-                  <input
-                    type="number"
-                    hlmInput
-                    formControlName="value"
-                    [min]="1"
-                    class="ml-2"
-                    lcFormControl
-                  />
-                </label>
-                <div class="lc-error-slot">
-                  <small
-                    class="lc-error"
-                    *lcIfError="'required'"
-                    lcIfErrorControlName="value"
-                  >
-                    {{ "validation.required" | transloco }}
-                  </small>
+        @for (
+          _ of barChartBracketsControls().controls;
+          track _;
+          let i = $index
+        ) {
+          <div class="col-span-12" formArrayName="barChartBrackets">
+            <div [formGroupName]="i" class="mb-2">
+              <lc-form-entry-row>
+                <div lcControlGroup>
+                  <label>
+                    {{ t("gradeBracketsInputLabel") }}
+                    <input
+                      type="number"
+                      hlmInput
+                      formControlName="value"
+                      [min]="1"
+                      class="ml-2"
+                      lcFormControl
+                    />
+                  </label>
+                  <div class="lc-error-slot">
+                    <small
+                      class="lc-error"
+                      *lcIfError="'required'"
+                      lcIfErrorControlName="value"
+                    >
+                      {{ "validation.required" | transloco }}
+                    </small>
+                  </div>
                 </div>
-              </div>
-              <div lcControlGroup>
-                <label>
-                  {{ t("stackedChartBracketColorLabel") }}
-                  <ngx-colors
-                    ngx-colors-trigger
-                    class="stacked-bracket-color-picker"
-                    formControlName="color"
-                    outputModel="HEXA"
-                    [allowedModels]="stackedChartBracketColorModels"
-                    [lockValues]="stackedChartBracketColorLock"
-                    [palette]="stackedChartBracketColors"
-                    lcFormControl
-                  />
-                </label>
-                <div class="lc-error-slot">
-                  <small
-                    class="lc-error"
-                    *lcIfError="'required'"
-                    lcIfErrorControlName="color"
-                  >
-                    {{ "validation.required" | transloco }}
-                  </small>
+                <div lcControlGroup>
+                  <label>
+                    {{ t("barChartBracketNameLabel") }}
+                    <input
+                      type="text"
+                      class="ml-2"
+                      hlmInput
+                      formControlName="name"
+                      [placeholder]="t('barChartBracketNamePlaceholder')"
+                      lcFormControl
+                    />
+                  </label>
+                  <div class="lc-error-slot">
+                    <small
+                      class="lc-error"
+                      *lcIfError="'required'"
+                      lcIfErrorControlName="name"
+                    >
+                      {{ "validation.required" | transloco }}
+                    </small>
+                  </div>
                 </div>
-              </div>
-              <div actions>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="destructive"
-                  size="icon"
-                  [disabled]="loadingState() === LoadingState.LOADING"
-                  (click)="deleteStackedChartBracket(i)"
-                >
-                  <ng-icon name="lucideTrash2" />
-                </button>
-              </div>
-            </lc-form-entry-row>
+                <div actions>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    [disabled]="loadingState() === LoadingState.LOADING"
+                    (click)="deleteBarChartBracket(i)"
+                  >
+                    <ng-icon name="lucideTrash2" />
+                  </button>
+                </div>
+              </lc-form-entry-row>
+            </div>
           </div>
+        }
+
+        <div lcControlGroup>
+          <ng-container formArrayName="barChartBrackets" lcFormArray>
+            <ng-container *lcIfError="'not_unique'">
+              <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                <ng-icon name="lucideCircleX" />
+                <p hlmAlertDescription>{{ t("valuesNotUnique") }}</p>
+              </div>
+            </ng-container>
+            <ng-container *lcIfError="'semantic_error'">
+              <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                <ng-icon name="lucideCircleX" />
+                <p hlmAlertDescription>{{ t("gradeBracketsErrorMsg") }}</p>
+              </div>
+            </ng-container>
+            <ng-container *lcIfError="'invalid_length'">
+              <div hlmAlert variant="destructive" class="min-w-full mb-6">
+                <ng-icon name="lucideCircleX" />
+                <p hlmAlertDescription>
+                  {{ t("gradeBracketsInvalidLength", { min: 2 }) }}
+                </p>
+              </div>
+            </ng-container>
+          </ng-container>
         </div>
-      }
 
-      <div lcControlGroup>
-        <ng-container formArrayName="stackedChartBrackets" lcFormArray>
-          <ng-container *lcIfError="'not_unique'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>{{ t("valuesNotUnique") }}</p>
-            </div>
-          </ng-container>
-          <ng-container *lcIfError="'semantic_error'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>{{ t("gradeBracketsErrorMsg") }}</p>
-            </div>
-          </ng-container>
-          <ng-container *lcIfError="'invalid_length'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>
-                {{ t("gradeBracketsInvalidLength", { min: 2 }) }}
-              </p>
-            </div>
-          </ng-container>
-        </ng-container>
-      </div>
-
-      <div class="lc-button-group mt-2">
-        <button
-          hlmBtn
-          type="button"
-          class="responsive-button"
-          (click)="addStackedChartBracket()"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
-        </button>
-        <button
-          hlmBtn
-          type="button"
-          class="responsive-button"
-          (click)="reorderStackedChartBracketsByValue()"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
-        </button>
-      </div>
-
-      <div hlmSeparator class="mt-12"></div>
-
-      <h4>{{ t("gradeBracketsLabel") }} - {{ t("barChartBrackets") }}</h4>
-      <div class="mb-2">
-        <em>{{ t("gradeBracketsDescriptionBarChart") }}</em>
-      </div>
-      @if (loadingState() !== LoadingState.INITIAL_LOADING) {
-        <lc-scale-bracket-preview
-          mode="bar"
-          [grades]="gradeControls()"
-          [brackets]="barChartBracketsControls()"
-        />
-      }
-
-      @for (_ of barChartBracketsControls().controls; track _; let i = $index) {
-        <div class="col-span-12" formArrayName="barChartBrackets">
-          <div [formGroupName]="i" class="mb-2">
-            <lc-form-entry-row>
-              <div lcControlGroup>
-                <label>
-                  {{ t("gradeBracketsInputLabel") }}
-                  <input
-                    type="number"
-                    hlmInput
-                    formControlName="value"
-                    [min]="1"
-                    class="ml-2"
-                    lcFormControl
-                  />
-                </label>
-                <div class="lc-error-slot">
-                  <small
-                    class="lc-error"
-                    *lcIfError="'required'"
-                    lcIfErrorControlName="value"
-                  >
-                    {{ "validation.required" | transloco }}
-                  </small>
-                </div>
-              </div>
-              <div lcControlGroup>
-                <label>
-                  {{ t("barChartBracketNameLabel") }}
-                  <input
-                    type="text"
-                    class="ml-2"
-                    hlmInput
-                    formControlName="name"
-                    [placeholder]="t('barChartBracketNamePlaceholder')"
-                    lcFormControl
-                  />
-                </label>
-                <div class="lc-error-slot">
-                  <small
-                    class="lc-error"
-                    *lcIfError="'required'"
-                    lcIfErrorControlName="name"
-                  >
-                    {{ "validation.required" | transloco }}
-                  </small>
-                </div>
-              </div>
-              <div actions>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="destructive"
-                  size="icon"
-                  [disabled]="loadingState() === LoadingState.LOADING"
-                  (click)="deleteBarChartBracket(i)"
-                >
-                  <ng-icon name="lucideTrash2" />
-                </button>
-              </div>
-            </lc-form-entry-row>
-          </div>
-        </div>
-      }
-
-      <div lcControlGroup>
-        <ng-container formArrayName="barChartBrackets" lcFormArray>
-          <ng-container *lcIfError="'not_unique'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>{{ t("valuesNotUnique") }}</p>
-            </div>
-          </ng-container>
-          <ng-container *lcIfError="'semantic_error'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>{{ t("gradeBracketsErrorMsg") }}</p>
-            </div>
-          </ng-container>
-          <ng-container *lcIfError="'invalid_length'">
-            <div hlmAlert variant="destructive" class="min-w-full mb-6">
-              <ng-icon name="lucideCircleX" />
-              <p hlmAlertDescription>
-                {{ t("gradeBracketsInvalidLength", { min: 2 }) }}
-              </p>
-            </div>
-          </ng-container>
-        </ng-container>
-      </div>
-
-      <div class="lc-button-group mt-2">
-        <button
-          hlmBtn
-          type="button"
-          class="responsive-button"
-          (click)="addBarChartBracket()"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
-        </button>
-        <button
-          hlmBtn
-          type="button"
-          class="responsive-button"
-          (click)="reorderBarChartBracketsByValue()"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
-        </button>
-      </div>
-
-      <div hlmSeparator class="mt-12"></div>
-      <div class="form-actions justify-end">
-        <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === LoadingState.LOADING"
-          (click)="saveScale()"
-          [disabled]="loadingState() === LoadingState.LOADING"
-          class="responsive-button"
-          type="button"
-        >
-          {{ t("saveScale") }}
-        </button>
-        @if (editMode) {
+        <div class="lc-button-group mt-2">
           <button
             hlmBtn
             type="button"
-            variant="destructive"
             class="responsive-button"
-            (click)="confirmDeleteScale($event)"
+            (click)="addBarChartBracket()"
             [disabled]="loadingState() === LoadingState.LOADING"
           >
-            <ng-icon name="lucideTrash2" /> {{ t("deleteScale") }}
+            <ng-icon name="lucideCirclePlus" /> {{ t("addBracket") }}
           </button>
-        }
-        <button
-          hlmBtn
-          type="button"
-          variant="secondary"
-          class="responsive-button"
-          (click)="router.navigate(['/scales'])"
-          [disabled]="loadingState() === LoadingState.LOADING"
-        >
-          <ng-icon name="lucideBan" /> {{ t("cancel") }}
-        </button>
-      </div>
-    </form>
+          <button
+            hlmBtn
+            type="button"
+            class="responsive-button"
+            (click)="reorderBarChartBracketsByValue()"
+            [disabled]="loadingState() === LoadingState.LOADING"
+          >
+            <ng-icon name="lucideArrowDownAZ" /> {{ t("reorderGrades") }}
+          </button>
+        </div>
+
+        <div hlmSeparator class="mt-12"></div>
+        <div class="form-actions justify-end">
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === LoadingState.LOADING"
+            (click)="saveScale()"
+            [disabled]="loadingState() === LoadingState.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("saveScale") }}
+          </button>
+          @if (editMode) {
+            <button
+              hlmBtn
+              type="button"
+              variant="destructive"
+              class="responsive-button"
+              (click)="confirmDeleteScale($event)"
+              [disabled]="loadingState() === LoadingState.LOADING"
+            >
+              <ng-icon name="lucideTrash2" /> {{ t("deleteScale") }}
+            </button>
+          }
+          <button
+            hlmBtn
+            type="button"
+            variant="secondary"
+            class="responsive-button"
+            (click)="router.navigate(['/scales'])"
+            [disabled]="loadingState() === LoadingState.LOADING"
+          >
+            <ng-icon name="lucideBan" /> {{ t("cancel") }}
+          </button>
+        </div>
+      </form>
+    }
   </div>
 </ng-container>

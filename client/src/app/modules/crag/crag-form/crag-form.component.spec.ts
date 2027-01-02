@@ -7,9 +7,13 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import {
+  TranslocoTestingModule,
+  TranslocoDirective,
+  TranslocoPipe,
+} from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, config, Subject } from 'rxjs';
 import type { Mock } from 'vitest';
 import { Crag } from '../../../models/crag';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
@@ -19,6 +23,8 @@ import { CragsService } from '../../../services/crud/crags.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { UploadService } from '../../../services/crud/upload.service';
 import { CragFormComponent } from './crag-form.component';
+import { ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 vi.mock('maplibre-gl', async () => {
   const mock =
@@ -146,5 +152,124 @@ describe('CragFormComponent', () => {
     });
 
     expect(setTitle).not.toHaveBeenCalled();
+  });
+});
+
+describe('CragFormComponent rendered', () => {
+  let fixture: ComponentFixture<CragFormComponent>;
+  let requests: Subject<unknown>[];
+  let onUnhandledError: Mock;
+
+  /** A request that the test answers later. */
+  function request(): Subject<unknown> {
+    const subject = new Subject<unknown>();
+    requests.push(subject);
+    return subject;
+  }
+
+  beforeEach(async () => {
+    requests = [];
+    onUnhandledError = vi.fn();
+    config.onUnhandledError = onUnhandledError;
+    await TestBed.configureTestingModule({
+      imports: [
+        CragFormComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ 'crag-slug': 'the-crag' }),
+            },
+          },
+        },
+        provideMockStore({
+          initialState: { instanceSettings: initialInstanceSettingsState },
+        }),
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        {
+          provide: UploadService,
+          useValue: { saveFileFocusIfChanged: () => of(null) },
+        },
+        { provide: CragsService, useValue: { getCrag: () => request() } },
+        {
+          provide: LanguageService,
+          useValue: { renderedLanguage$: of('en'), calculatedLanguage: 'en' },
+        },
+      ],
+    })
+      // The children are not under test.
+      .overrideComponent(CragFormComponent, {
+        set: {
+          imports: [LoadErrorComponent, TranslocoDirective, TranslocoPipe],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(CragFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function shown() {
+    return {
+      skeleton: !!element().querySelector('[hlmSkeleton]'),
+      error: !!element().querySelector('[data-cy="load-error"]'),
+      content: !!element().querySelector('form'),
+    };
+  }
+
+  it('offers to try again when the crag to edit cannot be loaded', async () => {
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    // The failure is still passed on to the global error handler.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(onUnhandledError).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
+
+    element()
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+
+    requests[1].next(
+      Object.assign(new Crag(), {
+        id: 'crag-id',
+        slug: 'the-crag',
+        name: 'The crag',
+        mapMarkers: [],
+        closureSchedules: [],
+      }),
+    );
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+    expect(fixture.componentInstance.cragForm.enabled).toBe(true);
+    expect(fixture.componentInstance.cragForm.get('name').value).toBe(
+      'The crag',
+    );
   });
 });

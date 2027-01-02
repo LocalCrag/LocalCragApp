@@ -61,12 +61,14 @@ import {
   lucideSave,
   lucideTrash2,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-scale-form',
   templateUrl: './scale-form.component.html',
   styleUrl: './scale-form.component.scss',
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     TranslocoDirective,
     ReactiveFormsModule,
@@ -110,6 +112,8 @@ export class ScaleFormComponent implements OnInit {
   public scaleForm: FormGroup;
   public loadingState = signal(LoadingState.INITIAL_LOADING);
   public scale: Scale;
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public readonly loadFailed = signal(false);
   public editMode = true;
   private initialLineType: LineType | null = null;
 
@@ -125,8 +129,6 @@ export class ScaleFormComponent implements OnInit {
 
   ngOnInit() {
     const lineType = this.route.snapshot.paramMap.get('lineType') as LineType;
-    const name = this.route.snapshot.paramMap.get('name');
-
     if (!lineType) {
       this.editMode = false;
     }
@@ -141,27 +143,41 @@ export class ScaleFormComponent implements OnInit {
     this.buildForm();
     this.scaleForm.disable();
     if (this.editMode) {
-      this.scalesService
-        .getScale(lineType, name)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((scale) => {
-          this.scale = scale;
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadScale();
     } else {
       this.setFormValue();
       this.loadingState.set(LoadingState.DEFAULT);
     }
     this.setPageTitle();
+  }
+
+  /** Loads the scale to edit. Also the retry after a failed load. */
+  loadScale() {
+    const lineType = this.route.snapshot.paramMap.get('lineType') as LineType;
+    const name = this.route.snapshot.paramMap.get('name');
+    this.loadFailed.set(false);
+    this.scalesService
+      .getScale(lineType, name)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((scale) => {
+        this.scale = scale;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {
