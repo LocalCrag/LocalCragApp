@@ -3,6 +3,8 @@
     <section class="condicaster">
       @if (loading()) {
         <div hlmSkeleton style="width: 100%; height: 8rem"></div>
+      } @else if (loadFailed()) {
+        <lc-load-error (retry)="loadConditions()" />
       } @else if (
         !conditions()?.hourly?.length && !conditions()?.daily?.length
       ) {

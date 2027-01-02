@@ -64,6 +64,7 @@ interface SelectItem<T = any> {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [provideIcons({ lucideInfo, lucideTrash2 })],
@@ -86,6 +87,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmAlert,
     HlmAlertDescription,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './todo-list.component.html',
   styleUrl: './todo-list.component.scss',
@@ -106,6 +108,8 @@ export class TodoListComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  /** Written by the paginated-list helpers: the first page failed to load. */
+  private readonly firstPageFailedState = signal(false);
 
   public readonly availableScales = signal<
     SelectItem<{ lineType: LineType; gradeScale: string } | undefined>[]
@@ -150,6 +154,13 @@ export class TodoListComponent implements OnInit, PaginatedListView {
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  get firstPageFailed(): boolean {
+    return this.firstPageFailedState();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageFailedState.set(value);
   }
 
   private readonly pageSize = 10;

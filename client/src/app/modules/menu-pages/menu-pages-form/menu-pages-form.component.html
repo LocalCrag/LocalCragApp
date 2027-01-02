@@ -1,94 +1,98 @@
 <ng-container *transloco="let t; read: 'menuPages.menuPageForm'">
   <div class="content p-6">
-    <form [formGroup]="menuPageForm" lcForm>
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="title">{{
-          t("menuPageTitleLabel")
-        }}</label>
-        <input
-          type="text"
-          hlmInput
-          id="title"
-          formControlName="title"
-          placeholder="{{ t('menuPageTitlePlaceholder') }}"
-          lcFormControl
-        />
-        <small class="lc-error" *lcIfError="'required'">{{
-          "validation.required" | transloco
-        }}</small>
-        <small class="lc-error" *lcIfError="'maxlength'">{{
-          "validation.maxLength" | transloco: { max: 120 }
-        }}</small>
-      </div>
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadMenuPage()" />
+    } @else {
+      <form [formGroup]="menuPageForm" lcForm>
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="title">{{
+            t("menuPageTitleLabel")
+          }}</label>
+          <input
+            type="text"
+            hlmInput
+            id="title"
+            formControlName="title"
+            placeholder="{{ t('menuPageTitlePlaceholder') }}"
+            lcFormControl
+          />
+          <small class="lc-error" *lcIfError="'required'">{{
+            "validation.required" | transloco
+          }}</small>
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: 120 }
+          }}</small>
+        </div>
 
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="text">{{
-          t("menuPageTextLabel")
-        }}</label>
-        <lc-wysiwyg-editor
-          id="text"
-          formControlName="text"
-          lcFormControl
-          height="500px"
-          toolbar="rich"
-          [readonly]="loadingState() === loadingStates.LOADING"
-        />
-        <small class="lc-error" *lcIfError="'required'">{{
-          "validation.required" | transloco
-        }}</small>
-      </div>
-    </form>
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="text">{{
+            t("menuPageTextLabel")
+          }}</label>
+          <lc-wysiwyg-editor
+            id="text"
+            formControlName="text"
+            lcFormControl
+            height="500px"
+            toolbar="rich"
+            [readonly]="loadingState() === loadingStates.LOADING"
+          />
+          <small class="lc-error" *lcIfError="'required'">{{
+            "validation.required" | transloco
+          }}</small>
+        </div>
+      </form>
 
-    <div class="form-actions">
-      @if (!editMode) {
+      <div class="form-actions">
+        @if (!editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveMenuPage()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("createMenuPageButtonLabel") }}
+          </button>
+        }
+        @if (editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveMenuPage()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("editMenuPageButtonLabel") }}
+          </button>
+        }
         <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveMenuPage()"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
+          hlmBtn
           type="button"
-        >
-          {{ t("createMenuPageButtonLabel") }}
-        </button>
-      }
-      @if (editMode) {
-        <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveMenuPage()"
-          [disabled]="loadingState() === loadingStates.LOADING"
+          variant="secondary"
           class="responsive-button"
-          type="button"
+          (click)="cancel()"
         >
-          {{ t("editMenuPageButtonLabel") }}
+          <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
-      }
-      <button
-        hlmBtn
-        type="button"
-        variant="secondary"
-        class="responsive-button"
-        (click)="cancel()"
-      >
-        <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
-      </button>
-      @if (editMode) {
-        <button
-          lcLoadingButton
-          icon="lucideTrash2"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="confirmDeleteMenuPage($event)"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          type="button"
-          variant="destructive"
-        >
-          {{ t("deleteMenuPageButtonLabel") }}
-        </button>
-      }
-    </div>
+        @if (editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideTrash2"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="confirmDeleteMenuPage($event)"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+            variant="destructive"
+          >
+            {{ t("deleteMenuPageButtonLabel") }}
+          </button>
+        }
+      </div>
+    }
   </div>
 </ng-container>

@@ -1,14 +1,11 @@
 <ng-container *transloco="let t; read: 'topoQuality.ui'">
   @if (failed()) {
-    <div hlmAlert variant="destructive">
-      <ng-icon name="lucideCircleX" />
-      <p hlmAlertDescription>{{ t("loadFailed") }}</p>
-    </div>
+    <lc-load-error [message]="t('loadFailed')" (retry)="load()" />
   }
 
   @if (loading()) {
     <lc-list-skeleton></lc-list-skeleton>
-  } @else if (rows().length === 0) {
+  } @else if (!failed() && rows().length === 0) {
     <div hlmAlert>
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("rankingEmpty") }}</p>

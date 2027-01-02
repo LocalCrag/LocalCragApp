@@ -193,59 +193,63 @@
           }}</small>
         </div>
       </form>
+    } @else if (loadFailed()) {
+      <lc-load-error (retry)="loadFormData()" />
     }
 
-    <div class="form-actions">
-      @if (!editMode()) {
+    @if (!loadFailed()) {
+      <div class="form-actions">
+        @if (!editMode()) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveMenuItem()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            data-cy="submit"
+            type="button"
+          >
+            {{ t("createMenuItemButtonLabel") }}
+          </button>
+        }
+        @if (editMode()) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveMenuItem()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("editMenuItemButtonLabel") }}
+          </button>
+        }
         <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveMenuItem()"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          data-cy="submit"
+          hlmBtn
           type="button"
-        >
-          {{ t("createMenuItemButtonLabel") }}
-        </button>
-      }
-      @if (editMode()) {
-        <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveMenuItem()"
-          [disabled]="loadingState() === loadingStates.LOADING"
+          variant="secondary"
           class="responsive-button"
-          type="button"
+          (click)="cancel()"
         >
-          {{ t("editMenuItemButtonLabel") }}
+          <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
-      }
-      <button
-        hlmBtn
-        type="button"
-        variant="secondary"
-        class="responsive-button"
-        (click)="cancel()"
-      >
-        <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
-      </button>
-      @if (editMode()) {
-        <button
-          lcLoadingButton
-          icon="lucideTrash2"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="confirmDeleteMenuItem($event)"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          type="button"
-          variant="destructive"
-        >
-          {{ t("deleteMenuItemButtonLabel") }}
-        </button>
-      }
-    </div>
+        @if (editMode()) {
+          <button
+            lcLoadingButton
+            icon="lucideTrash2"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="confirmDeleteMenuItem($event)"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+            variant="destructive"
+          >
+            {{ t("deleteMenuItemButtonLabel") }}
+          </button>
+        }
+      </div>
+    }
   </div>
 </ng-container>

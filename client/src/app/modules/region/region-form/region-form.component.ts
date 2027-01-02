@@ -37,6 +37,7 @@ import {
   lucideCircleQuestionMark,
   lucideSave,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * A component for editing regions.
@@ -44,6 +45,7 @@ import {
 @Component({
   selector: 'lc-region-form',
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     ReactiveFormsModule,
     WysiwygEditorComponent,
@@ -76,6 +78,8 @@ export class RegionFormComponent implements OnInit {
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public region: Region;
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public readonly loadFailed = signal(false);
   public editMode = false;
 
   private fb = inject(FormBuilder);
@@ -94,12 +98,24 @@ export class RegionFormComponent implements OnInit {
     this.editMode = true;
     this.setPageTitle();
     this.regionForm.disable();
+    this.loadRegion();
+  }
+
+  /** Loads the region to edit. Also the retry after a failed load. */
+  loadRegion() {
+    this.loadFailed.set(false);
     this.regionsService
       .getRegion()
       .pipe(
         catchError((e) => {
           if (e.status === 404) {
             this.router.navigate(['/not-found']);
+            return of(null);
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
             return of(null);
           }
           return throwError(() => e);

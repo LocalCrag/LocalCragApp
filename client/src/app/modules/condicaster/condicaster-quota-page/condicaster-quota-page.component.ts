@@ -16,6 +16,7 @@ import {
   CondicasterQuotaEntry,
   CondicasterService,
 } from '../../../services/crud/condicaster.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-condicaster-quota-page',
@@ -23,6 +24,7 @@ import {
   styleUrl: './condicaster-quota-page.component.scss',
   providers: [provideIcons({ lucideCircleX, lucideInfo })],
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
     NgIcon,
@@ -53,6 +55,12 @@ export class CondicasterQuotaPageComponent implements OnInit {
           `${this.transloco.translate(marker('condicasterQuota.browserTitle'))} - ${instanceName}`,
         );
       });
+    this.loadQuota();
+  }
+
+  /** Loads the quota. Also the retry after a failed load. */
+  loadQuota(): void {
+    this.failed.set(false);
     this.condicasterService
       .getQuota()
       .pipe(takeUntilDestroyed(this.destroyRef))

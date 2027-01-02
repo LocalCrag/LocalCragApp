@@ -1,4 +1,8 @@
-<lc-ascent-list
-  [areaId]="$safeNavigationMigration(area()?.id)"
-  [parentLoading]="!area()"
-></lc-ascent-list>
+@if (loadFailed()) {
+  <lc-load-error class="px-4" (retry)="loadArea()" />
+} @else {
+  <lc-ascent-list
+    [areaId]="$safeNavigationMigration(area()?.id)"
+    [parentLoading]="!area()"
+  ></lc-ascent-list>
+}

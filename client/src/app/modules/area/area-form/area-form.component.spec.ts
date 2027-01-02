@@ -7,9 +7,13 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import {
+  TranslocoTestingModule,
+  TranslocoDirective,
+  TranslocoPipe,
+} from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, config, Subject } from 'rxjs';
 import type { Mock } from 'vitest';
 import { Area } from '../../../models/area';
 import { Sector } from '../../../models/sector';
@@ -21,6 +25,8 @@ import { SectorsService } from '../../../services/crud/sectors.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { UploadService } from '../../../services/crud/upload.service';
 import { AreaFormComponent } from './area-form.component';
+import { ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 vi.mock('maplibre-gl', async () => {
   const mock =
@@ -161,5 +167,244 @@ describe('AreaFormComponent', () => {
     });
 
     expect(setTitle).not.toHaveBeenCalled();
+  });
+});
+
+describe('AreaFormComponent rendered in create mode', () => {
+  let fixture: ComponentFixture<AreaFormComponent>;
+  let requests: Subject<unknown>[];
+  let onUnhandledError: Mock;
+
+  /** A request that the test answers later. */
+  function request(): Subject<unknown> {
+    const subject = new Subject<unknown>();
+    requests.push(subject);
+    return subject;
+  }
+
+  beforeEach(async () => {
+    requests = [];
+    onUnhandledError = vi.fn();
+    config.onUnhandledError = onUnhandledError;
+    await TestBed.configureTestingModule({
+      imports: [
+        AreaFormComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({
+                'crag-slug': 'crag',
+                'sector-slug': 'sector',
+              }),
+            },
+          },
+        },
+        provideMockStore({
+          initialState: { instanceSettings: initialInstanceSettingsState },
+        }),
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        {
+          provide: UploadService,
+          useValue: { saveFileFocusIfChanged: () => of(null) },
+        },
+        { provide: AreasService, useValue: {} },
+        { provide: SectorsService, useValue: { getSector: () => request() } },
+        {
+          provide: ClosureStateService,
+          useValue: { getSectorClosureState: () => of(null) },
+        },
+      ],
+    })
+      // The children are not under test.
+      .overrideComponent(AreaFormComponent, {
+        set: {
+          imports: [LoadErrorComponent, TranslocoDirective, TranslocoPipe],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(AreaFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function shown() {
+    return {
+      skeleton: !!element().querySelector('lc-form-skeleton'),
+      error: !!element().querySelector('[data-cy="load-error"]'),
+      content: !!element().querySelector('form'),
+    };
+  }
+
+  it('offers to try again when the parent sector cannot be loaded', async () => {
+    expect(shown()).toEqual({ skeleton: true, error: false, content: false });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    // The failure is still passed on to the global error handler.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(onUnhandledError).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
+
+    element()
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ skeleton: true, error: false, content: false });
+
+    requests[1].next(Object.assign(new Sector(), { secret: false }));
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+  });
+});
+
+describe('AreaFormComponent rendered in edit mode', () => {
+  let fixture: ComponentFixture<AreaFormComponent>;
+  let requests: Subject<unknown>[];
+  let onUnhandledError: Mock;
+
+  /** A request that the test answers later. */
+  function request(): Subject<unknown> {
+    const subject = new Subject<unknown>();
+    requests.push(subject);
+    return subject;
+  }
+
+  beforeEach(async () => {
+    requests = [];
+    onUnhandledError = vi.fn();
+    config.onUnhandledError = onUnhandledError;
+    await TestBed.configureTestingModule({
+      imports: [
+        AreaFormComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({
+                'crag-slug': 'crag',
+                'sector-slug': 'sector',
+                'area-slug': 'the-area',
+              }),
+            },
+          },
+        },
+        provideMockStore({
+          initialState: { instanceSettings: initialInstanceSettingsState },
+        }),
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        {
+          provide: UploadService,
+          useValue: { saveFileFocusIfChanged: () => of(null) },
+        },
+        { provide: AreasService, useValue: { getArea: () => request() } },
+        {
+          provide: SectorsService,
+          useValue: {
+            getSector: () => of(Object.assign(new Sector(), { secret: false })),
+          },
+        },
+        {
+          provide: ClosureStateService,
+          useValue: { getSectorClosureState: () => of(null) },
+        },
+      ],
+    })
+      // The children are not under test.
+      .overrideComponent(AreaFormComponent, {
+        set: {
+          imports: [LoadErrorComponent, TranslocoDirective, TranslocoPipe],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(AreaFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function shown() {
+    return {
+      skeleton: !!element().querySelector('lc-form-skeleton'),
+      error: !!element().querySelector('[data-cy="load-error"]'),
+      content: !!element().querySelector('form'),
+    };
+  }
+
+  it('offers to try again when the area to edit cannot be loaded', async () => {
+    expect(shown()).toEqual({ skeleton: true, error: false, content: true });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    // The failure is still passed on to the global error handler.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(onUnhandledError).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
+
+    element()
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ skeleton: true, error: false, content: true });
+
+    requests[1].next(
+      Object.assign(new Area(), {
+        id: 'area-id',
+        slug: 'the-area',
+        name: 'The area',
+        mapMarkers: [],
+        closureSchedules: [],
+      }),
+    );
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+    expect(fixture.componentInstance.areaForm.get('name').value).toBe(
+      'The area',
+    );
   });
 });

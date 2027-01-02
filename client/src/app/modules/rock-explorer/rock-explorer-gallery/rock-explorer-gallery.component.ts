@@ -65,6 +65,8 @@ import { lucideNameFromPrimeIcon } from '../../shared/utils/prime-icon';
 
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { isNetworkConnectivityError } from '../../../utility/sentry-network-error';
 
 @Component({
   selector: 'lc-rock-explorer-gallery',
@@ -82,6 +84,7 @@ import { ConfirmDialogService } from '../../shared/components/confirm-dialog/con
     HlmTextarea,
     ...HlmDialogImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   providers: [
     provideIcons({
@@ -130,6 +133,8 @@ export class RockExplorerGalleryComponent
   private readonly loadingState = signal(LoadingState.DEFAULT);
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  /** Written by the paginated-list helpers: the first page failed to load. */
+  private readonly firstPageFailedState = signal(false);
 
   get loading(): LoadingState {
     return this.loadingState();
@@ -150,6 +155,13 @@ export class RockExplorerGalleryComponent
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  get firstPageFailed(): boolean {
+    return this.firstPageFailedState();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageFailedState.set(value);
   }
   /** Image currently waiting for a map click to set GPS. */
   public pickingImageId = signal<string | null>(null);
@@ -568,8 +580,17 @@ export class RockExplorerGalleryComponent
           this.countChange.emit(this.images().length);
           this.imagesLoaded.emit();
         },
-        error: () => {
+        error: (error) => {
           failPaginatedPageLoad(this);
+          if (isNetworkConnectivityError(error)) {
+            // The Rock Explorer is made to be used without a connection:
+            // being offline is no load error to show in the panel.
+            this.firstPageFailed = false;
+          }
+          if (this.firstPageFailed) {
+            // The panel shows the error and a retry button itself.
+            return;
+          }
           toast.error(
             this.transloco.translate(marker('rockExplorer.loadError')),
           );

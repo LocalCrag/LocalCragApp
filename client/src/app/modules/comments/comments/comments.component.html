@@ -34,8 +34,12 @@
     @if (loading === loadingStates.LOADING && currentPage > 1) {
       <lc-comments-skeleton></lc-comments-skeleton>
     }
+    @if (firstPageFailed) {
+      <lc-load-error (retry)="loadFirstPage()" />
+    }
     @if (
       hasNextPage &&
+      !firstPageFailed &&
       (loading === loadingStates.DEFAULT ||
         (loading === loadingStates.LOADING && currentPage > 1))
     ) {
@@ -56,7 +60,11 @@
         </button>
       </div>
     }
-    @if (loading === loadingStates.DEFAULT && comments().length === 0) {
+    @if (
+      loading === loadingStates.DEFAULT &&
+      comments().length === 0 &&
+      !firstPageFailed
+    ) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("thisCommentFeedIsEmpty") }}</p>

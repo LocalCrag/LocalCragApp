@@ -25,6 +25,7 @@ import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { User } from '../../../models/user';
 import { UsersService } from '../../../services/crud/users.service';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
@@ -37,7 +38,7 @@ import {
 
 @Component({
   selector: 'lc-user-detail',
-  imports: [RouterOutlet, UserAvatarComponent],
+  imports: [RouterOutlet, UserAvatarComponent, LoadErrorComponent],
   templateUrl: './user-detail.component.html',
   styleUrl: './user-detail.component.scss',
   encapsulation: ViewEncapsulation.None,
@@ -47,7 +48,10 @@ export class UserDetailComponent implements OnInit {
   pageTitleTemplate: TemplateRef<unknown>;
 
   public readonly user = signal<User | undefined>(undefined);
+  /** The user could not be loaded. */
+  public readonly loadFailed = signal(false);
   public items: UserDetailTab[];
+  private userSlug: string;
   private todosTabVisible = false;
   private languageSubscription?: Subscription;
 
@@ -64,46 +68,54 @@ export class UserDetailComponent implements OnInit {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        const userSlug = params.get('user-slug');
-        forkJoin([
-          this.usersService.getUser(userSlug).pipe(
-            catchError((e) => {
-              if (e.status === 404) {
-                this.router.navigate(['/not-found']);
-                return EMPTY;
-              }
-              return throwError(() => e);
-            }),
-          ),
-        ]).subscribe(([user]) => {
-          this.user.set(user);
-          this.pageTitleService.setTitle(
-            `${user.firstname} ${user.lastname}`.trim(),
-            { template: this.pageTitleTemplate },
-          );
-          combineLatest([
-            this.store.select(selectAuthResolved),
-            this.store.select(selectCurrentUser),
-          ])
-            .pipe(
-              filter(([resolved]) => resolved),
-              take(1),
-            )
-            .subscribe(([, currentUser]) => {
-              this.todosTabVisible =
-                !user.todoListPrivate || currentUser?.id === user.id;
-              this.buildItems(userSlug);
-            });
-          // One subscription per shown user, not one more for every user visited.
-          this.languageSubscription?.unsubscribe();
-          this.languageSubscription = this.languageService.renderedLanguage$
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((rendered) => {
-              if (!rendered) return;
-              this.buildItems(userSlug);
-            });
-        });
+        this.userSlug = params.get('user-slug');
+        this.loadUser();
       });
+  }
+
+  /** Loads the user. Also called to try again after a failed load. */
+  loadUser(): void {
+    const userSlug = this.userSlug;
+    this.loadFailed.set(false);
+    forkJoin([
+      this.usersService.getUser(userSlug).pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          return throwError(() => e);
+        }),
+      ),
+    ]).subscribe(([user]) => {
+      this.user.set(user);
+      this.pageTitleService.setTitle(
+        `${user.firstname} ${user.lastname}`.trim(),
+        { template: this.pageTitleTemplate },
+      );
+      combineLatest([
+        this.store.select(selectAuthResolved),
+        this.store.select(selectCurrentUser),
+      ])
+        .pipe(
+          filter(([resolved]) => resolved),
+          take(1),
+        )
+        .subscribe(([, currentUser]) => {
+          this.todosTabVisible =
+            !user.todoListPrivate || currentUser?.id === user.id;
+          this.buildItems(userSlug);
+        });
+      // One subscription per shown user, not one more for every user visited.
+      this.languageSubscription?.unsubscribe();
+      this.languageSubscription = this.languageService.renderedLanguage$
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((rendered) => {
+          if (!rendered) return;
+          this.buildItems(userSlug);
+        });
+    });
   }
 
   private buildItems(userSlug: string) {

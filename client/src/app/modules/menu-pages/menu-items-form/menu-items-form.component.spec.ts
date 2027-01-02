@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import {
@@ -8,19 +8,25 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import {
+  TranslocoDirective,
+  TranslocoPipe,
+  TranslocoTestingModule,
+} from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, throwError } from 'rxjs';
+import { config, of, Subject, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { LoadingState } from '../../../enums/loading-state';
 import { MenuItemPosition } from '../../../enums/menu-item-position';
 import { MenuItemType } from '../../../enums/menu-item-type';
 import { MenuItem } from '../../../models/menu-item';
+import { MenuPage } from '../../../models/menu-page';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
 import { initialInstanceSettingsState } from '../../../ngrx/reducers/instance-settings.reducers';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { MenuItemsService } from '../../../services/crud/menu-items.service';
 import { MenuPagesService } from '../../../services/crud/menu-pages.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { MenuItemsFormComponent } from './menu-items-form.component';
 
 describe('MenuItemsFormComponent', () => {
@@ -167,4 +173,113 @@ describe('MenuItemsFormComponent', () => {
       expect(setTitle).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('MenuItemsFormComponent rendered', () => {
+  let fixture: ComponentFixture<MenuItemsFormComponent>;
+  let requests: Subject<MenuPage[]>[];
+  let unhandledError: Mock;
+
+  beforeEach(async () => {
+    requests = [];
+    // Where RxJS sends an error that no subscriber handles.
+    unhandledError = vi.fn();
+    config.onUnhandledError = unhandledError;
+    // Only the states of the page are under test, not the form controls.
+    TestBed.overrideComponent(MenuItemsFormComponent, {
+      set: {
+        imports: [LoadErrorComponent, TranslocoDirective, TranslocoPipe],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    await TestBed.configureTestingModule({
+      imports: [
+        MenuItemsFormComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideMockStore({
+          initialState: { instanceSettings: initialInstanceSettingsState },
+        }),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ position: 'top' }) },
+          },
+        },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        {
+          provide: MenuItemsService,
+          useValue: { getMenuItems: () => of([]) },
+        },
+        {
+          provide: MenuPagesService,
+          useValue: {
+            getMenuPages: () => {
+              const request = new Subject<MenuPage[]>();
+              requests.push(request);
+              return request;
+            },
+          },
+        },
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+      ],
+    }).compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(MenuItemsFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function shown() {
+    const element = fixture.nativeElement as HTMLElement;
+    return {
+      form: !!element.querySelector('form'),
+      actions: !!element.querySelector('.form-actions'),
+      error: !!element.querySelector('[data-cy="load-error"]'),
+    };
+  }
+
+  it('offers to try again when the data for the form cannot be loaded', async () => {
+    expect(shown()).toEqual({ form: false, actions: true, error: false });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ form: false, actions: false, error: true });
+    // The failure is still reported.
+    await vi.waitFor(() => expect(unhandledError).toHaveBeenCalledTimes(1));
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ form: false, actions: true, error: false });
+
+    requests[1].next([]);
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ form: true, actions: true, error: false });
+    expect(fixture.componentInstance.loadingState()).toBe(LoadingState.DEFAULT);
+  });
+
+  it('does not report an ended session as an error', async () => {
+    requests[0].error(new HttpErrorResponse({ status: 401 }));
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ form: false, actions: false, error: true });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(unhandledError).not.toHaveBeenCalled();
+  });
 });

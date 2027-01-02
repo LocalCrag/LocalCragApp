@@ -78,6 +78,7 @@ import {
   CondicasterCragLinkComponent,
 } from '../../shared/components/condicaster-crag-link/condicaster-crag-link.component';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Form component for creating and editing sectors.
@@ -98,6 +99,7 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
     }),
   ],
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     TranslocoDirective,
     ReactiveFormsModule,
@@ -134,6 +136,8 @@ export class SectorFormComponent implements OnInit {
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public readonly sector = signal<Sector | null>(null);
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public readonly loadFailed = signal(false);
   public editMode = false;
   public readonly parentCrag = signal<Crag | null>(null);
 
@@ -167,50 +171,77 @@ export class SectorFormComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.loadForm();
+  }
+
+  /**
+   * Loads the parent crag and, in edit mode, the sector, then builds the form.
+   * Also the retry after a failed load.
+   */
+  loadForm() {
+    this.loadFailed.set(false);
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
 
     forkJoin([
       this.cragsService.getCrag(this.cragSlug),
       this.closureStateService.getCragClosureState(this.cragSlug),
-    ]).subscribe(([crag, parentClosureState]) => {
-      this.parentCrag.set(crag);
-      this.parentClosureState = parentClosureState;
-      this.buildForm();
-      if (sectorSlug) {
-        this.editMode = true;
-        this.setPageTitle();
-        this.sectorForm.disable();
-        this.sectorsService
-          .getSector(sectorSlug)
-          .pipe(
-            catchError((e) => {
-              if (e.status === 404) {
-                this.router.navigate(['/not-found']);
-                return EMPTY;
-              }
-              return throwError(() => e);
-            }),
-          )
-          .subscribe((sector) => {
-            this.sector.set(sector);
-            this.setFormValue();
-            this.loadingState.set(LoadingState.DEFAULT);
-          });
-      } else {
-        this.setPageTitle();
-        this.store
-          .select(selectInstanceName)
-          .pipe(take(1))
-          .subscribe((instanceName) => {
-            this.title.setTitle(
-              `${this.translocoService.translate(marker('sectorFormBrowserTitle'))} - ${instanceName}`,
-            );
-          });
-        this.sectorForm.get('secret').setValue(crag.secret);
-        this.loadingState.set(LoadingState.DEFAULT);
-      }
-    });
+    ])
+      .pipe(
+        catchError((e) => {
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([crag, parentClosureState]) => {
+        this.parentCrag.set(crag);
+        this.parentClosureState = parentClosureState;
+        this.buildForm();
+        if (sectorSlug) {
+          this.editMode = true;
+          this.setPageTitle();
+          this.sectorForm.disable();
+          this.sectorsService
+            .getSector(sectorSlug)
+            .pipe(
+              catchError((e) => {
+                if (e.status === 404) {
+                  this.router.navigate(['/not-found']);
+                  return EMPTY;
+                }
+                this.loadFailed.set(true);
+                // An ended session is handled by the auth flow, so it is not
+                // passed on as an unhandled error.
+                if (e.status === 401) {
+                  return EMPTY;
+                }
+                return throwError(() => e);
+              }),
+            )
+            .subscribe((sector) => {
+              this.sector.set(sector);
+              this.setFormValue();
+              this.loadingState.set(LoadingState.DEFAULT);
+            });
+        } else {
+          this.setPageTitle();
+          this.store
+            .select(selectInstanceName)
+            .pipe(take(1))
+            .subscribe((instanceName) => {
+              this.title.setTitle(
+                `${this.translocoService.translate(marker('sectorFormBrowserTitle'))} - ${instanceName}`,
+              );
+            });
+          this.sectorForm.get('secret').setValue(crag.secret);
+          this.loadingState.set(LoadingState.DEFAULT);
+        }
+      });
   }
 
   /** t(sector.sectorForm.editSectorTitle, sector.sectorForm.createSectorTitle) */

@@ -5,6 +5,8 @@
       (loading === loadingStates.LOADING && currentPage <= 1)
     ) {
       <lc-list-skeleton></lc-list-skeleton>
+    } @else if (firstPageFailed) {
+      <lc-load-error (retry)="loadFirstPage()" />
     } @else if (historyItems().length > 0) {
       <div hlmTableContainer>
         <table hlmTable>
@@ -79,6 +81,7 @@
     }
     @if (
       hasNextPage &&
+      !firstPageFailed &&
       loading !== loadingStates.INITIAL_LOADING &&
       !(loading === loadingStates.LOADING && currentPage <= 1)
     ) {
@@ -95,7 +98,11 @@
         </button>
       </div>
     }
-    @if (loading === loadingStates.DEFAULT && historyItems().length === 0) {
+    @if (
+      !firstPageFailed &&
+      loading === loadingStates.DEFAULT &&
+      historyItems().length === 0
+    ) {
       <div hlmAlert class="w-full">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noHistory") }}</p>

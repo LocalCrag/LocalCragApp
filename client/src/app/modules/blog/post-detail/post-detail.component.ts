@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, DestroyRef, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, throwError } from 'rxjs';
-import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
+import { EMPTY, Subscription, throwError } from 'rxjs';
+import { catchError, filter, map, switchMap, take, tap } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { Title } from '@angular/platform-browser';
@@ -18,6 +18,7 @@ import { SanitizeHtmlPipe } from '../../shared/pipes/sanitize-html.pipe';
 import { DatePipe } from '../../shared/pipes/date.pipe';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
 import { PageTitleService } from '../../../services/core/page-title.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Single news post with discussion.
@@ -34,6 +35,7 @@ import { PageTitleService } from '../../../services/core/page-title.service';
     SanitizeHtmlPipe,
     DatePipe,
     HasPermissionDirective,
+    LoadErrorComponent,
   ],
   templateUrl: './post-detail.component.html',
   providers: [provideIcons({ lucideArrowLeft, lucideFilePen })],
@@ -41,6 +43,8 @@ import { PageTitleService } from '../../../services/core/page-title.service';
 })
 export class PostDetailComponent implements OnInit {
   public readonly post = signal<Post | null>(null);
+  /** The post could not be loaded. */
+  public readonly loadFailed = signal(false);
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -49,12 +53,23 @@ export class PostDetailComponent implements OnInit {
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
   private pageTitleService = inject(PageTitleService);
+  private postSubscription?: Subscription;
 
   ngOnInit(): void {
-    this.route.paramMap
+    this.loadPost();
+  }
+
+  /**
+   * Loads the post of the route and follows the route to the next post. Also
+   * called to try again after a failed load: the failure ended the stream.
+   */
+  loadPost(): void {
+    this.postSubscription?.unsubscribe();
+    this.postSubscription = this.route.paramMap
       .pipe(
         map((p) => p.get('post-slug')),
         filter((slug): slug is string => !!slug),
+        tap(() => this.loadFailed.set(false)),
         switchMap((slug) =>
           this.postsService.getPost(slug).pipe(
             // A deleted or mistyped post is an expected answer: open the
@@ -64,6 +79,8 @@ export class PostDetailComponent implements OnInit {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
+              this.post.set(null);
+              this.loadFailed.set(true);
               return throwError(() => e);
             }),
           ),

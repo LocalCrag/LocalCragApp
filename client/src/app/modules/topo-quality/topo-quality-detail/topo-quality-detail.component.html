@@ -9,10 +9,7 @@
   </a>
 
   @if (failed()) {
-    <div hlmAlert variant="destructive">
-      <ng-icon name="lucideCircleX" />
-      <p hlmAlertDescription>{{ t("loadFailed") }}</p>
-    </div>
+    <lc-load-error [message]="t('loadFailed')" (retry)="retryLoad()" />
   }
 
   @if (detail(); as detail) {

@@ -1,5 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ScalesService } from '../../../services/crud/scales.service';
+import { EMPTY, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import {
   TranslocoDirective,
   TranslocoPipe,
@@ -24,6 +26,7 @@ import {
   lucidePlus,
   lucideStar,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [
@@ -33,6 +36,7 @@ import {
   templateUrl: './scale-list.component.html',
   styleUrl: './scale-list.component.scss',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
     TranslocoPipe,
@@ -46,6 +50,8 @@ import {
 })
 export class ScaleListComponent implements OnInit {
   public loadingState = signal(LoadingState.LOADING);
+  /** The scales could not be loaded, so there is nothing to show yet. */
+  public loadFailed = signal(false);
   public scalesByType = signal<Record<LineType, Scale[]>>({
     [LineType.BOULDER]: [],
     [LineType.SPORT]: [],
@@ -63,11 +69,30 @@ export class ScaleListComponent implements OnInit {
     this.pageTitleService.setTitle(
       this.translocoService.translate(marker('scale.scaleList.editScales')),
     );
+    this.loadScales();
+  }
+
+  /** Loads the scales. Also the retry after a failed load. */
+  loadScales() {
+    this.loadFailed.set(false);
     this.loadingState.set(LoadingState.LOADING);
-    this.scalesService.getScales().subscribe((scales) => {
-      this.groupScales(scales);
-      this.loadingState.set(LoadingState.DEFAULT);
-    });
+    this.scalesService
+      .getScales()
+      .pipe(
+        catchError((e) => {
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((scales) => {
+        this.groupScales(scales);
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   createScale(lineType: LineType) {

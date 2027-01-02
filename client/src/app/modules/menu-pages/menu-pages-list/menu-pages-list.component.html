@@ -27,7 +27,9 @@
         >
       </div>
     </div>
-    @if (!menuPages()?.length && loading() === loadingStates.DEFAULT) {
+    @if (loadFailed()) {
+      <lc-load-error class="px-4" (retry)="refreshData()" />
+    } @else if (!menuPages()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noMenuPagesFoundEmptyMessage") }}</p>

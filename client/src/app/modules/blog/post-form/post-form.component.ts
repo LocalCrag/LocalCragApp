@@ -43,6 +43,7 @@ import { provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { lucideBan, lucideSave, lucideTrash2 } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Form component for creating, editing and deleting blog posts.
@@ -62,6 +63,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmButton,
     HlmInput,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './post-form.component.html',
   styleUrl: './post-form.component.scss',
@@ -76,6 +78,9 @@ export class PostFormComponent implements OnInit {
   public loadingStates = LoadingState;
   public post: Post;
   public editMode = false;
+  /** The post to edit could not be loaded. */
+  public readonly loadFailed = signal(false);
+  private postSlug: string | null = null;
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private destroyRef = inject(DestroyRef);
@@ -91,8 +96,8 @@ export class PostFormComponent implements OnInit {
    */
   ngOnInit() {
     this.buildForm();
-    const postSlug = this.route.snapshot.paramMap.get('post-slug');
-    if (postSlug) {
+    this.postSlug = this.route.snapshot.paramMap.get('post-slug');
+    if (this.postSlug) {
       this.store
         .select(selectInstanceName)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -104,22 +109,7 @@ export class PostFormComponent implements OnInit {
       this.editMode = true;
       this.setPageTitle();
       this.postForm.disable();
-      this.postsService
-        .getPost(postSlug)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((post) => {
-          this.post = post;
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadPost();
     } else {
       this.setPageTitle();
       this.store
@@ -132,6 +122,30 @@ export class PostFormComponent implements OnInit {
         });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /** Loads the post to edit. Also called to try again after a failed load. */
+  loadPost(): void {
+    this.loadFailed.set(false);
+    this.postsService
+      .getPost(this.postSlug)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the login flow, it is not an
+          // error to report.
+          return e.status === 401 ? EMPTY : throwError(() => e);
+        }),
+      )
+      .subscribe((post) => {
+        this.post = post;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {

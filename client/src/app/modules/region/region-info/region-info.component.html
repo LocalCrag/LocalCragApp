@@ -18,7 +18,9 @@
       <lc-map></lc-map>
     }
 
-    @if (!region()) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadRegion()" />
+    } @else if (!region()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

@@ -42,6 +42,7 @@ import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideInfo, lucideMessageSquare } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-comments',
@@ -56,6 +57,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmAlert,
     HlmAlertDescription,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './comments.component.html',
   styleUrl: './comments.component.scss',
@@ -83,6 +85,8 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  /** Written by the paginated-list helpers: the first page failed to load. */
+  private readonly firstPageFailedState = signal(false);
 
   private destroyRef = inject(DestroyRef);
   private dialogService = inject(HlmDialogService);
@@ -109,6 +113,13 @@ export class CommentsComponent implements OnChanges, PaginatedListView {
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  get firstPageFailed(): boolean {
+    return this.firstPageFailedState();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageFailedState.set(value);
   }
 
   constructor() {

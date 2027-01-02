@@ -22,12 +22,14 @@ import { CONDI_BAND_COLOR, condiScoreBand } from '../../../utility/condi-score';
 import { CondicasterDayCardsComponent } from './condicaster-day-cards.component';
 import { CondicasterHourlyChartsComponent } from './condicaster-hourly-charts.component';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-condicaster',
   templateUrl: './condicaster.component.html',
   styleUrl: './condicaster.component.scss',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     CondicasterDayCardsComponent,
     CondicasterHourlyChartsComponent,
@@ -42,6 +44,8 @@ export class CondicasterComponent implements OnInit {
   public conditions = signal<CondicasterConditions | null>(null);
   public enabled = signal(false);
   public loading = signal(false);
+  /** The conditions could not be loaded, so there is nothing to show yet. */
+  public loadFailed = signal(false);
   public selectedDate: string | null = null;
   /** Stable lists. A fresh array on every check rebuilds the charts and resets the day scroller. */
   protected dayChoices = signal<CondicasterDay[]>([]);
@@ -65,21 +69,28 @@ export class CondicasterComponent implements OnInit {
           return;
         }
         this.enabled.set(true);
-        this.loading.set(true);
-        this.condicasterService
-          .getConditions(this.level, this.slug)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: (conditions) => {
-              this.conditions.set(conditions);
-              this.loading.set(false);
-              this.refreshDayChoices();
-              this.refreshVisibleHours();
-            },
-            error: () => {
-              this.loading.set(false);
-            },
-          });
+        this.loadConditions();
+      });
+  }
+
+  /** Loads the conditions. Also the retry after a failed load. */
+  loadConditions(): void {
+    this.loading.set(true);
+    this.loadFailed.set(false);
+    this.condicasterService
+      .getConditions(this.level, this.slug)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (conditions) => {
+          this.conditions.set(conditions);
+          this.loading.set(false);
+          this.refreshDayChoices();
+          this.refreshVisibleHours();
+        },
+        error: () => {
+          this.loading.set(false);
+          this.loadFailed.set(true);
+        },
       });
   }
 

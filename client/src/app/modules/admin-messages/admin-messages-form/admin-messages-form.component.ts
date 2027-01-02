@@ -42,6 +42,7 @@ import { provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { lucideBan, lucideSave, lucideTrash2 } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-admin-messages-form',
@@ -58,6 +59,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmInput,
     HlmTextarea,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './admin-messages-form.component.html',
   styleUrl: './admin-messages-form.component.scss',
@@ -72,6 +74,9 @@ export class AdminMessagesFormComponent implements OnInit {
   public loadingStates = LoadingState;
   public adminMessage: AdminMessage;
   public editMode = false;
+  /** The message to edit could not be loaded. */
+  public readonly loadFailed = signal(false);
+  private messageId: string | null = null;
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
@@ -85,8 +90,8 @@ export class AdminMessagesFormComponent implements OnInit {
 
   ngOnInit() {
     this.buildForm();
-    const messageId = this.route.snapshot.paramMap.get('message-id');
-    if (messageId) {
+    this.messageId = this.route.snapshot.paramMap.get('message-id');
+    if (this.messageId) {
       this.store
         .select(selectInstanceName)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -98,22 +103,7 @@ export class AdminMessagesFormComponent implements OnInit {
       this.editMode = true;
       this.setPageTitle();
       this.adminMessageForm.disable();
-      this.adminMessagesService
-        .getMessage(messageId)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((adminMessage) => {
-          this.adminMessage = adminMessage;
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadAdminMessage();
     } else {
       this.setPageTitle();
       this.store
@@ -126,6 +116,30 @@ export class AdminMessagesFormComponent implements OnInit {
         });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /** Loads the message to edit. Also called to try again after a failed load. */
+  loadAdminMessage(): void {
+    this.loadFailed.set(false);
+    this.adminMessagesService
+      .getMessage(this.messageId)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the login flow, it is not an
+          // error to report.
+          return e.status === 401 ? EMPTY : throwError(() => e);
+        }),
+      )
+      .subscribe((adminMessage) => {
+        this.adminMessage = adminMessage;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {

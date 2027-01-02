@@ -90,7 +90,9 @@
       >
     </div>
   </div>
-  @if (!dataViewRows?.length) {
+  @if (loadFailed) {
+    <lc-load-error class="px-4" (retry)="retryLoad()" />
+  } @else if (!dataViewRows?.length) {
     @if (
       loading === loadingStates.DEFAULT &&
       tasks().length === 0 &&
@@ -259,7 +261,7 @@
     </div>
   }
 
-  @if (hasNextPage) {
+  @if (hasNextPage && !loadFailed) {
     <div class="flex justify-center mt-20">
       <button
         lcLoadingButton

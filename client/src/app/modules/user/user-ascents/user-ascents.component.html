@@ -1,4 +1,6 @@
-@if (user(); as user) {
+@if (loadFailed()) {
+  <lc-load-error class="px-4" (retry)="loadUser()" />
+} @else if (user(); as user) {
   <lc-ascent-list [user]="user"></lc-ascent-list>
 } @else {
   <lc-ascent-list-skeleton></lc-ascent-list-skeleton>

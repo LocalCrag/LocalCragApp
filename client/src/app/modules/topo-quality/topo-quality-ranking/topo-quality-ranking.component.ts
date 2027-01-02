@@ -25,11 +25,13 @@ import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideCircleX, lucideInfo } from '@ng-icons/lucide';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [provideIcons({ lucideCircleX, lucideInfo })],
   selector: 'lc-topo-quality-ranking',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
     FormsModule,
@@ -96,7 +98,8 @@ export class TopoQualityRankingComponent implements OnInit {
     });
   }
 
-  private load() {
+  /** Loads the ranking. Also the retry after a failed load. */
+  load() {
     this.loading.set(true);
     this.failed.set(false);
     this.topoQualityService.ranking().subscribe({
