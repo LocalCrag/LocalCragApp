@@ -233,6 +233,8 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   public ticks = signal<Set<string>>(new Set());
   public isTodo: Set<string> = new Set();
   public showArchive = false;
+  /** Area whose live wall `topoImages` holds; null for the archive or before the first load. */
+  private liveWallArea: string | null = null;
   public displayUserRating = signal(false);
   public currentUserId = signal<string | null>(null);
   public viewerIsModerator = signal(false);
@@ -473,8 +475,15 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
    */
   refreshData() {
     if (this.showArchive) {
+      this.liveWallArea = null;
       this.loadFirstPage();
       return;
+    }
+    if (this.liveWallArea !== this.areaSlug) {
+      // The images on screen belong to the archive or to another area. They
+      // must not stay when this load fails.
+      this.liveWallArea = null;
+      this.topoImages.set([]);
     }
     this.loadGeneration += 1;
     const generation = this.loadGeneration;
@@ -502,6 +511,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
           this.ticks.set(ticks);
           this.isTodo = isTodo;
           this.topoImages.set(topoImages);
+          this.liveWallArea = this.areaSlug;
           this.sortTopoImages();
           this.loading = LoadingState.DEFAULT;
           this.ensureSortOptions();

@@ -282,6 +282,34 @@ describe('TopoImageListComponent', () => {
       expect(shown()).toEqual({ ...failed, error: false, emptyMessage: true });
     });
 
+    it('drops the archived topo images when the live wall cannot be loaded after leaving the archive', async () => {
+      await render();
+      topoImagesService.getTopoImagesPaginated.mockReturnValue(
+        of({ items: [topoImage('archived')], hasNext: false }),
+      );
+      component.toggleArchive();
+      expect(component.topoImages().map((image) => image.id)).toEqual([
+        'archived',
+      ]);
+      getArea.mockReturnValue(throwError(() => new Error('500')));
+
+      component.toggleArchive();
+
+      expect(component.topoImages()).toEqual([]);
+      expect(component.firstPageFailed).toBe(true);
+    });
+
+    it('drops the topo images of the previous area when the next area cannot be loaded', async () => {
+      await render({ topoImages: [topoImage('a')] });
+      getArea.mockReturnValue(throwError(() => new Error('500')));
+
+      component.areaSlug = 'other-area';
+      component.refreshData();
+
+      expect(component.topoImages()).toEqual([]);
+      expect(component.firstPageFailed).toBe(true);
+    });
+
     it('keeps the topo images on screen when a later reload fails', async () => {
       await render({ topoImages: [topoImage('a')] });
       getArea.mockReturnValue(throwError(() => new Error('500')));
