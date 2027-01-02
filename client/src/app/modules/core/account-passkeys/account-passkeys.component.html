@@ -10,7 +10,9 @@
   @if (!supported) {
     <div hlmAlert class="mt-4 w-full">{{ t("unsupported") }}</div>
   } @else {
-    @if (!loading() && passkeys().length === 0) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="load()" />
+    } @else if (!loading() && passkeys().length === 0) {
       <div class="passkey-empty">
         <ng-icon name="lucideKey" />
         <p>{{ t("empty") }}</p>

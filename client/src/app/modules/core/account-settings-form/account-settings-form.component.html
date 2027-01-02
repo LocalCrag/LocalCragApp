@@ -1,204 +1,208 @@
 <ng-container *transloco="let t; read: 'accountSettingsForm'">
-  <form [formGroup]="accountSettingsForm" lcForm>
-    <div class="flex flex-col gap-2" lcControlGroup>
-      <div class="form-label flex items-center">
-        <label for="language">{{ t("languageLabel") }}</label>
-      </div>
-      <lc-language-select
-        id="language"
-        formControlName="language"
-        lcFormControl
-      ></lc-language-select>
-    </div>
-
-    <div class="flex flex-col gap-2" lcControlGroup>
-      <div class="form-label flex items-center">
-        <label for="color-scheme">{{ t("colorSchemeLabel") }}</label>
-      </div>
-      <select id="color-scheme" hlmInput formControlName="colorScheme">
-        <option value="system">{{ t("colorSchemeSystem") }}</option>
-        <option value="light">{{ t("colorSchemeLight") }}</option>
-        <option value="dark">{{ t("colorSchemeDark") }}</option>
-      </select>
-    </div>
-
-    <div id="privacy" class="flex flex-col gap-2" lcControlGroup>
-      <div class="form-label flex items-center">
-        <label>{{ t("privacyLabel") }}</label>
-      </div>
-      <div class="flex items-center justify-center sm:justify-start">
-        <div>
-          <hlm-switch
-            inputId="exclude-from-rankings"
-            class="mx-2 blue-green-switch"
-            formControlName="excludeFromRankings"
-            lcFormControl
-          />
-        </div>
-        <div class="flex flex-col">
-          <span>{{ t("excludeFromRankings") }}</span>
-          <small class="text-muted-color">{{
-            t("excludeFromRankingsDescription")
-          }}</small>
-        </div>
-      </div>
-      <div class="flex items-center justify-center sm:justify-start">
-        <div>
-          <hlm-switch
-            inputId="todo-list-private"
-            class="mx-2 blue-green-switch"
-            formControlName="todoListPrivate"
-            lcFormControl
-          />
-        </div>
-        <div class="flex flex-col">
-          <span>{{ t("todoListPrivate") }}</span>
-          <small class="text-muted-color">{{
-            t("todoListPrivateDescription")
-          }}</small>
-        </div>
-      </div>
-    </div>
-
-    <div
-      id="notification-mails"
-      class="notification-mail-settings flex flex-col gap-2"
-    >
+  @if (loadFailed()) {
+    <lc-load-error (retry)="loadAccountSettings()" />
+  } @else {
+    <form [formGroup]="accountSettingsForm" lcForm>
       <div class="flex flex-col gap-2" lcControlGroup>
         <div class="form-label flex items-center">
-          <label>{{ t("notificationsLabel") }}</label>
+          <label for="language">{{ t("languageLabel") }}</label>
         </div>
-        <div class="flex items-center justify-center sm:justify-start">
-          <div>
-            <hlm-switch
-              inputId="display-user-grades"
-              class="mx-2 blue-green-switch"
-              formControlName="commentReplyMailsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("commentReplyMailsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("commentReplyMailsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
-        <div class="flex items-center justify-center sm:justify-start">
-          <div>
-            <hlm-switch
-              inputId="mention-mails-enabled"
-              class="mx-2 blue-green-switch"
-              formControlName="mentionMailsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("mentionMailsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("mentionMailsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
-        <div class="flex items-center justify-center sm:justify-start">
-          <div>
-            <hlm-switch
-              inputId="reaction-notifications-enabled"
-              class="mx-2 blue-green-switch"
-              formControlName="reactionNotificationsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("reactionNotificationsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("reactionNotificationsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
-        <div class="flex items-center justify-center sm:justify-start">
-          <div>
-            <hlm-switch
-              inputId="fa-moderation-notifications-enabled"
-              class="mx-2 blue-green-switch"
-              formControlName="systemNotificationsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("systemNotificationsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("systemNotificationsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
-        <div
-          *isModerator="true"
-          class="flex items-center justify-center sm:justify-start"
-        >
-          <div>
-            <hlm-switch
-              inputId="moderator-task-mails-enabled"
-              class="mx-2 blue-green-switch"
-              formControlName="moderatorTaskNotificationsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("moderatorTaskNotificationsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("moderatorTaskNotificationsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
-        <div class="flex items-center justify-center sm:justify-start">
-          <div>
-            <hlm-switch
-              inputId="admin-message-notifications-enabled"
-              class="mx-2 blue-green-switch"
-              formControlName="adminMessageNotificationsEnabled"
-              lcFormControl
-            />
-          </div>
-          <div class="flex flex-col">
-            <span>{{ t("adminMessageNotificationsEnabled") }}</span>
-            <small class="text-muted-color">{{
-              t("adminMessageNotificationsEnabledDescription")
-            }}</small>
-          </div>
-        </div>
+        <lc-language-select
+          id="language"
+          formControlName="language"
+          lcFormControl
+        ></lc-language-select>
       </div>
 
       <div class="flex flex-col gap-2" lcControlGroup>
         <div class="form-label flex items-center">
-          <label for="notification-digest-frequency">{{
-            t("notificationDigestFrequencyLabel")
-          }}</label>
+          <label for="color-scheme">{{ t("colorSchemeLabel") }}</label>
         </div>
-        <select
-          id="notification-digest-frequency"
-          hlmInput
-          formControlName="notificationDigestFrequency"
-        >
-          <option value="daily">
-            {{ t("notificationDigestFrequencyDaily") }}
-          </option>
-          <option value="weekly">
-            {{ t("notificationDigestFrequencyWeekly") }}
-          </option>
+        <select id="color-scheme" hlmInput formControlName="colorScheme">
+          <option value="system">{{ t("colorSchemeSystem") }}</option>
+          <option value="light">{{ t("colorSchemeLight") }}</option>
+          <option value="dark">{{ t("colorSchemeDark") }}</option>
         </select>
       </div>
-    </div>
-  </form>
 
-  <div class="form-actions">
-    <button
-      hlmBtn
-      type="button"
-      (click)="saveAccountSettings()"
-      [disabled]="loadingState() === loadingStates.LOADING"
-    >
-      {{ t("saveAccountSettingsButtonLabel") }}
-    </button>
-  </div>
+      <div id="privacy" class="flex flex-col gap-2" lcControlGroup>
+        <div class="form-label flex items-center">
+          <label>{{ t("privacyLabel") }}</label>
+        </div>
+        <div class="flex items-center justify-center sm:justify-start">
+          <div>
+            <hlm-switch
+              inputId="exclude-from-rankings"
+              class="mx-2 blue-green-switch"
+              formControlName="excludeFromRankings"
+              lcFormControl
+            />
+          </div>
+          <div class="flex flex-col">
+            <span>{{ t("excludeFromRankings") }}</span>
+            <small class="text-muted-color">{{
+              t("excludeFromRankingsDescription")
+            }}</small>
+          </div>
+        </div>
+        <div class="flex items-center justify-center sm:justify-start">
+          <div>
+            <hlm-switch
+              inputId="todo-list-private"
+              class="mx-2 blue-green-switch"
+              formControlName="todoListPrivate"
+              lcFormControl
+            />
+          </div>
+          <div class="flex flex-col">
+            <span>{{ t("todoListPrivate") }}</span>
+            <small class="text-muted-color">{{
+              t("todoListPrivateDescription")
+            }}</small>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="notification-mails"
+        class="notification-mail-settings flex flex-col gap-2"
+      >
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="form-label flex items-center">
+            <label>{{ t("notificationsLabel") }}</label>
+          </div>
+          <div class="flex items-center justify-center sm:justify-start">
+            <div>
+              <hlm-switch
+                inputId="display-user-grades"
+                class="mx-2 blue-green-switch"
+                formControlName="commentReplyMailsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("commentReplyMailsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("commentReplyMailsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+          <div class="flex items-center justify-center sm:justify-start">
+            <div>
+              <hlm-switch
+                inputId="mention-mails-enabled"
+                class="mx-2 blue-green-switch"
+                formControlName="mentionMailsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("mentionMailsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("mentionMailsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+          <div class="flex items-center justify-center sm:justify-start">
+            <div>
+              <hlm-switch
+                inputId="reaction-notifications-enabled"
+                class="mx-2 blue-green-switch"
+                formControlName="reactionNotificationsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("reactionNotificationsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("reactionNotificationsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+          <div class="flex items-center justify-center sm:justify-start">
+            <div>
+              <hlm-switch
+                inputId="fa-moderation-notifications-enabled"
+                class="mx-2 blue-green-switch"
+                formControlName="systemNotificationsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("systemNotificationsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("systemNotificationsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+          <div
+            *isModerator="true"
+            class="flex items-center justify-center sm:justify-start"
+          >
+            <div>
+              <hlm-switch
+                inputId="moderator-task-mails-enabled"
+                class="mx-2 blue-green-switch"
+                formControlName="moderatorTaskNotificationsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("moderatorTaskNotificationsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("moderatorTaskNotificationsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+          <div class="flex items-center justify-center sm:justify-start">
+            <div>
+              <hlm-switch
+                inputId="admin-message-notifications-enabled"
+                class="mx-2 blue-green-switch"
+                formControlName="adminMessageNotificationsEnabled"
+                lcFormControl
+              />
+            </div>
+            <div class="flex flex-col">
+              <span>{{ t("adminMessageNotificationsEnabled") }}</span>
+              <small class="text-muted-color">{{
+                t("adminMessageNotificationsEnabledDescription")
+              }}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="form-label flex items-center">
+            <label for="notification-digest-frequency">{{
+              t("notificationDigestFrequencyLabel")
+            }}</label>
+          </div>
+          <select
+            id="notification-digest-frequency"
+            hlmInput
+            formControlName="notificationDigestFrequency"
+          >
+            <option value="daily">
+              {{ t("notificationDigestFrequencyDaily") }}
+            </option>
+            <option value="weekly">
+              {{ t("notificationDigestFrequencyWeekly") }}
+            </option>
+          </select>
+        </div>
+      </div>
+    </form>
+
+    <div class="form-actions">
+      <button
+        hlmBtn
+        type="button"
+        (click)="saveAccountSettings()"
+        [disabled]="loadingState() === loadingStates.LOADING"
+      >
+        {{ t("saveAccountSettingsButtonLabel") }}
+      </button>
+    </div>
+  }
 </ng-container>

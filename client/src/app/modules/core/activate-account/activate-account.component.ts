@@ -50,6 +50,7 @@ import { FormControlDirective } from '../../shared/forms/form-control.directive'
 import { IfErrorDirective } from '../../shared/forms/if-error.directive';
 import { PasswordInputComponent } from '../../shared/forms/controls/password-input/password-input.component';
 import { TwoFactorPromptComponent } from '../two-factor-prompt/two-factor-prompt.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * The activation id from the mail link, kept after the address bar is cleared.
@@ -78,6 +79,7 @@ let pendingActivationHash = '';
     TranslocoPipe,
     TwoFactorPromptComponent,
     RouterLink,
+    LoadErrorComponent,
   ],
   templateUrl: './activate-account.component.html',
   styleUrl: './activate-account.component.scss',
@@ -90,6 +92,8 @@ export class ActivateAccountComponent implements OnInit {
   public loginForm: FormGroup;
   public readonly loading = signal(true);
   public readonly error = signal(false);
+  /** True after the check of the link failed for a reason other than the link. */
+  public readonly loadFailed = signal(false);
   public readonly submitting = signal(false);
   public readonly passkeyAccount = signal(false);
   public readonly challenge = signal<TwoFactorChallenge | null>(null);
@@ -130,6 +134,13 @@ export class ActivateAccountComponent implements OnInit {
       this.error.set(true);
       return;
     }
+    this.loadActivationDetails();
+  }
+
+  /** Checks the link. Also called to try again after a failed check. */
+  public loadActivationDetails(): void {
+    this.loading.set(true);
+    this.loadFailed.set(false);
     this.authCrud
       .activationDetails(this.activationHash)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -142,9 +153,15 @@ export class ActivateAccountComponent implements OnInit {
           }
           this.loading.set(false);
         },
-        error: () => {
+        error: (e) => {
           this.loading.set(false);
-          this.error.set(true);
+          // Only a client error says that the link is not valid. A server or
+          // network error says nothing about the link.
+          if (e?.status >= 400 && e?.status < 500) {
+            this.error.set(true);
+          } else {
+            this.loadFailed.set(true);
+          }
         },
       });
   }

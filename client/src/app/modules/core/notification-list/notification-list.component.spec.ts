@@ -14,7 +14,7 @@ import {
   lucideSettings,
 } from '@ng-icons/lucide';
 import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { NotificationItem } from '../../../models/notification-item';
 import { AppNotificationsService } from '../../../services/core/app-notifications.service';
 import { LanguageService } from '../../../services/core/language.service';
@@ -53,6 +53,10 @@ describe('NotificationListComponent', () => {
 
   async function render(
     sentinelTop: number,
+    firstPage?: () => Observable<{
+      items: NotificationItem[];
+      hasNext: boolean;
+    }>,
   ): Promise<ComponentFixture<NotificationListComponent>> {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       top: sentinelTop,
@@ -67,10 +71,12 @@ describe('NotificationListComponent', () => {
     } as DOMRect);
 
     const getNotifications = vi.fn((page: number) =>
-      of({
-        items: [notification(String(page))],
-        hasNext: page < 3,
-      }),
+      page === 1 && firstPage
+        ? firstPage()
+        : of({
+            items: [notification(String(page))],
+            hasNext: page < 3,
+          }),
     );
 
     TestBed.overrideComponent(NotificationListComponent, {
@@ -176,5 +182,31 @@ describe('NotificationListComponent', () => {
     expect(
       fixture.debugElement.query(By.directive(LcInfiniteScrollDirective)),
     ).toBeTruthy();
+  });
+
+  it('offers to load again when the first page could not be loaded', async () => {
+    let fail = true;
+    const fixture = await render(window.innerHeight + 80, () =>
+      fail
+        ? throwError(() => new Error('server error'))
+        : of({ items: [notification('1')], hasNext: false }),
+    );
+    const notifications = TestBed.inject(NotificationsService);
+    const query = (selector: string) =>
+      fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+
+    expect(notifications.getNotifications).toHaveBeenCalledTimes(1);
+    expect(query('[data-cy="load-error"]')).not.toBeNull();
+    expect(query('lc-list-skeleton')).toBeNull();
+    // Nothing is known about the notifications, so "empty" is not said.
+    expect(fixture.nativeElement.textContent).not.toContain('Empty');
+
+    fail = false;
+    query('[data-cy="load-error-retry"]')!.click();
+    fixture.detectChanges();
+
+    expect(notifications.getNotifications).toHaveBeenCalledTimes(2);
+    expect(query('[data-cy="load-error"]')).toBeNull();
+    expect(query('.notifications-page-item')).not.toBeNull();
   });
 });
