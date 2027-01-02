@@ -2,7 +2,7 @@ import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AccountSession } from '../../../models/account-session';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
@@ -36,11 +36,12 @@ describe('AccountSessionsComponent', () => {
       session('current', true),
       session('phone', false, 'Safari', 'iOS'),
     ],
+    getSessions: () => Observable<AccountSession[]> = () => of(sessions),
   ) {
     const endOthers = new Subject<null>();
     const endOne = new Subject<null>();
     const accountService = {
-      getSessions: vi.fn(() => of(sessions)),
+      getSessions: vi.fn(getSessions),
       endOtherSessions: vi.fn(() => endOthers.asObservable()),
       endSession: vi.fn(() => endOne.asObservable()),
     };
@@ -197,5 +198,50 @@ describe('AccountSessionsComponent', () => {
 
     expect(dispatch).not.toHaveBeenCalled();
     expect(button.disabled).toBe(false);
+  });
+
+  it('offers to load again when the sessions could not be loaded', async () => {
+    let fail = true;
+    const { fixture, query, accountService } = await render(
+      [session('current', true)],
+      () =>
+        fail
+          ? throwError(() => new Error('server error'))
+          : of([session('current', true)]),
+    );
+
+    expect(query('[data-cy="load-error"]')).not.toBeNull();
+    // Nothing is known about the sessions, so "no other sessions" is not said.
+    expect(query('[data-cy="account-no-other-sessions"]')).toBeNull();
+    expect(query('[data-cy="account-session"]')).toBeNull();
+
+    fail = false;
+    query('[data-cy="load-error-retry"]')!.click();
+    fixture.detectChanges();
+
+    expect(accountService.getSessions).toHaveBeenCalledTimes(2);
+    expect(query('[data-cy="load-error"]')).toBeNull();
+    expect(query('[data-cy="account-session"]')).not.toBeNull();
+    expect(query('[data-cy="account-no-other-sessions"]')).not.toBeNull();
+  });
+
+  it('keeps the listed sessions when loading them again fails', async () => {
+    const { fixture, query, accountService, confirmOptions, endOne } =
+      await render();
+    accountService.getSessions.mockReturnValue(
+      throwError(() => new Error('server error')),
+    );
+
+    query('[data-cy="account-end-session-phone"]')!.click();
+    confirmOptions()?.accept?.();
+    endOne.error(new Error('server error'));
+    fixture.detectChanges();
+
+    expect(accountService.getSessions).toHaveBeenCalledTimes(2);
+    expect(query('[data-cy="load-error"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll('[data-cy="account-session"]')
+        .length,
+    ).toBe(2);
   });
 });

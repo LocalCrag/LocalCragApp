@@ -39,6 +39,7 @@ import {
   appendNewPaginatedItems,
   rewindPaginatedListAfterRemoval,
 } from '../../../utility/paginated-list';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-notification-bell',
@@ -53,6 +54,7 @@ import {
     HlmPopoverContent,
     HlmSpinner,
     RouterLink,
+    LoadErrorComponent,
   ],
   providers: [
     LineGradePipe,
@@ -76,6 +78,8 @@ export class NotificationBellComponent implements OnInit {
   currentPage = 0;
   hasNextPage = true;
   readonly loading = signal(false);
+  /** True after the first page could not be loaded, until it is asked for again. */
+  readonly firstPageFailed = signal(false);
   private skipNextRefresh = false;
 
   private readonly perPage = 20;
@@ -121,6 +125,7 @@ export class NotificationBellComponent implements OnInit {
       return;
     }
     this.loading.set(true);
+    this.firstPageFailed.set(false);
     const nextPage = this.currentPage + 1;
     this.notificationsService
       .getNotifications(nextPage, this.perPage, false)
@@ -136,6 +141,7 @@ export class NotificationBellComponent implements OnInit {
         error: () => {
           this.loading.set(false);
           this.hasNextPage = false;
+          this.firstPageFailed.set(nextPage === 1);
         },
       });
   }

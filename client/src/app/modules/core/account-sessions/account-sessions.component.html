@@ -7,6 +7,10 @@
 
   <p class="sessions-description">{{ t("description") }}</p>
 
+  @if (loadFailed()) {
+    <lc-load-error (retry)="loadSessions()" />
+  }
+
   @if (sessions().length > 0) {
     <div class="session-list" data-cy="account-session-list">
       @for (session of sessions(); track session.id) {
@@ -70,7 +74,7 @@
     >
       {{ t("endOthers") }}
     </button>
-  } @else if (!loading()) {
+  } @else if (!loading() && !loadFailed()) {
     <p class="sessions-description mt-4" data-cy="account-no-other-sessions">
       {{ t("noOtherSessions") }}
     </p>
