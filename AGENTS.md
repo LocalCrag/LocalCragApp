@@ -52,7 +52,7 @@ Add release note items with `cd server/src && python3 util/scripts/add_release_n
 
 ## Pull requests
 
-- Target `next`. `main` is for releases, which semantic-release creates.
+- Target `next`. `main` is for releases, which semantic-release creates. Release candidates come from `next` (workflow `Release Candidate`).
 - PR titles must be Conventional Commits with standard types (`feat`, `fix`, `chore`, `docs`, `refactor`, …). CI checks the title. PRs are squash-merged, so individual commit messages don't need to follow the format.
 - If a label exists for a scope, prefer that scope.
 - Keep each PR focused on one change.
