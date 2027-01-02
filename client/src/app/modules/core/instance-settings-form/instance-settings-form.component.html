@@ -1,54 +1,58 @@
 <div class="content p-6">
-  <form [formGroup]="instanceSettingsForm" lcForm>
-    <lc-chrome-tabs
-      appearance="plain"
-      [tabs]="settingsTabs()"
-      [tab]="activeTab"
-      (tabActivated)="onSettingsTab($event)"
-    />
-
-    @if (activeTab === "general") {
-      <lc-instance-settings-general-tab
-        [group]="generalGroup()"
-        [loading]="loadingState() === loadingStates.LOADING"
-        [save]="saveGeneralTab"
+  @if (loadFailed()) {
+    <lc-load-error (retry)="loadInstanceSettings()" />
+  } @else {
+    <form [formGroup]="instanceSettingsForm" lcForm>
+      <lc-chrome-tabs
+        appearance="plain"
+        [tabs]="settingsTabs()"
+        [tab]="activeTab"
+        (tabActivated)="onSettingsTab($event)"
       />
-    }
 
-    @if (activeTab === "appearance") {
-      <lc-instance-settings-appearance-tab
-        [group]="appearanceGroup()"
-        [loading]="loadingState() === loadingStates.LOADING"
-        [save]="saveAppearanceTab"
-      />
-    }
+      @if (activeTab === "general") {
+        <lc-instance-settings-general-tab
+          [group]="generalGroup()"
+          [loading]="loadingState() === loadingStates.LOADING"
+          [save]="saveGeneralTab"
+        />
+      }
 
-    @if (activeTab === "analytics") {
-      <lc-instance-settings-analytics-tab
-        [group]="analyticsGroup()"
-        [loading]="loadingState() === loadingStates.LOADING"
-        [save]="saveAnalyticsTab"
-        [showQuotaLink]="
-          instanceSettings?.condicasterEnabled === true &&
-          instanceSettings?.gymMode !== true
-        "
-      />
-    }
+      @if (activeTab === "appearance") {
+        <lc-instance-settings-appearance-tab
+          [group]="appearanceGroup()"
+          [loading]="loadingState() === loadingStates.LOADING"
+          [save]="saveAppearanceTab"
+        />
+      }
 
-    @if (activeTab === "maps") {
-      <lc-instance-settings-maps-tab
-        [group]="mapsGroup()"
-        [loading]="loadingState() === loadingStates.LOADING"
-        [save]="saveMapsTab"
-      />
-    }
+      @if (activeTab === "analytics") {
+        <lc-instance-settings-analytics-tab
+          [group]="analyticsGroup()"
+          [loading]="loadingState() === loadingStates.LOADING"
+          [save]="saveAnalyticsTab"
+          [showQuotaLink]="
+            instanceSettings?.condicasterEnabled === true &&
+            instanceSettings?.gymMode !== true
+          "
+        />
+      }
 
-    @if (activeTab === "storage") {
-      <lc-instance-settings-storage-tab
-        [group]="storageGroup()"
-        [loading]="loadingState() === loadingStates.LOADING"
-        [save]="saveStorageTab"
-      />
-    }
-  </form>
+      @if (activeTab === "maps") {
+        <lc-instance-settings-maps-tab
+          [group]="mapsGroup()"
+          [loading]="loadingState() === loadingStates.LOADING"
+          [save]="saveMapsTab"
+        />
+      }
+
+      @if (activeTab === "storage") {
+        <lc-instance-settings-storage-tab
+          [group]="storageGroup()"
+          [loading]="loadingState() === loadingStates.LOADING"
+          [save]="saveStorageTab"
+        />
+      }
+    </form>
+  }
 </div>

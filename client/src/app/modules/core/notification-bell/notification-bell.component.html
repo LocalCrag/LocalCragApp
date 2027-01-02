@@ -24,7 +24,11 @@
             {{ t("notificationsMarkAllRead") }}
           </button>
         </div>
-        @if (notifications().length === 0 && !loading()) {
+        @if (firstPageFailed()) {
+          <div class="notifications-load-error">
+            <lc-load-error (retry)="loadFirstPage()" />
+          </div>
+        } @else if (notifications().length === 0 && !loading()) {
           <div class="notifications-empty">{{ t("notificationsEmpty") }}</div>
         } @else {
           @for (item of notifications(); track item.id) {

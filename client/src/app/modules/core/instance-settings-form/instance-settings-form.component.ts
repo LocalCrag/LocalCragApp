@@ -6,6 +6,7 @@ import {
   ViewEncapsulation,
   inject,
   DestroyRef,
+  ErrorHandler,
 } from '@angular/core';
 import { FormDirective } from '../../shared/forms/form.directive';
 import {
@@ -19,8 +20,8 @@ import { Store } from '@ngrx/store';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { catchError, switchMap } from 'rxjs/operators';
-import { EMPTY, of, throwError } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
 import { toastNotification } from '../../../ngrx/actions/notifications.actions';
 import { NOTIFICATIONS } from '../../../utility/notifications';
 import {
@@ -49,6 +50,7 @@ import {
   populateMapsFormGroup,
   serializeMapsFormGroup,
 } from './instance-settings-maps-form';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 type SettingsTabId =
   'general' | 'storage' | 'appearance' | 'analytics' | 'maps';
@@ -64,6 +66,7 @@ type SettingsTabId =
     InstanceSettingsAnalyticsTabComponent,
     InstanceSettingsMapsTabComponent,
     InstanceSettingsStorageTabComponent,
+    LoadErrorComponent,
   ],
   templateUrl: './instance-settings-form.component.html',
   styleUrl: './instance-settings-form.component.scss',
@@ -74,6 +77,8 @@ export class InstanceSettingsFormComponent implements OnInit {
 
   public instanceSettingsForm: FormGroup;
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
+  /** True after the settings could not be loaded, until they are asked for again. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public instanceSettings: InstanceSettings;
   public activeTab: SettingsTabId = 'general';
@@ -92,6 +97,7 @@ export class InstanceSettingsFormComponent implements OnInit {
   private translocoService = inject(TranslocoService);
   private pageTitleService = inject(PageTitleService);
   private destroyRef = inject(DestroyRef);
+  private errorHandler = inject(ErrorHandler);
 
   ngOnInit() {
     this.pageTitleService.setTitle(
@@ -106,22 +112,30 @@ export class InstanceSettingsFormComponent implements OnInit {
     this.buildForm();
 
     this.instanceSettingsForm.disable();
-    this.instanceSettingsService
-      .getInstanceSettings()
-      .pipe(
-        catchError((e) => {
-          if (e.status === 404) {
-            this.router.navigate(['/not-found']);
-            return EMPTY;
-          }
-          return throwError(() => e);
-        }),
-      )
-      .subscribe((instanceSettings) => {
+    this.loadInstanceSettings();
+  }
+
+  /** Loads the settings. Also called to try again after a failed load. */
+  loadInstanceSettings(): void {
+    this.loadFailed.set(false);
+    this.instanceSettingsService.getInstanceSettings().subscribe({
+      next: (instanceSettings) => {
         this.instanceSettings = instanceSettings;
         this.setFormValue();
         this.loadingState.set(LoadingState.DEFAULT);
-      });
+      },
+      error: (e) => {
+        if (e.status === 404) {
+          this.router.navigate(['/not-found']);
+          return;
+        }
+        this.loadFailed.set(true);
+        // An ended session is dealt with by the auth state.
+        if (e.status !== 401) {
+          this.errorHandler.handleError(e);
+        }
+      },
+    });
   }
 
   onSettingsTab(tab: string): void {

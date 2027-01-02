@@ -143,4 +143,33 @@ describe('AccountPasskeysComponent', () => {
     expect(passkeyService.removePassword).toHaveBeenCalledWith('secret', '');
     expect(component.proving()).toBeNull();
   });
+
+  it('offers to load again when the passkeys could not be loaded', async () => {
+    const { passkeyService } = await render();
+    const fixture = TestBed.createComponent(AccountPasskeysComponent);
+    const dispatch = vi.spyOn(TestBed.inject(MockStore), 'dispatch');
+    const query = (selector: string) =>
+      fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+    passkeyService.list.mockClear();
+    passkeyService.list.mockReturnValueOnce(
+      throwError(() => new Error('server error')),
+    );
+    // The test browser has no passkey support, which would hide the list.
+    fixture.componentInstance.supported = true;
+    fixture.detectChanges();
+
+    expect(query('[data-cy="load-error"]')).not.toBeNull();
+    // Nothing is known about the passkeys, so "no passkeys" is not said.
+    expect(query('.passkey-empty')).toBeNull();
+    expect(query('.passkey-card')).toBeNull();
+    // The state on the page says it. No toast on top.
+    expect(dispatch).not.toHaveBeenCalled();
+
+    query('[data-cy="load-error-retry"]')!.click();
+    fixture.detectChanges();
+
+    expect(passkeyService.list).toHaveBeenCalledTimes(2);
+    expect(query('[data-cy="load-error"]')).toBeNull();
+    expect(query('.passkey-card')).not.toBeNull();
+  });
 });

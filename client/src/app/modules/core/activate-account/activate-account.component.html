@@ -7,6 +7,10 @@
         <hlm-spinner aria-label="loading"></hlm-spinner>
       }
 
+      @if (!loading() && loadFailed()) {
+        <lc-load-error (retry)="loadActivationDetails()" />
+      }
+
       @if (!loading() && error()) {
         <div hlmAlert variant="destructive" data-cy="activate-account-error">
           {{ t("invalidLink") }}
@@ -22,7 +26,7 @@
         </a>
       }
 
-      @if (!loading() && !error()) {
+      @if (!loading() && !error() && !loadFailed()) {
         <p data-cy="activate-account-prompt">
           {{ passkeyAccount() ? t("passkeyDescription") : t("description") }}
         </p>
