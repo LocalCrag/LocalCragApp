@@ -1,230 +1,238 @@
 <ng-container *transloco="let t; read: 'appAlerts.appAlertForm'">
   <div class="content p-6">
-    <form [formGroup]="appAlertForm" lcForm>
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="message">{{ t("messageLabel") }}</label>
-        <textarea
-          hlmTextarea
-          id="message"
-          formControlName="message"
-          rows="3"
-          placeholder="{{ t('messagePlaceholder') }}"
-          lcFormControl
-        ></textarea>
-        <small class="lc-error" *lcIfError="'required'">{{
-          "validation.required" | transloco
-        }}</small>
-        <small class="lc-error" *lcIfError="'maxlength'">{{
-          "validation.maxLength" | transloco: { max: 500 }
-        }}</small>
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="severity">{{
-          t("severityLabel")
-        }}</label>
-        <hlm-select
-          formControlName="severity"
-          [itemToString]="severityLabel"
-          lcFormControl
-          ><hlm-select-trigger class="w-full" id="severity"
-            ><hlm-select-value /></hlm-select-trigger
-          ><hlm-select-content *hlmSelectPortal>
-            @for (option of severityOptions; track option.value) {
-              <hlm-select-item [value]="option.value">{{
-                option.label
-              }}</hlm-select-item>
-            }
-          </hlm-select-content></hlm-select
-        >
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="readMoreUrl">{{
-          t("readMoreUrlLabel")
-        }}</label>
-        <input
-          type="text"
-          hlmInput
-          id="readMoreUrl"
-          formControlName="readMoreUrl"
-          placeholder="{{ t('readMoreUrlPlaceholder') }}"
-          lcFormControl
-        />
-        <small class="lc-error" *lcIfError="'maxlength'">{{
-          "validation.maxLength" | transloco: { max: 500 }
-        }}</small>
-        <small class="lc-error" *lcIfError="'invalidHttpUrl'">{{
-          t("invalidHttpUrl")
-        }}</small>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadAppAlert()" />
+    } @else {
+      <form [formGroup]="appAlertForm" lcForm>
         <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="startsAt">{{
-            t("startsAtLabel")
+          <label class="form-label" for="message">{{
+            t("messageLabel")
           }}</label>
-          <div class="flex items-start gap-2">
-            <hlm-date-picker
-              class="min-w-0 flex-1"
-              formControlName="startsDate"
-              lcFormControl
-              [autoCloseOnSelect]="true"
-              [formatDate]="formatDay"
-              [transformDate]="dateOnly"
-            >
-              <hlm-date-picker-input
-                inputId="startsAt"
-                [formatInputDate]="formatDay"
-                [parseDate]="parseDay"
-              />
-            </hlm-date-picker>
-            <input
-              hlmInput
-              class="w-28 shrink-0"
-              id="startsTime"
-              formControlName="startsTime"
-              lcFormControl
-              inputmode="numeric"
-              autocomplete="off"
-              maxlength="5"
-              [placeholder]="t('timePlaceholder')"
-              [attr.aria-label]="t('timeLabel')"
-            />
-          </div>
-          @if (
-            appAlertForm.get("startsDate")?.touched &&
-            appAlertForm.get("startsDate")?.hasError("required")
-          ) {
-            <small class="lc-error">{{
-              "validation.required" | transloco
-            }}</small>
-          }
-          @if (
-            appAlertForm.get("startsTime")?.touched &&
-            appAlertForm.get("startsTime")?.hasError("required")
-          ) {
-            <small class="lc-error">{{
-              "validation.required" | transloco
-            }}</small>
-          }
-          @if (
-            appAlertForm.get("startsTime")?.touched &&
-            appAlertForm.get("startsTime")?.hasError("invalidTime")
-          ) {
-            <small class="lc-error">{{ t("invalidTime") }}</small>
-          }
+          <textarea
+            hlmTextarea
+            id="message"
+            formControlName="message"
+            rows="3"
+            placeholder="{{ t('messagePlaceholder') }}"
+            lcFormControl
+          ></textarea>
+          <small class="lc-error" *lcIfError="'required'">{{
+            "validation.required" | transloco
+          }}</small>
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: 500 }
+          }}</small>
         </div>
 
         <div class="flex flex-col gap-2" lcControlGroup>
-          <label class="form-label" for="endsAt">{{ t("endsAtLabel") }}</label>
-          <div class="flex items-start gap-2">
-            <hlm-date-picker
-              class="min-w-0 flex-1"
-              formControlName="endsDate"
-              lcFormControl
-              [autoCloseOnSelect]="true"
-              [formatDate]="formatDay"
-              [transformDate]="dateOnly"
-            >
-              <hlm-date-picker-input
-                inputId="endsAt"
-                [formatInputDate]="formatDay"
-                [parseDate]="parseDay"
-              />
-            </hlm-date-picker>
-            <input
-              hlmInput
-              class="w-28 shrink-0"
-              id="endsTime"
-              formControlName="endsTime"
-              lcFormControl
-              inputmode="numeric"
-              autocomplete="off"
-              maxlength="5"
-              [placeholder]="t('timePlaceholder')"
-              [attr.aria-label]="t('timeLabel')"
-            />
-          </div>
-          @if (
-            appAlertForm.get("endsDate")?.touched &&
-            appAlertForm.get("endsDate")?.hasError("required")
-          ) {
-            <small class="lc-error">{{
-              "validation.required" | transloco
-            }}</small>
-          }
-          @if (
-            appAlertForm.get("endsTime")?.touched &&
-            appAlertForm.get("endsTime")?.hasError("required")
-          ) {
-            <small class="lc-error">{{
-              "validation.required" | transloco
-            }}</small>
-          }
-          @if (
-            appAlertForm.get("endsTime")?.touched &&
-            appAlertForm.get("endsTime")?.hasError("invalidTime")
-          ) {
-            <small class="lc-error">{{ t("invalidTime") }}</small>
-          }
-          @if (appAlertForm.hasError("endBeforeStart")) {
-            <small class="lc-error">{{ t("endBeforeStart") }}</small>
-          }
+          <label class="form-label" for="severity">{{
+            t("severityLabel")
+          }}</label>
+          <hlm-select
+            formControlName="severity"
+            [itemToString]="severityLabel"
+            lcFormControl
+            ><hlm-select-trigger class="w-full" id="severity"
+              ><hlm-select-value /></hlm-select-trigger
+            ><hlm-select-content *hlmSelectPortal>
+              @for (option of severityOptions; track option.value) {
+                <hlm-select-item [value]="option.value">{{
+                  option.label
+                }}</hlm-select-item>
+              }
+            </hlm-select-content></hlm-select
+          >
         </div>
-      </div>
-    </form>
 
-    <div class="form-actions">
-      @if (!editMode) {
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="readMoreUrl">{{
+            t("readMoreUrlLabel")
+          }}</label>
+          <input
+            type="text"
+            hlmInput
+            id="readMoreUrl"
+            formControlName="readMoreUrl"
+            placeholder="{{ t('readMoreUrlPlaceholder') }}"
+            lcFormControl
+          />
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: 500 }
+          }}</small>
+          <small class="lc-error" *lcIfError="'invalidHttpUrl'">{{
+            t("invalidHttpUrl")
+          }}</small>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="startsAt">{{
+              t("startsAtLabel")
+            }}</label>
+            <div class="flex items-start gap-2">
+              <hlm-date-picker
+                class="min-w-0 flex-1"
+                formControlName="startsDate"
+                lcFormControl
+                [autoCloseOnSelect]="true"
+                [formatDate]="formatDay"
+                [transformDate]="dateOnly"
+              >
+                <hlm-date-picker-input
+                  inputId="startsAt"
+                  [formatInputDate]="formatDay"
+                  [parseDate]="parseDay"
+                />
+              </hlm-date-picker>
+              <input
+                hlmInput
+                class="w-28 shrink-0"
+                id="startsTime"
+                formControlName="startsTime"
+                lcFormControl
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="5"
+                [placeholder]="t('timePlaceholder')"
+                [attr.aria-label]="t('timeLabel')"
+              />
+            </div>
+            @if (
+              appAlertForm.get("startsDate")?.touched &&
+              appAlertForm.get("startsDate")?.hasError("required")
+            ) {
+              <small class="lc-error">{{
+                "validation.required" | transloco
+              }}</small>
+            }
+            @if (
+              appAlertForm.get("startsTime")?.touched &&
+              appAlertForm.get("startsTime")?.hasError("required")
+            ) {
+              <small class="lc-error">{{
+                "validation.required" | transloco
+              }}</small>
+            }
+            @if (
+              appAlertForm.get("startsTime")?.touched &&
+              appAlertForm.get("startsTime")?.hasError("invalidTime")
+            ) {
+              <small class="lc-error">{{ t("invalidTime") }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-2" lcControlGroup>
+            <label class="form-label" for="endsAt">{{
+              t("endsAtLabel")
+            }}</label>
+            <div class="flex items-start gap-2">
+              <hlm-date-picker
+                class="min-w-0 flex-1"
+                formControlName="endsDate"
+                lcFormControl
+                [autoCloseOnSelect]="true"
+                [formatDate]="formatDay"
+                [transformDate]="dateOnly"
+              >
+                <hlm-date-picker-input
+                  inputId="endsAt"
+                  [formatInputDate]="formatDay"
+                  [parseDate]="parseDay"
+                />
+              </hlm-date-picker>
+              <input
+                hlmInput
+                class="w-28 shrink-0"
+                id="endsTime"
+                formControlName="endsTime"
+                lcFormControl
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="5"
+                [placeholder]="t('timePlaceholder')"
+                [attr.aria-label]="t('timeLabel')"
+              />
+            </div>
+            @if (
+              appAlertForm.get("endsDate")?.touched &&
+              appAlertForm.get("endsDate")?.hasError("required")
+            ) {
+              <small class="lc-error">{{
+                "validation.required" | transloco
+              }}</small>
+            }
+            @if (
+              appAlertForm.get("endsTime")?.touched &&
+              appAlertForm.get("endsTime")?.hasError("required")
+            ) {
+              <small class="lc-error">{{
+                "validation.required" | transloco
+              }}</small>
+            }
+            @if (
+              appAlertForm.get("endsTime")?.touched &&
+              appAlertForm.get("endsTime")?.hasError("invalidTime")
+            ) {
+              <small class="lc-error">{{ t("invalidTime") }}</small>
+            }
+            @if (appAlertForm.hasError("endBeforeStart")) {
+              <small class="lc-error">{{ t("endBeforeStart") }}</small>
+            }
+          </div>
+        </div>
+      </form>
+
+      <div class="form-actions">
+        @if (!editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveAppAlert()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("createAppAlertButtonLabel") }}
+          </button>
+        }
+        @if (editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveAppAlert()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+          >
+            {{ t("editAppAlertButtonLabel") }}
+          </button>
+        }
         <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveAppAlert()"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
+          hlmBtn
           type="button"
-        >
-          {{ t("createAppAlertButtonLabel") }}
-        </button>
-      }
-      @if (editMode) {
-        <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveAppAlert()"
-          [disabled]="loadingState() === loadingStates.LOADING"
+          variant="secondary"
           class="responsive-button"
-          type="button"
+          (click)="cancel()"
         >
-          {{ t("editAppAlertButtonLabel") }}
+          <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
-      }
-      <button
-        hlmBtn
-        type="button"
-        variant="secondary"
-        class="responsive-button"
-        (click)="cancel()"
-      >
-        <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
-      </button>
-      @if (editMode) {
-        <button
-          lcLoadingButton
-          icon="lucideTrash2"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="confirmDeleteAppAlert($event)"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          type="button"
-          variant="destructive"
-        >
-          {{ t("deleteAppAlertButtonLabel") }}
-        </button>
-      }
-    </div>
+        @if (editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideTrash2"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="confirmDeleteAppAlert($event)"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            type="button"
+            variant="destructive"
+          >
+            {{ t("deleteAppAlertButtonLabel") }}
+          </button>
+        }
+      </div>
+    }
   </div>
 </ng-container>

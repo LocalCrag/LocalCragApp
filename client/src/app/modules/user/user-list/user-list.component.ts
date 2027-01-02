@@ -68,6 +68,7 @@ import {
   sortFn_alphanumeric,
   tableFeatures,
 } from '@tanstack/angular-table';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 const userTableFeatures = tableFeatures({
   columnVisibilityFeature,
@@ -199,6 +200,7 @@ const userColumns = columnHelper.columns([
     HlmInput,
     ...HlmSelectImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss',
@@ -274,6 +276,8 @@ export class UserListComponent implements OnInit {
       this.roleFilterTranslateKey[value ?? 'all'],
     );
   public readonly loading = signal(LoadingState.LOADING);
+  /** The users could not be loaded and there are none to show. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public readonly currentUser = signal<User | undefined>(undefined);
   public userActionItems: MenuItem[] = [];
@@ -375,6 +379,7 @@ export class UserListComponent implements OnInit {
       this.total.set(0);
     }
     this.loading.set(LoadingState.LOADING);
+    this.loadFailed.set(false);
     this.usersService.getUserPage(query).subscribe({
       next: (page) => {
         if (requestId !== this.requestId) {
@@ -389,6 +394,7 @@ export class UserListComponent implements OnInit {
           return;
         }
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(!this.users().length);
       },
     });
   }

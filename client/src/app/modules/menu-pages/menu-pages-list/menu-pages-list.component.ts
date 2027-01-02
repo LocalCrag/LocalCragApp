@@ -33,6 +33,7 @@ import {
   lucideInfo,
   lucidePlus,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface SelectItem<T = any> {
   label?: string;
@@ -56,6 +57,7 @@ interface SelectItem<T = any> {
     HlmAlertDescription,
     ...HlmSelectImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './menu-pages-list.component.html',
   styleUrl: './menu-pages-list.component.scss',
@@ -63,6 +65,8 @@ interface SelectItem<T = any> {
 export class MenuPagesListComponent implements OnInit {
   public menuPages = signal<MenuPage[] | undefined>(undefined);
   public loading = signal(LoadingState.LOADING);
+  /** The first load failed, so there is nothing to show yet. */
+  public loadFailed = signal(false);
   public loadingStates = LoadingState;
   public sortOptions = signal<SelectItem[]>([]);
   /** Banana-box target for the sort select. */
@@ -104,6 +108,11 @@ export class MenuPagesListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
+    this.loadFailed.set(false);
+    if (this.menuPages() === undefined) {
+      // Nothing is shown yet (first load, or a retry after a failed one).
+      this.loading.set(LoadingState.LOADING);
+    }
     forkJoin([this.menuPagesService.getMenuPages()]).subscribe({
       next: ([menuPages]) => {
         const sortOptions = [
@@ -125,6 +134,7 @@ export class MenuPagesListComponent implements OnInit {
       error: () => {
         // Leave the loading state, so the page is not stuck on the skeleton.
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(this.menuPages() === undefined);
       },
     });
   }

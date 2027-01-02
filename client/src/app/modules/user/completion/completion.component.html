@@ -52,6 +52,8 @@
 
   @if (loading()) {
     <lc-list-skeleton></lc-list-skeleton>
+  } @else if (loadFailed()) {
+    <lc-load-error (retry)="retry()" />
   } @else if (!completion() || Object.keys(completion().crags).length === 0) {
     <div hlmAlert>
       <ng-icon name="lucideInfo" />
@@ -59,7 +61,7 @@
     </div>
   }
 
-  @if (!loading() && completion(); as completion) {
+  @if (!loading() && !loadFailed() && completion(); as completion) {
     @if (Object.keys(completion.crags).length > 0) {
       <div>
         <div class="progress-bar-wrapper">

@@ -1,4 +1,11 @@
-import { ApplicationInitStatus } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { AsyncPipe } from '@angular/common';
+import {
+  ApplicationInitStatus,
+  NO_ERRORS_SCHEMA,
+  Pipe,
+  PipeTransform,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -7,7 +14,7 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoTestingModule } from '@jsverse/transloco';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -34,7 +41,50 @@ import { CommentsDialogComponent } from '../../comments/comments-dialog/comments
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { AscentFormComponent } from '../ascent-form/ascent-form.component';
 import { RemoveFaDialogComponent } from '../remove-fa-dialog/remove-fa-dialog.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { AscentListComponent } from './ascent-list.component';
+
+@Pipe({ name: 'consensusGrade' })
+class ConsensusGradeStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
+
+@Pipe({ name: 'date' })
+class DateStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
+
+@Pipe({ name: 'downgrade' })
+class DowngradeStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
+
+@Pipe({ name: 'lineGrade' })
+class LineGradeStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
+
+@Pipe({ name: 'translateSpecialGrades' })
+class TranslateSpecialGradesStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
+
+@Pipe({ name: 'upgrade' })
+class UpgradeStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
 
 function user(id: string, moderator = false): User {
   return Object.assign(new User(), { id, moderator });
@@ -659,5 +709,164 @@ describe('AscentListComponent', () => {
     );
     component.loadNextPage();
     expect(lastParams()).toEqual({ ...loaded, page: 2 });
+  });
+});
+
+describe('AscentListComponent rendered', () => {
+  let fixture: ComponentFixture<AscentListComponent>;
+  let requests: Subject<Page>[];
+
+  beforeEach(async () => {
+    requests = [];
+    // Only the states of the list are under test, not its filters and rows.
+    TestBed.overrideComponent(AscentListComponent, {
+      set: {
+        imports: [
+          LoadErrorComponent,
+          TranslocoDirective,
+          AsyncPipe,
+          ConsensusGradeStubPipe,
+          DateStubPipe,
+          DowngradeStubPipe,
+          LineGradeStubPipe,
+          TranslateSpecialGradesStubPipe,
+          UpgradeStubPipe,
+        ],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    await TestBed.configureTestingModule({
+      imports: [
+        AscentListComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        provideMockStore({
+          initialState: {
+            auth: { authResolved: true, user: null },
+            device: initialDeviceState,
+            instanceSettings: initialInstanceSettingsState,
+          },
+        }),
+        provideMockActions(() => new Subject<Action>()),
+        {
+          provide: AscentsService,
+          useValue: {
+            getAscents: () => {
+              const request = new Subject<Page>();
+              requests.push(request);
+              return request;
+            },
+          },
+        },
+        {
+          provide: ScalesService,
+          useValue: {
+            getScale: () => of(null),
+            gradeNameByValue: () => of(''),
+          },
+        },
+        {
+          provide: RegionService,
+          useValue: { getRegionGrades: () => of({}) },
+        },
+        {
+          provide: LanguageService,
+          useValue: { renderedLanguage$: of(true), calculatedLanguage: 'en' },
+        },
+        { provide: HlmDialogService, useValue: { open: vi.fn() } },
+        { provide: ConfirmDialogService, useValue: { open: vi.fn() } },
+      ],
+    }).compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(AscentListComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  function shown() {
+    const element = fixture.nativeElement as HTMLElement;
+    return {
+      skeleton: !!element.querySelector('lc-ascent-list-skeleton'),
+      error: !!element.querySelector('[data-cy="load-error"]'),
+      empty: !!element.querySelector('[hlmAlert]:not([variant])'),
+      rows: element.querySelectorAll('[data-cy="ascent-list-item"]').length,
+      loadMore: !!element.querySelector('button[lcInfiniteScroll]'),
+    };
+  }
+
+  it('offers to try again when the first page cannot be loaded', async () => {
+    expect(shown()).toEqual({
+      skeleton: true,
+      error: false,
+      empty: false,
+      rows: 0,
+      loadMore: true,
+    });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    await fixture.whenStable();
+
+    // The "load more" trigger asks for the next page whenever it is on
+    // screen: it must be gone, or the failed page is requested in a loop.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[lcInfiniteScroll]',
+      ),
+    ).toBeNull();
+    expect(requests.length).toBe(1);
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: true,
+      empty: false,
+      rows: 0,
+      loadMore: false,
+    });
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({
+      skeleton: true,
+      error: false,
+      empty: false,
+      rows: 0,
+      loadMore: true,
+    });
+
+    requests[1].next({ items: [ascent('a1')], hasNext: false });
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: false,
+      empty: false,
+      rows: 1,
+      loadMore: false,
+    });
+  });
+
+  it('says that there are no ascents only after an empty page was loaded', async () => {
+    requests[0].next({ items: [], hasNext: false });
+    requests[0].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: false,
+      empty: true,
+      rows: 0,
+      loadMore: false,
+    });
   });
 });

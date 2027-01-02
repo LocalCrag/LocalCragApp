@@ -36,6 +36,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideFilePen, lucideInfo, lucidePlus } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * A component that shows a list of blog posts.
@@ -63,6 +64,7 @@ interface SelectItem<T = any> {
     HlmAlertDescription,
     ...HlmSelectImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './post-list.component.html',
   styleUrl: './post-list.component.scss',
@@ -70,6 +72,8 @@ interface SelectItem<T = any> {
 export class PostListComponent implements OnInit {
   public readonly posts = signal<Post[] | undefined>(undefined);
   public readonly loading = signal(LoadingState.LOADING);
+  /** The first load failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public readonly sortOptions = signal<SelectItem[]>([]);
   public sortKey: SelectItem;
@@ -127,6 +131,11 @@ export class PostListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
+    this.loadFailed.set(false);
+    if (this.posts() === undefined) {
+      // Nothing is shown yet (first load, or a retry after a failed one).
+      this.loading.set(LoadingState.LOADING);
+    }
     forkJoin([this.postsService.getPosts()]).subscribe({
       next: ([posts]) => {
         this.posts.set(posts);
@@ -144,6 +153,7 @@ export class PostListComponent implements OnInit {
       error: () => {
         // Leave the loading state, so the page is not stuck on the skeleton.
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(this.posts() === undefined);
       },
     });
   }

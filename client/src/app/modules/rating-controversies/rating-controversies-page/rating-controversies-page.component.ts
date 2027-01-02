@@ -51,6 +51,7 @@ import {
   lucideInfo,
   lucideStar,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface ControversyRow extends RatingControversy {
   authorGradeName: string;
@@ -79,6 +80,7 @@ interface ControversyRow extends RatingControversy {
     ...HlmToggleGroupImports,
     HlmSkeleton,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './rating-controversies-page.component.html',
   styleUrl: './rating-controversies-page.component.scss',
@@ -282,8 +284,9 @@ export class RatingControversiesPageComponent
         },
         error: () => {
           failPaginatedPageLoad(this);
+          // `loaded` stays as it is: after a failed first load nothing is
+          // known yet, so a retry shows the skeleton and not "unavailable".
           this.failed.set(true);
-          this.loaded.set(true);
         },
       });
   }

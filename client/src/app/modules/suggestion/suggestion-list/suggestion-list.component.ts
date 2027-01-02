@@ -34,6 +34,7 @@ import { lucideInfo } from '@ng-icons/lucide';
 import { LoadingState } from '../../../enums/loading-state';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 type ReviewAction = 'publish' | 'reject';
 
@@ -70,6 +71,7 @@ interface SuggestionTopoImageView extends SuggestionTopoImage {
     HlmTextarea,
     ...HlmDialogImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './suggestion-list.component.html',
   styleUrl: './suggestion-list.component.scss',
@@ -79,6 +81,8 @@ export class SuggestionListComponent implements OnInit {
   topoImages = signal<SuggestionTopoImageView[]>([]);
   loading = signal(LoadingState.INITIAL_LOADING);
   loadingStates = LoadingState;
+  /** The queue could not be loaded, so there is nothing to show. */
+  loadFailed = signal(false);
   dialogVisible = signal(false);
   /** Banana-box target for the review message. */
   message = '';
@@ -112,6 +116,7 @@ export class SuggestionListComponent implements OnInit {
 
   load() {
     this.loading.set(LoadingState.LOADING);
+    this.loadFailed.set(false);
     this.suggestionsService.getQueue().subscribe({
       next: (queue) => {
         this.lines.set(
@@ -135,6 +140,7 @@ export class SuggestionListComponent implements OnInit {
         this.lines.set([]);
         this.topoImages.set([]);
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(true);
       },
     });
   }

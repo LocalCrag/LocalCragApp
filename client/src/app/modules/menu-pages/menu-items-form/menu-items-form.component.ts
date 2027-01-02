@@ -59,6 +59,7 @@ import {
   descendantIds,
   flattenMenuItemTree,
 } from '../../../utility/menu-item-tree';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-menu-items-form',
@@ -75,6 +76,7 @@ import {
     ...HlmSelectImports,
     HlmInput,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './menu-items-form.component.html',
   styleUrl: './menu-items-form.component.scss',
@@ -95,6 +97,8 @@ export class MenuItemsFormComponent implements OnInit {
   public parentOptions = signal<MenuItem[]>([]);
   public topPosition = MenuItemPosition.TOP;
   public editMode = signal(false);
+  /** The data the form is built from could not be loaded. */
+  public readonly loadFailed = signal(false);
   public containerType = MenuItemType.CONTAINER;
   public types = [
     MenuItemType.CONTAINER,
@@ -146,6 +150,15 @@ export class MenuItemsFormComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.loadFormData();
+  }
+
+  /**
+   * Loads what the form is built from. Also called to try again after a
+   * failed load.
+   */
+  loadFormData(): void {
+    this.loadFailed.set(false);
     const menuItemId = this.route.snapshot.paramMap.get('menu-item-id');
     let menuItemRequest: Observable<MenuItem> = of(null);
     if (menuItemId) {
@@ -163,40 +176,49 @@ export class MenuItemsFormComponent implements OnInit {
       menuItemRequest,
       this.menuPagesService.getMenuPages(),
       this.menuItemsService.getMenuItems(),
-    ]).subscribe(([menuItem, menuPages, menuItems]) => {
-      this.menuPages.set(menuPages);
-      this.menuItems = menuItems;
-      this.buildForm();
-      if (menuItem) {
-        this.store
-          .select(selectInstanceName)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe((instanceName) => {
-            this.title.setTitle(
-              `${this.translocoService.translate(marker('editMenuItemFormBrowserTitle'))} - ${instanceName}`,
-            );
-          });
-        this.editMode.set(true);
-        this.setPageTitle();
-        this.menuItemForm.disable();
-        this.menuItem = menuItem;
-        this.refreshParentOptions();
-        this.setFormValue();
-        this.loadingState.set(LoadingState.DEFAULT);
-      } else {
-        this.refreshParentOptions();
-        this.setPageTitle();
-        this.store
-          .select(selectInstanceName)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe((instanceName) => {
-            this.title.setTitle(
-              `${this.translocoService.translate(marker('menuItemFormBrowserTitle'))} - ${instanceName}`,
-            );
-          });
-        this.loadingState.set(LoadingState.DEFAULT);
-      }
-    });
+    ])
+      .pipe(
+        catchError((e) => {
+          this.loadFailed.set(true);
+          // An ended session is handled by the login flow, it is not an
+          // error to report.
+          return e.status === 401 ? EMPTY : throwError(() => e);
+        }),
+      )
+      .subscribe(([menuItem, menuPages, menuItems]) => {
+        this.menuPages.set(menuPages);
+        this.menuItems = menuItems;
+        this.buildForm();
+        if (menuItem) {
+          this.store
+            .select(selectInstanceName)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((instanceName) => {
+              this.title.setTitle(
+                `${this.translocoService.translate(marker('editMenuItemFormBrowserTitle'))} - ${instanceName}`,
+              );
+            });
+          this.editMode.set(true);
+          this.setPageTitle();
+          this.menuItemForm.disable();
+          this.menuItem = menuItem;
+          this.refreshParentOptions();
+          this.setFormValue();
+          this.loadingState.set(LoadingState.DEFAULT);
+        } else {
+          this.refreshParentOptions();
+          this.setPageTitle();
+          this.store
+            .select(selectInstanceName)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((instanceName) => {
+              this.title.setTitle(
+                `${this.translocoService.translate(marker('menuItemFormBrowserTitle'))} - ${instanceName}`,
+              );
+            });
+          this.loadingState.set(LoadingState.DEFAULT);
+        }
+      });
   }
 
   private setPageTitle(): void {
