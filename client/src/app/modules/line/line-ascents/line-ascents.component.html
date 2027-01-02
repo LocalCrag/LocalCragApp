@@ -1,5 +1,9 @@
-<lc-ascent-list
-  [lineId]="$safeNavigationMigration(line()?.id)"
-  [disableGradeOrderAndFiltering]="true"
-  [parentLoading]="!line()"
-></lc-ascent-list>
+@if (loadFailed()) {
+  <lc-load-error (retry)="retryLoad()" />
+} @else {
+  <lc-ascent-list
+    [lineId]="$safeNavigationMigration(line()?.id)"
+    [disableGradeOrderAndFiltering]="true"
+    [parentLoading]="!line()"
+  ></lc-ascent-list>
+}

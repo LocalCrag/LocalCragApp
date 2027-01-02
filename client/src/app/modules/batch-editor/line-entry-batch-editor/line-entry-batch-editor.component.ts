@@ -42,7 +42,8 @@ import { defaultScaleName, Scale } from '../../../models/scale';
 import { LineType } from '../../../enums/line-type';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
-import { map, take } from 'rxjs/operators';
+import { catchError, map, take } from 'rxjs/operators';
+import { EMPTY, Observable, throwError } from 'rxjs';
 import { BatchEditorService } from '../../../services/crud/batch-editor.service';
 import { LinePathFormComponent } from '../../line-path-editor/line-path-form/line-path-form.component';
 import { TopoImage } from '../../../models/topo-image';
@@ -58,6 +59,7 @@ import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { NgIcon, provideIcons } from '@ng-icons/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 import {
   lucideArrowLeft,
@@ -89,6 +91,7 @@ import {
     ...HlmSelectImports,
     ...HlmDatePickerImports,
     NgIcon,
+    LoadErrorComponent,
   ],
   providers: [
     { provide: TRANSLOCO_SCOPE, useValue: 'topoImage' },
@@ -109,6 +112,8 @@ export class LineEntryBatchEditorComponent implements OnInit {
 
   public topoImageBatchUploadForm: FormGroup;
   public loadingState = signal(LoadingState.DEFAULT);
+  /** The scales could not be loaded, so the form cannot be built. */
+  public loadFailed = signal(false);
   public loadingStates = LoadingState;
   public topoImages = signal<TopoImage[]>([]);
 
@@ -179,7 +184,19 @@ export class LineEntryBatchEditorComponent implements OnInit {
         this.faFormat.set(instanceSettings.faDefaultFormat);
       });
 
-    this.scalesService.getScales().subscribe((scales) => {
+    this.loadScales();
+  }
+
+  /**
+   * Loads the scales the form is built from. Also the retry of the
+   * load-error state.
+   */
+  loadScales() {
+    this.loadFailed.set(false);
+    const scales$ = this.scalesService
+      .getScales()
+      .pipe(catchError((e) => this.failLoad(e)));
+    scales$.subscribe((scales) => {
       this.groupedScales = {
         [LineType.BOULDER]: [],
         [LineType.SPORT]: [],
@@ -254,6 +271,15 @@ export class LineEntryBatchEditorComponent implements OnInit {
       // repaint a plain field assignment, so the stepper stays hidden.
       this.cdr.markForCheck();
     });
+  }
+
+  /**
+   * Shows the load-error state. An ended session (401) is left to the auth
+   * flow; any other error is passed on, so it is still reported.
+   */
+  private failLoad(e: { status?: number }): Observable<never> {
+    this.loadFailed.set(true);
+    return e.status === 401 ? EMPTY : throwError(() => e);
   }
 
   private filterGradesForSelect(grades: Grade[]) {

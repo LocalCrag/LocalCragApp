@@ -144,7 +144,9 @@
     </div>
   </div>
 
-  @if (loading === loadingStates.DEFAULT && lines()?.length === 0) {
+  @if (firstPageFailed) {
+    <lc-load-error class="px-4" (retry)="loadFirstPage()" />
+  } @else if (loading === loadingStates.DEFAULT && lines()?.length === 0) {
     <div hlmAlert class="m-4 w-auto!">
       <ng-icon name="lucideInfo" />
       <p hlmAlertDescription>{{ t("noLinesFoundEmptyMessage") }}</p>
@@ -363,7 +365,7 @@
     </div>
   }
 
-  @if (hasNextPage) {
+  @if (hasNextPage && !firstPageFailed) {
     <div class="flex justify-center mt-20">
       <button
         lcLoadingButton

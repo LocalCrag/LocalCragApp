@@ -6,7 +6,7 @@ import { select, Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { catchError, switchMap, take } from 'rxjs/operators';
-import { forkJoin, of, throwError } from 'rxjs';
+import { forkJoin, merge, of, Subject, throwError } from 'rxjs';
 import { AscentVideoGroup, Line } from '../../../models/line';
 import { User } from '../../../models/user';
 import { Video } from '../../../models/video';
@@ -18,6 +18,7 @@ import {
   selectInstanceName,
   selectInstanceSettingsState,
 } from '../../../ngrx/selectors/instance-settings.selectors';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { VideoPlayerComponent } from '../../shared/components/video-player/video-player.component';
 import {
   openAscentVideoModerationDialog,
@@ -81,10 +82,18 @@ interface PlayableVideo {
       lucideYoutube,
     }),
   ],
-  imports: [TranslocoDirective, VideoPlayerComponent, RouterLink, NgIcon],
+  imports: [
+    TranslocoDirective,
+    VideoPlayerComponent,
+    RouterLink,
+    NgIcon,
+    LoadErrorComponent,
+  ],
 })
 export class LineVideosComponent implements OnInit {
   readonly line = signal<Line | null>(null);
+  /** The line could not be loaded, so there are no videos to show. */
+  readonly loadFailed = signal(false);
   readonly canManageLineVideos = signal(false);
   private readonly currentUser = signal<User | null>(null);
 
@@ -103,6 +112,7 @@ export class LineVideosComponent implements OnInit {
   private pageTitleService = inject(PageTitleService);
   private confirmDialog = inject(ConfirmDialogService);
   private destroyRef = inject(DestroyRef);
+  private retryRequested = new Subject<void>();
 
   ngOnInit() {
     this.route.queryParamMap
@@ -112,9 +122,10 @@ export class LineVideosComponent implements OnInit {
         this.selectRequestedAscent();
       });
 
-    this.route.parent.parent.paramMap
+    merge(this.route.parent.parent.paramMap, this.retryRequested)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.loadFailed.set(false);
         this.line.set(null);
         this.canManageLineVideos.set(false);
         this.currentUser.set(null);
@@ -124,11 +135,14 @@ export class LineVideosComponent implements OnInit {
         forkJoin({
           line: this.linesService.getLine(lineSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return of(null);
               }
-              return throwError(() => e);
+              // An ended session (401) is left to the auth flow; any other
+              // error is passed on, so it is still reported.
+              this.loadFailed.set(true);
+              return e.status === 401 ? of(null) : throwError(() => e);
             }),
           ),
           auth: waitForAuthState(this.store),
@@ -143,6 +157,11 @@ export class LineVideosComponent implements OnInit {
           this.setPageTitle(line);
         });
       });
+  }
+
+  /** Loads the line again after a failed load. */
+  retryLoad() {
+    this.retryRequested.next();
   }
 
   private setPageTitle(line: Line) {

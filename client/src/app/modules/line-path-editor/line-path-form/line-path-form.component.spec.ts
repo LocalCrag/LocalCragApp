@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationInitStatus } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
@@ -9,7 +10,7 @@ import {
 } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, Subject } from 'rxjs';
+import { config, of, Subject, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { LoadingState } from '../../../enums/loading-state';
 import { Line } from '../../../models/line';
@@ -78,6 +79,9 @@ describe('LinePathFormComponent', () => {
       gymMode?: boolean;
       query?: Record<string, string>;
       inputs?: Record<string, unknown>;
+      topoImageError?: unknown;
+      /** Renders the real template. Most tests only need the class. */
+      realTemplate?: boolean;
     } = {},
   ) {
     const topoImage = Object.assign(new TopoImage(), {
@@ -91,14 +95,20 @@ describe('LinePathFormComponent', () => {
     linesService = {
       getLinesForLineEditor: vi.fn(() => of(options.lines ?? [])),
     };
-    topoImagesService = { getTopoImage: vi.fn(() => of(topoImage)) };
+    topoImagesService = {
+      getTopoImage: vi.fn(() =>
+        options.topoImageError
+          ? throwError(() => options.topoImageError)
+          : of(topoImage),
+      ),
+    };
     sync$ = new Subject<LinePath[]>();
     linePathsService = { syncLinePaths: vi.fn(() => sync$) };
     const user =
       options.user === undefined
         ? Object.assign(new User(), { id: ME, moderator: true })
         : options.user;
-    await TestBed.configureTestingModule({
+    const testBed = TestBed.configureTestingModule({
       imports: [
         LinePathFormComponent,
         TranslocoTestingModule.forRoot({
@@ -138,11 +148,13 @@ describe('LinePathFormComponent', () => {
         { provide: TopoImagesService, useValue: topoImagesService },
         { provide: LinePathsService, useValue: linePathsService },
       ],
-    })
+    });
+    if (!options.realTemplate) {
       // The canvas editor needs a real image; the decisions under test live
       // in the component class.
-      .overrideTemplate(LinePathFormComponent, '')
-      .compileComponents();
+      testBed.overrideTemplate(LinePathFormComponent, '');
+    }
+    await testBed.compileComponents();
     await TestBed.inject(ApplicationInitStatus).donePromise;
     store = TestBed.inject(MockStore);
     dispatch = vi.spyOn(store, 'dispatch') as Mock;
@@ -614,5 +626,95 @@ describe('LinePathFormComponent', () => {
     store.setState(renamed('Renamed again'));
 
     expect(title.getTitle()).toBe('Next page');
+  });
+
+  describe('when the editor data cannot be loaded', () => {
+    let onUnhandledError: Mock;
+
+    beforeEach(() => {
+      // What RxJS reports here is what reaches the global error handler.
+      onUnhandledError = vi.fn();
+      config.onUnhandledError = onUnhandledError;
+    });
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+    });
+
+    function element(): HTMLElement {
+      return fixture.nativeElement;
+    }
+
+    async function reported(): Promise<unknown[]> {
+      await new Promise((resolve) => setTimeout(resolve));
+      return onUnhandledError.mock.calls.map(([error]) => error.status);
+    }
+
+    async function tryAgain() {
+      element()
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      await fixture.whenStable();
+    }
+
+    function shown() {
+      return {
+        error: !!element().querySelector('[data-cy="load-error"]'),
+        form: !!element().querySelector('form'),
+        noLinesMessage: !!element().querySelector(
+          '[hlmAlert]:not(lc-load-error *)',
+        ),
+      };
+    }
+
+    it('offers to try again in place of an editor without lines and image', async () => {
+      await render({
+        realTemplate: true,
+        topoImageError: new HttpErrorResponse({ status: 500 }),
+      });
+
+      expect(shown()).toEqual({
+        error: true,
+        form: false,
+        noLinesMessage: false,
+      });
+      expect(component.loadingState()).toBe(LoadingState.DEFAULT);
+      expect(await reported()).toEqual([500]);
+
+      await tryAgain();
+
+      expect(shown()).toMatchObject({ error: true, form: false });
+      expect(await reported()).toEqual([500, 500]);
+
+      topoImagesService.getTopoImage.mockReturnValue(
+        of(
+          Object.assign(new TopoImage(), {
+            id: 'topo-1',
+            publicationStatus: 'published',
+            linePaths: [],
+            tabuAreas: [],
+          }),
+        ),
+      );
+      await tryAgain();
+
+      expect(topoImagesService.getTopoImage).toHaveBeenCalledTimes(3);
+      // The area of this test has no lines, so the editor says so.
+      expect(shown()).toEqual({
+        error: false,
+        form: false,
+        noLinesMessage: true,
+      });
+    });
+
+    it('treats an ended session like any failed load, without reporting it', async () => {
+      await render({
+        realTemplate: true,
+        topoImageError: new HttpErrorResponse({ status: 401 }),
+      });
+
+      expect(shown()).toMatchObject({ error: true, form: false });
+      expect(await reported()).toEqual([]);
+    });
   });
 });

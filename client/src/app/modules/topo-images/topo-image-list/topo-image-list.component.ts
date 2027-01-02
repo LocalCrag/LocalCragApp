@@ -124,6 +124,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
 
 interface ActionMenuItem {
@@ -207,6 +208,7 @@ interface TopoSortOption {
     ...HlmDropdownMenuImports,
     HlmContextMenuTrigger,
     NgIcon,
+    LoadErrorComponent,
   ],
 })
 export class TopoImageListComponent implements OnInit, PaginatedListView {
@@ -242,6 +244,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   private readonly loadingState = signal(LoadingState.LOADING);
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(false);
+  private readonly firstLoadError = signal(false);
   private cdr = inject(ChangeDetectorRef);
 
   get loading(): LoadingState {
@@ -249,6 +252,17 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
   }
   set loading(value: LoadingState) {
     this.loadingState.set(value);
+  }
+
+  /**
+   * The live wall or the first archive page could not be loaded and there is
+   * nothing to show. The paginated-list helpers keep it for the archive.
+   */
+  get firstPageFailed(): boolean {
+    return this.firstLoadError();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstLoadError.set(value);
   }
 
   get currentPage(): number {
@@ -466,6 +480,7 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
     const generation = this.loadGeneration;
     this.currentPage = 1;
     this.hasNextPage = false;
+    this.firstPageFailed = false;
     this.loading = LoadingState.LOADING;
     this.clearPinnedHighlight();
     this.areasService
@@ -502,6 +517,8 @@ export class TopoImageListComponent implements OnInit, PaginatedListView {
           if (generation !== this.loadGeneration) {
             return;
           }
+          // Images of an earlier load stay on screen when a reload fails.
+          this.firstPageFailed = !this.topoImages().length;
           this.loading = LoadingState.DEFAULT;
         },
       });

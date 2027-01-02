@@ -10,7 +10,7 @@ import {
 } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { of, throwError } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { FaDefaultFormat } from '../../../enums/fa-default-format';
 import { LineType } from '../../../enums/line-type';
@@ -93,6 +93,7 @@ type RenderOptions = {
   lineSlug?: string;
   line?: Line;
   lineError?: unknown;
+  scalesError?: unknown;
   moderator?: boolean;
   userId?: string;
   suggestProjectClimbed?: boolean;
@@ -149,7 +150,11 @@ describe('LineFormComponent', () => {
       findByName: vi.fn(() => of([])),
     };
     scalesService = {
-      getScales: vi.fn(() => of(SCALES.map((s) => ({ ...s })))),
+      getScales: vi.fn(() =>
+        options.scalesError
+          ? throwError(() => options.scalesError)
+          : of(SCALES.map((s) => ({ ...s }))),
+      ),
       getScale: vi.fn((type: LineType, name: string) =>
         of(SCALES.find((s) => s.lineType === type && s.name === name)),
       ),
@@ -792,5 +797,94 @@ describe('LineFormComponent', () => {
 
     expect(title.getTitle()).toBe('Next page');
     expect(form()).toBe(lineForm);
+  });
+
+  describe('when the form cannot be loaded', () => {
+    let onUnhandledError: Mock;
+
+    beforeEach(() => {
+      // What RxJS reports here is what reaches the global error handler.
+      onUnhandledError = vi.fn();
+      config.onUnhandledError = onUnhandledError;
+    });
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+    });
+
+    function element(): HTMLElement {
+      return fixture.nativeElement;
+    }
+
+    function shown() {
+      return {
+        error: !!element().querySelector('[data-cy="load-error"]'),
+        skeleton: !!element().querySelector('lc-form-skeleton'),
+        form: !!element().querySelector('form'),
+      };
+    }
+
+    async function reported(): Promise<unknown[]> {
+      await new Promise((resolve) => setTimeout(resolve));
+      return onUnhandledError.mock.calls.map(([error]) => error.status);
+    }
+
+    async function tryAgain() {
+      element()
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      await fixture.whenStable();
+    }
+
+    it('offers to try again when the scales of a new line cannot be loaded', async () => {
+      await render({ scalesError: new HttpErrorResponse({ status: 500 }) });
+
+      expect(shown()).toEqual({ error: true, skeleton: false, form: false });
+      expect(await reported()).toEqual([500]);
+
+      scalesService.getScales.mockReturnValue(
+        of(SCALES.map((s) => ({ ...s }))),
+      );
+      await tryAgain();
+
+      expect(scalesService.getScales).toHaveBeenCalledTimes(2);
+      expect(shown()).toEqual({ error: false, skeleton: false, form: true });
+      expect(form().get('scale')!.value).toBe('FB');
+    });
+
+    it('offers to try again when the line to edit cannot be loaded', async () => {
+      await render({
+        lineSlug: 'the-line',
+        lineError: new HttpErrorResponse({ status: 500 }),
+      });
+
+      expect(shown()).toEqual({ error: true, skeleton: false, form: false });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(await reported()).toEqual([500]);
+
+      await tryAgain();
+
+      expect(shown()).toEqual({ error: true, skeleton: false, form: false });
+      expect(await reported()).toEqual([500, 500]);
+
+      linesService.getLine.mockReturnValue(of(existingLine()));
+      await tryAgain();
+
+      expect(linesService.getLine).toHaveBeenCalledTimes(3);
+      expect(shown()).toEqual({ error: false, skeleton: false, form: true });
+      expect(form().enabled).toBe(true);
+      expect(form().get('name')!.value).toBe(existingLine().name);
+    });
+
+    it('treats an ended session like any failed load, without reporting it', async () => {
+      await render({
+        lineSlug: 'the-line',
+        lineError: new HttpErrorResponse({ status: 401 }),
+      });
+
+      expect(shown()).toEqual({ error: true, skeleton: false, form: false });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(await reported()).toEqual([]);
+    });
   });
 });

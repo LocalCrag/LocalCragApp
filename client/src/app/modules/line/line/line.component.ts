@@ -18,7 +18,7 @@ import { TRANSLOCO_SCOPE, TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
-import { EMPTY, forkJoin, throwError } from 'rxjs';
+import { EMPTY, forkJoin, merge, Observable, Subject, throwError } from 'rxjs';
 import { catchError, skip, switchMap, take, takeUntil } from 'rxjs/operators';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { environment } from '../../../../environments/environment';
@@ -30,6 +30,7 @@ import {
   selectInstanceSettingsState,
 } from '../../../ngrx/selectors/instance-settings.selectors';
 import { ScalesService } from '../../../services/crud/scales.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ClosedSpotTagComponent } from '../../shared/components/closed-spot-tag/closed-spot-tag.component';
 import { SecretSpotTagComponent } from '../../shared/components/secret-spot-tag/secret-spot-tag.component';
 import { DraftTagComponent } from '../../shared/components/draft-tag/draft-tag.component';
@@ -66,6 +67,7 @@ interface PageMenuItem {
     SecretSpotTagComponent,
     DraftTagComponent,
     RouterOutlet,
+    LoadErrorComponent,
   ],
   providers: [{ provide: TRANSLOCO_SCOPE, useValue: 'line' }],
 })
@@ -77,6 +79,8 @@ export class LineComponent implements OnInit {
   public sector: Sector;
   public area: Area;
   public readonly line = signal<Line | null>(null);
+  /** The line or one of its parents could not be loaded. */
+  public readonly loadFailed = signal(false);
   public items: PageMenuItem[];
 
   private breadcrumbHome: PageMenuItem = {
@@ -101,14 +105,16 @@ export class LineComponent implements OnInit {
   private canEditLine = false;
   private currentUserId: string | null = null;
   private regionService = inject(RegionService);
+  private retryRequested = new Subject<void>();
 
   protected scalesService = inject(ScalesService);
   private translateSpecialGradesService = inject(TranslateSpecialGradesService);
 
   ngOnInit() {
-    this.route.paramMap
+    merge(this.route.paramMap, this.retryRequested)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.loadFailed.set(false);
         this.closureBannerService.setReasons([]);
         const cragSlug = this.route.snapshot.paramMap.get('crag-slug');
         const sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
@@ -117,43 +123,45 @@ export class LineComponent implements OnInit {
         forkJoin([
           this.cragsService.getCrag(cragSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              return this.failLoad(e);
             }),
           ),
           this.sectorsService.getSector(sectorSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              return this.failLoad(e);
             }),
           ),
           this.areasService.getArea(areaSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              return this.failLoad(e);
             }),
           ),
           this.linesService.getLine(lineSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
-              return throwError(() => e);
+              return this.failLoad(e);
             }),
           ),
           waitForAuthState(this.store),
           this.store.pipe(select(selectInstanceSettingsState), take(1)),
-          this.regionService.getRegionCached(),
+          this.regionService
+            .getRegionCached()
+            .pipe(catchError((e) => this.failLoad(e))),
         ]).subscribe(
           ([crag, sector, area, line, auth, instanceSettings, region]) => {
             // Suggestor and moderators who open the project slug directly (bookmark,
@@ -272,6 +280,20 @@ export class LineComponent implements OnInit {
           },
         );
       });
+  }
+
+  /** Loads the line and its parents again after a failed load. */
+  retryLoad() {
+    this.retryRequested.next();
+  }
+
+  /**
+   * Shows the load-error state. An ended session (401) is left to the auth
+   * flow; any other error is passed on, so it is still reported.
+   */
+  private failLoad(e: { status?: number }): Observable<never> {
+    this.loadFailed.set(true);
+    return e.status === 401 ? EMPTY : throwError(() => e);
   }
 
   private buildTabs(isModerator: boolean) {
