@@ -167,7 +167,9 @@
         {{ t("rockExplorer.loadMore") }}
       </button>
     }
-    @if (loading !== loadingStates.LOADING && images().length === 0) {
+    @if (firstPageFailed) {
+      <lc-load-error (retry)="loadFirstPage()" />
+    } @else if (loading !== loadingStates.LOADING && images().length === 0) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("rockExplorer.noImages") }}</p>

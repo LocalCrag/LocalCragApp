@@ -4,10 +4,7 @@
     data-cy="rating-controversies"
   >
     @if (failed() && rows().length === 0) {
-      <div hlmAlert variant="destructive">
-        <ng-icon name="lucideCircleX" />
-        <p hlmAlertDescription>{{ t("loadFailed") }}</p>
-      </div>
+      <lc-load-error [message]="t('loadFailed')" (retry)="loadFirstPage()" />
     } @else if (unavailable) {
       <div hlmAlert>
         <ng-icon name="lucideInfo" />

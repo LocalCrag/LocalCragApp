@@ -44,6 +44,7 @@ import { provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { lucideBan, lucideSave, lucideTrash2 } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-menu-pages-form',
@@ -60,6 +61,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmButton,
     HlmInput,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './menu-pages-form.component.html',
   styleUrl: './menu-pages-form.component.scss',
@@ -74,6 +76,9 @@ export class MenuPagesFormComponent implements OnInit {
   public loadingStates = LoadingState;
   public menuPage: MenuPage;
   public editMode = false;
+  /** The page to edit could not be loaded. */
+  public readonly loadFailed = signal(false);
+  private menuPageSlug: string | null = null;
 
   private fb = inject(FormBuilder);
   private store = inject(Store);
@@ -90,8 +95,8 @@ export class MenuPagesFormComponent implements OnInit {
    */
   ngOnInit() {
     this.buildForm();
-    const menuPageSlug = this.route.snapshot.paramMap.get('menu-page-slug');
-    if (menuPageSlug) {
+    this.menuPageSlug = this.route.snapshot.paramMap.get('menu-page-slug');
+    if (this.menuPageSlug) {
       this.store
         .select(selectInstanceName)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -103,22 +108,7 @@ export class MenuPagesFormComponent implements OnInit {
       this.editMode = true;
       this.setPageTitle();
       this.menuPageForm.disable();
-      this.menuPagesService
-        .getMenuPage(menuPageSlug)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((menuPage) => {
-          this.menuPage = menuPage;
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadMenuPage();
     } else {
       this.setPageTitle();
       this.store
@@ -131,6 +121,30 @@ export class MenuPagesFormComponent implements OnInit {
         });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /** Loads the page to edit. Also called to try again after a failed load. */
+  loadMenuPage(): void {
+    this.loadFailed.set(false);
+    this.menuPagesService
+      .getMenuPage(this.menuPageSlug)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the login flow, it is not an
+          // error to report.
+          return e.status === 401 ? EMPTY : throwError(() => e);
+        }),
+      )
+      .subscribe((menuPage) => {
+        this.menuPage = menuPage;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {

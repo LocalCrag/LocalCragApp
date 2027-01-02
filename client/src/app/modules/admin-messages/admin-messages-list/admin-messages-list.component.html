@@ -28,7 +28,9 @@
         >
       </div>
     </div>
-    @if (!messages()?.length && loading() === loadingStates.DEFAULT) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="refreshData()" />
+    } @else if (!messages()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noAdminMessagesFoundEmptyMessage") }}</p>

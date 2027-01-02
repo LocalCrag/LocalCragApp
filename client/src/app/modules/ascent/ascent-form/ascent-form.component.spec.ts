@@ -1,10 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationInitStatus } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { of, throwError } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { LoadingState } from '../../../enums/loading-state';
 import { Ascent } from '../../../models/ascent';
@@ -77,6 +78,7 @@ describe('AscentFormComponent', () => {
   async function render(
     context: { line?: Line; ascent?: Ascent },
     settings: { displayUserGrades?: boolean; gymMode?: boolean } = {},
+    scales: { getScale?: Mock; gradeNameByValue?: Mock } = {},
   ) {
     ascentsService = {
       createAscent: vi.fn(() => of(null)),
@@ -113,6 +115,7 @@ describe('AscentFormComponent', () => {
                 of(GRADES.find((g) => g.value === value)?.name ?? '?'),
             ),
             gradeNameByValueMap: vi.fn(() => of({})),
+            ...scales,
           },
         },
       ],
@@ -420,5 +423,83 @@ describe('AscentFormComponent', () => {
     // Neither the default grade nor the grade warning is computed again.
     expect(scales.gradeNameByValue).not.toHaveBeenCalled();
     expect(form().get('grade')!.value).toEqual({ name: '6b', value: 12 });
+  });
+
+  describe('when the scale cannot be loaded', () => {
+    let scaleAvailable: boolean;
+    let scales: { getScale: Mock; gradeNameByValue: Mock };
+
+    beforeEach(() => {
+      // The failed requests are still reported; RxJS sends them here.
+      config.onUnhandledError = vi.fn();
+      scaleAvailable = false;
+      const failure = throwError(() => new HttpErrorResponse({ status: 500 }));
+      scales = {
+        getScale: vi.fn(() =>
+          scaleAvailable ? of({ grades: GRADES }) : failure,
+        ),
+        gradeNameByValue: vi.fn(() => (scaleAvailable ? of('6b') : failure)),
+      };
+    });
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+    });
+
+    function shown() {
+      const element = fixture.nativeElement as HTMLElement;
+      return {
+        form: !!element.querySelector('form'),
+        submit: !!element.querySelector('[data-cy="submit"]'),
+        error: !!element.querySelector('[data-cy="load-error"]'),
+      };
+    }
+
+    /** The failed requests are still reported. */
+    async function reported() {
+      await vi.waitFor(() =>
+        expect(config.onUnhandledError).toHaveBeenCalled(),
+      );
+      // Let the reports of the other failed requests arrive as well.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+
+    async function retry() {
+      scaleAvailable = true;
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+        .click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('offers to try again instead of a form that stays disabled', async () => {
+      await render({ line: line() }, {}, scales);
+
+      expect(shown()).toEqual({ form: false, submit: false, error: true });
+      await reported();
+
+      await retry();
+
+      expect(shown()).toEqual({ form: true, submit: true, error: false });
+      expect(form().enabled).toBe(true);
+      expect(form().get('grade').value).toEqual({ name: '6b', value: 12 });
+      expect(component.grades().map((grade) => grade.value)).toEqual([
+        10, 12, 16,
+      ]);
+    });
+
+    it('offers to try again when editing an ascent', async () => {
+      await render({ ascent: existingAscent() }, {}, scales);
+
+      expect(shown()).toEqual({ form: false, submit: false, error: true });
+      await reported();
+
+      await retry();
+
+      expect(shown()).toEqual({ form: true, submit: true, error: false });
+      expect(form().enabled).toBe(true);
+      expect(form().get('rating').value).toBe(4);
+    });
   });
 });

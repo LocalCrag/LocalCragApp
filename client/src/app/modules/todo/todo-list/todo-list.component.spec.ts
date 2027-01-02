@@ -1,5 +1,11 @@
-import { TestBed } from '@angular/core/testing';
-import { provideTransloco, TranslocoLoader } from '@jsverse/transloco';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  provideTransloco,
+  TranslocoDirective,
+  TranslocoLoader,
+} from '@jsverse/transloco';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
@@ -11,7 +17,15 @@ import { MenuItemsService } from '../../../services/crud/menu-items.service';
 import { RegionService } from '../../../services/crud/region.service';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { TodosService } from '../../../services/crud/todos.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { TodoListComponent } from './todo-list.component';
+
+@Pipe({ name: 'lineGrade' })
+class LineGradeStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
 
 class EmptyTranslocoLoader implements TranslocoLoader {
   getTranslation() {
@@ -189,6 +203,149 @@ describe('TodoListComponent', () => {
       expect(lastParams().grade_scale).toBe('FB');
       expect(lastParams().max_grade).toBeUndefined();
       expect(component.loading).toBe(LoadingState.DEFAULT);
+    });
+  });
+});
+
+describe('TodoListComponent rendered', () => {
+  let fixture: ComponentFixture<TodoListComponent>;
+  let requests: Subject<{ items: unknown[]; hasNext: boolean }>[];
+
+  beforeEach(async () => {
+    requests = [];
+    // Answers after ngOnInit has run, as the HTTP request does.
+    const regionGrades = new Subject<object>();
+    // Only the states of the list are under test, not its filters and rows.
+    TestBed.overrideComponent(TodoListComponent, {
+      set: {
+        imports: [LoadErrorComponent, TranslocoDirective, LineGradeStubPipe],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    await TestBed.configureTestingModule({
+      imports: [TodoListComponent],
+      providers: [
+        provideTransloco({
+          config: {
+            availableLangs: ['en'],
+            defaultLang: 'en',
+            prodMode: true,
+          },
+          loader: EmptyTranslocoLoader,
+        }),
+        {
+          provide: Store,
+          useValue: { select: () => EMPTY, dispatch: vi.fn() },
+        },
+        { provide: Actions, useValue: EMPTY },
+        { provide: LanguageService, useValue: { renderedLanguage$: EMPTY } },
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        {
+          provide: MenuItemsService,
+          useValue: { getCragMenuStructure: () => of([]) },
+        },
+        {
+          provide: RegionService,
+          useValue: { getRegionGrades: () => regionGrades },
+        },
+        { provide: ScalesService, useValue: { getScale: () => EMPTY } },
+        {
+          provide: TodosService,
+          useValue: {
+            getTodos: () => {
+              const request = new Subject<{
+                items: unknown[];
+                hasNext: boolean;
+              }>();
+              requests.push(request);
+              return request;
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(TodoListComponent);
+    fixture.detectChanges();
+    regionGrades.next({});
+    regionGrades.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  function shown() {
+    const element = fixture.nativeElement as HTMLElement;
+    return {
+      skeleton: !!element.querySelector('lc-line-list-skeleton'),
+      error: !!element.querySelector('[data-cy="load-error"]'),
+      empty: !!element.querySelector('[hlmAlert]:not([variant])'),
+      rows: element.querySelectorAll('[data-cy="todo-list-item"]').length,
+    };
+  }
+
+  it('offers to try again when the first page cannot be loaded', async () => {
+    expect(shown()).toEqual({
+      skeleton: true,
+      error: false,
+      empty: false,
+      rows: 0,
+    });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: true,
+      empty: false,
+      rows: 0,
+    });
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({
+      skeleton: true,
+      error: false,
+      empty: false,
+      rows: 0,
+    });
+
+    requests[1].next({
+      items: [{ id: 't1', line: { name: 'Line' } }],
+      hasNext: false,
+    });
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: false,
+      empty: false,
+      rows: 1,
+    });
+  });
+
+  it('says that the list is private, not that it failed to load, on a 401', async () => {
+    requests[0].error(new HttpErrorResponse({ status: 401 }));
+    await fixture.whenStable();
+
+    expect(shown().error).toBe(false);
+    expect(fixture.componentInstance.listPrivate()).toBe(true);
+  });
+
+  it('says that there are no todos only after an empty page was loaded', async () => {
+    requests[0].next({ items: [], hasNext: false });
+    requests[0].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: false,
+      empty: true,
+      rows: 0,
     });
   });
 });

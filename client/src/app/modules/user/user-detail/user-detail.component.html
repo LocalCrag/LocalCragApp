@@ -11,5 +11,9 @@
 </ng-template>
 
 <div class="content">
-  <router-outlet name="userContent"></router-outlet>
+  @if (loadFailed()) {
+    <lc-load-error (retry)="loadUser()" />
+  } @else {
+    <router-outlet name="userContent"></router-outlet>
+  }
 </div>

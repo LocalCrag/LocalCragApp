@@ -41,6 +41,8 @@
           {{ t("postList.editPostButtonLabel") }}
         </a>
         <div hlmSeparator class="my-4"></div>
+      } @else if (loadFailed()) {
+        <lc-load-error (retry)="loadPost()" />
       }
       @if (post(); as post) {
         <lc-comments [object]="post" [compact]="true"></lc-comments>

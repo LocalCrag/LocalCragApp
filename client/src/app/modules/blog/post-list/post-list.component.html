@@ -28,7 +28,9 @@
         >
       </div>
     </div>
-    @if (!posts()?.length && loading() === loadingStates.DEFAULT) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="refreshData()" />
+    } @else if (!posts()?.length && loading() === loadingStates.DEFAULT) {
       <div hlmAlert class="m-4 w-auto!">
         <ng-icon name="lucideInfo" />
         <p hlmAlertDescription>{{ t("noPostsFoundEmptyMessage") }}</p>

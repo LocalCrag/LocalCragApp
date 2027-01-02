@@ -1,4 +1,6 @@
-@if (user(); as user) {
+@if (loadFailed()) {
+  <lc-load-error (retry)="loadUser()" />
+} @else if (user(); as user) {
   @if (ready()) {
     <lc-todo-list [userSlug]="user.slug" [readOnly]="readOnly()" />
   }

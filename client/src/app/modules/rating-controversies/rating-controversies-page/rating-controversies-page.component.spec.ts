@@ -1,12 +1,27 @@
-import { TestBed } from '@angular/core/testing';
-import { provideTransloco, TranslocoLoader } from '@jsverse/transloco';
+import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NO_ERRORS_SCHEMA, Pipe, PipeTransform } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  provideTransloco,
+  TranslocoDirective,
+  TranslocoLoader,
+} from '@jsverse/transloco';
 import { Store } from '@ngrx/store';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { RatingControversy } from '../../../models/rating-controversy';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { RatingControversiesService } from '../../../services/crud/rating-controversies.service';
 import { ScalesService } from '../../../services/crud/scales.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { RatingControversiesPageComponent } from './rating-controversies-page.component';
+
+@Pipe({ name: 'date' })
+class DateStubPipe implements PipeTransform {
+  transform(): string {
+    return '';
+  }
+}
 
 class EmptyTranslocoLoader implements TranslocoLoader {
   getTranslation() {
@@ -71,5 +86,109 @@ describe('RatingControversiesPageComponent', () => {
       serverRows.map((row) => row.id),
     );
     expect(component.hasNextPage).toBe(false);
+  });
+});
+
+describe('RatingControversiesPageComponent rendered', () => {
+  let fixture: ComponentFixture<RatingControversiesPageComponent>;
+  let requests: Subject<unknown>[];
+
+  beforeEach(async () => {
+    requests = [];
+    // Only the states of the page are under test, not the rows and filters.
+    TestBed.overrideComponent(RatingControversiesPageComponent, {
+      set: {
+        imports: [
+          LoadErrorComponent,
+          TranslocoDirective,
+          NgTemplateOutlet,
+          DateStubPipe,
+        ],
+        schemas: [NO_ERRORS_SCHEMA],
+      },
+    });
+    await TestBed.configureTestingModule({
+      imports: [RatingControversiesPageComponent],
+      providers: [
+        provideTransloco({
+          config: {
+            availableLangs: ['en'],
+            defaultLang: 'en',
+            prodMode: true,
+          },
+          loader: EmptyTranslocoLoader,
+        }),
+        { provide: Store, useValue: { select: () => of({ user: null }) } },
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        { provide: ScalesService, useValue: {} },
+        {
+          provide: RatingControversiesService,
+          useValue: {
+            list: () => {
+              const request = new Subject<unknown>();
+              requests.push(request);
+              return request;
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(RatingControversiesPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  function shown() {
+    const element = fixture.nativeElement as HTMLElement;
+    return {
+      skeleton: !!element.querySelector(
+        '[data-cy="rating-controversies-skeleton"]',
+      ),
+      error: !!element.querySelector('[data-cy="load-error"]'),
+      empty: !!element.querySelector('[hlmAlert]:not([variant])'),
+      rows: element.querySelectorAll('article[data-cy^="rating-controversy-"]')
+        .length,
+    };
+  }
+
+  it('offers to try again when the first page cannot be loaded', async () => {
+    const loading = { skeleton: true, error: false, empty: false, rows: 0 };
+    expect(shown()).toEqual(loading);
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: true,
+      empty: false,
+      rows: 0,
+    });
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual(loading);
+
+    requests[1].next({
+      kind: 'fa',
+      items: [{ id: 'line-1', slug: 'line-1', faLogs: [] }],
+      hasNext: false,
+      compareGrades: true,
+      compareRatings: true,
+      compareFa: true,
+    });
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({
+      skeleton: false,
+      error: false,
+      empty: false,
+      rows: 1,
+    });
   });
 });

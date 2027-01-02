@@ -48,6 +48,7 @@ import { provideIcons } from '@ng-icons/core';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { lucideBan, lucideSave, lucideTrash2 } from '@ng-icons/lucide';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface SelectItem<T = any> {
   label?: string;
@@ -72,6 +73,7 @@ interface SelectItem<T = any> {
     HlmInput,
     HlmTextarea,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './app-alerts-form.component.html',
   styleUrl: './app-alerts-form.component.scss',
@@ -86,6 +88,9 @@ export class AppAlertsFormComponent implements OnInit {
   public loadingStates = LoadingState;
   public appAlert: AppAlert;
   public editMode = false;
+  /** The alert to edit could not be loaded. */
+  public readonly loadFailed = signal(false);
+  private alertId: string | null = null;
   public severityOptions: SelectItem[];
 
   private fb = inject(FormBuilder);
@@ -120,8 +125,8 @@ export class AppAlertsFormComponent implements OnInit {
       },
     ];
     this.buildForm();
-    const alertId = this.route.snapshot.paramMap.get('alert-id');
-    if (alertId) {
+    this.alertId = this.route.snapshot.paramMap.get('alert-id');
+    if (this.alertId) {
       this.store
         .select(selectInstanceName)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -133,22 +138,7 @@ export class AppAlertsFormComponent implements OnInit {
       this.editMode = true;
       this.setPageTitle();
       this.appAlertForm.disable();
-      this.appAlertsService
-        .getAlert(alertId)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((appAlert) => {
-          this.appAlert = appAlert;
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadAppAlert();
     } else {
       this.setPageTitle();
       this.store
@@ -170,6 +160,30 @@ export class AppAlertsFormComponent implements OnInit {
       });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /** Loads the alert to edit. Also called to try again after a failed load. */
+  loadAppAlert(): void {
+    this.loadFailed.set(false);
+    this.appAlertsService
+      .getAlert(this.alertId)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the login flow, it is not an
+          // error to report.
+          return e.status === 401 ? EMPTY : throwError(() => e);
+        }),
+      )
+      .subscribe((appAlert) => {
+        this.appAlert = appAlert;
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   private setPageTitle(): void {

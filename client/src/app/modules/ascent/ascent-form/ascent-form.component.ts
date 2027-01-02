@@ -27,7 +27,7 @@ import { Ascent } from '../../../models/ascent';
 import { AscentsService } from '../../../services/crud/ascents.service';
 import { dateNotInFutureValidator } from '../../../utility/validators/date-not-in-future.validator';
 
-import { filter, take } from 'rxjs/operators';
+import { filter, take, tap } from 'rxjs/operators';
 import { reloadAfterAscent } from '../../../ngrx/actions/ascent.actions';
 import { ScalesService } from '../../../services/crud/scales.service';
 import { TranslateSpecialGradesPipe } from '../../shared/pipes/translate-special-grades.pipe';
@@ -38,7 +38,8 @@ import { ControlGroupDirective } from '../../shared/forms/control-group.directiv
 import { selectInstanceSettingsState } from '../../../ngrx/selectors/instance-settings.selectors';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { selectGymMode } from '../../../ngrx/selectors/instance-settings.selectors';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { Grade } from '../../../models/scale';
 import {
   daysBackToLastSaturday,
@@ -101,6 +102,7 @@ import {
     NgIcon,
     AscentFormTitleComponent,
     LineVideoFormComponent,
+    LoadErrorComponent,
   ],
   templateUrl: './ascent-form.component.html',
   styleUrl: './ascent-form.component.scss',
@@ -121,6 +123,8 @@ export class AscentFormComponent implements OnInit {
   public today: Date;
   public readonly gradeDifferenceWarning = signal(false);
   public editMode = false;
+  /** The scale could not be loaded, so the form cannot be filled. */
+  public readonly loadFailed = signal(false);
   public videoFormOpen = false;
   public formatDay = (date: Date) =>
     `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
@@ -141,6 +145,7 @@ export class AscentFormComponent implements OnInit {
   private scalesService = inject(ScalesService);
   private translateSpecialGrades = inject(TranslateSpecialGradesService);
   private cdr = inject(ChangeDetectorRef);
+  private defaultGradeSubscription?: Subscription;
 
   gradeLabel = (grade: { name?: string } | null): string =>
     grade?.name ? this.translateSpecialGrades.translate(grade.name) : '';
@@ -150,11 +155,7 @@ export class AscentFormComponent implements OnInit {
       ? this.context.line
       : this.context.ascent.line;
 
-    this.scalesService
-      .getScale(this.line.type, this.line.gradeScale)
-      .subscribe((scale) => {
-        this.grades.set(scale.grades.filter((grade) => grade.value >= 0));
-      });
+    this.loadGrades();
     this.today = new Date();
     this.today.setHours(23, 59, 59, 999);
   }
@@ -168,9 +169,36 @@ export class AscentFormComponent implements OnInit {
     if (this.ascent) {
       this.editMode = true;
       this.videoFormOpen = !!this.ascent.video?.url;
+    }
+    this.loadFormValue();
+  }
+
+  /**
+   * Asks again for the scale after it could not be loaded: the grade options
+   * and the grade the form starts with both come from it.
+   */
+  retryLoad(): void {
+    this.loadFailed.set(false);
+    this.loadGrades();
+    this.loadFormValue();
+  }
+
+  private loadGrades(): void {
+    this.scalesService
+      .getScale(this.line.type, this.line.gradeScale)
+      .pipe(tap({ error: () => this.loadFailed.set(true) }))
+      .subscribe((scale) => {
+        this.grades.set(scale.grades.filter((grade) => grade.value >= 0));
+      });
+  }
+
+  /** Fills the form and enables it once the grade name is known. */
+  private loadFormValue(): void {
+    if (this.ascent) {
       this.setFormValue();
     } else {
-      this.store
+      this.defaultGradeSubscription?.unsubscribe();
+      this.defaultGradeSubscription = this.store
         .select(selectInstanceSettingsState)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((instanceSettings) =>
@@ -182,6 +210,7 @@ export class AscentFormComponent implements OnInit {
                 ? this.line.userGradeValue
                 : this.line.authorGradeValue,
             )
+            .pipe(tap({ error: () => this.loadFailed.set(true) }))
             .subscribe((gradeName) => {
               this.ascentForm.patchValue({
                 grade: {
@@ -260,6 +289,7 @@ export class AscentFormComponent implements OnInit {
         this.line.gradeScale,
         this.ascent.gradeValue,
       )
+      .pipe(tap({ error: () => this.loadFailed.set(true) }))
       .subscribe((gradeName) => {
         this.ascentForm.patchValue({
           grade: {

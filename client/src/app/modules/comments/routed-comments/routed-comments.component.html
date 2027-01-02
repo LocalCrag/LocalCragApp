@@ -1,0 +1,5 @@
+@if (loadFailed()) {
+  <lc-load-error (retry)="retry()" />
+} @else if (object(); as object) {
+  <lc-comments [object]="object"></lc-comments>
+}

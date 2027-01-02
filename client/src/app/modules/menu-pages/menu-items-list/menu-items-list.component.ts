@@ -44,6 +44,7 @@ import {
   lucideMenu,
   lucidePlus,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-menu-items-list',
@@ -57,6 +58,7 @@ import {
     HlmAlert,
     HlmAlertDescription,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './menu-items-list.component.html',
   styleUrl: './menu-items-list.component.scss',
@@ -74,6 +76,8 @@ export class MenuItemsListComponent implements OnInit {
   public menuItemsTop = signal<MenuItem[] | undefined>(undefined);
   public menuItemsBottom = signal<MenuItem[] | undefined>(undefined);
   public loading = signal(LoadingState.LOADING);
+  /** The first load failed, so there is nothing to show yet. */
+  public loadFailed = signal(false);
   public loadingStates = LoadingState;
   public isMobile$: Observable<boolean>;
   public menuItemTypes = MenuItemType;
@@ -126,6 +130,11 @@ export class MenuItemsListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
+    this.loadFailed.set(false);
+    if (this.menuItemsTop() === undefined) {
+      // Nothing is shown yet (first load, or a retry after a failed one).
+      this.loading.set(LoadingState.LOADING);
+    }
     forkJoin([this.menuItemsService.getMenuItems()]).subscribe({
       next: ([menuItems]) => {
         this.menuItemsTop.set(
@@ -145,6 +154,7 @@ export class MenuItemsListComponent implements OnInit {
       error: () => {
         // Leave the loading state, so the page is not stuck on the skeleton.
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(this.menuItemsTop() === undefined);
       },
     });
   }

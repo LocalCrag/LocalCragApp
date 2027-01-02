@@ -15,16 +15,19 @@ import {
   selectCurrentUser,
 } from '../../../ngrx/selectors/auth.selectors';
 import { selectInstanceName } from '../../../ngrx/selectors/instance-settings.selectors';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-user-todos',
-  imports: [TodoListComponent],
+  imports: [TodoListComponent, LoadErrorComponent],
   templateUrl: './user-todos.component.html',
 })
 export class UserTodosComponent implements OnInit {
   public readonly user = signal<User | undefined>(undefined);
   public readonly readOnly = signal(true);
   public readonly ready = signal(false);
+  /** The user could not be loaded. */
+  public readonly loadFailed = signal(false);
 
   private usersService = inject(UsersService);
   private router = inject(Router);
@@ -37,43 +40,46 @@ export class UserTodosComponent implements OnInit {
   ngOnInit() {
     this.route.parent.parent.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        const userSlug =
-          this.route.parent.parent.snapshot.paramMap.get('user-slug');
-        this.ready.set(false);
-        this.usersService
-          .getUser(userSlug)
+      .subscribe(() => this.loadUser());
+  }
+
+  /** Loads the user. Also called to try again after a failed load. */
+  loadUser(): void {
+    const userSlug =
+      this.route.parent.parent.snapshot.paramMap.get('user-slug');
+    this.ready.set(false);
+    this.loadFailed.set(false);
+    this.usersService
+      .getUser(userSlug)
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((user) => {
+        this.user.set(user);
+        this.store
+          .select(selectAuthResolved)
           .pipe(
-            catchError((e) => {
-              if (e.status === 404) {
-                this.router.navigate(['/not-found']);
-                return EMPTY;
-              }
-              return throwError(() => e);
-            }),
+            filter((resolved) => resolved),
+            switchMap(() => this.store.select(selectCurrentUser).pipe(take(1))),
+            take(1),
           )
-          .subscribe((user) => {
-            this.user.set(user);
+          .subscribe((currentUser) => {
+            this.readOnly.set(currentUser?.id !== user.id);
+            this.ready.set(true);
             this.store
-              .select(selectAuthResolved)
-              .pipe(
-                filter((resolved) => resolved),
-                switchMap(() =>
-                  this.store.select(selectCurrentUser).pipe(take(1)),
-                ),
-                take(1),
-              )
-              .subscribe((currentUser) => {
-                this.readOnly.set(currentUser?.id !== user.id);
-                this.ready.set(true);
-                this.store
-                  .select(selectInstanceName)
-                  .pipe(take(1))
-                  .subscribe((instanceName) => {
-                    this.title.setTitle(
-                      `${user.firstname} ${user.lastname} / ${this.translocoService.translate(marker('user.todos'))} - ${instanceName}`,
-                    );
-                  });
+              .select(selectInstanceName)
+              .pipe(take(1))
+              .subscribe((instanceName) => {
+                this.title.setTitle(
+                  `${user.firstname} ${user.lastname} / ${this.translocoService.translate(marker('user.todos'))} - ${instanceName}`,
+                );
               });
           });
       });

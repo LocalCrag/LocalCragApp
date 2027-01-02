@@ -29,6 +29,7 @@ import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideFilePen, lucideInfo, lucidePlus } from '@ng-icons/lucide';
 import { ListSkeletonComponent } from '../../shared/components/list-skeleton/list-skeleton.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface SelectItem<T = any> {
   label?: string;
@@ -51,6 +52,7 @@ interface SelectItem<T = any> {
     ...HlmSelectImports,
     ListSkeletonComponent,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './admin-messages-list.component.html',
   styleUrl: './admin-messages-list.component.scss',
@@ -58,6 +60,8 @@ interface SelectItem<T = any> {
 export class AdminMessagesListComponent implements OnInit {
   public messages = signal<AdminMessage[] | undefined>(undefined);
   public loading = signal(LoadingState.LOADING);
+  /** The first load failed, so there is nothing to show yet. */
+  public loadFailed = signal(false);
   public loadingStates = LoadingState;
   public sortOptions = signal<SelectItem[]>([]);
   /** Banana-box target for the sort select. */
@@ -98,6 +102,11 @@ export class AdminMessagesListComponent implements OnInit {
   }
 
   refreshData() {
+    this.loadFailed.set(false);
+    if (this.messages() === undefined) {
+      // Nothing is shown yet (first load, or a retry after a failed one).
+      this.loading.set(LoadingState.LOADING);
+    }
     this.adminMessagesService.getAllMessages().subscribe({
       next: (messages) => {
         const sortOptions = [
@@ -119,6 +128,7 @@ export class AdminMessagesListComponent implements OnInit {
       error: () => {
         // Leave the loading state, so the page is not stuck on the skeleton.
         this.loading.set(LoadingState.DEFAULT);
+        this.loadFailed.set(this.messages() === undefined);
       },
     });
   }

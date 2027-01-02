@@ -33,6 +33,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { NgIcon } from '@ng-icons/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideInfo } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 interface SelectItem<T = any> {
   label?: string;
@@ -55,6 +56,7 @@ interface SelectItem<T = any> {
     ...HlmSelectImports,
     HlmCheckbox,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './completion.component.html',
   styleUrl: './completion.component.scss',
@@ -66,6 +68,10 @@ export class CompletionComponent implements OnInit {
   public readonly crags = signal<Crag[]>([]);
   public readonly completion = signal<Completion | undefined>(undefined);
   public readonly loading = signal(true);
+  /** The last load failed, so there is no completion to show. */
+  public readonly loadFailed = signal(false);
+  /** The failed request was the one for the crags and scales. */
+  private contextFailed = false;
   public readonly cragMap = signal(new Map<string, Crag>());
   public readonly sectorMap = signal(new Map<string, Sector>());
   public readonly areaMap = signal(new Map<string, Area>());
@@ -130,8 +136,19 @@ export class CompletionComponent implements OnInit {
     }
   }
 
+  /** Asks again for what could not be loaded. */
+  public retry() {
+    if (this.contextFailed) {
+      this.loading.set(true);
+      this.reloadCompletionContext();
+    } else {
+      this.loadCompletion();
+    }
+  }
+
   public loadCompletion() {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.loadedGradeFilterRange = [...this.gradeFilterRange];
     const params: ApiQueryParams = {
       user_id: this.user.id,
@@ -154,6 +171,7 @@ export class CompletionComponent implements OnInit {
       },
       error: () => {
         this.loading.set(false);
+        this.loadFailed.set(true);
       },
     });
   }
@@ -171,6 +189,8 @@ export class CompletionComponent implements OnInit {
   }
 
   private reloadCompletionContext() {
+    this.loadFailed.set(false);
+    this.contextFailed = false;
     this.usersService
       .getUser(this.userSlug)
       .pipe(
@@ -237,7 +257,11 @@ export class CompletionComponent implements OnInit {
           this.selectScale();
         },
         // Nothing loads the completion after a failure, so stop the skeleton here.
-        error: () => this.loading.set(false),
+        error: () => {
+          this.loading.set(false);
+          this.contextFailed = true;
+          this.loadFailed.set(true);
+        },
       });
   }
 

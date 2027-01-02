@@ -96,6 +96,7 @@ import { HlmToggle } from '@spartan-ng/helm/toggle';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-ascent-list',
@@ -127,6 +128,7 @@ import { LoadingButtonComponent } from '../../shared/components/loading-button/l
     HlmAlertDescription,
     HlmBadge,
     NgIcon,
+    LoadErrorComponent,
   ],
   templateUrl: './ascent-list.component.html',
   styleUrl: './ascent-list.component.scss',
@@ -175,6 +177,8 @@ export class AscentListComponent
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  /** Written by the paginated-list helpers: the first page failed to load. */
+  private readonly firstPageFailedState = signal(false);
 
   public readonly availableScales = signal<
     SelectItem<{ lineType: LineType; gradeScale: string } | undefined>[]
@@ -224,6 +228,13 @@ export class AscentListComponent
   }
   set hasNextPage(value: boolean) {
     this.morePages.set(value);
+  }
+
+  get firstPageFailed(): boolean {
+    return this.firstPageFailedState();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageFailedState.set(value);
   }
 
   private loadedGradeFilterRange: number[] = null;
