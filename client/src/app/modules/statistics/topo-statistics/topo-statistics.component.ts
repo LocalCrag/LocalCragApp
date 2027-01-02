@@ -1,8 +1,8 @@
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { combineLatest, EMPTY, Observable } from 'rxjs';
-import { catchError, switchMap, take } from 'rxjs/operators';
+import { combineLatest, EMPTY, Observable, Subject } from 'rxjs';
+import { catchError, startWith, switchMap, take } from 'rxjs/operators';
 import { Store } from '@ngrx/store';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Chart } from 'chart.js';
@@ -45,7 +45,8 @@ import { HlmProgressImports } from '@spartan-ng/helm/progress';
 import { NgIcon } from '@ng-icons/core';
 import { ChartJsDirective } from '../../shared/directives/chart-js.directive';
 import { provideIcons } from '@ng-icons/core';
-import { lucideCircleX, lucideInfo } from '@ng-icons/lucide';
+import { lucideInfo } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 Chart.register(ChartDataLabels);
 
@@ -76,9 +77,10 @@ const PIE_COLOR_VARS = [
 ];
 
 @Component({
-  providers: [provideIcons({ lucideCircleX, lucideInfo })],
+  providers: [provideIcons({ lucideInfo })],
   selector: 'lc-topo-statistics',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
     AscentsPerYearChartComponent,
@@ -149,10 +151,18 @@ export class TopoStatisticsComponent implements OnInit {
       });
   }
 
+  /** Emits when the user asks to load again after a failed load. */
+  private readonly retry$ = new Subject<void>();
+
+  /** Loads the statistics again after a failed load. */
+  retryLoad(): void {
+    this.retry$.next();
+  }
+
   ngOnInit(): void {
-    this.route.data
+    combineLatest([this.route.data, this.retry$.pipe(startWith(undefined))])
       .pipe(
-        switchMap((data) => {
+        switchMap(([data]) => {
           this.objectType.set(data['objectType'] ?? ObjectType.Region);
           if (this.objectType() === ObjectType.Region) {
             this.startLoading();

@@ -4,7 +4,8 @@ import { CragsService } from '../../../services/crud/crags.service';
 import { LoadingState } from '../../../enums/loading-state';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { forkJoin, Observable } from 'rxjs';
+import { EMPTY, forkJoin, Observable, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { selectIsMobile } from '../../../ngrx/selectors/device.selectors';
 import { OrderItemsComponent } from '../../shared/components/order-items/order-items.component';
@@ -17,6 +18,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { TopoDataviewSkeletonComponent } from '../../shared/components/topo-dataview-skeleton/topo-dataview-skeleton.component';
 import { NgClass } from '@angular/common';
 import { ArchiveButtonComponent } from '../../archive/archive-button/archive-button.component';
@@ -50,6 +52,7 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
     RouterLink,
     HasPermissionDirective,
     TopoDataviewSkeletonComponent,
+    LoadErrorComponent,
     NgClass,
     ArchiveButtonComponent,
     AscentCountComponent,
@@ -69,6 +72,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 export class CragListComponent implements OnInit {
   public readonly crags = signal<Crag[] | null>(null);
   public readonly loading = signal(LoadingState.LOADING);
+  /** The first request for the list failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public orderOptions: TopoListSortSelectOption[];
   public orderKey: TopoListSortSelectOption;
@@ -97,11 +102,27 @@ export class CragListComponent implements OnInit {
    * Loads new data.
    */
   refreshData() {
-    forkJoin([this.cragsService.getCrags()]).subscribe(([crags]) => {
-      this.crags.set(crags);
-      this.loading.set(LoadingState.DEFAULT);
-      this.initSortControls();
-    });
+    this.loadFailed.set(false);
+    forkJoin([this.cragsService.getCrags()])
+      .pipe(
+        catchError((e) => {
+          // A failed refresh keeps the list that is already shown.
+          if (this.crags() === null) {
+            this.loadFailed.set(true);
+          }
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([crags]) => {
+        this.crags.set(crags);
+        this.loading.set(LoadingState.DEFAULT);
+        this.initSortControls();
+      });
   }
 
   onSortControlsChange() {

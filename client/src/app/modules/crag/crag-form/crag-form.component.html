@@ -6,231 +6,237 @@
       </p>
     }
 
-    <form [formGroup]="cragForm" lcForm>
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="name">{{ t("cragNameLabel") }}</label>
-        <input
-          id="name"
-          type="text"
-          hlmInput
-          formControlName="name"
-          placeholder="{{ t('cragNamePlaceholder') }}"
-          lcFormControl
-          data-cy="crag-form-name"
-        />
-        <small class="lc-error" *lcIfError="'required'">{{
-          "validation.required" | transloco
-        }}</small>
-        <small class="lc-error" *lcIfError="'maxlength'">{{
-          "validation.maxLength" | transloco: { max: 120 }
-        }}</small>
-        <lc-duplicate-name-warning
-          [nameControl]="cragForm.get('name')"
-          [excludeId]="$safeNavigationMigration(crag()?.id)"
-          entityType="crag"
-          [findByName]="findCragsByName"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="short-description">{{
-          t("cragShortDescriptionLabel")
-        }}</label>
-        <lc-wysiwyg-editor
-          id="short-description"
-          formControlName="shortDescription"
-          lcFormControl
-          [placeholder]="t('cragShortDescriptionPlaceholder')"
-          height="200px"
-          toolbar="basic"
-          [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
-          data-cy="crag-form-shortDescription"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="description">{{
-          t("cragDescriptionLabel")
-        }}</label>
-        <lc-wysiwyg-editor
-          id="description"
-          formControlName="description"
-          lcFormControl
-          [placeholder]="t('cragDescriptionPlaceholder')"
-          height="200px"
-          toolbar="rich"
-          data-cy="crag-form-description"
-          [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="rules">{{ t("cragRulesLabel") }}</label>
-        <lc-wysiwyg-editor
-          formControlName="rules"
-          id="rules"
-          lcFormControl
-          [placeholder]="t('cragRulesPlaceholder')"
-          height="200px"
-          toolbar="rich-no-video"
-          data-cy="crag-form-rules"
-          [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <div class="form-label flex items-center">
-          <label for="rulesTitle">{{ t("cragRulesTitleLabel") }}</label>
-          <button
-            type="button"
-            class="inline-flex text-muted-foreground ml-2"
-            [hlmTooltip]="t('cragRulesTitleTooltip')"
-            position="right"
-          >
-            <ng-icon name="lucideCircleQuestionMark" />
-          </button>
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadCrag()" />
+    } @else {
+      <form [formGroup]="cragForm" lcForm>
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="name">{{ t("cragNameLabel") }}</label>
+          <input
+            id="name"
+            type="text"
+            hlmInput
+            formControlName="name"
+            placeholder="{{ t('cragNamePlaceholder') }}"
+            lcFormControl
+            data-cy="crag-form-name"
+          />
+          <small class="lc-error" *lcIfError="'required'">{{
+            "validation.required" | transloco
+          }}</small>
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: 120 }
+          }}</small>
+          <lc-duplicate-name-warning
+            [nameControl]="cragForm.get('name')"
+            [excludeId]="$safeNavigationMigration(crag()?.id)"
+            entityType="crag"
+            [findByName]="findCragsByName"
+          />
         </div>
-        <input
-          id="rulesTitle"
-          type="text"
-          hlmInput
-          formControlName="rulesTitle"
-          placeholder="{{ t('cragRulesTitlePlaceholder') }}"
-          lcFormControl
-          data-cy="crag-form-rulesTitle"
-        />
-        <small class="lc-error" *lcIfError="'maxlength'">{{
-          "validation.maxLength" | transloco: { max: 255 }
-        }}</small>
-      </div>
 
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="portrait-image">{{
-          t("cragPortraitImageLabel")
-        }}</label>
-        <lc-single-image-upload
-          lcFormControl
-          id="portrait-image"
-          formControlName="portraitImage"
-          [focusAdjustable]="true"
-          data-cy="crag-form-portraitImage"
-        >
-        </lc-single-image-upload>
-      </div>
-      <ng-container *isCondicasterEnabled="true">
-        <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
-          <label class="form-label"
-            >{{ t("condicasterCragIdLabel") }}
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="short-description">{{
+            t("cragShortDescriptionLabel")
+          }}</label>
+          <lc-wysiwyg-editor
+            id="short-description"
+            formControlName="shortDescription"
+            lcFormControl
+            [placeholder]="t('cragShortDescriptionPlaceholder')"
+            height="200px"
+            toolbar="basic"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
+            data-cy="crag-form-shortDescription"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="description">{{
+            t("cragDescriptionLabel")
+          }}</label>
+          <lc-wysiwyg-editor
+            id="description"
+            formControlName="description"
+            lcFormControl
+            [placeholder]="t('cragDescriptionPlaceholder')"
+            height="200px"
+            toolbar="rich"
+            data-cy="crag-form-description"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="rules">{{
+            t("cragRulesLabel")
+          }}</label>
+          <lc-wysiwyg-editor
+            formControlName="rules"
+            id="rules"
+            lcFormControl
+            [placeholder]="t('cragRulesPlaceholder')"
+            height="200px"
+            toolbar="rich-no-video"
+            data-cy="crag-form-rules"
+            [readonly]="loadingState() === loadingStates.INITIAL_LOADING"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <div class="form-label flex items-center">
+            <label for="rulesTitle">{{ t("cragRulesTitleLabel") }}</label>
             <button
               type="button"
               class="inline-flex text-muted-foreground ml-2"
-              [hlmTooltip]="t('condicasterTooltip')"
+              [hlmTooltip]="t('cragRulesTitleTooltip')"
               position="right"
             >
               <ng-icon name="lucideCircleQuestionMark" />
             </button>
-          </label>
-          <lc-condicaster-crag-link
-            [cragId]="cragForm.get('condicasterCragId')?.value"
-            [cragName]="cragForm.get('condicasterCragName')?.value"
-            [coordinates]="markerCoordinates()"
-            (linkChange)="setCondicasterCrag($event)"
+          </div>
+          <input
+            id="rulesTitle"
+            type="text"
+            hlmInput
+            formControlName="rulesTitle"
+            placeholder="{{ t('cragRulesTitlePlaceholder') }}"
+            lcFormControl
+            data-cy="crag-form-rulesTitle"
           />
+          <small class="lc-error" *lcIfError="'maxlength'">{{
+            "validation.maxLength" | transloco: { max: 255 }
+          }}</small>
         </div>
-      </ng-container>
 
-      <div class="flex flex-col gap-2" lcControlGroup>
-        <label class="form-label" for="map-markers">{{
-          t("mapMarkersLabel")
-        }}</label>
-        <lc-map-marker-form-array
-          id="map-markers"
-          formControlName="mapMarkers"
-          [disabledMarkerTypes]="disabledMarkerTypesCrag"
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="portrait-image">{{
+            t("cragPortraitImageLabel")
+          }}</label>
+          <lc-single-image-upload
+            lcFormControl
+            id="portrait-image"
+            formControlName="portraitImage"
+            [focusAdjustable]="true"
+            data-cy="crag-form-portraitImage"
+          >
+          </lc-single-image-upload>
+        </div>
+        <ng-container *isCondicasterEnabled="true">
+          <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
+            <label class="form-label"
+              >{{ t("condicasterCragIdLabel") }}
+              <button
+                type="button"
+                class="inline-flex text-muted-foreground ml-2"
+                [hlmTooltip]="t('condicasterTooltip')"
+                position="right"
+              >
+                <ng-icon name="lucideCircleQuestionMark" />
+              </button>
+            </label>
+            <lc-condicaster-crag-link
+              [cragId]="cragForm.get('condicasterCragId')?.value"
+              [cragName]="cragForm.get('condicasterCragName')?.value"
+              [coordinates]="markerCoordinates()"
+              (linkChange)="setCondicasterCrag($event)"
+            />
+          </div>
+        </ng-container>
+
+        <div class="flex flex-col gap-2" lcControlGroup>
+          <label class="form-label" for="map-markers">{{
+            t("mapMarkersLabel")
+          }}</label>
+          <lc-map-marker-form-array
+            id="map-markers"
+            formControlName="mapMarkers"
+            [disabledMarkerTypes]="disabledMarkerTypesCrag"
+            lcFormControl
+            [defaultMarkerType]="MapMarkerType.CRAG"
+            [markerQuery]="referenceMarkerQuery()"
+          ></lc-map-marker-form-array>
+        </div>
+
+        <lc-scheduled-closure-form
+          formControlName="closureSchedules"
           lcFormControl
-          [defaultMarkerType]="MapMarkerType.CRAG"
-          [markerQuery]="referenceMarkerQuery()"
-        ></lc-map-marker-form-array>
-      </div>
+        />
 
-      <lc-scheduled-closure-form
-        formControlName="closureSchedules"
-        lcFormControl
-      />
-
-      @if (crag()?.slug !== environment.skippedSlug) {
-        <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
-          <label class="form-label">{{ t("cragOptionsLabel") }}</label>
-          <div class="flex flex-col gap-2">
-            <div class="flex">
-              <hlm-checkbox
-                inputId="secret"
-                name="secret"
-                formControlName="secret"
-                lcFormControl
-              ></hlm-checkbox>
-              <label [for]="'secret'" class="ml-2">{{
-                t("secretLabel")
-              }}</label>
+        @if (crag()?.slug !== environment.skippedSlug) {
+          <div class="flex flex-col gap-2" lcControlGroup *isOutdoorMode="true">
+            <label class="form-label">{{ t("cragOptionsLabel") }}</label>
+            <div class="flex flex-col gap-2">
+              <div class="flex">
+                <hlm-checkbox
+                  inputId="secret"
+                  name="secret"
+                  formControlName="secret"
+                  lcFormControl
+                ></hlm-checkbox>
+                <label [for]="'secret'" class="ml-2">{{
+                  t("secretLabel")
+                }}</label>
+              </div>
             </div>
           </div>
-        </div>
-      }
-    </form>
+        }
+      </form>
 
-    <div class="form-actions">
-      @if (!editMode) {
+      <div class="form-actions">
+        @if (!editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveCrag()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            data-cy="submit"
+            type="button"
+          >
+            {{ t("createCragButtonLabel") }}
+          </button>
+        }
+        @if (editMode) {
+          <button
+            lcLoadingButton
+            icon="lucideSave"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="saveCrag()"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            data-cy="submit"
+            type="button"
+          >
+            {{ t("editCragButtonLabel") }}
+          </button>
+        }
         <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveCrag()"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          data-cy="submit"
+          hlmBtn
           type="button"
-        >
-          {{ t("createCragButtonLabel") }}
-        </button>
-      }
-      @if (editMode) {
-        <button
-          lcLoadingButton
-          icon="lucideSave"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="saveCrag()"
-          [disabled]="loadingState() === loadingStates.LOADING"
+          variant="secondary"
           class="responsive-button"
-          data-cy="submit"
-          type="button"
+          (click)="cancel()"
         >
-          {{ t("editCragButtonLabel") }}
+          <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
         </button>
-      }
-      <button
-        hlmBtn
-        type="button"
-        variant="secondary"
-        class="responsive-button"
-        (click)="cancel()"
-      >
-        <ng-icon name="lucideBan" /> {{ t("cancelButtonLabel") }}
-      </button>
-      @if (editMode && crag()?.slug !== environment.skippedSlug) {
-        <button
-          lcLoadingButton
-          icon="lucideTrash2"
-          [loading]="loadingState() === loadingStates.LOADING"
-          (click)="confirmDeleteCrag($event)"
-          [disabled]="loadingState() === loadingStates.LOADING"
-          class="responsive-button"
-          data-cy="delete"
-          type="button"
-          variant="destructive"
-        >
-          {{ t("deleteCragButtonLabel") }}
-        </button>
-      }
-    </div>
+        @if (editMode && crag()?.slug !== environment.skippedSlug) {
+          <button
+            lcLoadingButton
+            icon="lucideTrash2"
+            [loading]="loadingState() === loadingStates.LOADING"
+            (click)="confirmDeleteCrag($event)"
+            [disabled]="loadingState() === loadingStates.LOADING"
+            class="responsive-button"
+            data-cy="delete"
+            type="button"
+            variant="destructive"
+          >
+            {{ t("deleteCragButtonLabel") }}
+          </button>
+        }
+      </div>
+    }
   </div>
 </ng-container>

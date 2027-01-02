@@ -18,6 +18,7 @@ import {
 } from '../../../utility/topo-list-sort';
 import { FormsModule } from '@angular/forms';
 import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { TopoDataviewSkeletonComponent } from '../../shared/components/topo-dataview-skeleton/topo-dataview-skeleton.component';
 import { NgClass } from '@angular/common';
 import { ArchiveButtonComponent } from '../../archive/archive-button/archive-button.component';
@@ -50,6 +51,7 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
     RouterLink,
     HasPermissionDirective,
     TopoDataviewSkeletonComponent,
+    LoadErrorComponent,
     NgClass,
     ArchiveButtonComponent,
     AscentCountComponent,
@@ -70,6 +72,8 @@ import { BrnDialogRef } from '@spartan-ng/brain/dialog';
 export class SectorListComponent implements OnInit {
   public readonly sectors = signal<Sector[] | null>(null);
   public readonly loading = signal(LoadingState.LOADING);
+  /** The first request for the list failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public loadingStates = LoadingState;
   public orderOptions: TopoListSortSelectOption[];
   public orderKey: TopoListSortSelectOption;
@@ -112,13 +116,23 @@ export class SectorListComponent implements OnInit {
     if (!cragSlug) {
       return;
     }
+    this.loadFailed.set(false);
     forkJoin([this.sectorsService.getSectors(cragSlug)])
       .pipe(
         // The parent crag is gone or a hidden secret spot: an expected answer, so
         // it opens the not-found page instead of an unhandled error.
         catchError((e) => {
-          if (e.status === 404 || e.status === 401) {
+          if (e.status === 404) {
             this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          // A failed refresh keeps the list that is already shown.
+          if (this.sectors() === null) {
+            this.loadFailed.set(true);
+          }
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
             return EMPTY;
           }
           return throwError(() => e);

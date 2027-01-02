@@ -1,3 +1,7 @@
 <div class="content">
-  <router-outlet name="regionContent"></router-outlet>
+  @if (loadFailed()) {
+    <lc-load-error class="px-6" (retry)="loadRegion()" />
+  } @else {
+    <router-outlet name="regionContent"></router-outlet>
+  }
 </div>

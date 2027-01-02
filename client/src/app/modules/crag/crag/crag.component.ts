@@ -13,8 +13,15 @@ import { Crag } from '../../../models/crag';
 import { TRANSLOCO_SCOPE, TranslocoService } from '@jsverse/transloco';
 import { environment } from '../../../../environments/environment';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { EMPTY, forkJoin, Subscription, throwError } from 'rxjs';
-import { catchError, map, take } from 'rxjs/operators';
+import {
+  combineLatest,
+  EMPTY,
+  forkJoin,
+  Subject,
+  Subscription,
+  throwError,
+} from 'rxjs';
+import { catchError, map, startWith, take } from 'rxjs/operators';
 import { select, Store } from '@ngrx/store';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { Title } from '@angular/platform-browser';
@@ -31,6 +38,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { RulesAlertService } from '../../../services/core/rules-alert.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ClosureBannerService } from '../../../services/core/closure-banner.service';
 import { RegionService } from '../../../services/crud/region.service';
 
@@ -50,6 +58,7 @@ interface PageMenuItem {
   templateUrl: './crag.component.html',
   styleUrls: ['./crag.component.scss'],
   imports: [
+    LoadErrorComponent,
     ClosedSpotTagComponent,
     SecretSpotTagComponent,
     CondiScoreChipComponent,
@@ -86,10 +95,17 @@ export class CragComponent implements OnInit {
    */
   private entitySubscriptions = new Subscription();
 
+  /** A request of the page failed, so the page cannot be shown yet. */
+  public readonly loadFailed = signal(false);
+
+  /** Emits when the user asks to load the page again after a failed load. */
+  private readonly retry$ = new Subject<void>();
+
   ngOnInit() {
-    this.route.paramMap
+    combineLatest([this.route.paramMap, this.retry$.pipe(startWith(undefined))])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
+      .subscribe(([params]) => {
+        this.loadFailed.set(false);
         this.closureBannerService.setReasons([]);
         this.entitySubscriptions.unsubscribe();
         const entitySubscriptions = new Subscription();
@@ -100,7 +116,7 @@ export class CragComponent implements OnInit {
         forkJoin([
           this.cragsService.getCrag(cragSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
@@ -113,48 +129,65 @@ export class CragComponent implements OnInit {
           this.store.pipe(select(selectGymMode), take(1)),
           this.store.pipe(select(selectBgImage), take(1)),
           this.regionService.getRegionCached(),
-        ]).subscribe(([crag, isModerator, isGymMode, bgImage, region]) => {
-          this.crag.set(crag);
-          this.pageTitleService.setPortraitTitle(
-            crag.name,
-            crag.portraitImage,
-            bgImage,
-            {
-              titleAddon: this.statusTagsTemplate,
-            },
-          );
-          this.rulesAlertService.setContext({ crag, region });
-          this.closureBannerService.setReasons(crag.closedReasons);
-          entitySubscriptions.add(
-            this.store
-              .select(selectInstanceSettingsState)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((instanceSettings) => {
-                this.title.setTitle(
-                  `${crag.name} - ${instanceSettings.instanceName}`,
-                );
-                this.breadcrumbHome = {
-                  icon: 'pi pi-map',
-                  routerLink:
-                    '/topo' +
-                    `/${environment.skippedSlug}`.repeat(
-                      instanceSettings.skippedHierarchyLayers,
-                    ),
-                };
-                this.updateBreadcrumbs(crag);
-              }),
-          );
-          this.buildItems(crag, isModerator, isGymMode);
-          entitySubscriptions.add(
-            this.languageService.renderedLanguage$
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((rendered) => {
-                if (!rendered) return;
-                this.buildItems(crag, isModerator, isGymMode);
-              }),
-          );
-        });
+        ])
+          .pipe(
+            catchError((e) => {
+              this.loadFailed.set(true);
+              // An ended session is handled by the auth flow, so it is not
+              // passed on as an unhandled error.
+              if (e.status === 401) {
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          )
+          .subscribe(([crag, isModerator, isGymMode, bgImage, region]) => {
+            this.crag.set(crag);
+            this.pageTitleService.setPortraitTitle(
+              crag.name,
+              crag.portraitImage,
+              bgImage,
+              {
+                titleAddon: this.statusTagsTemplate,
+              },
+            );
+            this.rulesAlertService.setContext({ crag, region });
+            this.closureBannerService.setReasons(crag.closedReasons);
+            entitySubscriptions.add(
+              this.store
+                .select(selectInstanceSettingsState)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((instanceSettings) => {
+                  this.title.setTitle(
+                    `${crag.name} - ${instanceSettings.instanceName}`,
+                  );
+                  this.breadcrumbHome = {
+                    icon: 'pi pi-map',
+                    routerLink:
+                      '/topo' +
+                      `/${environment.skippedSlug}`.repeat(
+                        instanceSettings.skippedHierarchyLayers,
+                      ),
+                  };
+                  this.updateBreadcrumbs(crag);
+                }),
+            );
+            this.buildItems(crag, isModerator, isGymMode);
+            entitySubscriptions.add(
+              this.languageService.renderedLanguage$
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((rendered) => {
+                  if (!rendered) return;
+                  this.buildItems(crag, isModerator, isGymMode);
+                }),
+            );
+          });
       });
+  }
+
+  /** Loads the page again after a failed load. */
+  retryLoad() {
+    this.retry$.next();
   }
 
   private updateBreadcrumbs(crag: Crag) {

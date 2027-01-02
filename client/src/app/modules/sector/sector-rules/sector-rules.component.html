@@ -11,7 +11,9 @@
     ></section>
   }
 
-  @if (!sector()) {
+  @if (loadFailed()) {
+    <lc-load-error (retry)="loadSector()" />
+  } @else if (!sector()) {
     <div hlmSkeleton class="h-4 w-full mb-2"></div>
     <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
     <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

@@ -4,11 +4,12 @@ import {
   convertToParamMap,
   ParamMap,
   Router,
+  provideRouter,
 } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { TranslocoService } from '@jsverse/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, config, Subject } from 'rxjs';
 import { CragComponent } from './crag.component';
 import { CragsService } from '../../../services/crud/crags.service';
 import { RegionService } from '../../../services/crud/region.service';
@@ -21,7 +22,12 @@ import {
   selectBgImage,
   selectGymMode,
   selectInstanceSettingsState,
+  selectInstanceName,
 } from '../../../ngrx/selectors/instance-settings.selectors';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import type { Mock } from 'vitest';
 
 describe('CragComponent', () => {
   let fixture: ComponentFixture<CragComponent>;
@@ -153,5 +159,162 @@ describe('CragComponent', () => {
     // The updates of the crag shown before must not run as well.
     expect(title.setTitle).toHaveBeenCalledTimes(1);
     expect(pageTitleService.setBreadcrumbs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CragComponent rendered', () => {
+  let fixture: ComponentFixture<CragComponent>;
+  let requests: Subject<unknown>[];
+  let onUnhandledError: Mock;
+
+  /** A request that the test answers later. */
+  function request(): Subject<unknown> {
+    const subject = new Subject<unknown>();
+    requests.push(subject);
+    return subject;
+  }
+
+  const pageTitleService = {
+    setPortraitTitle: vi.fn(),
+    setBreadcrumbs: vi.fn(),
+    setTabs: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    requests = [];
+    onUnhandledError = vi.fn();
+    config.onUnhandledError = onUnhandledError;
+    await TestBed.configureTestingModule({
+      imports: [
+        CragComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: (() => {
+            const paramMap = convertToParamMap({
+              'crag-slug': 'crag-1',
+              'sector-slug': 'sector-1',
+              'area-slug': 'area-1',
+            });
+            const route = { paramMap: of(paramMap), snapshot: { paramMap } };
+            return { ...route, parent: { parent: route } };
+          })(),
+        },
+        { provide: CragsService, useValue: { getCrag: () => request() } },
+        { provide: RegionService, useValue: { getRegionCached: () => of({}) } },
+        {
+          provide: LanguageService,
+          useValue: { renderedLanguage$: of(false) },
+        },
+        { provide: PageTitleService, useValue: pageTitleService },
+        { provide: RulesAlertService, useValue: { setContext: vi.fn() } },
+        { provide: ClosureBannerService, useValue: { setReasons: vi.fn() } },
+        provideMockStore({
+          selectors: [
+            {
+              selector: selectAuthState,
+              value: { authResolved: true, user: null } as never,
+            },
+            { selector: selectGymMode, value: false },
+            { selector: selectBgImage, value: null },
+            { selector: selectInstanceName, value: 'Instance' },
+            {
+              selector: selectInstanceSettingsState,
+              value: {
+                instanceName: 'Instance',
+                skippedHierarchyLayers: 0,
+              } as never,
+            },
+          ],
+        }),
+      ],
+    })
+      // The children are not under test.
+      .overrideComponent(CragComponent, {
+        set: {
+          imports: [LoadErrorComponent],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(CragComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function shown() {
+    return {
+      skeleton: !!element().querySelector('[hlmSkeleton]'),
+      error: !!element().querySelector('[data-cy="load-error"]'),
+      content: !!element().querySelector('router-outlet'),
+    };
+  }
+
+  it('offers to try again when the crag cannot be loaded', async () => {
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    // The failure is still passed on to the global error handler.
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(onUnhandledError).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
+
+    element()
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+
+    requests[1].next({
+      name: 'Crag A',
+      slug: 'crag-1',
+      portraitImage: null,
+      closedReasons: [],
+      rules: null,
+    });
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
+    expect(pageTitleService.setPortraitTitle).toHaveBeenCalledWith(
+      'Crag A',
+      null,
+      null,
+      expect.anything(),
+    );
+  });
+
+  it('shows the load error, not the not-found page, when the session has ended (401)', async () => {
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+
+    requests[0].error(new HttpErrorResponse({ status: 401 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(onUnhandledError).not.toHaveBeenCalled();
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
   });
 });

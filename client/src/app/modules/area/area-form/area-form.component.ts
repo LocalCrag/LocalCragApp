@@ -77,6 +77,7 @@ import {
   CondicasterCragLinkComponent,
 } from '../../shared/components/condicaster-crag-link/condicaster-crag-link.component';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Form component for creating and editing areas.
@@ -97,6 +98,7 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
     }),
   ],
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     TranslocoDirective,
     ReactiveFormsModule,
@@ -133,6 +135,8 @@ export class AreaFormComponent implements OnInit {
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public readonly area = signal<Area | null>(null);
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public readonly loadFailed = signal(false);
   public editMode = false;
   public readonly parentSector = signal<Sector | null>(null);
 
@@ -167,6 +171,15 @@ export class AreaFormComponent implements OnInit {
    * Builds the form on component initialization.
    */
   ngOnInit() {
+    this.loadForm();
+  }
+
+  /**
+   * Loads the parent sector and, in edit mode, the area, then builds the form.
+   * Also the retry after a failed load.
+   */
+  loadForm() {
+    this.loadFailed.set(false);
     this.cragSlug = this.route.snapshot.paramMap.get('crag-slug');
     this.sectorSlug = this.route.snapshot.paramMap.get('sector-slug');
     const areaSlug = this.route.snapshot.paramMap.get('area-slug');
@@ -174,44 +187,62 @@ export class AreaFormComponent implements OnInit {
     forkJoin([
       this.sectorsService.getSector(this.sectorSlug),
       this.closureStateService.getSectorClosureState(this.sectorSlug),
-    ]).subscribe(([sector, parentClosureState]) => {
-      this.parentSector.set(sector);
-      this.parentClosureState = parentClosureState;
-      this.buildForm();
-      if (areaSlug) {
-        this.editMode = true;
-        this.setPageTitle();
-        this.areaForm.disable();
-        this.areasService
-          .getArea(areaSlug)
-          .pipe(
-            catchError((e) => {
-              if (e.status === 404) {
-                this.router.navigate(['/not-found']);
-                return EMPTY;
-              }
-              return throwError(() => e);
-            }),
-          )
-          .subscribe((area) => {
-            this.area.set(area);
-            this.setFormValue();
-            this.loadingState.set(LoadingState.DEFAULT);
-          });
-      } else {
-        this.setPageTitle();
-        this.store
-          .select(selectInstanceName)
-          .pipe(take(1))
-          .subscribe((instanceName) => {
-            this.title.setTitle(
-              `${this.translocoService.translate(marker('areaFormBrowserTitle'))} - ${instanceName}`,
-            );
-          });
-        this.areaForm.get('secret').setValue(sector.secret);
-        this.loadingState.set(LoadingState.DEFAULT);
-      }
-    });
+    ])
+      .pipe(
+        catchError((e) => {
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe(([sector, parentClosureState]) => {
+        this.parentSector.set(sector);
+        this.parentClosureState = parentClosureState;
+        this.buildForm();
+        if (areaSlug) {
+          this.editMode = true;
+          this.setPageTitle();
+          this.areaForm.disable();
+          this.areasService
+            .getArea(areaSlug)
+            .pipe(
+              catchError((e) => {
+                if (e.status === 404) {
+                  this.router.navigate(['/not-found']);
+                  return EMPTY;
+                }
+                this.loadFailed.set(true);
+                // An ended session is handled by the auth flow, so it is not
+                // passed on as an unhandled error.
+                if (e.status === 401) {
+                  return EMPTY;
+                }
+                return throwError(() => e);
+              }),
+            )
+            .subscribe((area) => {
+              this.area.set(area);
+              this.setFormValue();
+              this.loadingState.set(LoadingState.DEFAULT);
+            });
+        } else {
+          this.setPageTitle();
+          this.store
+            .select(selectInstanceName)
+            .pipe(take(1))
+            .subscribe((instanceName) => {
+              this.title.setTitle(
+                `${this.translocoService.translate(marker('areaFormBrowserTitle'))} - ${instanceName}`,
+              );
+            });
+          this.areaForm.get('secret').setValue(sector.secret);
+          this.loadingState.set(LoadingState.DEFAULT);
+        }
+      });
   }
 
   /** t(area.areaForm.editAreaTitle, area.areaForm.createAreaTitle) */

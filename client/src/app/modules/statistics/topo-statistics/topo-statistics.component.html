@@ -1,10 +1,10 @@
 <ng-container *transloco="let t">
   <div class="p-6" data-cy="topo-statistics">
     @if (failed()) {
-      <div hlmAlert variant="destructive">
-        <ng-icon name="lucideCircleX" />
-        <p hlmAlertDescription>{{ t("topoStatistics.loadError") }}</p>
-      </div>
+      <lc-load-error
+        [message]="t('topoStatistics.loadError')"
+        (retry)="retryLoad()"
+      />
     } @else if (loading() || !stats()) {
       <div class="stat-grid">
         @for (_ of [1, 2, 3, 4]; track $index) {

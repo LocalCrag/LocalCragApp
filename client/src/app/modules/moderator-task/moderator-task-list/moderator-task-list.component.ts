@@ -1,7 +1,15 @@
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, switchMap } from 'rxjs';
+import {
+  catchError,
+  combineLatest,
+  EMPTY,
+  forkJoin,
+  startWith,
+  Subject,
+  switchMap,
+} from 'rxjs';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { FormsModule } from '@angular/forms';
@@ -69,10 +77,12 @@ interface SelectItem<T = any> {
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { LoadingButtonComponent } from '../../shared/components/loading-button/loading-button.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   selector: 'lc-moderator-task-list',
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     ...HlmDropdownMenuImports,
     TranslocoDirective,
@@ -124,6 +134,11 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   );
   private readonly pageIndex = signal(0);
   private readonly morePages = signal(true);
+  private readonly firstPageError = signal(false);
+  /** The moderators and the region, which the list needs, could not be loaded. */
+  private readonly filterDataFailed = signal(false);
+  /** Emits when the user asks to load the moderators and the region again. */
+  private readonly retryFilterData$ = new Subject<void>();
   private readonly pageSize = 10;
   public filterAssigneeId: string | null = null;
   public filterCreatorId: string | null = null;
@@ -148,6 +163,14 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
   }
   set currentPage(value: number) {
     this.pageIndex.set(value);
+  }
+
+  /** The first page could not be loaded. Written by the paginated-list helpers. */
+  get firstPageFailed(): boolean {
+    return this.firstPageError();
+  }
+  set firstPageFailed(value: boolean) {
+    this.firstPageError.set(value);
   }
 
   get hasNextPage(): boolean {
@@ -224,30 +247,54 @@ export class ModeratorTaskListComponent implements OnInit, PaginatedListView {
         this.currentUserId = user?.id ?? null;
       });
 
-    this.route.data
+    combineLatest([
+      this.route.data,
+      this.retryFilterData$.pipe(startWith(undefined)),
+    ])
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        switchMap((data) => {
+        switchMap(([data]) => {
           this.scope = this.resolveScope(data['scopeType']);
           this.createLink.set(this.buildCreateLink());
+          this.filterDataFailed.set(false);
           return forkJoin({
             users: this.usersService.getModerators(),
             region: this.regionService.getRegion(),
-          });
+          }).pipe(
+            // Caught here so the page can ask again: an error would end the
+            // subscription to the route data.
+            catchError(() => {
+              this.usersLoading.set(false);
+              this.loading = LoadingState.DEFAULT;
+              this.filterDataFailed.set(true);
+              return EMPTY;
+            }),
+          );
         }),
       )
-      .subscribe({
-        next: ({ users, region }) => {
-          this.region.set(region);
-          this.buildUserFilterOptions(users);
-          this.usersLoading.set(false);
-          this.loadFirstPage();
-        },
-        error: () => {
-          this.usersLoading.set(false);
-          this.loading = LoadingState.DEFAULT;
-        },
+      .subscribe(({ users, region }) => {
+        this.region.set(region);
+        this.buildUserFilterOptions(users);
+        this.usersLoading.set(false);
+        this.loadFirstPage();
       });
+  }
+
+  /** The first load failed, so there is nothing to show yet. */
+  get loadFailed(): boolean {
+    return this.filterDataFailed() || this.firstPageFailed;
+  }
+
+  /** Repeats the request that failed. */
+  public retryLoad(): void {
+    if (this.filterDataFailed()) {
+      // Back to the skeleton while the request runs again.
+      this.usersLoading.set(true);
+      this.loading = LoadingState.INITIAL_LOADING;
+      this.retryFilterData$.next();
+    } else {
+      this.loadFirstPage();
+    }
   }
 
   public toggleMyTasksFilter(): void {

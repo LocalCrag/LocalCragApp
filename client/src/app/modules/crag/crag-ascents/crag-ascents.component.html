@@ -1,4 +1,8 @@
-<lc-ascent-list
-  [cragId]="$safeNavigationMigration(crag()?.id)"
-  [parentLoading]="!crag()"
-></lc-ascent-list>
+@if (loadFailed()) {
+  <lc-load-error class="px-4" (retry)="loadCrag()" />
+} @else {
+  <lc-ascent-list
+    [cragId]="$safeNavigationMigration(crag()?.id)"
+    [parentLoading]="!crag()"
+  ></lc-ascent-list>
+}

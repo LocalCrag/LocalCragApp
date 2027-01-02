@@ -65,7 +65,9 @@
     </div>
   }
 
-  @if (loading() === loadingStates.LOADING) {
+  @if (loadFailed()) {
+    <lc-load-error class="px-4" (retry)="refreshData()" />
+  } @else if (loading() === loadingStates.LOADING) {
     <lc-topo-dataview-skeleton></lc-topo-dataview-skeleton>
   }
   @if (loading() !== loadingStates.LOADING) {

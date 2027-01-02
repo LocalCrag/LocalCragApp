@@ -1,3 +1,5 @@
 @if (sector(); as sector) {
   <lc-ranking-list [sector]="sector"></lc-ranking-list>
+} @else if (loadFailed()) {
+  <lc-load-error class="px-4" (retry)="loadSector()" />
 }

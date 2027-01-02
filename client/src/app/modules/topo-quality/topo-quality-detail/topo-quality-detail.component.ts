@@ -2,11 +2,10 @@ import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { combineLatest, EMPTY } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { combineLatest, EMPTY, Subject } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideCircleX } from '@ng-icons/lucide';
-import { HlmAlert, HlmAlertDescription } from '@spartan-ng/helm/alert';
+import { lucideArrowLeft } from '@ng-icons/lucide';
 import { HelpTipComponent } from '../../shared/components/help-tip/help-tip.component';
 import {
   TopoQualityDetail,
@@ -16,6 +15,7 @@ import {
 } from '../../../models/topo-quality';
 import { TopoQualityService } from '../../../services/crud/topo-quality.service';
 import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.component';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Check keys come from the server (util/topo_quality_score.py) and are
@@ -34,15 +34,14 @@ import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.co
 @Component({
   selector: 'lc-topo-quality-detail',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
-    HlmAlert,
-    HlmAlertDescription,
     HelpTipComponent,
     NgIcon,
     TopoQualityBarComponent,
   ],
-  providers: [provideIcons({ lucideArrowLeft, lucideCircleX })],
+  providers: [provideIcons({ lucideArrowLeft })],
   templateUrl: './topo-quality-detail.component.html',
   styleUrl: './topo-quality-detail.component.scss',
 })
@@ -57,11 +56,20 @@ export class TopoQualityDetailComponent implements OnInit {
   itemLink = itemLink;
   itemCrumbs = itemCrumbs;
 
+  /** Emits when the user asks to load again after a failed load. */
+  private readonly retry$ = new Subject<void>();
+
+  /** Loads again after a failed load. */
+  retryLoad() {
+    this.retry$.next();
+  }
+
   ngOnInit() {
     combineLatest([
       this.route.paramMap,
       this.route.queryParamMap,
       this.route.data,
+      this.retry$.pipe(startWith(undefined)),
     ])
       .pipe(
         switchMap(([params, query, data]) => {

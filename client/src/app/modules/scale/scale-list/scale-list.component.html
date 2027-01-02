@@ -1,7 +1,9 @@
 <ng-container *transloco="let t; read: 'scale.scaleList'">
   <div class="content">
     <div class="p-6">
-      @if (loadingState() === LoadingState.LOADING) {
+      @if (loadFailed()) {
+        <lc-load-error (retry)="loadScales()" />
+      } @else if (loadingState() === LoadingState.LOADING) {
         <lc-scale-list-skeleton></lc-scale-list-skeleton>
       }
       @if (loadingState() !== LoadingState.LOADING) {

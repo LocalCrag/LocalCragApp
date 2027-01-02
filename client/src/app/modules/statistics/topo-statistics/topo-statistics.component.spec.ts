@@ -1,9 +1,13 @@
-import { signal } from '@angular/core';
+import { signal, ApplicationInitStatus, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
-import { TranslocoService } from '@jsverse/transloco';
+import {
+  TranslocoService,
+  TranslocoTestingModule,
+  TranslocoDirective,
+} from '@jsverse/transloco';
 import { provideMockStore } from '@ngrx/store/testing';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError, config, Subject } from 'rxjs';
 import type { Mock } from 'vitest';
 import { ObjectType } from '../../../models/object';
 import { ThemeService } from '../../../services/core/theme.service';
@@ -14,6 +18,10 @@ import { ScalesService } from '../../../services/crud/scales.service';
 import { SectorsService } from '../../../services/crud/sectors.service';
 import { TopoStatisticsService } from '../../../services/crud/topo-statistics.service';
 import { TopoStatisticsComponent } from './topo-statistics.component';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
+import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { LineGradePipe } from '../../shared/pipes/line-grade.pipe';
 
 describe('TopoStatisticsComponent', () => {
   let fixture: ComponentFixture<TopoStatisticsComponent>;
@@ -101,5 +109,132 @@ describe('TopoStatisticsComponent', () => {
 
     expect(component.failed()).toBe(true);
     expect(component.stats()).toBeNull();
+  });
+});
+
+describe('TopoStatisticsComponent rendered', () => {
+  let fixture: ComponentFixture<TopoStatisticsComponent>;
+  let requests: Subject<unknown>[];
+  let onUnhandledError: Mock;
+
+  /** A request that the test answers later. */
+  function request(): Subject<unknown> {
+    const subject = new Subject<unknown>();
+    requests.push(subject);
+    return subject;
+  }
+
+  beforeEach(async () => {
+    requests = [];
+    onUnhandledError = vi.fn();
+    config.onUnhandledError = onUnhandledError;
+    await TestBed.configureTestingModule({
+      imports: [
+        TopoStatisticsComponent,
+        TranslocoTestingModule.forRoot({
+          preloadLangs: true,
+          langs: { en: {} },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        provideMockStore({ initialState: { instanceSettings: {} } }),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ objectType: ObjectType.Crag }),
+            parent: {
+              parent: {
+                paramMap: of(convertToParamMap({ 'crag-slug': 'crag-a' })),
+              },
+            },
+          },
+        },
+        { provide: ThemeService, useValue: { isDarkMode: signal(false) } },
+        { provide: TopoStatisticsService, useValue: { get: () => request() } },
+        { provide: RegionService, useValue: {} },
+        { provide: CragsService, useValue: { getCragGrades: () => of({}) } },
+        { provide: SectorsService, useValue: {} },
+        { provide: AreasService, useValue: {} },
+        { provide: ScalesService, useValue: {} },
+      ],
+    })
+      // The children are not under test.
+      .overrideComponent(TopoStatisticsComponent, {
+        set: {
+          imports: [
+            LoadErrorComponent,
+            TranslocoDirective,
+            HlmSkeleton,
+            LineGradePipe,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .compileComponents();
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    fixture = TestBed.createComponent(TopoStatisticsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    config.onUnhandledError = null;
+  });
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function shown() {
+    return {
+      skeleton: !!element().querySelector('[hlmSkeleton]'),
+      error: !!element().querySelector('[data-cy="load-error"]'),
+      content: !!element().querySelector('.stat-value'),
+    };
+  }
+
+  it('offers to try again when the statistics cannot be loaded', async () => {
+    expect(shown()).toEqual({ skeleton: true, error: false, content: false });
+
+    requests[0].error(new HttpErrorResponse({ status: 500 }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(onUnhandledError).not.toHaveBeenCalled();
+    expect(shown()).toEqual({ skeleton: false, error: true, content: false });
+
+    element()
+      .querySelector<HTMLButtonElement>('[data-cy="load-error-retry"]')
+      .click();
+    await fixture.whenStable();
+
+    expect(requests.length).toBe(2);
+    expect(shown()).toEqual({ skeleton: true, error: false, content: false });
+
+    requests[1].next({
+      coverage: {
+        totalLines: 3,
+        projects: 1,
+        totalAscents: 2,
+        distinctClimbers: 1,
+      },
+      flash: { count: 0, percent: 0 },
+      consensus: { softCount: 0, softPercent: 0, hardCount: 0, hardPercent: 0 },
+      social: { comments: 0, galleryImages: 0 },
+      wishlist: { wantedLines: [] },
+      ratings: { count: 0, distribution: {} },
+      heatmap: [],
+      gradeVotes: null,
+      popularLines: [],
+      ascentsPerYear: [],
+      firstAscentsPerYear: [],
+      firstAscentsUndated: 0,
+      myCompletion: null,
+    });
+    requests[1].complete();
+    await fixture.whenStable();
+
+    expect(shown()).toEqual({ skeleton: false, error: false, content: true });
   });
 });

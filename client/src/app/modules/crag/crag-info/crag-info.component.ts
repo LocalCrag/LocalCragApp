@@ -18,6 +18,7 @@ import { SeasonChartComponent } from '../../shared/components/season-chart/seaso
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OutdoorModeDirective } from '../../shared/directives/outdoor-mode.directive';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * Component that shows information about a crag.
@@ -36,11 +37,14 @@ import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
     SeasonChartComponent,
     OutdoorModeDirective,
     HlmSkeleton,
+    LoadErrorComponent,
   ],
 })
 export class CragInfoComponent implements OnInit {
   public gradeDiagramsSuppressed = false;
   public readonly crag = signal<Crag | null>(null);
+  /** The crag request failed, so there is nothing to show yet. */
+  public readonly loadFailed = signal(false);
   public fetchCragGrades: Observable<GradeDistribution>;
   public readonly cragCoordinates = signal<Coordinates | null>(null);
   public readonly season = signal<Season | null>(null);
@@ -49,41 +53,22 @@ export class CragInfoComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cragsService = inject(CragsService);
+  private cragSlug: string;
 
   ngOnInit() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        this.crag.set(null);
-        this.cragCoordinates.set(null);
         this.season.set(null);
         const cragSlug = params.get('crag-slug');
-        this.cragsService
-          .getCrag(cragSlug)
-          .pipe(
-            // A deleted crag, a stale link or a hidden secret crag is an expected
-            // answer, so it opens the not-found page instead of an unhandled error.
-            catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
-                this.router.navigate(['/not-found']);
-                return EMPTY;
-              }
-              return throwError(() => e);
-            }),
-          )
-          .subscribe((crag) => {
-            this.crag.set(crag);
-            crag.mapMarkers.map((marker) => {
-              if (marker.type === MapMarkerType.CRAG) {
-                this.cragCoordinates.set(marker.coordinates);
-              }
-            });
-          });
+        this.cragSlug = cragSlug;
+        this.loadCrag();
         this.fetchCragGrades = this.cragsService.getCragGrades(cragSlug);
         this.cragsService
           .getSeason(cragSlug)
           .pipe(
-            // The crag request above already opens the not-found page.
+            // The crag request already opens the not-found page, or shows
+            // that loading failed when the session has ended.
             catchError((e) => {
               if (e.status === 404 || e.status === 401) {
                 return EMPTY;
@@ -94,6 +79,40 @@ export class CragInfoComponent implements OnInit {
           .subscribe((season) => {
             this.season.set(season);
           });
+      });
+  }
+
+  /** Loads the crag of the route. Also the retry after a failed load. */
+  loadCrag() {
+    this.crag.set(null);
+    this.cragCoordinates.set(null);
+    this.loadFailed.set(false);
+    this.cragsService
+      .getCrag(this.cragSlug)
+      .pipe(
+        // A deleted crag, a stale link or a hidden secret crag is an expected
+        // answer, so it opens the not-found page instead of an unhandled error.
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((crag) => {
+        this.crag.set(crag);
+        crag.mapMarkers.map((marker) => {
+          if (marker.type === MapMarkerType.CRAG) {
+            this.cragCoordinates.set(marker.coordinates);
+          }
+        });
       });
   }
 }

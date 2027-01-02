@@ -28,7 +28,9 @@
       <lc-map [target]="area"></lc-map>
     }
 
-    @if (!area()) {
+    @if (loadFailed()) {
+      <lc-load-error (retry)="loadArea()" />
+    } @else if (!area()) {
       <div hlmSkeleton class="h-4 w-full mb-2"></div>
       <div hlmSkeleton class="h-4 w-[90%] mb-2"></div>
       <div hlmSkeleton class="h-4 w-[87%] mb-2"></div>

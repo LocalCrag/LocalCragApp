@@ -2,8 +2,8 @@ import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { EMPTY } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { combineLatest, EMPTY, Subject } from 'rxjs';
+import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { TopoQualityTree } from '../../../models/topo-quality';
 import { TopoQualityService } from '../../../services/crud/topo-quality.service';
 import { TopoQualityBarComponent } from '../topo-quality-bar/topo-quality-bar.component';
@@ -16,9 +16,9 @@ import {
   lucideChevronDown,
   lucideChevronRight,
   lucideCircleHelp,
-  lucideCircleX,
   lucideInfo,
 } from '@ng-icons/lucide';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 @Component({
   providers: [
@@ -26,12 +26,12 @@ import {
       lucideChevronDown,
       lucideChevronRight,
       lucideCircleHelp,
-      lucideCircleX,
       lucideInfo,
     }),
   ],
   selector: 'lc-topo-quality-tree',
   imports: [
+    LoadErrorComponent,
     TranslocoDirective,
     RouterLink,
     TopoQualityBarComponent,
@@ -57,10 +57,21 @@ export class TopoQualityTreeComponent implements OnInit {
   expandedCrags = new Set<string>();
   expandedSectors = new Set<string>();
 
+  /** Emits when the user asks to load again after a failed load. */
+  private readonly retry$ = new Subject<void>();
+
+  /** Loads again after a failed load. */
+  retryLoad() {
+    this.retry$.next();
+  }
+
   ngOnInit() {
-    this.route.queryParamMap
+    combineLatest([
+      this.route.queryParamMap,
+      this.retry$.pipe(startWith(undefined)),
+    ])
       .pipe(
-        switchMap((params) => {
+        switchMap(([params]) => {
           this.loading.set(true);
           this.failed.set(false);
           return this.topoQualityService

@@ -67,6 +67,7 @@ import {
   CondicasterCragLinkComponent,
 } from '../../shared/components/condicaster-crag-link/condicaster-crag-link.component';
 import { Coordinates } from '../../../interfaces/coordinates.interface';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 
 /**
  * A component for creating and editing crags.
@@ -84,6 +85,7 @@ import { Coordinates } from '../../../interfaces/coordinates.interface';
     }),
   ],
   imports: [
+    LoadErrorComponent,
     LoadingButtonComponent,
     TranslocoDirective,
     ReactiveFormsModule,
@@ -115,6 +117,8 @@ export class CragFormComponent implements OnInit {
   public readonly loadingState = signal(LoadingState.INITIAL_LOADING);
   public loadingStates = LoadingState;
   public readonly crag = signal<Crag | null>(null);
+  /** The data the form needs could not be loaded, so the form is not shown. */
+  public readonly loadFailed = signal(false);
   public editMode = false;
 
   /** Other points on this crag. Null until the crag exists. */
@@ -159,22 +163,7 @@ export class CragFormComponent implements OnInit {
       this.editMode = true;
       this.setPageTitle();
       this.cragForm.disable();
-      this.cragsService
-        .getCrag(cragSlug)
-        .pipe(
-          catchError((e) => {
-            if (e.status === 404) {
-              this.router.navigate(['/not-found']);
-              return EMPTY;
-            }
-            return throwError(() => e);
-          }),
-        )
-        .subscribe((crag) => {
-          this.crag.set(crag);
-          this.setFormValue();
-          this.loadingState.set(LoadingState.DEFAULT);
-        });
+      this.loadCrag();
     } else {
       this.setPageTitle();
       this.store
@@ -187,6 +176,33 @@ export class CragFormComponent implements OnInit {
         });
       this.loadingState.set(LoadingState.DEFAULT);
     }
+  }
+
+  /** Loads the crag to edit. Also the retry after a failed load. */
+  loadCrag() {
+    this.loadFailed.set(false);
+    this.cragsService
+      .getCrag(this.route.snapshot.paramMap.get('crag-slug'))
+      .pipe(
+        catchError((e) => {
+          if (e.status === 404) {
+            this.router.navigate(['/not-found']);
+            return EMPTY;
+          }
+          this.loadFailed.set(true);
+          // An ended session is handled by the auth flow, so it is not
+          // passed on as an unhandled error.
+          if (e.status === 401) {
+            return EMPTY;
+          }
+          return throwError(() => e);
+        }),
+      )
+      .subscribe((crag) => {
+        this.crag.set(crag);
+        this.setFormValue();
+        this.loadingState.set(LoadingState.DEFAULT);
+      });
   }
 
   /** t(crag.cragForm.editCragTitle, crag.cragForm.createCragTitle) */

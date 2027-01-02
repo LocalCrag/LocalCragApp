@@ -28,5 +28,9 @@
 </ng-template>
 
 <div class="content">
-  <router-outlet name="areaContent"></router-outlet>
+  @if (loadFailed()) {
+    <lc-load-error class="px-6" (retry)="retryLoad()" />
+  } @else {
+    <router-outlet name="areaContent"></router-outlet>
+  }
 </div>

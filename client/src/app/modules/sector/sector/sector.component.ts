@@ -13,8 +13,15 @@ import { TRANSLOCO_SCOPE, TranslocoService } from '@jsverse/transloco';
 import { ActivatedRoute, Router, RouterOutlet } from '@angular/router';
 import { select, Store } from '@ngrx/store';
 import { Title } from '@angular/platform-browser';
-import { EMPTY, forkJoin, Subscription, throwError } from 'rxjs';
-import { catchError, map, take } from 'rxjs/operators';
+import {
+  combineLatest,
+  EMPTY,
+  forkJoin,
+  Subject,
+  Subscription,
+  throwError,
+} from 'rxjs';
+import { catchError, map, startWith, take } from 'rxjs/operators';
 import { waitForAuthState } from '../../../guards/wait-for-auth';
 import { environment } from '../../../../environments/environment';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -33,6 +40,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LanguageService } from '../../../services/core/language.service';
 import { PageTitleService } from '../../../services/core/page-title.service';
 import { RulesAlertService } from '../../../services/core/rules-alert.service';
+import { LoadErrorComponent } from '../../shared/components/load-error/load-error.component';
 import { ClosureBannerService } from '../../../services/core/closure-banner.service';
 import { RegionService } from '../../../services/crud/region.service';
 
@@ -52,6 +60,7 @@ interface PageMenuItem {
   templateUrl: './sector.component.html',
   styleUrls: ['./sector.component.scss'],
   imports: [
+    LoadErrorComponent,
     ClosedSpotTagComponent,
     SecretSpotTagComponent,
     CondiScoreChipComponent,
@@ -90,10 +99,17 @@ export class SectorComponent implements OnInit {
    */
   private entitySubscriptions = new Subscription();
 
+  /** A request of the page failed, so the page cannot be shown yet. */
+  public readonly loadFailed = signal(false);
+
+  /** Emits when the user asks to load the page again after a failed load. */
+  private readonly retry$ = new Subject<void>();
+
   ngOnInit() {
-    this.route.paramMap
+    combineLatest([this.route.paramMap, this.retry$.pipe(startWith(undefined))])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
+        this.loadFailed.set(false);
         this.closureBannerService.setReasons([]);
         this.entitySubscriptions.unsubscribe();
         const entitySubscriptions = new Subscription();
@@ -103,7 +119,7 @@ export class SectorComponent implements OnInit {
         forkJoin([
           this.cragsService.getCrag(cragSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
@@ -112,7 +128,7 @@ export class SectorComponent implements OnInit {
           ),
           this.sectorsService.getSector(sectorSlug).pipe(
             catchError((e) => {
-              if (e.status === 404 || e.status === 401) {
+              if (e.status === 404) {
                 this.router.navigate(['/not-found']);
                 return EMPTY;
               }
@@ -125,53 +141,70 @@ export class SectorComponent implements OnInit {
           this.store.pipe(select(selectGymMode), take(1)),
           this.store.pipe(select(selectBgImage), take(1)),
           this.regionService.getRegionCached(),
-        ]).subscribe(
-          ([crag, sector, isModerator, isGymMode, bgImage, region]) => {
-            this.crag.set(crag);
-            this.sector.set(sector);
-            this.pageTitleService.setPortraitTitle(
-              sector.name,
-              sector.portraitImage,
-              bgImage,
-              {
-                titleAddon: this.statusTagsTemplate,
-              },
-            );
-            this.rulesAlertService.setContext({ sector, crag, region });
-            this.closureBannerService.setReasons(sector.closedReasons);
-            entitySubscriptions.add(
-              this.store
-                .select(selectInstanceSettingsState)
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe((instanceSettings) => {
-                  this.title.setTitle(
-                    cragSlug != environment.skippedSlug
-                      ? `${sector.name} / ${crag.name} - ${instanceSettings.instanceName}`
-                      : `${sector.name} - ${instanceSettings.instanceName}`,
-                  );
-                  this.breadcrumbHome = {
-                    icon: 'pi pi-map',
-                    routerLink:
-                      '/topo' +
-                      `/${environment.skippedSlug}`.repeat(
-                        instanceSettings.skippedHierarchyLayers,
-                      ),
-                  };
-                  this.updateBreadcrumbs(crag, sector);
-                }),
-            );
-            this.buildItems(isModerator, isGymMode);
-            entitySubscriptions.add(
-              this.languageService.renderedLanguage$
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe((rendered) => {
-                  if (!rendered) return;
-                  this.buildItems(isModerator, isGymMode);
-                }),
-            );
-          },
-        );
+        ])
+          .pipe(
+            catchError((e) => {
+              this.loadFailed.set(true);
+              // An ended session is handled by the auth flow, so it is not
+              // passed on as an unhandled error.
+              if (e.status === 401) {
+                return EMPTY;
+              }
+              return throwError(() => e);
+            }),
+          )
+          .subscribe(
+            ([crag, sector, isModerator, isGymMode, bgImage, region]) => {
+              this.crag.set(crag);
+              this.sector.set(sector);
+              this.pageTitleService.setPortraitTitle(
+                sector.name,
+                sector.portraitImage,
+                bgImage,
+                {
+                  titleAddon: this.statusTagsTemplate,
+                },
+              );
+              this.rulesAlertService.setContext({ sector, crag, region });
+              this.closureBannerService.setReasons(sector.closedReasons);
+              entitySubscriptions.add(
+                this.store
+                  .select(selectInstanceSettingsState)
+                  .pipe(takeUntilDestroyed(this.destroyRef))
+                  .subscribe((instanceSettings) => {
+                    this.title.setTitle(
+                      cragSlug != environment.skippedSlug
+                        ? `${sector.name} / ${crag.name} - ${instanceSettings.instanceName}`
+                        : `${sector.name} - ${instanceSettings.instanceName}`,
+                    );
+                    this.breadcrumbHome = {
+                      icon: 'pi pi-map',
+                      routerLink:
+                        '/topo' +
+                        `/${environment.skippedSlug}`.repeat(
+                          instanceSettings.skippedHierarchyLayers,
+                        ),
+                    };
+                    this.updateBreadcrumbs(crag, sector);
+                  }),
+              );
+              this.buildItems(isModerator, isGymMode);
+              entitySubscriptions.add(
+                this.languageService.renderedLanguage$
+                  .pipe(takeUntilDestroyed(this.destroyRef))
+                  .subscribe((rendered) => {
+                    if (!rendered) return;
+                    this.buildItems(isModerator, isGymMode);
+                  }),
+              );
+            },
+          );
       });
+  }
+
+  /** Loads the page again after a failed load. */
+  retryLoad() {
+    this.retry$.next();
   }
 
   private updateBreadcrumbs(crag: Crag, sector: Sector) {
